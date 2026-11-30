@@ -3,6 +3,7 @@
 namespace Tests\Feature\Assessment;
 
 use App\Models\User;
+use App\Services\Assessment\AssessmentAttemptService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ use Tests\TestCase;
  */
 class AssessmentLearnerTest extends TestCase
 {
-    use RefreshDatabase;
+    use AssignsQuizzes, RefreshDatabase;
 
     private const SITE = 'https://tenant-a.localhost';
 
@@ -104,6 +105,8 @@ class AssessmentLearnerTest extends TestCase
             ->assertSee('data-exam-attempt', false)->assertSeeText('Chọn đáp án đúng')->assertSeeText('Đúng')
             ->assertDontSeeText('Giải thích bí mật')->assertDontSeeText('Seoul / 서울')->assertDontSeeText('Đáp án mẫu bí mật');
         $page->assertSee('name="answers['.$vq[$q['single']]->id.'][option_keys][]"', false);
+        // The page script reads how each question is answered from data-answer (question type registry).
+        $page->assertSee('data-question="'.$vq[$q['single']]->id.'" data-type="single_choice" data-answer="option"', false);
 
         // Autosave; answers of another student's attempt are out of reach.
         $save = self::SITE.'/assessments/attempts/'.$attempt.'/answers';
@@ -162,7 +165,11 @@ class AssessmentLearnerTest extends TestCase
             ->assertRedirect(self::SITE.'/assessments/attempts/'.$attempt.'/result');
         $this->actingAs($this->student)->postJson($save, ['question' => $vq[$q['single']]->id, 'option_keys' => [1]], self::AJAX)->assertStatus(409);
         $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()
-            ->assertSeeText(__('lf.LF_assessment_registration_status_exhausted'))->assertSeeText(__('lf.LF_assessment_learner_register_again'));
+            ->assertSeeText(__('lf.LF_assessment_registration_status_exhausted'))->assertSeeText(__('lf.LF_assessment_learner_attempts_used_up'))
+            ->assertDontSee('/assessments/'.$quiz.'/register', false);
+        // The catalogue offers no second registration either (ADR-0036 D4.9).
+        $this->actingAs($this->student)->get(self::SITE.'/assessments')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_learner_attempts_used_up'))->assertDontSee('/assessments/'.$quiz.'/register', false);
     }
 
     public function test_result_modes_decide_what_the_student_sees(): void
@@ -240,7 +247,7 @@ class AssessmentLearnerTest extends TestCase
         $this->actingAs($fresh)->post(self::SITE.'/assessments/'.$quiz.'/register');
 
         $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/'.$quiz, [
-            'title' => 'Đề hai lượt', 'assessment_type' => 'exam', 'max_attempts' => '1', 'pass_score_percentage' => '60', 'show_result_mode' => 'immediately',
+            'title' => 'Đề hai lượt', 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => '1', 'pass_score_percentage' => '60', 'show_result_mode' => 'immediately',
         ], self::AJAX)->assertSuccessful();
         $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/publish')->assertSessionHasNoErrors();
 
@@ -250,9 +257,18 @@ class AssessmentLearnerTest extends TestCase
         $this->assertSame(['active'], $status($busy->id));
         $this->assertSame(['active'], $status($fresh->id));
 
-        // No longer stuck: the student registers again and gets the new version's attempt.
-        $this->register($quiz);
+        // A quiz is registered for once (ADR-0036 D4.9): the number of attempts is a limit, not a counter that a new
+        // registration resets. More attempts come from a teacher giving the quiz.
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/'.$quiz.'/register')->assertSessionHasErrors();
+        $this->assertSame(['exhausted'], $status($this->student->id));
+        // An exam is either open for registration or given, never both (D4.10).
+        $this->assignQuiz($this->admin, $quiz, [$this->student])->assertUnprocessable()->assertJsonValidationErrors('quiz_id');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/registration', ['open' => '0'])->assertSessionHasNoErrors();
+        $this->assignQuiz($this->admin, $quiz, [$this->student])->assertCreated();
         $this->assertSame(['exhausted', 'active'], $status($this->student->id));
+        $this->assertSame('assigned', DB::table('core_assessment_quiz_registrations')->where('student_id', $this->student->id)->orderByDesc('id')->value('source'));
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/registration', ['open' => '1'])->assertSessionHasErrors('status');
+        $this->assertFalse((bool) DB::table('core_assessment_quizzes')->where('id', $quiz)->value('registration_open'));
     }
 
     public function test_an_archived_quiz_shows_as_discontinued_and_keeps_the_registration(): void
@@ -286,6 +302,55 @@ class AssessmentLearnerTest extends TestCase
         $this->actingAs($this->student)->get($result)->assertOk()->assertSeeText(__('lf.LF_assessment_learner_retry'));
         $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/archive')->assertSessionHasNoErrors();
         $this->actingAs($this->student)->get($result)->assertOk()->assertDontSeeText(__('lf.LF_assessment_learner_retry'));
+    }
+
+    /** A tab left open since before answers were given elsewhere submits only what it changed itself. */
+    public function test_submitting_from_an_older_tab_keeps_answers_given_in_another_tab(): void
+    {
+        [$quiz, $q] = $this->quiz(['title' => 'Đề hai tab']);
+        $registration = $this->register($quiz);
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/registrations/'.$registration.'/start');
+        $attempt = (int) DB::table('core_assessment_attempts')->value('id');
+        $vq = DB::table('core_assessment_quiz_version_questions')->get()->keyBy('question_id');
+        [$single, $short, $essay] = [$vq[$q['single']]->id, $vq[$q['short']]->id, $vq[$q['essay']]->id];
+
+        // The older tab: the page as loaded before anything was answered.
+        $page = $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()->getContent();
+        $saved = fn (int $id) => preg_match('/name="answers\['.$id.'\]\[saved\]" value="([^"]+)"/', $page, $m) ? $m[1] : $this->fail('no saved field');
+
+        // The newer tab answers two questions.
+        $save = self::SITE.'/assessments/attempts/'.$attempt.'/answers';
+        $this->actingAs($this->student)->postJson($save, ['question' => $single, 'option_keys' => [2]], self::AJAX)
+            ->assertOk()->assertJsonStructure(['saved_at', 'fingerprint']);
+        $this->actingAs($this->student)->postJson($save, ['question' => $short, 'text' => 'seoul'], self::AJAX)->assertOk();
+
+        // The older tab submits its stale form, with one answer it did change.
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => [
+            $single => ['present' => '1', 'saved' => $saved($single)],
+            $short => ['present' => '1', 'text' => '', 'saved' => $saved($short)],
+            $essay => ['present' => '1', 'text' => 'Bài viết ở tab cũ', 'saved' => $saved($essay)],
+        ]])->assertRedirect(self::SITE.'/assessments/attempts/'.$attempt.'/result');
+
+        $answers = DB::table('core_assessment_answers')->get()->keyBy('quiz_version_question_id');
+        $this->assertSame('[2]', $answers[$single]->selected_option_keys);
+        $this->assertSame('seoul', $answers[$short]->answer_text);
+        $this->assertSame('Bài viết ở tab cũ', $answers[$essay]->answer_text);
+        $this->assertSame([true, true], [(bool) $answers[$single]->is_correct, (bool) $answers[$short]->is_correct]);
+    }
+
+    public function test_short_answers_match_whatever_the_keyboard_sends_for_spaces_and_accents(): void
+    {
+        $question = (object) ['question_type' => 'short_answer', 'correct_answer_snapshot' => json_encode(['accepted' => ['Việt Nam', 'x²']])];
+        $correct = fn (string $typed) => app(AssessmentAttemptService::class)
+            ->ratio($question, (object) ['answer_text' => $typed]) === 1.0;
+
+        // Combining marks (as some keyboards send them), a no-break space and full-width IME spaces.
+        $this->assertTrue($correct("Vie\u{0302}\u{0323}t Nam"));
+        $this->assertTrue($correct("\u{3000}việt\u{00A0}\u{00A0}NAM\u{3000}"));
+        $this->assertTrue($correct('x²'));
+        $this->assertFalse($correct('x2'));
+        $this->assertFalse($correct('Viet Nam'));
+        $this->assertFalse($correct("\u{3000}"));
     }
 
     public function test_media_links_of_a_timed_attempt_last_until_its_deadline_and_can_be_renewed(): void
@@ -379,7 +444,7 @@ class AssessmentLearnerTest extends TestCase
     private function quiz(array $settings, bool $open = true): array
     {
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', $settings + [
-            'assessment_type' => 'exam', 'max_attempts' => '1', 'pass_score_percentage' => '60', 'show_result_mode' => 'immediately',
+            'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => '1', 'pass_score_percentage' => '60', 'show_result_mode' => 'immediately',
         ], self::AJAX)->assertCreated();
         $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
         $make = function (array $payload): int {

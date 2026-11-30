@@ -10,6 +10,12 @@ Last Updated: 2026-11-06
 
 Document Path: database/assessment/core_assessment_question_media.md
 
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7 (Approved — Owner 2026-11-27):** câu hỏi có tối đa 5 ảnh `prompt_image`, theo `sort_order`.
+> Xem mục Amendment 2026-11-27 (D7) bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.6 (đợt 3E, Approved — Owner 2026-11-28; đã làm 2026-11-28):** ngữ liệu cũng có tối đa 5 ảnh
+> `prompt_image`; không đổi schema. Xem mục Amendment 2026-11-28 (3E) bên dưới.
+
 ## Purpose
 
 Gắn Media File vào câu hỏi hoặc ngữ liệu, theo
@@ -77,6 +83,33 @@ FOREIGN KEY (question_id, customer_id) REFERENCES core_assessment_questions(id, 
 FOREIGN KEY (passage_id, customer_id) REFERENCES core_assessment_passages(id, customer_id) ON DELETE CASCADE;
 FOREIGN KEY (media_file_id, customer_id) REFERENCES media_files(id, customer_id);
 ```
+
+## Amendment 2026-11-27 (D7, Approved — Owner 2026-11-27) — tối đa 5 ảnh dưới đề bài
+
+* Câu hỏi có tối đa 5 dòng `prompt_image`, `sort_order` 1–5, hiện dưới đề bài
+  theo thứ tự (D7.5). Âm thanh vẫn một dòng `prompt_audio`. Ngữ liệu giữ một
+  dòng mỗi vai trò. Ảnh không chèn giữa dòng chữ.
+* Giới hạn 5 kiểm ở service; schema giữ thứ tự không trùng:
+
+```sql
+UNIQUE uk_asm_qm_question_order (customer_id, question_id, media_role, sort_order);
+UNIQUE uk_asm_qm_passage_order (customer_id, passage_id, media_role, sort_order);
+```
+
+Dữ liệu hiện có mỗi vai trò một dòng `sort_order = 1`, nên thêm hai unique này
+không đụng dòng nào; migration vẫn kiểm trùng trước khi thêm.
+
+## Amendment 2026-11-28 (3E, Approved — Owner 2026-11-28, Đã làm 2026-11-28) — ngữ liệu có 5 ảnh
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.6 (D7.11.4).
+
+* Ngữ liệu có tối đa 5 dòng `prompt_image`, `sort_order` 1–5, như câu hỏi. Âm
+  thanh và video của ngữ liệu vẫn một dòng mỗi vai trò.
+* Không đổi schema: CHECK đã cho `prompt_image` ở ngữ liệu, unique
+  `uk_asm_qm_passage_order` đã giữ thứ tự không trùng. Giới hạn 5 kiểm ở service.
+* Ảnh được đặt vào nội dung bằng `[[image:n]]`
+  ([core_assessment_question_contents](core_assessment_question_contents.md)
+  Amendment 2026-11-28); ảnh chưa đặt hiện dưới nội dung như hiện nay.
 
 ## Sample Data
 

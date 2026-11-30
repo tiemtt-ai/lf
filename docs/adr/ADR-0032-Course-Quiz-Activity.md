@@ -1,12 +1,12 @@
 # ADR-0032 — Course Quiz Activity
 
-Version: 1.2
+Version: 1.3
 
 Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-11-19
+Last Updated: 2026-11-28
 
 Proposal Date: 2026-11-11
 
@@ -23,6 +23,7 @@ Related ADRs:
 * [ADR-0012 — Course Template Published Version Snapshot](ADR-0012-Course-Template-Published-Version-Snapshot.md): Version Activity bất biến
 * [ADR-0030 — Learner Course Delivery And Progress](ADR-0030-Learner-Course-Delivery-And-Progress.md): trang bài học, `CourseProgressRecorder`
 * [ADR-0031 — Learner Learning Results](ADR-0031-Learner-Learning-Results.md): D4 để điểm bài kiểm tra trong khóa lại cho ADR này
+* [ADR-0036 — Assessment Universal Platform](ADR-0036-Assessment-Universal-Platform.md): Bài thi tổ hợp (D5), đợt 3D-2 (Amendment 1.3)
 
 ---
 
@@ -269,6 +270,77 @@ Owner duyệt ngày 2026-11-19 cùng [ADR-0022 Amendment 1.5](ADR-0022-Course-Ty
   `CourseClassReview::only()`.
 * Test: `CourseQuizActivityTest::test_a_class_that_has_ended_starts_no_new_attempt_and_adds_no_progress`,
   `LearnerMyLearningTest::test_a_lesson_over_several_sessions_shows_before_on_the_first_and_after_on_the_last`.
+
+---
+
+# Amendment 1.3 — Bài thi tổ hợp trong khóa học (Approved 2026-11-28, đã triển khai 2026-11-28)
+
+Đợt 3D-2 của [ADR-0036](ADR-0036-Assessment-Universal-Platform.md). Owner chốt
+ngày 2026-11-28: gắn Bài thi tổ hợp vào khóa học theo luật như Đề thi đơn; Owner
+duyệt toàn văn và ba điểm chốt cùng ngày ("Duyệt, làm tiếp"). Không đổi cơ sở dữ
+liệu.
+
+## Quyết định
+
+1. **Chọn đề.** Popup chọn đề của Activity Quiz có cả Bài thi tổ hợp đã xuất bản
+   (nhãn "Bài thi tổ hợp", số chặng, tổng thời gian thay cho số câu). Phạm vi
+   chọn như đề đơn: quản trị mọi đề, giáo viên đề mình tạo.
+2. **Xuất bản khóa (D1)** chốt phiên bản hiện hành của bài thi tổ hợp. Phiên bản
+   này đã chốt chặng, giờ nghỉ và phiên bản của từng đề thành phần, nên khóa đã
+   publish không đổi khi bài thi hay đề thành phần xuất bản lại. Các luật chặn
+   publish của D1 áp dụng như đề đơn.
+3. **Lượt làm (D2).** "Làm bài" tạo lượt làm tổ hợp mang ngữ cảnh khóa học
+   (`enrollment_id`, `version_activity_id`…) và các chặng của nó; chặng 1 bắt đầu
+   ngay. Số lượt theo `max_attempts` của phiên bản tổ hợp đã chốt. Lượt làm con
+   của từng đề thành phần **không** mang ngữ cảnh khóa học (chỉ `attempt_stage_id`),
+   nên không tính vào lượt của Activity.
+4. **Làm bài** bằng đúng màn chặng hiện có (đồng hồ liên tục, giờ nghỉ, chặng tự
+   chọn). Nút quay lại của màn chặng và trang kết quả về bài học, hoặc về buổi trên
+   trang lớp với khóa Theo lớp (Amendment 1.2); trang làm đề thành phần quay về
+   màn chặng như hiện nay.
+5. **Hoàn thành Activity (D3)** đọc lượt làm tổ hợp: `submit` khi lượt làm tổ hợp
+   `graded`; `pass` khi `score_percentage` của nó đạt ngưỡng Activity. Tiến độ cập
+   nhật khi lượt làm tổ hợp kết thúc (nộp chặng cuối, hết giờ, tính dồn khi vắng)
+   và khi chấm xong / chấm lại một lượt làm con.
+6. **Hủy Enrollment (D2)** đóng lượt làm tổ hợp đang làm cùng chặng đang chạy và
+   các lượt làm con còn mở, lý do `enrollment_cancelled`; chặng chưa bắt đầu không
+   bắt đầu nữa.
+7. **Thẻ Quiz** (trang bài học, trang lớp): tên bài thi, số chặng, tổng thời gian
+   (gồm giờ nghỉ), lượt đã dùng / tối đa, "Làm bài" / "Làm tiếp" / "Hết lượt", các
+   lần đã nộp và Đạt / Chưa đạt như đề đơn. "Kết quả học tập" (ADR-0031) có một
+   dòng cho lượt làm tổ hợp, không có dòng cho lượt làm con.
+8. **Chấm bài (D5)** không đổi: lượt làm con chấm như hiện nay; danh sách Chờ chấm
+   hiện thêm tên khóa của bài thi tổ hợp chứa lượt làm con.
+
+## Điểm Owner chốt khi duyệt
+
+Owner duyệt cả ba điểm ngày 2026-11-28:
+
+1. Bài thi tổ hợp trong khóa chỉ là Activity Quiz thường, không có cài đặt riêng
+   của khóa (giờ nghỉ, điểm quy đổi vẫn đặt ở bài thi).
+2. Lượt làm con không tính lượt của Activity và không hiện riêng ở thẻ Quiz.
+3. Hủy Enrollment giữa chừng: các chặng còn lại không làm, tổng điểm chỉ tính các
+   chặng đã có (chặng chưa làm 0 điểm), như khi vắng mặt.
+
+## Implementation record 1.3 — 2026-11-28
+
+* Không đổi schema. Popup chọn đề (`CourseTemplateActivityController::quizPicker()`)
+  không lọc `quiz_kind`; đề tổ hợp hiện nhãn "Bài thi tổ hợp", số chặng và thời gian
+  của phiên bản (gồm giờ nghỉ). Xuất bản khóa chốt `current_version_id` như đề đơn.
+* `LearnerCourseQuizService::start()` gọi `AssessmentCompositeAttemptService::startForActivity()`:
+  lượt làm của Enrollment cùng các chặng; lượt làm con chỉ có `attempt_stage_id`.
+  Kết thúc lượt làm tổ hợp (nộp chặng cuối, hết giờ, chấm xong lượt làm con) gọi
+  `AssessmentAttemptService::courseProgress()`.
+* Hủy Enrollment: `AssessmentAttemptService::closeQuietly()` chuyển lượt làm tổ hợp sang
+  `AssessmentCompositeAttemptService::closeCancelled()`; mọi chặng chưa xong đóng với
+  `enrollment_cancelled`, chặng chưa bắt đầu được 0 điểm.
+* Trang bài thi tổ hợp, trang kết quả, trang làm đề thành phần và trang kết quả của nó dùng
+  `courseContext()` (nút quay lại, "Làm lại", Đạt / Chưa đạt theo ngưỡng Activity) và không
+  làm sáng menu "Bài đánh giá". Thẻ Quiz ở trang bài học hiện số chặng thay số câu.
+* Chờ chấm hiện "Khóa học: …" cho lượt làm con của bài thi tổ hợp trong khóa
+  (`AssessmentResultController::listQuery()`).
+* Test: `AssessmentCompositeExamTest::test_a_course_quiz_activity_takes_a_composite_exam_and_a_cancelled_enrollment_closes_it`;
+  đã thử trên trình duyệt (bài học → làm bài → giờ nghỉ → kết quả → thẻ Quiz).
 
 ---
 

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCategoryService;
+use App\Services\Assessment\AssessmentFrameworkService;
+use App\Services\Assessment\Frameworks;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +24,7 @@ final class AssessmentCategoryController extends Controller
 
     public function __construct(
         private readonly AssessmentCategoryService $categories,
+        private readonly AssessmentFrameworkService $frameworks,
     ) {}
 
     public function index(Request $request): View
@@ -68,9 +71,12 @@ final class AssessmentCategoryController extends Controller
     {
         abort_unless($request->ajax(), 404);
 
+        $customerId = $this->customerId($request);
+
         return view('assessments.categories.dialog', [
             'category' => null,
-            'parentOptions' => $this->categories->parentOptions($this->customerId($request)),
+            'framework' => $this->frameworks->current($customerId, $request->user()),
+            'parentOptions' => $this->categories->parentOptions($customerId),
             'routePrefix' => self::ROUTE,
         ]);
     }
@@ -91,6 +97,8 @@ final class AssessmentCategoryController extends Controller
 
         return view('assessments.categories.dialog', [
             'category' => $category,
+            // A child moved up is offered its old root's framework.
+            'framework' => $category->framework ?? $this->frameworks->ofCategory($customerId, $category->id),
             'parentOptions' => $this->categories->parentOptions($customerId, $category),
             'routePrefix' => self::ROUTE,
         ]);
@@ -137,7 +145,7 @@ final class AssessmentCategoryController extends Controller
             : redirect()->route(self::ROUTE.'.index')->with('success', $message);
     }
 
-    /** @return array{name: string, parent_id: int|null, description: string|null, status: string} */
+    /** @return array{name: string, parent_id: int|null, description: string|null, status: string, framework: string|null} */
     private function validated(Request $request): array
     {
         $validated = $request->validate([
@@ -145,6 +153,7 @@ final class AssessmentCategoryController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'string', Rule::in(AssessmentCategoryService::STATUSES)],
+            'framework' => ['nullable', 'string', Rule::in(Frameworks::KEYS)],
         ]);
 
         return [
@@ -152,6 +161,7 @@ final class AssessmentCategoryController extends Controller
             'parent_id' => isset($validated['parent_id']) ? (int) $validated['parent_id'] : null,
             'description' => isset($validated['description']) ? trim($validated['description']) : null,
             'status' => $validated['status'],
+            'framework' => $validated['framework'] ?? null,
         ];
     }
 

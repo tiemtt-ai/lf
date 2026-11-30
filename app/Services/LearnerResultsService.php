@@ -87,10 +87,11 @@ class LearnerResultsService
     public function exams(int $customerId, int $studentId): array
     {
         $this->assessments->closeOverdue($customerId, $studentId);
-        $registrations = $this->assessments->myRegistrations($customerId, $studentId)->each(function (object $registration): void {
-            $registration->status_label = __('lf.LF_assessment_registration_status_'.$registration->status);
-            $registration->course_title = null;
-        });
+        $registrations = $this->withoutPractice($customerId, $this->assessments->myRegistrations($customerId, $studentId))
+            ->each(function (object $registration): void {
+                $registration->status_label = __('lf.LF_assessment_registration_status_'.$registration->status);
+                $registration->course_title = null;
+            });
         $rows = $registrations->concat($this->courseQuizzes($customerId, $studentId))->values()->each(function (object $registration): void {
             $done = $registration->attempts->where('status', '!=', 'in_progress')->values();
             $shown = $done->filter(fn (object $attempt): bool => (bool) $attempt->visible['score']);
@@ -109,6 +110,21 @@ class LearnerResultsService
             'attempts' => (int) $rows->sum(fn (object $registration): int => $registration->submitted->count()),
             'average' => $latest->isNotEmpty() ? round($latest->avg(), 1) : null,
         ]];
+    }
+
+    /**
+     * Khoá 2 of ADR-0036 D3: practice does not count. Attempts of a practice version are left out, and a registration
+     * whose quiz is practice now and has nothing else left goes too.
+     */
+    private function withoutPractice(int $customerId, Collection $registrations): Collection
+    {
+        $versionIds = $registrations->flatMap(fn (object $registration) => $registration->attempts->pluck('quiz_version_id'))->unique()->values();
+        $practice = $versionIds->isEmpty() ? collect() : DB::table('core_assessment_quiz_versions')->where('customer_id', $customerId)
+            ->whereIn('id', $versionIds)->where('assessment_type', 'practice')->pluck('id')->map(fn ($id): int => (int) $id);
+
+        return $registrations->each(function (object $registration) use ($practice): void {
+            $registration->attempts = $registration->attempts->reject(fn (object $attempt): bool => $practice->contains((int) $attempt->quiz_version_id))->values();
+        })->reject(fn (object $registration): bool => $registration->assessment_type === 'practice' && $registration->attempts->isEmpty())->values();
     }
 
     /** @return Collection<int, object> rows shaped like a registration: title, max_attempts, attempts (with `visible`) */

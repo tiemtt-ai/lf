@@ -58,6 +58,8 @@
         $teacherPermissions = app(\App\Services\TeacherPermissions::class);
         $mayAuthor = $isTeacher && $teacherPermissions->may($portalUser, 'assessment.authoring');
         $mayResults = $isTeacher && $teacherPermissions->may($portalUser, 'assessment.authoring', 'assessment.grading');
+        // Lịch hỏi thi (ADR-0038 D4.1): the examiner of a ca reaches it whatever their permission group.
+        $mayInterviews = $isTeacher && ($mayAuthor || \App\Services\Assessment\AssessmentInterviewService::isExaminer((int) $portalUser->customer_id, (int) $portalUser->id));
         $portalMenu = $isTeacher
             ? [
                 ['label' => __('lf.LF_navigation_menu_teacher_dashboard'), 'route' => 'teacher.dashboard', 'active' => 'teacher.dashboard', 'visible' => true, 'icon' => 'home'],
@@ -71,13 +73,14 @@
                     ['label' => __('lf.LF_navigation_menu_teacher_cohorts'), 'route' => 'teacher.cohorts.index', 'active' => ['teacher.cohorts.*', 'teacher.course-cohorts.*'], 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_teacher_live_sessions'), 'route' => 'teacher.live-sessions.index', 'active' => 'teacher.live-sessions.*', 'visible' => true],
                 ]],
-                ['label' => __('lf.LF_navigation_group_assessment'), 'route' => null, 'active' => null, 'visible' => $mayResults, 'icon' => 'file-check', 'children' => [
+                ['label' => __('lf.LF_navigation_group_assessment'), 'route' => null, 'active' => null, 'visible' => $mayResults || $mayInterviews, 'icon' => 'file-check', 'children' => [
                     ['label' => __('lf.LF_navigation_menu_assessment_questions'), 'route' => 'teacher.assessments.questions.index', 'active' => 'teacher.assessments.questions.*', 'visible' => $mayAuthor],
                     ['label' => __('lf.LF_navigation_menu_assessment_passages'), 'route' => 'teacher.assessments.passages.index', 'active' => 'teacher.assessments.passages.*', 'visible' => $mayAuthor],
                     ['label' => __('lf.LF_navigation_menu_assessment_rubrics'), 'route' => 'teacher.assessments.rubrics.index', 'active' => 'teacher.assessments.rubrics.*', 'visible' => $mayAuthor],
                     ['label' => __('lf.LF_navigation_menu_assessment_quizzes'), 'route' => 'teacher.assessments.quizzes.index', 'active' => 'teacher.assessments.quizzes.*', 'visible' => $mayAuthor],
                     ['label' => __('lf.LF_navigation_menu_assessment_registrations'), 'route' => 'teacher.assessments.registrations.index', 'active' => 'teacher.assessments.registrations.*', 'visible' => $mayAuthor],
                     ['label' => __('lf.LF_navigation_menu_assessment_results'), 'route' => 'teacher.assessments.results.index', 'active' => 'teacher.assessments.results.*', 'visible' => $mayResults],
+                    ['label' => __('lf.LF_navigation_menu_assessment_interviews'), 'route' => 'teacher.assessments.interviews.index', 'active' => 'teacher.assessments.interviews.*', 'visible' => $mayInterviews],
                 ]],
             ]
             : [
@@ -104,6 +107,7 @@
                     ['label' => __('lf.LF_navigation_menu_assessment_quizzes'), 'route' => 'admin.assessments.quizzes.index', 'active' => 'admin.assessments.quizzes.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_assessment_registrations'), 'route' => 'admin.assessments.registrations.index', 'active' => 'admin.assessments.registrations.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_assessment_results'), 'route' => 'admin.assessments.results.index', 'active' => 'admin.assessments.results.*', 'visible' => true],
+                    ['label' => __('lf.LF_navigation_menu_assessment_interviews'), 'route' => 'admin.assessments.interviews.index', 'active' => 'admin.assessments.interviews.*', 'visible' => true],
                 ]],
                 // Running the centre sits in one group after the teaching modules; the account dropdown keeps only what
                 // belongs to the signed-in person (Owner 2026-11-17).

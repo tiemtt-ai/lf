@@ -75,10 +75,13 @@ class AssessmentQuestionImportTest extends TestCase
             ->orderBy('sort_order')->get()->map(fn ($o) => [$o->option_text, (bool) $o->is_correct])->all();
         $this->assertSame([['Giáo viên', false], ['Học sinh', true], ['Bác sĩ', false]], $options(0));
         $this->assertSame([['가다', true], ['예쁘다', false], ['먹다', true]], $options(1));
-        $this->assertSame([['Đúng', false], ['Sai', true]], $options(2));
+        // Đúng / Sai (ADR-0036 D8.1): one statement without text; it is false.
+        $this->assertSame([['', false]], $options(2));
         $this->assertSame([['감사합니다', true], ['고맙습니다', true]], $options(3));
         $this->assertSame('Đủ 3 câu.', DB::table('core_assessment_question_contents')->where('question_id', $questions[4]->id)->value('reference_answer'));
         $this->assertSame('Học sinh = 학생', DB::table('core_assessment_question_contents')->where('question_id', $questions[0]->id)->value('explanation'));
+        // A spreadsheet cell is plain text (ADR-0036 D7): signs such as * stay as typed.
+        $this->assertSame(['plain'], DB::table('core_assessment_question_contents')->distinct()->pluck('content_format')->all());
     }
 
     public function test_a_file_with_a_bad_row_saves_nothing_and_names_each_row(): void
@@ -164,7 +167,7 @@ class AssessmentQuestionImportTest extends TestCase
         $this->actingAs($this->teacher)
             ->post(self::TEACHER.'/import', ['file' => $file, 'status' => 'published'], self::AJAX)
             ->assertCreated()
-            ->assertJson(['message' => 'Đã nhập 6 câu hỏi.']);
+            ->assertJson(['message' => 'Đã nhập 9 câu hỏi.']);
     }
 
     public function test_export_follows_scope_and_filters_and_imports_back(): void
@@ -176,13 +179,13 @@ class AssessmentQuestionImportTest extends TestCase
 
         $teacherRows = $this->exportAs($this->teacher, self::TEACHER.'/export');
         $this->assertSame(__('lf.LF_assessment_question_import_col_type'), $teacherRows[0][0]);
-        $this->assertCount(7, $teacherRows);
+        $this->assertCount(10, $teacherRows);
         $this->assertNotContains('Câu của admin', array_column($teacherRows, 1));
 
-        $this->assertCount(8, $this->exportAs($this->admin, self::ADMIN.'/export'));
+        $this->assertCount(11, $this->exportAs($this->admin, self::ADMIN.'/export'));
         $essays = $this->exportAs($this->admin, self::ADMIN.'/export?question_type=essay&status=draft');
         // An essay carries its "Cho nộp tệp" (ADR-0027 D5); a file without the column imported it as no.
-        $this->assertSame([$teacherRows[0], ['Tự luận', 'Câu của admin', '', '', '', '', '', '', '', '1', '', '', '', '', 'Không']], $essays);
+        $this->assertSame([$teacherRows[0], ['Tự luận', 'Câu của admin', '', '', '', '', '', '', '', '1', '', '', '', '', 'Không', '', '']], $essays);
         $this->assertSame('Có', collect($teacherRows)->firstWhere(0, 'Tự luận')[14]);
 
         // What comes out goes back in unchanged.
@@ -190,9 +193,10 @@ class AssessmentQuestionImportTest extends TestCase
         $this->actingAs($this->admin)
             ->post(self::ADMIN.'/import', ['file' => $this->xlsx($teacherRows), 'status' => 'published'], self::AJAX)
             ->assertCreated()
-            ->assertJson(['message' => 'Đã nhập 6 câu hỏi.']);
-        $this->assertSame($before + 6, DB::table('core_assessment_questions')->count());
-        // Admin now sees the teacher's six and its own six copies: the same rows twice.
+            ->assertJson(['message' => 'Đã nhập 9 câu hỏi.']);
+        $this->assertSame($before + 9, DB::table('core_assessment_questions')->count());
+        // Admin now sees the teacher's nine and its own nine copies (Đúng / Sai nhiều ý, Đáp án số, Điền chỗ trống
+        // included): the same rows twice.
         $expected = [...array_slice($teacherRows, 1), ...array_slice($teacherRows, 1)];
         $actual = array_slice($this->exportAs($this->admin, self::ADMIN.'/export?status=published'), 1);
         sort($expected);
@@ -201,6 +205,50 @@ class AssessmentQuestionImportTest extends TestCase
 
         $student = $this->createUser($this->customerId, 'student');
         $this->actingAs($student)->get(self::TEACHER.'/export')->assertForbidden();
+    }
+
+    public function test_the_file_follows_the_framework(): void
+    {
+        // ADR-0036 D6: two frameworks, the admin writing for THPT.
+        $root = fn (string $name, string $framework) => DB::table('core_assessment_categories')->insertGetId([
+            'customer_id' => $this->customerId, 'name' => $name, 'slug' => Str::slug($name).'-'.uniqid(), 'framework' => $framework,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $thpt = $root('THPT', 'upper_secondary');
+        $root('Tiếng Hàn', 'language');
+        $this->actingAs($this->admin)->post('https://tenant-a.localhost/admin/assessments/framework', ['framework' => 'upper_secondary'])
+            ->assertRedirect();
+        $col = fn (string $key) => __('lf.LF_assessment_question_import_col_'.$key);
+
+        // The template leaves out Kỹ năng and Độ khó, keeps Mức độ nhận thức, and imports back.
+        $path = tempnam(sys_get_temp_dir(), 'tpl');
+        file_put_contents($path, $this->actingAs($this->admin)->get(self::ADMIN.'/import/template')->assertOk()->getContent());
+        $header = SimpleXlsx::read($path)[0];
+        $this->assertNotContains($col('skill'), $header);
+        $this->assertNotContains($col('level'), $header);
+        $this->assertContains($col('cognitive'), $header);
+        $this->actingAs($this->admin)
+            ->post(self::ADMIN.'/import', ['file' => new UploadedFile($path, 'mau.xlsx', null, null, true), 'category_id' => $thpt, 'status' => 'published'], self::AJAX)
+            ->assertCreated()->assertJson(['message' => 'Đã nhập 9 câu hỏi.']);
+
+        // Read by its header names (the hints dropped, columns left out); an empty Cách tính điểm in THPT gives a
+        // Đúng / Sai of four statements Thang THPT, and leaves one of a single statement all or nothing.
+        $trueFalse = __('lf.LF_assessment_question_type_true_false');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/import', ['file' => $this->xlsx([
+            ['Dạng câu', 'Đề bài', 'Lựa chọn A', 'Lựa chọn B', 'Lựa chọn C', 'Lựa chọn D', 'Đáp án đúng', 'Mức độ nhận thức'],
+            [$trueFalse, 'Bốn ý', 'Một', 'Hai', 'Ba', 'Bốn', 'Đ,S,Đ,S', __('lf.LF_assessment_question_cognitive_recognition')],
+            [$trueFalse, 'Một ý', '', '', '', '', __('lf.LF_assessment_question_true'), ''],
+        ]), 'category_id' => $thpt, 'status' => 'published'], self::AJAX)->assertCreated();
+        $last = DB::table('core_assessment_questions')->orderByDesc('id')->limit(2)->get()->reverse()->values();
+        $this->assertSame(['thpt_true_false', 'all_or_nothing'], $last->pluck('scoring_method')->all());
+        $this->assertSame(['recognition', null], $last->pluck('cognitive_level')->all());
+
+        // Export keeps a hidden column while a question has a value in it (D6.6).
+        $this->assertNotContains($col('skill'), $this->exportAs($this->admin, self::ADMIN.'/export')[0]);
+        DB::table('core_assessment_questions')->where('id', $last[0]->id)->update(['skill_type' => 'reading']);
+        $rows = $this->exportAs($this->admin, self::ADMIN.'/export');
+        $this->assertContains($col('skill'), $rows[0]);
+        $this->assertNotContains($col('level'), $rows[0]);
     }
 
     public function test_dialog_and_button_are_on_the_page_and_students_are_kept_out(): void

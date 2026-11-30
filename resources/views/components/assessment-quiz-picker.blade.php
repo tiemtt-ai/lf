@@ -75,7 +75,7 @@
                 <select id="ui-quiz-pick-type" data-ui-kit-select x-on:change="type = $event.target.value; load()"
                         data-ui-empty-label="{{ __('lf.LF_course_template_index_no_options') }}" data-ui-clear-label="{{ __('lf.LF_course_template_activity_quiz_picker_all_types') }}">
                     <option value="" selected>{{ __('lf.LF_course_template_activity_quiz_picker_all_types') }}</option>
-                    @foreach (\App\Services\Assessment\AssessmentQuizService::TYPES as $quizType)
+                    @foreach (\App\Services\Assessment\AssessmentQuizService::COURSE_TYPES as $quizType)
                         <option value="{{ $quizType }}">{{ __('lf.LF_assessment_quiz_type_'.$quizType) }}</option>
                     @endforeach
                 </select>

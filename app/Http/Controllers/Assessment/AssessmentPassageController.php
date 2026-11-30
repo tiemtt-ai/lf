@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCategoryService;
+use App\Services\Assessment\AssessmentFrameworkService;
+use App\Services\Assessment\AssessmentMarkup;
 use App\Services\Assessment\AssessmentPassageService as Passages;
 use App\Services\Assessment\AssessmentPromptMediaService;
 use App\Services\Assessment\AssessmentQuestionService as Questions;
@@ -14,7 +16,6 @@ use App\Support\UploadLimit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -32,6 +33,7 @@ final class AssessmentPassageController extends Controller
         private readonly AssessmentPromptMediaService $promptMedia,
         private readonly MediaService $mediaService,
         private readonly MediaThumbnailPresenter $thumbnails,
+        private readonly AssessmentFrameworkService $frameworks,
     ) {}
 
     public function index(Request $request): View
@@ -50,6 +52,7 @@ final class AssessmentPassageController extends Controller
             'skill_type' => in_array($validated['skill_type'] ?? null, Questions::SKILLS, true) ? $validated['skill_type'] : null,
             'status' => in_array($validated['status'] ?? null, Passages::STATUSES, true) ? $validated['status'] : null,
         ];
+        $framework = $this->frameworks->current($customerId, $user);
         $children = fn ($query) => $query->from(Questions::TABLE.' as child')->whereColumn('child.passage_id', 'p.id')
             ->where('child.customer_id', $customerId);
 
@@ -64,6 +67,7 @@ final class AssessmentPassageController extends Controller
             ->when($filters['category_id'], fn ($query, $id) => $query->where('p.category_id', $id))
             ->when($filters['skill_type'], fn ($query, $skill) => $query->where('p.skill_type', $skill))
             ->when($filters['status'], fn ($query, $status) => $query->where('p.status', $status))
+            ->tap(fn ($query) => $this->frameworks->scope($query, 'p.category_id', $customerId, $framework))
             ->select('p.*', 'cat.name as category_name', 'author.name as author_name')
             ->selectSub(fn ($query) => $children($query)->selectRaw('count(*)'), 'question_count')
             ->selectSub(fn ($query) => $query->from(AssessmentPromptMediaService::TABLE.' as pm')->selectRaw('count(*)')
@@ -80,7 +84,8 @@ final class AssessmentPassageController extends Controller
         return view('assessments.passages.index', [
             'passages' => $passages,
             'filters' => $filters,
-            'categories' => $this->categoryOptions($customerId),
+            'framework' => $framework,
+            'categories' => $this->frameworks->categoryOptions($customerId, $framework),
             'routePrefix' => $this->routePrefix($request),
             'showAuthor' => $user->role === 'customer_admin',
         ]);
@@ -96,7 +101,7 @@ final class AssessmentPassageController extends Controller
     public function store(Request $request): JsonResponse|RedirectResponse
     {
         $data = $this->validated($request);
-        $library = $this->libraryChoices($request);
+        $library = $this->libraryChoices($request, $data);
         $id = $this->passages->save($this->customerId(), $request->user(), null, $data);
 
         try {
@@ -126,7 +131,8 @@ final class AssessmentPassageController extends Controller
     public function update(Request $request, int $id): JsonResponse|RedirectResponse
     {
         $data = $this->validated($request);
-        $library = $this->libraryChoices($request);
+        $this->passages->find($this->customerId(), $request->user(), $id);
+        $library = $this->libraryChoices($request, $data, $id);
         $this->passages->save($this->customerId(), $request->user(), $id, $data);
         $this->syncMedia($request, $id, $data['title'], $library);
         $message = __('lf.LF_assessment_passage_updated');
@@ -189,9 +195,18 @@ final class AssessmentPassageController extends Controller
 
     private function dialog(Request $request, ?object $passage): View
     {
+        $framework = $this->frameworks->forForm($this->customerId(), $request->user(), $passage?->category_id);
+
         return view('assessments.passages.dialog', [
+            'framework' => $framework,
             'passage' => $passage,
-            'categories' => $this->categoryOptions($this->customerId(), $passage?->category_id),
+            // The editor saves markup: plain content opens with its signs escaped, so it still reads the same (D7.7).
+            'contentText' => ($passage?->content_format ?? AssessmentMarkup::PLAIN) === AssessmentMarkup::MARKUP
+                ? $passage->content : ($passage?->content === null ? null : AssessmentMarkup::fromPlain($passage->content)),
+            // Lời thoại (ADR-0036 D10.2) has the content's format.
+            'transcriptText' => ($passage?->content_format ?? AssessmentMarkup::PLAIN) === AssessmentMarkup::MARKUP
+                ? ($passage->transcript ?? null) : (($passage?->transcript ?? null) === null ? null : AssessmentMarkup::fromPlain($passage->transcript)),
+            'categories' => $this->frameworks->categoryOptions($this->customerId(), $framework, $passage?->category_id),
             'promptMedia' => $this->mediaSlots($passage),
             'routePrefix' => $this->routePrefix($request),
         ]);
@@ -204,25 +219,28 @@ final class AssessmentPassageController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'content' => ['nullable', 'string', 'max:50000'],
+            'transcript' => ['nullable', 'string', 'max:50000'],
             'category_id' => ['nullable', 'integer', 'min:1'],
             'skill_type' => ['nullable', 'string', Rule::in(Questions::SKILLS)],
             'difficulty_level' => ['nullable', 'string', Rule::in(Questions::LEVELS)],
             'status' => ['required', 'string', Rule::in(Passages::STATUSES)],
-            'prompt_image_file' => ['nullable', 'file', 'image', $max],
-            'prompt_audio_file' => ['nullable', 'file', 'mimes:mp3,wav,m4a,aac,ogg', $max],
-            'prompt_video_file' => ['nullable', 'file', 'mimes:mp4,webm,mov', 'max:'.UploadLimit::MAX_VIDEO_KILOBYTES],
-            'remove_prompt_image' => ['nullable', 'boolean'],
-            'remove_prompt_audio' => ['nullable', 'boolean'],
-            'remove_prompt_video' => ['nullable', 'boolean'],
-            'prompt_image_library_id' => ['nullable', 'integer', 'min:1'],
-            'prompt_audio_library_id' => ['nullable', 'integer', 'min:1'],
-            'prompt_video_library_id' => ['nullable', 'integer', 'min:1'],
-        ]);
+        ] + collect(AssessmentPromptMediaService::roles('passage'))->flatMap(fn (string $slot) => [
+            $slot.'_file' => match (AssessmentPromptMediaService::fileType('passage', $slot)) {
+                'image' => ['nullable', 'file', 'image', $max],
+                'audio' => ['nullable', 'file', 'mimes:mp3,wav,m4a,aac,ogg', $max],
+                default => ['nullable', 'file', 'mimes:mp4,webm,mov', 'max:'.UploadLimit::MAX_VIDEO_KILOBYTES],
+            },
+            'remove_'.$slot => ['nullable', 'boolean'],
+            $slot.'_library_id' => ['nullable', 'integer', 'min:1'],
+        ])->all());
         $content = trim((string) ($validated['content'] ?? ''));
+        $transcript = trim((string) ($validated['transcript'] ?? ''));
 
         return [
             'title' => trim($validated['title']),
             'content' => $content === '' ? null : $content,
+            'transcript' => $transcript === '' ? null : $transcript,
+            'content_format' => AssessmentMarkup::MARKUP,
             'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
             'skill_type' => $validated['skill_type'] ?? null,
             'difficulty_level' => $validated['difficulty_level'] ?? null,
@@ -243,18 +261,26 @@ final class AssessmentPassageController extends Controller
         $this->promptMedia->sync('passage', $this->customerId(), (int) $request->user()->id, $passageId, $files, $remove, $title, $library);
     }
 
-    /** Media picked from the library, checked before the passage is saved so a bad pick saves nothing. */
-    private function libraryChoices(Request $request): array
+    /**
+     * Media picked from the library, checked before the passage is saved so a bad pick saves nothing; so is every image
+     * the content places (ADR-0036 D7.11).
+     */
+    private function libraryChoices(Request $request, array $data, ?int $passageId = null): array
     {
         $roles = AssessmentPromptMediaService::roles('passage');
+        $files = collect($roles)->mapWithKeys(fn (string $role) => [$role => $request->file($role.'_file')])->all();
 
-        return $this->promptMedia->libraryChoices(
+        $library = $this->promptMedia->libraryChoices(
             'passage',
             $this->customerId(),
             $request->user(),
             collect($roles)->mapWithKeys(fn (string $role) => [$role => $request->input($role.'_library_id')])->all(),
-            collect($roles)->mapWithKeys(fn (string $role) => [$role => $request->file($role.'_file')])->all(),
+            $files,
         );
+        $this->promptMedia->assertPlacedImages('passage', $this->customerId(), $passageId, 'content', $data['content'], $data['content_format'],
+            $files, collect($roles)->mapWithKeys(fn (string $role) => [$role => $request->boolean('remove_'.$role)])->all(), $library);
+
+        return $library;
     }
 
     /** @return array<string, array{presentation: array, name: string, url: string|null}|null> */
@@ -271,24 +297,15 @@ final class AssessmentPassageController extends Controller
             $media->signed_url = $media->status === 'ready' ? $this->mediaService->generateSignedUrl((int) $media->id) : null;
 
             return [$role => [
-                'presentation' => match ($role) {
-                    'prompt_image' => $this->thumbnails->image($media),
-                    'prompt_video' => $this->thumbnails->uploadedVideo($media),
+                'presentation' => match (AssessmentPromptMediaService::fileType('passage', $role)) {
+                    'image' => $this->thumbnails->image($media),
+                    'video' => $this->thumbnails->uploadedVideo($media),
                     default => $this->thumbnails->audio($media),
                 },
                 'name' => (string) $media->display_name,
                 'url' => $media->signed_url,
             ]];
         })->all();
-    }
-
-    private function categoryOptions(int $customerId, mixed $keepId = null): Collection
-    {
-        return DB::table(AssessmentCategoryService::TABLE)
-            ->where('customer_id', $customerId)
-            ->where(fn ($query) => $query->where('status', 'active')->when($keepId, fn ($query, $id) => $query->orWhere('id', $id)))
-            ->orderBy('name')
-            ->get(['id', 'name']);
     }
 
     private function routePrefix(Request $request): string

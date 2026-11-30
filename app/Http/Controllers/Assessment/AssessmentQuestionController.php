@@ -3,11 +3,18 @@
 namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
+use App\Services\Assessment\AnswerLength;
 use App\Services\Assessment\AssessmentCategoryService;
+use App\Services\Assessment\AssessmentFrameworkService;
+use App\Services\Assessment\AssessmentMarkup;
 use App\Services\Assessment\AssessmentPassageService;
 use App\Services\Assessment\AssessmentPromptMediaService;
 use App\Services\Assessment\AssessmentQuestionService as Questions;
 use App\Services\Assessment\AssessmentRubricService;
+use App\Services\Assessment\QuestionTypes\FillBlank;
+use App\Services\Assessment\QuestionTypes\QuestionTypes;
+use App\Services\Assessment\QuestionTypes\Scoring;
+use App\Services\Assessment\QuestionTypes\ShortAnswer;
 use App\Services\MediaService;
 use App\Services\MediaThumbnailPresenter;
 use App\Support\TenantContext;
@@ -25,7 +32,8 @@ use Throwable;
 
 /**
  * Câu hỏi of the Kiểm tra module, for admins (whole tenant) and teachers (their own questions).
- * Prompt, explanation and answers are plain text in phase 1; the page escapes them on output.
+ * Prompt, choices, explanation and reference answer are saved as văn bản có đánh dấu (ADR-0036 D7); a plain question
+ * opens with its signs escaped so it reads the same. Up to five prompt images, and an image per choice.
  */
 final class AssessmentQuestionController extends Controller
 {
@@ -36,6 +44,7 @@ final class AssessmentQuestionController extends Controller
         private readonly MediaService $mediaService,
         private readonly MediaThumbnailPresenter $thumbnails,
         private readonly AssessmentRubricService $rubrics,
+        private readonly AssessmentFrameworkService $frameworks,
     ) {}
 
     public function index(Request $request): View
@@ -46,14 +55,17 @@ final class AssessmentQuestionController extends Controller
             'keyword' => ['nullable', 'string', 'max:255'],
             'category_id' => ['nullable', 'integer'],
             'question_type' => ['nullable', 'string'],
+            'cognitive_level' => ['nullable', 'string'],
             'status' => ['nullable', 'string'],
         ]);
         $filters = [
             'keyword' => trim($validated['keyword'] ?? ''),
             'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
-            'question_type' => in_array($validated['question_type'] ?? null, Questions::TYPES, true) ? $validated['question_type'] : null,
+            'question_type' => QuestionTypes::exists($validated['question_type'] ?? null) ? $validated['question_type'] : null,
+            'cognitive_level' => in_array($validated['cognitive_level'] ?? null, Questions::COGNITIVE_LEVELS, true) ? $validated['cognitive_level'] : null,
             'status' => in_array($validated['status'] ?? null, Questions::STATUSES, true) ? $validated['status'] : null,
         ];
+        $framework = $this->frameworks->current($customerId, $user);
         $count = fn (string $table) => fn ($query) => $query->from($table)->selectRaw('count(*)')
             ->whereColumn($table.'.question_id', 'q.id')->where($table.'.customer_id', $customerId);
 
@@ -72,8 +84,10 @@ final class AssessmentQuestionController extends Controller
             ->when($filters['keyword'] !== '', fn ($query) => $query->where('c.prompt', 'like', '%'.$filters['keyword'].'%'))
             ->when($filters['category_id'], fn ($query, $id) => $query->where('q.category_id', $id))
             ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
+            ->when($filters['cognitive_level'], fn ($query, $level) => $query->where('q.cognitive_level', $level))
             ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
-            ->select('q.*', 'c.prompt', 'cat.name as category_name', 'author.name as author_name', 'psg.title as passage_title')
+            ->tap(fn ($query) => $this->frameworks->scope($query, 'q.category_id', $customerId, $framework))
+            ->select('q.*', 'c.prompt', 'c.content_format', 'cat.name as category_name', 'author.name as author_name', 'psg.title as passage_title')
             ->selectSub($count('core_assessment_quiz_version_questions'), 'version_count')
             ->selectSub($count('core_assessment_quiz_questions'), 'quiz_count')
             ->selectSub($count(AssessmentPromptMediaService::TABLE), 'media_count')
@@ -81,11 +95,27 @@ final class AssessmentQuestionController extends Controller
             ->orderByDesc('q.id')
             ->paginate(10)
             ->withQueryString();
+        AssessmentMarkup::plainPrompts($questions->getCollection());
+        // Xuất Excel leaves out the types written only in the form; the list says how many of the filtered ones.
+        $exportSkipped = $this->questions->scoped($customerId, $user, 'q')
+            ->leftJoin('core_assessment_question_contents as c', function ($join) {
+                $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')
+                    ->where('c.locale', '=', $this->questions->locale());
+            })
+            ->when($filters['keyword'] !== '', fn ($query) => $query->where('c.prompt', 'like', '%'.$filters['keyword'].'%'))
+            ->when($filters['category_id'], fn ($query, $id) => $query->where('q.category_id', $id))
+            ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
+            ->when($filters['cognitive_level'], fn ($query, $level) => $query->where('q.cognitive_level', $level))
+            ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
+            ->tap(fn ($query) => $this->frameworks->scope($query, 'q.category_id', $customerId, $framework))
+            ->whereIn('q.question_type', QuestionTypes::formOnly())->count();
 
         return view('assessments.questions.index', [
             'questions' => $questions,
+            'exportSkipped' => $exportSkipped,
             'filters' => $filters,
-            'categories' => $this->categoryOptions($customerId),
+            'framework' => $framework,
+            'categories' => $this->frameworks->categoryOptions($customerId, $framework),
             'routePrefix' => $this->routePrefix($request),
             'showAuthor' => $user->role === 'customer_admin',
         ]);
@@ -104,11 +134,12 @@ final class AssessmentQuestionController extends Controller
     public function store(Request $request): JsonResponse|RedirectResponse
     {
         $data = $this->validated($request);
-        $library = $this->libraryChoices($request);
+        $library = $this->libraryChoices($request, $data);
         $id = $this->questions->save($this->customerId(), $request->user(), null, $data);
 
         try {
             $this->syncMedia($request, $id, $data['prompt'], $library);
+            $this->storeOptionImages($request, $id, $data);
         } catch (Throwable $exception) {
             // The popup stays open on an error, so a question left behind here would be created again on the next save.
             $this->questions->deleteMany($this->customerId(), $request->user(), [$id]);
@@ -149,28 +180,61 @@ final class AssessmentQuestionController extends Controller
         );
     }
 
-    /** Media picked from the library, checked before the question is saved so a bad pick saves nothing. */
-    private function libraryChoices(Request $request): array
+    /** Choice images uploaded in the form, stored once the question is saved and set on their choice. */
+    private function storeOptionImages(Request $request, int $questionId, array $data): void
+    {
+        foreach ($data['option_uploads'] as $sortOrder => $file) {
+            $mediaId = (int) $this->mediaService->upload($file, [
+                'file_type' => 'image',
+                'module' => 'assessment',
+                'entity_type' => 'questions',
+                'entity_id' => $questionId,
+                'purpose' => 'option_image',
+                'display_name' => Str::limit($data['prompt'], 100, '…').' — '.chr(64 + $sortOrder),
+            ], (int) $request->user()->id)->id;
+            $this->questions->setOptionImage($this->customerId(), $questionId, $sortOrder, $mediaId);
+        }
+    }
+
+    /**
+     * Media picked from the library, checked before the question is saved so a bad pick saves nothing; so is every
+     * image the prompt places (ADR-0036 D7.11).
+     */
+    private function libraryChoices(Request $request, array $data, ?int $questionId = null): array
     {
         $roles = AssessmentPromptMediaService::roles('question');
+        $files = collect($roles)->mapWithKeys(fn (string $role) => [$role => $request->file($role.'_file')])->all();
 
-        return $this->promptMedia->libraryChoices(
+        $library = $this->promptMedia->libraryChoices(
             'question',
             $this->customerId(),
             $request->user(),
             collect($roles)->mapWithKeys(fn (string $role) => [$role => $request->input($role.'_library_id')])->all(),
-            collect($roles)->mapWithKeys(fn (string $role) => [$role => $request->file($role.'_file')])->all(),
+            $files,
         );
+        $this->promptMedia->assertPlacedImages('question', $this->customerId(), $questionId, 'prompt', $data['prompt'], $data['content_format'],
+            $files, collect($roles)->mapWithKeys(fn (string $role) => [$role => $request->boolean('remove_'.$role)])->all(), $library);
+
+        return $library;
     }
 
     public function update(Request $request, int $id): JsonResponse|RedirectResponse
     {
-        $data = $this->validated($request);
-        $library = $this->libraryChoices($request);
+        $data = $this->validated($request, $id);
+        $library = $this->libraryChoices($request, $data, $id);
         $this->questions->save($this->customerId(), $request->user(), $id, $data);
         $this->syncMedia($request, $id, $data['prompt'], $library);
+        $this->storeOptionImages($request, $id, $data);
 
         return $this->saved($request, __('lf.LF_assessment_question_updated'));
+    }
+
+    /** Xem trước: the editor's text as the page will show it (formulas are drawn by the browser). */
+    public function preview(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['text' => ['nullable', 'string', 'max:50000']]);
+
+        return response()->json(['html' => AssessmentMarkup::preview($validated['text'] ?? '')->toHtml()]);
     }
 
     public function bulkDestroy(Request $request): JsonResponse|RedirectResponse
@@ -201,24 +265,32 @@ final class AssessmentQuestionController extends Controller
 
     private function dialog(Request $request, ?object $question, ?object $content, Collection $options, ?object $passage = null): View
     {
-        $type = $question?->question_type ?? 'single_choice';
-        $isChoice = in_array($type, ['single_choice', 'multiple_choice'], true);
+        // The editor saves markup: plain text opens with its signs escaped, so it still reads the same (D7.7).
+        if ($content && ($content->content_format ?? AssessmentMarkup::PLAIN) !== AssessmentMarkup::MARKUP) {
+            $content = clone $content;
+            foreach (['prompt', 'explanation', 'reference_answer', 'transcript'] as $field) {
+                $content->{$field} = ($content->{$field} ?? null) === null ? null : AssessmentMarkup::fromPlain($content->{$field});
+            }
+            // Choices, statements and items have the question's format; accepted answers are always plain text.
+            $options = $options->map(fn (object $option) => in_array($option->option_role ?? 'choice', ['choice', 'statement', 'match_left', 'match_right', 'order_item'], true)
+                ? (object) (['option_text' => AssessmentMarkup::fromPlain($option->option_text)] + (array) $option) : $option);
+        }
+        $state = QuestionTypes::editorState($question?->question_type, $options, $question);
+        // The form follows the framework of the question's category, else the author's "Đang soạn cho" (D6.1).
+        $framework = $this->frameworks->forForm($this->customerId(), $request->user(), $question?->category_id);
+        // A saved choice image shows in its row; the form sends its id back to keep it.
+        $state['choiceOptions'] = $state['choiceOptions']->map(fn (array $option) => $option + [
+            'image_url' => ($option['media_id'] ?? null) ? $this->mediaService->generateSignedUrl((int) $option['media_id']) : null,
+        ]);
 
         return view('assessments.questions.dialog', [
             'question' => $question,
             'content' => $content,
-            // A form always starts with two empty choices and one empty accepted answer to type into.
-            'choiceOptions' => ($isChoice ? $options : collect())
-                ->map(fn ($option) => ['text' => $option->option_text, 'correct' => (bool) $option->is_correct])->values()
-                ->pad(2, ['text' => '', 'correct' => false]),
-            'acceptedAnswers' => $type === 'short_answer' && $options->isNotEmpty() ? $options->pluck('option_text')->values() : collect(['']),
-            // True/false is stored as two options, Đúng first; the correct one's position gives the answer.
-            'trueFalseAnswer' => match ($type === 'true_false' ? (int) $options->first(fn ($option) => (bool) $option->is_correct)?->sort_order : 0) {
-                1 => 'true',
-                2 => 'false',
-                default => '',
-            },
-            'categories' => $this->categoryOptions($this->customerId(), $question?->category_id),
+            // Every type's answer fields (QuestionTypes::editorState()): the question's own type filled, the others blank.
+            ...$state,
+            'scoringMethods' => QuestionTypes::scoringMethods(),
+            'framework' => $framework,
+            'categories' => $this->frameworks->categoryOptions($this->customerId(), $framework, $question?->category_id),
             'rubrics' => $this->rubrics->options($this->customerId(), $request->user(), $question?->rubric_id),
             'promptMedia' => $this->mediaSlots($question),
             'passage' => $passage,
@@ -227,13 +299,15 @@ final class AssessmentQuestionController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function validated(Request $request): array
+    private function validated(Request $request, ?int $questionId = null): array
     {
         $validated = $request->validate([
-            'question_type' => ['required', 'string', Rule::in(Questions::TYPES)],
+            'question_type' => ['required', 'string', Rule::in(QuestionTypes::keys())],
             'category_id' => ['nullable', 'integer', 'min:1'],
             'skill_type' => ['nullable', 'string', Rule::in(Questions::SKILLS)],
             'difficulty_level' => ['nullable', 'string', Rule::in(Questions::LEVELS)],
+            'cognitive_level' => ['nullable', 'string', Rule::in(Questions::COGNITIVE_LEVELS)],
+            'scoring_method' => ['nullable', 'string', Rule::in(Scoring::METHODS)],
             'default_points' => ['required', 'numeric', 'min:0', 'max:999999.99', 'decimal:0,2'],
             'status' => ['required', 'string', Rule::in(Questions::STATUSES)],
             'prompt' => ['required', 'string', 'max:20000'],
@@ -242,33 +316,67 @@ final class AssessmentQuestionController extends Controller
             'options' => ['nullable', 'array', 'max:20'],
             'options.*.text' => ['nullable', 'string', 'max:2000'],
             'options.*.correct' => ['nullable', 'boolean'],
+            'options.*.media_id' => ['nullable', 'integer', 'min:1'],
+            'option_image_files' => ['nullable', 'array', 'max:20'],
+            'option_image_files.*' => ['nullable', 'file', 'image', 'max:'.UploadLimit::effectiveKilobytes()],
             'accepted_answers' => ['nullable', 'array', 'max:20'],
             'accepted_answers.*' => ['nullable', 'string', 'max:500'],
             'true_false_answer' => ['nullable', 'string', Rule::in(['true', 'false'])],
+            'answer_kind' => ['nullable', 'string', Rule::in([ShortAnswer::KIND_TEXT, ShortAnswer::KIND_NUMBER])],
+            'numeric_tolerance' => ['nullable', 'string', 'max:30'],
+            'statements' => ['nullable', 'array', 'max:6'],
+            'statements.*.text' => ['nullable', 'string', 'max:2000'],
+            'statements.*.answer' => ['nullable', 'string', Rule::in(['true', 'false'])],
+            'blanks' => ['nullable', 'array', 'max:'.FillBlank::MAX_BLANKS],
+            'blanks.*.no' => ['required', 'integer', 'min:1', 'max:'.FillBlank::MAX_BLANKS],
+            'blanks.*.kind' => ['required', 'string', Rule::in([FillBlank::KIND_INPUT, FillBlank::KIND_SELECT])],
+            'blanks.*.accepted' => ['nullable', 'array', 'max:20'],
+            'blanks.*.accepted.*' => ['nullable', 'string', 'max:500'],
+            'blanks.*.choices' => ['nullable', 'array', 'max:10'],
+            'blanks.*.choices.*.text' => ['nullable', 'string', 'max:500'],
+            'blanks.*.choices.*.correct' => ['nullable', 'boolean'],
+            'pairs' => ['nullable', 'array', 'max:10'],
+            'pairs.*.left' => ['nullable', 'string', 'max:2000'],
+            'pairs.*.right' => ['nullable', 'string', 'max:2000'],
+            'distractors' => ['nullable', 'array', 'max:5'],
+            'distractors.*' => ['nullable', 'string', 'max:2000'],
+            'order_items' => ['nullable', 'array', 'max:10'],
+            'order_items.*' => ['nullable', 'string', 'max:2000'],
             'passage_id' => ['nullable', 'integer', 'min:1'],
             'rubric_id' => ['nullable', 'integer', 'min:1'],
             'allow_file_answer' => ['nullable', 'boolean'],
-            'prompt_image_file' => ['nullable', 'file', 'image', 'max:'.UploadLimit::effectiveKilobytes()],
-            'prompt_audio_file' => ['nullable', 'file', 'mimes:mp3,wav,m4a,aac,ogg', 'max:'.UploadLimit::effectiveKilobytes()],
-            'remove_prompt_image' => ['nullable', 'boolean'],
-            'remove_prompt_audio' => ['nullable', 'boolean'],
-            'prompt_image_library_id' => ['nullable', 'integer', 'min:1'],
-            'prompt_audio_library_id' => ['nullable', 'integer', 'min:1'],
+            'keep_option_order' => ['nullable', 'boolean'],
+            // ADR-0036 D10: the transcript of the audio prompt, an essay's length and a recording's time.
+            'transcript' => ['nullable', 'string', 'max:50000'],
+            'answer_length_unit' => ['nullable', 'string', Rule::in(AnswerLength::UNITS)],
+            'answer_min_length' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'answer_max_length' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'recording_max_seconds' => ['nullable', 'integer', 'min:10', 'max:1800'],
+            // Amendment 1.3, D10.9: the seconds to prepare before speaking.
+            'prepare_seconds' => ['nullable', 'integer', 'min:5', 'max:600'],
+            ...$this->mediaRules(),
         ]);
 
         $type = $validated['question_type'];
-        // Empty rows are left out, so a half-filled draft saves; publishing then checks what is left.
-        $options = collect($validated['options'] ?? [])
-            ->map(fn (array $option) => ['text' => trim((string) ($option['text'] ?? '')), 'correct' => (bool) ($option['correct'] ?? false)])
-            ->filter(fn (array $option) => $option['text'] !== '')
-            ->values()->all();
+        // Empty rows are left out, so a half-filled draft saves; publishing then checks what is left. A choice may be
+        // just a picture. Its image is a saved one sent back, or a file uploaded with the form (stored after saving).
+        $files = $request->file('option_image_files', []);
+        $kept = collect($validated['options'] ?? [])
+            ->map(fn (array $option, $index) => [
+                'text' => trim((string) ($option['text'] ?? '')),
+                'correct' => (bool) ($option['correct'] ?? false),
+                'media_file_id' => isset($option['media_id']) ? (int) $option['media_id'] : null,
+                'upload' => $files[$index] ?? null,
+            ])
+            ->filter(fn (array $option) => $option['text'] !== '' || $option['media_file_id'] !== null || $option['upload'] !== null)
+            ->values();
+        $this->assertOptionImages($request, $questionId, $kept->pluck('media_file_id')->filter()->unique()->all());
+        $options = $kept->map(fn (array $option) => ['text' => $option['text'], 'correct' => $option['correct'], 'media_file_id' => $option['upload'] ? null : $option['media_file_id']])->all();
+        $optionUploads = $kept->filter(fn (array $option) => $option['upload'] !== null)
+            ->mapWithKeys(fn (array $option, int $position) => [$position + 1 => $option['upload']])->all();
         $accepted = collect($validated['accepted_answers'] ?? [])
             ->map(fn ($text) => trim((string) $text))->filter(fn (string $text) => $text !== '')
             ->unique(fn (string $text) => mb_strtolower($text))->values()->all();
-
-        if ($type === 'single_choice' && count(array_filter($options, fn ($option) => $option['correct'])) > 1) {
-            throw ValidationException::withMessages(['options' => __('lf.LF_assessment_question_error_publish_single')]);
-        }
 
         $nullable = fn (?string $value) => ($value = trim((string) $value)) === '' ? null : $value;
 
@@ -283,12 +391,74 @@ final class AssessmentQuestionController extends Controller
             'explanation' => $nullable($validated['explanation'] ?? null),
             'reference_answer' => $nullable($validated['reference_answer'] ?? null),
             'options' => $options,
+            // Only a choice type keeps its choice images; another type sends none to store.
+            'option_uploads' => QuestionTypes::get($type)->answersWithOptions() ? $optionUploads : [],
+            'content_format' => AssessmentMarkup::MARKUP,
             'accepted_answers' => $accepted,
             'true_false_answer' => $validated['true_false_answer'] ?? null,
+            'cognitive_level' => $validated['cognitive_level'] ?? null,
+            'scoring_method' => $validated['scoring_method'] ?? null,
+            'answer_kind' => $validated['answer_kind'] ?? ShortAnswer::KIND_TEXT,
+            'numeric_tolerance' => $nullable($validated['numeric_tolerance'] ?? null),
+            // Đúng / Sai: an older form sends only true_false_answer (one statement without text).
+            ...(isset($validated['statements']) ? ['statements' => array_values($validated['statements'])] : []),
+            'blanks' => array_values($validated['blanks'] ?? []),
+            'pairs' => array_values($validated['pairs'] ?? []),
+            'distractors' => array_values($validated['distractors'] ?? []),
+            'order_items' => array_values($validated['order_items'] ?? []),
             'passage_id' => isset($validated['passage_id']) ? (int) $validated['passage_id'] : null,
             'rubric_id' => isset($validated['rubric_id']) ? (int) $validated['rubric_id'] : null,
             'allow_file_answer' => (bool) ($validated['allow_file_answer'] ?? false),
+            'keep_option_order' => (bool) ($validated['keep_option_order'] ?? false),
+            'transcript' => $nullable($validated['transcript'] ?? null),
+            'answer_length' => $this->answerLength($validated),
+            'recording_max_seconds' => isset($validated['recording_max_seconds']) ? (int) $validated['recording_max_seconds'] : null,
+            'prepare_seconds' => isset($validated['prepare_seconds']) ? (int) $validated['prepare_seconds'] : null,
         ];
+    }
+
+    /** @return array{unit: string, min: int|null, max: int|null}|null a unit with at least one bound, or no limit */
+    private function answerLength(array $validated): ?array
+    {
+        $min = isset($validated['answer_min_length']) && (int) $validated['answer_min_length'] > 0 ? (int) $validated['answer_min_length'] : null;
+        $max = isset($validated['answer_max_length']) ? (int) $validated['answer_max_length'] : null;
+        $unit = $validated['answer_length_unit'] ?? null;
+
+        return $unit === null || ($min === null && $max === null) ? null : ['unit' => $unit, 'min' => $min, 'max' => $max];
+    }
+
+    /** @return array<string, list<mixed>> upload, removal and library fields of every prompt media slot */
+    private function mediaRules(): array
+    {
+        $rules = [];
+        foreach (AssessmentPromptMediaService::roles('question') as $slot) {
+            $rules[$slot.'_file'] = AssessmentPromptMediaService::fileType('question', $slot) === 'image'
+                ? ['nullable', 'file', 'image', 'max:'.UploadLimit::effectiveKilobytes()]
+                : ['nullable', 'file', 'mimes:mp3,wav,m4a,aac,ogg', 'max:'.UploadLimit::effectiveKilobytes()];
+            $rules['remove_'.$slot] = ['nullable', 'boolean'];
+            $rules[$slot.'_library_id'] = ['nullable', 'integer', 'min:1'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * A choice image sent back must be one this question already shows, or a ready image the user may use: the form
+     * cannot point a choice at somebody else's file.
+     *
+     * @param  list<int>  $mediaIds
+     */
+    private function assertOptionImages(Request $request, ?int $questionId, array $mediaIds): void
+    {
+        $customerId = $this->customerId();
+        $own = $questionId === null ? collect() : DB::table('core_assessment_question_options')->where('customer_id', $customerId)
+            ->where('question_id', $questionId)->whereNotNull('media_file_id')->pluck('media_file_id')->map(fn ($id) => (int) $id);
+
+        foreach ($mediaIds as $mediaId) {
+            if (! $own->contains($mediaId) && ! $this->promptMedia->usable($customerId, $request->user(), $mediaId, 'image')) {
+                throw ValidationException::withMessages(['options' => __('lf.LF_assessment_media_pick_invalid')]);
+            }
+        }
     }
 
     /** @return array<string, array{presentation: array, name: string, url: string|null}|null> role => saved media for the slot */
@@ -305,20 +475,11 @@ final class AssessmentQuestionController extends Controller
             $media->signed_url = $media->status === 'ready' ? $this->mediaService->generateSignedUrl((int) $media->id) : null;
 
             return [$role => [
-                'presentation' => $role === 'prompt_image' ? $this->thumbnails->image($media) : $this->thumbnails->audio($media),
+                'presentation' => AssessmentPromptMediaService::fileType('question', $role) === 'image' ? $this->thumbnails->image($media) : $this->thumbnails->audio($media),
                 'name' => (string) $media->display_name,
                 'url' => $media->signed_url,
             ]];
         })->all();
-    }
-
-    private function categoryOptions(int $customerId, mixed $keepId = null): Collection
-    {
-        return DB::table(AssessmentCategoryService::TABLE)
-            ->where('customer_id', $customerId)
-            ->where(fn ($query) => $query->where('status', 'active')->when($keepId, fn ($query, $id) => $query->orWhere('id', $id)))
-            ->orderBy('name')
-            ->get(['id', 'name']);
     }
 
     private function saved(Request $request, string $message, int $status = 200): JsonResponse|RedirectResponse

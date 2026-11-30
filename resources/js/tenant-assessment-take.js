@@ -24,13 +24,38 @@ const leaveFor = (url) => {
 
 const markAnswered = (question, answered) => {
     question.dataset.answered = answered ? '1' : '0';
+    const check = question.querySelector('[data-check]');
+    if (check) check.disabled = ! answered;
     root.querySelector(`[data-nav="${question.dataset.question}"]`)?.classList.toggle('is-answered', answered);
     answeredCount.textContent = String(root.querySelectorAll('[data-question][data-answered="1"]').length);
 };
 
+// A part-by-part answer (ADR-0036 D8): fields named answers[id][response][key] give a map, answers[id][response][]
+// a list in order (Sắp xếp). Disabled fields and unchecked radios are not part of it.
+const structured = (question) => {
+    const prefix = `answers[${question.dataset.question}][response]`;
+    const map = {};
+    let list = null;
+    question.querySelectorAll('input[name], select[name]').forEach((field) => {
+        if (! field.name.startsWith(prefix) || field.disabled || (field.type === 'radio' && ! field.checked)) return;
+        const rest = field.name.slice(prefix.length);
+        if (rest === '[]') {
+            (list ??= []).push(Number(field.value));
+        } else if (field.value.trim() !== '') {
+            map[rest.slice(1, -1)] = field.value;
+        }
+    });
+    const response = list ?? map;
+    return { response, answered: list ? list.length > 0 : Object.keys(map).length > 0 };
+};
+
 const payload = (question) => {
-    const type = question.dataset.type;
-    if (['single_choice', 'true_false', 'multiple_choice'].includes(type)) {
+    // data-answer: how the type is answered (option, text, audio, structured), from the question type registry.
+    if (question.dataset.answer === 'structured') {
+        const { response, answered } = structured(question);
+        return { body: { question: Number(question.dataset.question), response }, answered };
+    }
+    if (question.dataset.answer === 'option') {
         const keys = [...question.querySelectorAll('input:checked')].map((input) => Number(input.value));
         return { body: { question: Number(question.dataset.question), option_keys: keys }, answered: keys.length > 0 };
     }
@@ -68,6 +93,9 @@ const send = async (question) => {
         }
         if (! response.ok) throw new Error(String(response.status));
         failedSaves = Math.max(0, failedSaves - 1);
+        // What this page now knows is saved: submitting sends again only what changes after this.
+        const saved = question.querySelector('[data-answer-saved]');
+        if (saved && data.fingerprint) saved.value = data.fingerprint;
         markAnswered(question, answered);
         setStatus(labels.labelSaved.replace(':time', data.saved_at || ''));
     } catch {
@@ -98,6 +126,21 @@ form.addEventListener('change', (event) => {
     }
 });
 
+// Sắp xếp: an item moves one place up or down; from then on the order is the answer.
+form.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-order-move]');
+    if (! button) return;
+    event.preventDefault();
+    const item = button.closest('[data-order-item]');
+    const list = item?.closest('[data-order-list]');
+    const other = button.dataset.orderMove === 'up' ? item?.previousElementSibling : item?.nextElementSibling;
+    if (! other) return;
+    if (button.dataset.orderMove === 'up') other.before(item); else other.after(item);
+    button.focus();
+    list.querySelectorAll('input[type="hidden"]').forEach((input) => { input.disabled = false; });
+    list.querySelector('input[type="hidden"]').dispatchEvent(new Event('change', { bubbles: true }));
+});
+
 form.addEventListener('input', (event) => {
     const question = event.target.closest('[data-question]');
     if (question && event.target.matches('input[type="text"], textarea')) {
@@ -107,12 +150,14 @@ form.addEventListener('input', (event) => {
 
 // ---- Speaking: record in the browser (or pick a file), uploaded as soon as it is ready. ----
 
+// Returns true once the question has its recording (a refused second one under Chỉ ghi âm một lần too), false when
+// sending failed and may be tried again, null when the file can never be sent (too large).
 const uploadRecording = async (question, blob, filename) => {
     const recorder = question.querySelector('[data-recorder]');
     const status = recorder.querySelector('[data-record-status]');
     if (blob.size > Number(labels.uploadLimit || 0) && Number(labels.uploadLimit) > 0) {
         status.textContent = labels.labelTooLarge;
-        return;
+        return null;
     }
     status.textContent = labels.labelUploading;
     const data = new FormData();
@@ -128,14 +173,21 @@ const uploadRecording = async (question, blob, filename) => {
         const result = await response.json().catch(() => ({}));
         if (response.status === 409 && result.redirect) {
             leaveFor(result.redirect);
-            return;
+            return true;
+        }
+        if (response.status === 422 && result.errors?.recording) {
+            status.textContent = result.errors.recording[0];
+            markAnswered(question, true);
+            return true;
         }
         if (! response.ok) throw new Error(Object.values(result.errors || {}).flat()[0] || result.message || '');
         status.textContent = labels.labelRecorded;
         markAnswered(question, true);
         setStatus(labels.labelSaved.replace(':time', result.saved_at || ''));
+        return true;
     } catch (error) {
         status.textContent = error.message ? `${labels.labelUploadFailed} ${error.message}` : labels.labelUploadFailed;
+        return false;
     }
 };
 
@@ -145,29 +197,59 @@ const extensionFor = (type) => {
     return 'webm';
 };
 
+const clockText = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
 root.querySelectorAll('[data-recorder]').forEach((recorder) => {
     const question = recorder.closest('[data-question]');
     const start = recorder.querySelector('[data-record-start]');
+    const now = recorder.querySelector('[data-record-now]');
     const stop = recorder.querySelector('[data-record-stop]');
+    const retry = recorder.querySelector('[data-record-retry]');
     const clock = recorder.querySelector('[data-record-time]');
     const preview = recorder.querySelector('[data-record-preview]');
     const status = recorder.querySelector('[data-record-status]');
     const file = recorder.querySelector('[data-record-file]');
+    // Thời gian ghi âm tối đa (ADR-0036 D10.4): the clock counts down and the recording stops and is saved at zero.
+    const maxSeconds = Number(recorder.dataset.recordMax || 0);
+    // Chỉ ghi âm một lần (Amendment 1.3, D10.8): after one recording there is nothing to start again.
+    const once = recorder.hasAttribute('data-record-once');
+    // Thời gian chuẩn bị (D10.9): "Bắt đầu" asks for the microphone, then counts down and records by itself.
+    let prepareLeft = recorder.dataset.prepareLeft === undefined ? null : Number(recorder.dataset.prepareLeft);
+    let toPrepare = recorder.hasAttribute('data-prepare');
+    const canRecord = Boolean(navigator.mediaDevices?.getUserMedia) && typeof window.MediaRecorder !== 'undefined';
     let media = null;
     let tick = null;
+    let countdown = null;
+    let pending = null;
 
-    if (! navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') {
-        start.hidden = true;
-    }
-
-    start.addEventListener('click', async () => {
-        let stream;
+    const microphone = async () => {
         try {
-            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            return await navigator.mediaDevices.getUserMedia({ audio: true });
         } catch {
             status.textContent = labels.labelMicError;
-            return;
+            return null;
         }
+    };
+
+    const showStart = () => {
+        start.textContent = start.dataset.labelRecord;
+        start.hidden = once && question.dataset.answered === '1';
+    };
+
+    const save = async (blob, filename) => {
+        retry.hidden = true;
+        const saved = await uploadRecording(question, blob, filename);
+        // A recording that did not reach the server is kept: with one recording only, it is sent again, never redone.
+        pending = saved === false && once ? { blob, filename } : null;
+        retry.hidden = pending === null;
+        if (once) start.hidden = saved === true || pending !== null;
+        if (! once && saved) start.textContent = start.dataset.labelAgain;
+    };
+
+    const record = (stream) => {
+        toPrepare = false;
+        window.clearInterval(countdown);
+        now.hidden = true;
         const chunks = [];
         media = new MediaRecorder(stream);
         media.addEventListener('dataavailable', (event) => { if (event.data.size) chunks.push(event.data); });
@@ -176,35 +258,115 @@ root.querySelectorAll('[data-recorder]').forEach((recorder) => {
             window.clearInterval(tick);
             clock.hidden = true;
             stop.hidden = true;
-            start.hidden = false;
+            if (! once) showStart();
             const type = media.mimeType || 'audio/webm';
             const blob = new Blob(chunks, { type });
             preview.src = URL.createObjectURL(blob);
             preview.hidden = false;
-            uploadRecording(question, blob, `recording.${extensionFor(type)}`);
+            save(blob, `recording.${extensionFor(type)}`);
         });
         media.start();
         const began = Date.now();
-        clock.textContent = '0:00';
+        clock.textContent = maxSeconds ? labels.labelRecordLeft.replace(':time', clockText(maxSeconds)) : '0:00';
         clock.hidden = false;
         tick = window.setInterval(() => {
             const seconds = Math.floor((Date.now() - began) / 1000);
-            clock.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-        }, 500);
+            if (maxSeconds) {
+                clock.textContent = labels.labelRecordLeft.replace(':time', clockText(Math.max(0, maxSeconds - seconds)));
+                if (seconds >= maxSeconds && media?.state === 'recording') media.stop();
+            } else {
+                clock.textContent = clockText(seconds);
+            }
+        }, 250);
         start.hidden = true;
         stop.hidden = false;
         status.textContent = labels.labelRecording;
         stop.focus();
+    };
+
+    // Counts down what is left to prepare; at zero (or "Nói ngay") the recording starts. Without a microphone stream
+    // yet (the page was reloaded), it is asked for then; refused, the student presses Ghi âm.
+    const prepare = (seconds, stream) => {
+        let live = stream;
+        const ends = Date.now() + seconds * 1000;
+        const go = async () => {
+            window.clearInterval(countdown);
+            toPrepare = false;
+            now.hidden = true;
+            live ??= await microphone();
+            if (live) {
+                record(live);
+            } else {
+                clock.hidden = true;
+                showStart();
+            }
+        };
+        start.hidden = true;
+        now.hidden = false;
+        clock.hidden = false;
+        status.textContent = labels.labelPreparing;
+        const show = () => {
+            const left = Math.max(0, Math.ceil((ends - Date.now()) / 1000));
+            clock.textContent = labels.labelPrepareLeft.replace(':time', clockText(left));
+            if (left === 0) go();
+        };
+        now.onclick = go;
+        show();
+        countdown = window.setInterval(show, 250);
+    };
+
+    if (! canRecord) {
+        start.hidden = true;
+    } else if (toPrepare && prepareLeft !== null && prepareLeft > 0) {
+        prepare(prepareLeft, null);
+    }
+
+    start.addEventListener('click', async () => {
+        const stream = await microphone();
+        if (! stream) return;
+        if (! toPrepare) {
+            record(stream);
+            return;
+        }
+        // The server keeps the first "Bắt đầu" and says what is left of it.
+        try {
+            const response = await fetch(labels.prepareUrl.replace('__QUESTION__', question.dataset.question), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const result = await response.json().catch(() => ({}));
+            if (response.status === 409 && result.redirect) {
+                stream.getTracks().forEach((track) => track.stop());
+                leaveFor(result.redirect);
+                return;
+            }
+            if (! response.ok) throw new Error(result.message || '');
+            prepareLeft = Number(result.left || 0);
+        } catch {
+            stream.getTracks().forEach((track) => track.stop());
+            status.textContent = labels.labelSaveFailed;
+            return;
+        }
+        if (prepareLeft > 0) {
+            prepare(prepareLeft, stream);
+        } else {
+            record(stream);
+        }
     });
 
     stop.addEventListener('click', () => media?.state === 'recording' && media.stop());
 
-    file.addEventListener('change', () => {
+    retry.addEventListener('click', () => pending && save(pending.blob, pending.filename));
+
+    file?.addEventListener('change', () => {
         const picked = file.files?.[0];
         if (! picked) return;
         preview.src = URL.createObjectURL(picked);
         preview.hidden = false;
-        uploadRecording(question, picked, picked.name);
+        uploadRecording(question, picked, picked.name).then((saved) => {
+            if (saved) start.textContent = start.dataset.labelAgain;
+        });
         file.value = '';
     });
 });
@@ -436,13 +598,144 @@ root.addEventListener('error', async (event) => {
     const wasPlaying = playable && ! element.paused;
     element.src = url;
     if (playable) {
+        // Coming back to where it was is not skipping through a limited audio.
+        element.dataset.restoring = '1';
         element.addEventListener('loadedmetadata', () => {
             if (position > 0) element.currentTime = position;
+            window.setTimeout(() => { delete element.dataset.restoring; }, 500);
             if (wasPlaying) element.play().catch(() => {});
         }, { once: true });
         element.load();
     }
 }, true);
+
+// ---- Luyện tập (ADR-0036 D10.5): "Kiểm tra" grades one question at once; its result replaces the answer fields. ----
+
+form.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-check]');
+    if (! button) return;
+    event.preventDefault();
+    const question = button.closest('[data-question]');
+    const status = question.querySelector('[data-check-status]');
+    window.clearTimeout(timers.get(question));
+    button.disabled = true;
+    status.textContent = '';
+    try {
+        const response = await fetch(labels.checkUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify(payload(question).body),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 409 && data.redirect) {
+            leaveFor(data.redirect);
+            return;
+        }
+        if (! response.ok || ! data.html) throw new Error(Object.values(data.errors || {}).flat()[0] || '');
+        const place = document.createElement('div');
+        place.innerHTML = data.html;
+        question.querySelector('[data-answer-fields]')?.remove();
+        button.closest('.lf-exam-check')?.replaceWith(...place.childNodes);
+        markAnswered(question, true);
+        setStatus(labels.labelSaved.replace(':time', data.saved_at || ''));
+        question.querySelector('[data-checked] [role="status"]')?.focus?.();
+    } catch (error) {
+        button.disabled = false;
+        status.textContent = error.message || labels.labelCheckFailed;
+    }
+});
+
+// ---- Số lần nghe (ADR-0036 D10.1): each play from the start is asked of the server, which counts it; pausing and
+// going on is the same play. A limited audio cannot be skipped through. ----
+
+const listenLeft = (id, left) => {
+    root.querySelectorAll(`[data-listen="${id}"]`).forEach((box) => {
+        const note = box.querySelector('[data-listen-left]');
+        note.dataset.listenLeft = String(left);
+        note.textContent = left > 0 ? labels.labelListenLeft.replace(':count', String(left)) : labels.labelListenNone;
+        const audio = box.querySelector('audio');
+        if (left === 0 && audio.paused) audio.dataset.listenSpent = '';
+    });
+};
+
+root.querySelectorAll('[data-listen] audio').forEach((audio) => {
+    const id = audio.closest('[data-listen]').dataset.listen;
+    let granted = false;
+    let asking = false;
+    let lastTime = 0;
+
+    audio.addEventListener('play', async () => {
+        if (granted) return;
+        audio.pause();
+        if (asking || 'listenSpent' in audio.dataset) return;
+        asking = true;
+        try {
+            const response = await fetch(labels.playUrl.replace('__MEDIA__', id), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const data = await response.json().catch(() => ({}));
+            if (response.status === 409 && data.redirect) {
+                leaveFor(data.redirect);
+                return;
+            }
+            if (! response.ok) {
+                listenLeft(id, 0);
+                return;
+            }
+            granted = true;
+            audio.currentTime = 0;
+            lastTime = 0;
+            if (data.left !== null && data.left !== undefined) listenLeft(id, Number(data.left));
+            audio.play().catch(() => {});
+        } catch {
+            // Offline: nothing was counted, the next press asks again.
+        } finally {
+            asking = false;
+        }
+    });
+    audio.addEventListener('timeupdate', () => {
+        if (! audio.seeking) lastTime = audio.currentTime;
+    });
+    audio.addEventListener('seeking', () => {
+        if (audio.dataset.restoring || Math.abs(audio.currentTime - lastTime) < 1) return;
+        audio.currentTime = lastTime;
+    });
+    audio.addEventListener('ended', () => {
+        granted = false;
+        lastTime = 0;
+        audio.currentTime = 0;
+        const left = Number(audio.closest('[data-listen]').querySelector('[data-listen-left]').dataset.listenLeft);
+        if (left === 0) audio.dataset.listenSpent = '';
+    });
+});
+
+// ---- Giới hạn độ dài (ADR-0036 D10.3): the count as the server counts it, and a note when short or long. ----
+
+const lengthOf = (text, unit) => {
+    const trimmed = text.trim();
+    if (trimmed === '') return 0;
+    return unit === 'words' ? trimmed.split(/\s+/u).length : [...trimmed].length;
+};
+
+root.querySelectorAll('[data-length]').forEach((note) => {
+    const field = note.closest('[data-question]').querySelector('textarea');
+    const { lengthUnit: unit, lengthMin: min, lengthMax: max } = note.dataset;
+    const render = () => {
+        const count = lengthOf(field.value, unit);
+        const short = min !== '' && count < Number(min);
+        const long = max !== '' && count > Number(max);
+        let text = (unit === 'words' ? labels.labelLengthWords : labels.labelLengthCharacters).replace(':count', String(count));
+        if (short) text += ` · ${labels.labelLengthShort.replace(':min', min)}`;
+        if (long) text += ` · ${labels.labelLengthLong.replace(':max', max)}`;
+        note.textContent = text;
+        note.classList.toggle('is-error', short || long);
+    };
+    field.addEventListener('input', render);
+    render();
+});
 
 // ---- Submit: confirm (with the count of unanswered questions), then post the whole form. ----
 
@@ -470,3 +763,52 @@ window.addEventListener('beforeunload', (event) => {
         event.preventDefault();
     }
 });
+
+// ---- Rời trang khi thi (ADR-0036 D10.7): an exam's page tells the server when it is hidden or loses focus to
+// another window, and when it is back; the server keeps the times and answers with the count to remind the student.
+// The page's own moves (submitting, back to the Bài thi tổ hợp) are not leaving. Nothing is ever submitted here. ----
+
+if (root.dataset.leaveUrl) {
+    const leaveDialog = root.querySelector('[data-exam-leave]');
+    const leaveMessage = root.querySelector('[data-exam-leave-message]');
+    let away = false;
+    let ownMove = false;
+    // The file chooser of an essay answer takes focus while the student picks a file: not leaving.
+    let picking = false;
+
+    const remind = (count) => {
+        if (! count) return;
+        leaveMessage.textContent = labels.labelLeaveMessage.replace(':count', String(count));
+        if (! leaveDialog.open && ! dialog.open) leaveDialog.showModal();
+    };
+    const left = () => {
+        if (away || submitting || ownMove || picking) return;
+        away = true;
+        const body = new FormData();
+        body.append('_token', csrf);
+        if (! navigator.sendBeacon?.(root.dataset.leaveUrl, body)) {
+            fetch(root.dataset.leaveUrl, { method: 'POST', body, keepalive: true, credentials: 'same-origin' }).catch(() => {});
+        }
+    };
+    const back = () => {
+        if (! away || submitting) return;
+        away = false;
+        fetch(root.dataset.backUrl, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+            credentials: 'same-origin',
+        }).then((response) => (response.ok ? response.json() : null)).then((data) => remind(data?.count)).catch(() => {});
+    };
+
+    document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? left() : back()));
+    // Focus moving into the page's own frame (a video) is not leaving it.
+    window.addEventListener('blur', () => window.setTimeout(() => {
+        if (document.activeElement?.tagName !== 'IFRAME' && ! document.hasFocus()) left();
+    }, 0));
+    window.addEventListener('focus', () => { picking = false; back(); });
+    root.addEventListener('click', (event) => { if (event.target.closest('input[type=file]')) picking = true; });
+    document.querySelectorAll('[data-exam-own-link]').forEach((link) => link.addEventListener('click', () => { ownMove = true; }));
+    leaveDialog.querySelector('[data-exam-leave-close]').addEventListener('click', () => leaveDialog.close());
+    // Opened again after the page was closed or reloaded: the server ended that leave when it drew the page.
+    remind(Number(root.dataset.leaveCount || 0));
+}

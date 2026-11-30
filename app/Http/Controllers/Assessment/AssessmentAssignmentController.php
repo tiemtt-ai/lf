@@ -1,0 +1,352 @@
+<?php
+
+namespace App\Http\Controllers\Assessment;
+
+use App\Http\Controllers\Controller;
+use App\Services\Assessment\AssessmentAssignmentNotifier as Notifier;
+use App\Services\Assessment\AssessmentAssignmentSeriesService as Series;
+use App\Services\Assessment\AssessmentAssignmentService as Assignments;
+use App\Services\Assessment\AssessmentQuizService as Quizzes;
+use App\Services\Assessment\AssessmentRegistrationService as Registrations;
+use App\Support\TenantContext;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+/**
+ * Lượt giao (ADR-0036 D4), admin and teacher side: the list next to Ghi danh, giving a quiz to a class or to picked
+ * students, changing its times, adding students, cancelling, and the students' progress. Admins reach the tenant,
+ * teachers the assignments of their own quizzes (the service scopes each query).
+ */
+final class AssessmentAssignmentController extends Controller
+{
+    private const STATUSES = ['active', 'cancelled'];
+
+    public function __construct(
+        private readonly Assignments $assignments,
+        private readonly Series $series,
+        private readonly Notifier $notifier,
+        private readonly Registrations $registrations,
+        private readonly Quizzes $quizzes,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $customerId = $this->customerId();
+        $user = $request->user();
+        $validated = $request->validate([
+            'keyword' => ['nullable', 'string', 'max:255'],
+            'quiz_id' => ['nullable', 'integer'],
+            'status' => ['nullable', 'string'],
+        ]);
+        $filters = [
+            'keyword' => trim($validated['keyword'] ?? ''),
+            'quiz_id' => isset($validated['quiz_id']) ? (int) $validated['quiz_id'] : null,
+            'status' => in_array($validated['status'] ?? null, self::STATUSES, true) ? $validated['status'] : null,
+        ];
+
+        $assignments = $this->assignments->scoped($customerId, $user)
+            ->join(Quizzes::VERSIONS_TABLE.' as v', function ($join): void {
+                $join->on('v.id', '=', 'qa.quiz_version_id')->on('v.customer_id', '=', 'qa.customer_id');
+            })
+            ->leftJoin('core_course_cohorts as c', function ($join): void {
+                $join->on('c.id', '=', 'qa.cohort_id')->on('c.customer_id', '=', 'qa.customer_id');
+            })
+            ->leftJoin('users as g', 'g.id', '=', 'qa.assigned_by')
+            ->when($filters['keyword'] !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->where('v.title', 'like', '%'.$filters['keyword'].'%')->orWhere('c.name', 'like', '%'.$filters['keyword'].'%')))
+            ->when($filters['quiz_id'], fn ($query, $id) => $query->where('qa.quiz_id', $id))
+            ->when($filters['status'], fn ($query, $status) => $query->where('qa.status', $status))
+            ->select('qa.*', 'v.title as quiz_title', 'v.version_no', 'v.assessment_type', 'c.name as cohort_name', 'g.name as assigner_name')
+            ->selectSub(fn ($query) => $query->from(Registrations::TABLE.' as r')->selectRaw('COUNT(*)')
+                ->whereColumn('r.assignment_id', 'qa.id')->whereColumn('r.customer_id', 'qa.customer_id')->where('r.status', '!=', 'cancelled'), 'student_count')
+            ->selectSub(fn ($query) => $query->from(Registrations::TABLE.' as r')->selectRaw('COUNT(*)')
+                ->whereColumn('r.assignment_id', 'qa.id')->whereColumn('r.customer_id', 'qa.customer_id')
+                ->whereExists(fn ($query) => $query->selectRaw('1')->from('core_assessment_attempts as a')
+                    ->whereColumn('a.quiz_registration_id', 'r.id')->whereColumn('a.customer_id', 'r.customer_id')->where('a.status', '!=', 'in_progress')),
+                'submitted_count')
+            ->orderByDesc('qa.created_at')
+            ->orderByDesc('qa.id')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('assessments.assignments.index', [
+            'assignments' => $assignments,
+            // Giao lặp lại (D4.7): the weekly series, active first.
+            'series' => $this->series->list($customerId, $user),
+            'filters' => $filters,
+            'quizzes' => $this->quizzes->scoped($customerId, $user)->whereNotNull('current_version_id')->orderBy('title')->get(['id', 'title']),
+            'routePrefix' => $this->routePrefix($request),
+            'quizRoute' => $this->area($request).'.assessments.quizzes',
+            'registrationRoute' => $this->area($request).'.assessments.registrations',
+        ]);
+    }
+
+    public function show(Request $request, int $id): View
+    {
+        $customerId = $this->customerId();
+        $assignment = $this->assignments->find($customerId, $request->user(), $id);
+        $version = $this->assignments->version($customerId, $assignment);
+
+        return view('assessments.assignments.show', [
+            'assignment' => $assignment,
+            'version' => $version,
+            'cohort' => $assignment->cohort_id ? DB::table('core_course_cohorts')->where('customer_id', $customerId)->where('id', $assignment->cohort_id)->value('name') : null,
+            'assigner' => DB::table('users')->where('id', $assignment->assigned_by)->value('name'),
+            'students' => $this->assignments->progress($customerId, $assignment),
+            // "Nhắc học viên chưa nộp" (ADR-0037 D4.3).
+            'reminder' => $this->notifier->reminderState($customerId, $assignment),
+            'routePrefix' => $this->routePrefix($request),
+            'resultRoute' => $this->area($request).'.assessments.results',
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        abort_unless($request->ajax(), 404);
+        $customerId = $this->customerId();
+        $user = $request->user();
+
+        return view('assessments.assignments.dialog', [
+            'assignment' => null,
+            // The mode of each quiz's current version sets which times the form offers (D4.2, D4.3, D3).
+            'quizzes' => $this->quizzes->scoped($customerId, $user, 'z')->where('z.status', 'published')
+                ->join(Quizzes::VERSIONS_TABLE.' as v', function ($join): void {
+                    $join->on('v.id', '=', 'z.current_version_id')->on('v.customer_id', '=', 'z.customer_id');
+                })
+                ->orderBy('z.title')
+                ->get(['z.id', 'z.title', 'v.assessment_type']),
+            'quizId' => (int) $request->query('quiz_id'),
+            'cohorts' => $this->assignments->cohorts($customerId, $user),
+            'students' => $this->assignments->students($customerId, $user)->orderBy('name')->limit(2000)->get(['id', 'name', 'email']),
+            'routePrefix' => $this->routePrefix($request),
+        ]);
+    }
+
+    public function store(Request $request): JsonResponse|RedirectResponse
+    {
+        if ($request->boolean('repeat')) {
+            return $this->storeSeries($request);
+        }
+        $validated = $request->validate([
+            'quiz_id' => ['required', 'integer'],
+            'target_type' => ['required', 'string', Rule::in(Assignments::TARGETS)],
+            'cohort_id' => ['nullable', 'required_if:target_type,cohort', 'integer'],
+            'student_ids' => ['nullable', 'required_if:target_type,students', 'array', 'max:500'],
+            'student_ids.*' => ['integer', 'distinct'],
+            ...$this->timeRules(),
+        ]);
+        $result = $this->assignments->create($this->customerId(), $request->user(), [
+            'quiz_id' => (int) $validated['quiz_id'],
+            'target_type' => $validated['target_type'],
+            'cohort_id' => isset($validated['cohort_id']) ? (int) $validated['cohort_id'] : null,
+            'student_ids' => array_map('intval', $validated['student_ids'] ?? []),
+            ...$this->times($validated, true),
+        ]);
+        $message = trans_choice('lf.LF_assessment_assignment_created', $result['assigned'], ['count' => $result['assigned']]);
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message, 'id' => $result['id']], 201)
+            : back()->with('success', $message);
+    }
+
+    public function edit(Request $request, int $id): View
+    {
+        abort_unless($request->ajax(), 404);
+        $customerId = $this->customerId();
+        $assignment = $this->assignments->find($customerId, $request->user(), $id);
+        abort_if($assignment->status !== 'active', 404);
+        $version = $this->assignments->version($customerId, $assignment);
+        $assignment->assessment_type = $version->assessment_type;
+        $assignment->version_no = $version->version_no;
+        $assignment->quiz_title = $version->title;
+
+        return view('assessments.assignments.dialog', [
+            'assignment' => $assignment,
+            'routePrefix' => $this->routePrefix($request),
+        ]);
+    }
+
+    public function update(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate($this->timeRules());
+        $times = $this->times($validated, false);
+        $this->assignments->update($this->customerId(), $request->user(), $id, $times);
+        $message = __('lf.LF_assessment_assignment_updated');
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : back()->with('success', $message);
+    }
+
+    public function studentsDialog(Request $request, int $id): View
+    {
+        abort_unless($request->ajax(), 404);
+        $customerId = $this->customerId();
+        $assignment = $this->assignments->find($customerId, $request->user(), $id);
+        abort_if($assignment->status !== 'active' || $assignment->target_type !== 'students', 404);
+        $holding = DB::table(Registrations::TABLE)->where('customer_id', $customerId)->where('assignment_id', $id)
+            ->where('status', 'active')->pluck('student_id')->map(fn ($studentId) => (int) $studentId)->all();
+
+        return view('assessments.assignments.students-dialog', [
+            'assignment' => $assignment,
+            'students' => $this->assignments->students($customerId, $request->user())->whereNotIn('id', $holding ?: [0])
+                ->orderBy('name')->limit(2000)->get(['id', 'name', 'email']),
+            'routePrefix' => $this->routePrefix($request),
+        ]);
+    }
+
+    public function addStudents(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'student_ids' => ['required', 'array', 'min:1', 'max:500'],
+            'student_ids.*' => ['integer', 'distinct'],
+        ]);
+        $result = $this->assignments->addStudents($this->customerId(), $request->user(), $id, array_map('intval', $validated['student_ids']));
+        $message = trans_choice('lf.LF_assessment_assignment_students_added', $result['assigned'], ['count' => $result['assigned']]);
+        if ($result['skipped'] > 0) {
+            $message .= ' '.trans_choice('lf.LF_assessment_registration_skipped', $result['skipped'], ['count' => $result['skipped']]);
+        }
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message], 201)
+            : back()->with('success', $message);
+    }
+
+    /**
+     * Lặp lại hằng tuần (ADR-0036 Amendment 1.4, D4.7): a class only; the dates become assignments at their opening
+     * times, so nothing is given now.
+     */
+    private function storeSeries(Request $request): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'quiz_id' => ['required', 'integer'],
+            'target_type' => ['required', 'string', Rule::in(['cohort'])],
+            'cohort_id' => ['required', 'integer'],
+            'weekdays' => ['required', 'array', 'min:1', 'max:7'],
+            'weekdays.*' => ['integer', 'between:1,7', 'distinct'],
+            'open_time' => ['required', 'date_format:H:i'],
+            'due_days' => ['nullable', 'integer', 'min:0', 'max:30'],
+            'due_hours' => ['nullable', 'integer', 'min:0', 'max:23'],
+            'lock_after_due' => ['nullable', 'boolean'],
+            'starts_on' => ['required', 'date'],
+            'ends_on' => ['required', 'date', 'after_or_equal:starts_on'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'target_type.in' => __('lf.LF_assessment_series_error_cohort_only'),
+        ]);
+        $due = filled($validated['due_days'] ?? null) || filled($validated['due_hours'] ?? null)
+            ? (int) ($validated['due_days'] ?? 0) * 1440 + (int) ($validated['due_hours'] ?? 0) * 60 : null;
+        if ($due !== null && ($due < Series::MIN_DUE_MINUTES || $due > Series::MAX_DUE_MINUTES)) {
+            throw ValidationException::withMessages(['due_days' => __('lf.LF_assessment_series_error_due')]);
+        }
+        $note = trim((string) ($validated['note'] ?? ''));
+        $created = $this->series->create($this->customerId(), $request->user(), [
+            'quiz_id' => (int) $validated['quiz_id'],
+            'cohort_id' => (int) $validated['cohort_id'],
+            'weekdays' => array_map('intval', $validated['weekdays']),
+            'open_time' => $validated['open_time'],
+            'due_after_minutes' => $due,
+            'lock_after_due' => (bool) ($validated['lock_after_due'] ?? false),
+            'starts_on' => $validated['starts_on'],
+            'ends_on' => $validated['ends_on'],
+            'note' => $note === '' ? null : $note,
+        ]);
+        $message = __('lf.LF_assessment_series_created', ['time' => $created->next_opens_at->format('H:i d/m/Y')]);
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message], 201)
+            : back()->with('success', $message);
+    }
+
+    /** Giáo viên nhắc (ADR-0037 D4.3): the students of the assignment who have not submitted. */
+    public function remind(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $count = $this->notifier->remind($this->customerId(), $request->user(), $id);
+        $message = trans_choice('lf.LF_assessment_assignment_reminded', $count, ['count' => $count]);
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : back()->with('success', $message);
+    }
+
+    public function stopSeries(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $this->series->stop($this->customerId(), $request->user(), $id);
+        $message = __('lf.LF_assessment_series_stopped');
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : back()->with('success', $message);
+    }
+
+    public function cancel(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $this->assignments->cancel($this->customerId(), $request->user(), $id);
+        $message = __('lf.LF_assessment_assignment_cancelled');
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : back()->with('success', $message);
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function timeRules(): array
+    {
+        return [
+            'opens_at' => ['nullable', 'date'],
+            'due_at' => ['nullable', 'date'],
+            'lock_after_due' => ['nullable', 'boolean'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+
+    /**
+     * Times as the form sends them (yyyy-mm-ddThh:mm, the tenant's clock). An empty start is "now" when creating and
+     * keeps nothing when editing, where the form always sends it.
+     *
+     * @return array{opens_at: Carbon|null, due_at: Carbon|null, lock_after_due: bool, note: string|null}
+     */
+    private function times(array $validated, bool $creating): array
+    {
+        $note = trim((string) ($validated['note'] ?? ''));
+        $opensAt = filled($validated['opens_at'] ?? null) ? Carbon::parse($validated['opens_at'])->startOfMinute() : null;
+        if (! $creating && $opensAt === null) {
+            throw ValidationException::withMessages(['opens_at' => __('lf.LF_assessment_assignment_error_opens_at')]);
+        }
+
+        return [
+            'opens_at' => $opensAt,
+            'due_at' => filled($validated['due_at'] ?? null) ? Carbon::parse($validated['due_at'])->startOfMinute() : null,
+            'lock_after_due' => (bool) ($validated['lock_after_due'] ?? false),
+            'note' => $note === '' ? null : $note,
+        ];
+    }
+
+    private function routePrefix(Request $request): string
+    {
+        return $this->area($request).'.assessments.assignments';
+    }
+
+    private function area(Request $request): string
+    {
+        return match ($request->user()?->role) {
+            'customer_admin' => 'admin',
+            'teacher' => 'teacher',
+            default => abort(403),
+        };
+    }
+
+    private function customerId(): int
+    {
+        $customerId = TenantContext::customerId();
+        abort_if(! $customerId, 404);
+
+        return $customerId;
+    }
+}

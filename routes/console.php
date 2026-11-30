@@ -28,6 +28,15 @@ Schedule::command('course:expire-enrollments')->everyFiveMinutes()->withoutOverl
 // Time-out of attempts the student left open (ADR-0025 Amendment 1.3, D10a); local database only.
 Schedule::command('assessment:close-overdue')->everyMinute()->withoutOverlapping(5);
 
+// Giao lặp lại (ADR-0036 Amendment 1.4, D4.7): each series date becomes an assignment at its opening time.
+Schedule::command('assessment:run-assignment-series')->everyMinute()->withoutOverlapping(5);
+
+// Nhắc Lượt giao (ADR-0037 D4): "Bài đã mở" and "Sắp hết hạn" when their time comes, missed ones while still in time.
+Schedule::command('assessment:notify-assignments')->everyMinute()->withoutOverlapping(5);
+
+// Thông báo trong web giữ 90 ngày (ADR-0037 D6).
+Schedule::command('notifications:prune')->dailyAt('03:30')->withoutOverlapping(60);
+
 // An active class ends after 23:59 of its end date (ADR-0022 Amendment 1.4, "Lớp tự kết thúc theo ngày"); local database only.
 Schedule::command('course:complete-ended-cohorts')->everyMinute()->withoutOverlapping(5);
 
@@ -37,3 +46,9 @@ Schedule::command('liveclass:complete-overdue')->everyMinute()->withoutOverlappi
 // Learners without a result are marked absent once the Session's planned end plus the policy's delay has passed
 // (LF-Core-LiveClass § Tự ghi vắng); local database only.
 Schedule::command('liveclass:mark-absent')->everyMinute()->withoutOverlapping(5);
+
+// Sửa đáp án (ADR-0036 Amendment 1.8, D9.6.5): attempts a correction's save had no time to grade again.
+Schedule::command('assessment:apply-key-corrections')->everyMinute()->withoutOverlapping(10);
+
+// Sắp đến giờ thi Nói (ADR-0038 D6.1): 24 hours before each booked ca of a chặng Nói hẹn giờ.
+Schedule::command('assessment:notify-interviews')->everyMinute()->withoutOverlapping(5);

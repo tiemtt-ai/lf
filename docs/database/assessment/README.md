@@ -1,12 +1,12 @@
 # MIỀN NGHIỆP VỤ ASSESSMENT
 
-Version: 2.1
+Version: 2.2
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-06
+Last Updated: 2026-11-30
 
 Document Path: database/assessment/README.md
 
@@ -16,7 +16,9 @@ Document Path: database/assessment/README.md
 > 2026-11-06 (không lập tài liệu Architecture Review riêng, như tiền lệ
 > ADR-0021). Migration giai đoạn 1 đã có
 > (`2026_11_06_000100`–`000300`), kiểm trên MariaDB 11.4; service, route và giao
-> diện chưa có, nên Implementation Status là `Partial`.
+> diện đã có (xem Implementation Status của
+> [LF-Core-Assessment](../../core/LF-Core-Assessment.md)). Implementation Status
+> giữ `Partial` vì còn bảng hoãn.
 >
 > **Rubric ([ADR-0026](../../adr/ADR-0026-Assessment-Rubric.md), Approved
 > 2026-11-06):** bỏ hoãn `rubrics`, `rubric_items`; thêm cột `questions.rubric_id`,
@@ -32,6 +34,70 @@ Document Path: database/assessment/README.md
 > [core_assessment_grading_assignments](core_assessment_grading_assignments.md)
 > (thu gọn); cột mới `questions.allow_file_answer`; đổi ràng buộc
 > `answer_files` (thêm `essay_attachment`).
+
+> **Nền tảng Kiểm tra dùng chung ([ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md),
+> Approved 2026-11-27):** đợt 1 (D7, migration `2026_11_27_000200`), đợt 2
+> (D8–D9, migration `2026_11_27_000300`) và đợt 3 (D3, D6, D10, D11, migration
+> `2026_11_27_000400`, kiểm trên MariaDB 11.4) đã triển khai. Đợt 3: cột
+> `categories.framework`; chế độ `practice`, `max_attempts` NULL, `listen_limit`
+> ở `quizzes` và `quiz_versions`; chỉ tiêu `quota_*` ở `quiz_sections`;
+> `transcript` ở `passages` và `question_contents`; giới hạn độ dài tự luận và
+> thời gian ghi âm ở `questions`; `answers.checked_at`; hai bảng mới
+> [core_assessment_attempt_media_plays](core_assessment_attempt_media_plays.md),
+> [core_assessment_user_preferences](core_assessment_user_preferences.md). Bộ khung
+> và mẫu đề là dữ liệu hệ thống trong code, không có bảng.
+>
+> **Đợt 4 — Lượt giao (ADR-0036 D4, Approved — Owner 2026-11-27; đã có migration
+> `2026_11_27_000500_create_assessment_quiz_assignments`):** bảng mới
+> [core_assessment_quiz_assignments](core_assessment_quiz_assignments.md); ghi danh
+> thêm nguồn `assigned` và cột `assignment_id`
+> ([core_assessment_quiz_registrations](core_assessment_quiz_registrations.md)
+> Amendment D4); lượt làm khoá phiên bản chốt của lượt giao
+> ([core_assessment_attempts](core_assessment_attempts.md) Amendment D4).
+>
+> **Đợt 5 — Bài thi tổ hợp (ADR-0036 D5, Approved — Owner 2026-11-27; đã có migration
+> `2026_11_27_000600_create_assessment_composite_exams`):** đề có
+> `quiz_kind = composite` ([core_assessment_quizzes](core_assessment_quizzes.md)
+> Amendment D5); bảng mới [core_assessment_quiz_stages](core_assessment_quiz_stages.md),
+> [core_assessment_quiz_stage_items](core_assessment_quiz_stage_items.md),
+> [core_assessment_quiz_version_stages](core_assessment_quiz_version_stages.md),
+> [core_assessment_quiz_version_stage_items](core_assessment_quiz_version_stage_items.md),
+> [core_assessment_attempt_stages](core_assessment_attempt_stages.md); lượt làm con
+> có `attempt_stage_id` ([core_assessment_attempts](core_assessment_attempts.md)
+> Amendment D5).
+>
+> **Đợt 3A — Trộn thứ tự và rời trang khi thi (ADR-0036 Amendment 1.2, Approved
+> — Owner 2026-11-27; đã có migration `2026_11_27_000700_add_assessment_shuffle_and_leaves`):** `shuffle_questions`,
+> `shuffle_options` ở [core_assessment_quizzes](core_assessment_quizzes.md) và
+> [core_assessment_quiz_versions](core_assessment_quiz_versions.md);
+> `keep_option_order` ở [core_assessment_questions](core_assessment_questions.md);
+> `paper_order` ở [core_assessment_attempts](core_assessment_attempts.md); bảng mới
+> [core_assessment_attempt_leaves](core_assessment_attempt_leaves.md).
+>
+> **Đợt 3B — Thi Nói: ghi âm một lần, thời gian chuẩn bị (ADR-0036 Amendment
+> 1.3, Approved — Owner 2026-11-28; đã có migration
+> `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`):** `record_once` ở
+> [core_assessment_quizzes](core_assessment_quizzes.md) và
+> [core_assessment_quiz_versions](core_assessment_quiz_versions.md);
+> `prepare_seconds` ở [core_assessment_questions](core_assessment_questions.md)
+> (chụp vào `question_snapshot`); `prepare_started_at` ở
+> [core_assessment_answers](core_assessment_answers.md).
+>
+> **Đợt 3C-1 — Giao lặp lại theo tuần (ADR-0036 Amendment 1.4, Owner duyệt
+> 2026-11-28, đã làm 2026-11-28):** bảng mới
+> [core_assessment_assignment_series](core_assessment_assignment_series.md);
+> `series_id`, `series_date` ở
+> [core_assessment_quiz_assignments](core_assessment_quiz_assignments.md).
+>
+> **Đợt 3C-2 — Nhắc Lượt giao ([ADR-0037](../../adr/ADR-0037-Notifications.md),
+> Owner duyệt 2026-11-28, đã làm 2026-11-28):** `open_notified_at`, `due_notified_at` ở
+> [core_assessment_quiz_assignments](core_assessment_quiz_assignments.md); hộp thư
+> ở miền mới [notification](../notification/README.md).
+>
+> **Đợt 3D-1 — Giờ nghỉ giữa chặng (ADR-0036 Amendment 1.5, Owner duyệt 2026-11-28, đã làm 2026-11-28):**
+> `break_minutes` ở [core_assessment_quiz_stages](core_assessment_quiz_stages.md) và
+> [core_assessment_quiz_version_stages](core_assessment_quiz_version_stages.md);
+> quy tắc chuyển chặng mới ở [core_assessment_attempt_stages](core_assessment_attempt_stages.md).
 
 Miền Assessment quản lý module **Kiểm tra**: danh mục, câu hỏi, ngữ liệu, đề /
 bài tập, phiên bản xuất bản, ghi danh, lần làm bài, câu trả lời và chấm điểm.
@@ -66,6 +132,7 @@ Miền này tạo bằng chứng đánh giá; không tự đổi trạng thái c
 | [core_assessment_question_media](core_assessment_question_media.md) | Media của câu hỏi hoặc ngữ liệu |
 | [core_assessment_rubrics](core_assessment_rubrics.md) | Tiêu chí chấm dùng lại (ADR-0026) |
 | [core_assessment_rubric_items](core_assessment_rubric_items.md) | Từng tiêu chí của rubric (ADR-0026) |
+| [core_assessment_user_preferences](core_assessment_user_preferences.md) | Bộ khung "Đang soạn cho" của từng người soạn (ADR-0036 D6, đợt 3) |
 
 ### 2. Đề và phiên bản
 
@@ -76,16 +143,27 @@ Miền này tạo bằng chứng đánh giá; không tự đổi trạng thái c
 | [core_assessment_quiz_questions](core_assessment_quiz_questions.md) | Câu trong bản nháp |
 | [core_assessment_quiz_versions](core_assessment_quiz_versions.md) | Phiên bản xuất bản bất biến |
 | [core_assessment_quiz_version_questions](core_assessment_quiz_version_questions.md) | Câu đã đóng băng trong phiên bản |
+| [core_assessment_quiz_stages](core_assessment_quiz_stages.md) | Chặng của bản nháp Bài thi tổ hợp (ADR-0036 D5, đợt 5) |
+| [core_assessment_quiz_stage_items](core_assessment_quiz_stage_items.md) | Đề thành phần của chặng (bản nháp) |
+| [core_assessment_quiz_version_stages](core_assessment_quiz_version_stages.md) | Chặng đã đóng băng trong phiên bản tổ hợp |
+| [core_assessment_quiz_version_stage_items](core_assessment_quiz_version_stage_items.md) | Đề thành phần đã chốt phiên bản |
 
 ### 3. Ghi danh, làm bài, chấm
 
 | Bảng | Mô tả |
 |------|------|
 | [core_assessment_quiz_registrations](core_assessment_quiz_registrations.md) | Ghi danh học viên vào đề, đếm lượt |
+| [core_assessment_quiz_assignments](core_assessment_quiz_assignments.md) | Lượt giao đề cho lớp hoặc học viên, giờ mở, hạn nộp (ADR-0036 D4, đợt 4) |
 | [core_assessment_attempts](core_assessment_attempts.md) | Lần làm bài |
+| [core_assessment_attempt_stages](core_assessment_attempt_stages.md) | Chặng trong lượt làm Bài thi tổ hợp: giờ, điểm (ADR-0036 D5, đợt 5) |
+| [core_assessment_interview_slots](core_assessment_interview_slots.md) | Ca hỏi thi của chặng Nói hẹn giờ (ADR-0038, đợt 3D-3) |
+| [core_assessment_interview_bookings](core_assessment_interview_bookings.md) | Lịch thí sinh đặt vào ca hỏi thi (ADR-0038, đợt 3D-3) |
 | [core_assessment_answers](core_assessment_answers.md) | Câu trả lời |
 | [core_assessment_answer_files](core_assessment_answer_files.md) | File ghi âm Speaking |
+| [core_assessment_attempt_media_plays](core_assessment_attempt_media_plays.md) | Số lần nghe từng audio trong lượt làm (ADR-0036 D10.1, đợt 3) |
+| [core_assessment_attempt_leaves](core_assessment_attempt_leaves.md) | Các lần rời trang khi làm Đề thi (ADR-0036 D10.7, đợt 3A) |
 | [core_assessment_gradings](core_assessment_gradings.md) | Lịch sử chấm tay theo câu |
+| [core_assessment_version_question_corrections](core_assessment_version_question_corrections.md) | Bản sửa đáp án của một câu trong phiên bản, chấm lại (ADR-0036 Amendment 1.8, D9.6) |
 | [core_assessment_grader_scopes](core_assessment_grader_scopes.md) | Giáo viên chấm theo danh mục / đề (ADR-0027) |
 | [core_assessment_grading_assignments](core_assessment_grading_assignments.md) | Ai đang giữ bài để chấm (ADR-0027) |
 

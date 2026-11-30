@@ -6,12 +6,14 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Js;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Ghép tự động (ADR-0025 D6a): a random preview per skill × level cell from the questions the picker would list,
- * within a category (and its children), saving nothing; the preview is confirmed through the "Thêm câu hỏi" route.
+ * Ghép tự động (ADR-0025 D6a): a random preview per cell from the questions the picker would list, within a category
+ * (and its children), saving nothing; the preview is confirmed through the "Thêm câu hỏi" route. The table follows the
+ * quiz's framework and a section quota type limits the picks (ADR-0036 D6, D11.2).
  */
 class AssessmentQuizAutoTest extends TestCase
 {
@@ -132,6 +134,51 @@ class AssessmentQuizAutoTest extends TestCase
             ['counts' => ['speaking' => ['easy' => 1]]], self::AJAX)->assertNotFound();
     }
 
+    public function test_the_table_follows_the_quiz_framework_and_a_section_quota_type(): void
+    {
+        // ADR-0036 D6: a THPT quiz picks by mức độ nhận thức, with a column for questions left without one.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/categories', [
+            'name' => 'THPT', 'status' => 'active', 'framework' => 'upper_secondary',
+        ], self::AJAX)->assertSuccessful();
+        $thpt = (int) DB::table('core_assessment_categories')->max('id');
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', [
+            'title' => 'Đề THPT', 'category_id' => $thpt, 'assessment_type' => 'exam', 'duration_minutes' => '50',
+            'max_attempts' => '1', 'show_result_mode' => 'after_grading',
+        ], self::AJAX)->assertCreated();
+        $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/questions/auto', self::AJAX)->assertOk()
+            ->assertSee('name="counts[all][recognition]"', false)->assertSee('name="counts[all][none]"', false)
+            ->assertDontSee('name="counts[reading][easy]"', false)
+            ->assertSeeText(__('lf.LF_assessment_quiz_auto_table_cognitive_level'));
+
+        $recognition = $this->question($this->admin, 'Nhận biết', null, null, $thpt);
+        $trueFalse = $this->question($this->admin, 'Nhận biết Đúng / Sai', null, null, $thpt);
+        $unset = $this->question($this->admin, 'Chưa ghi mức độ', null, null, $thpt);
+        $application = $this->question($this->admin, 'Vận dụng', null, null, $thpt);
+        DB::table('core_assessment_questions')->whereIn('id', [$recognition, $trueFalse])->update(['cognitive_level' => 'recognition']);
+        DB::table('core_assessment_questions')->where('id', $application)->update(['cognitive_level' => 'application']);
+        DB::table('core_assessment_questions')->where('id', $trueFalse)->update(['question_type' => 'true_false']);
+
+        $ids = array_column($this->preview($quiz, ['all' => ['recognition' => 5, 'none' => 5]])->assertOk()->json('questions'), 'id');
+        $this->assertEqualsCanonicalizing([$recognition, $trueFalse, $unset], $ids);
+        $this->preview($quiz, ['all' => ['advanced_application' => 1]])->assertOk()
+            ->assertJsonPath('short.0', __('lf.LF_assessment_quiz_auto_short', [
+                'cell' => __('lf.LF_assessment_question_cognitive_advanced_application'), 'wanted' => 1, 'found' => 0,
+            ]));
+        // The skill × level cells of Tổng quát are not part of this table.
+        $this->preview($quiz, ['reading' => ['easy' => 1]])->assertUnprocessable();
+
+        // D11.2: a section planned for Đúng / Sai only takes that type.
+        $section = (int) DB::table('core_assessment_quiz_sections')->where('quiz_id', $quiz)->value('id');
+        DB::table('core_assessment_quiz_sections')->where('id', $section)->update(['quota_question_count' => 4, 'quota_question_type' => 'true_false']);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/questions/auto', self::AJAX)->assertOk()
+            ->assertSee(Js::from(collect([$section => __('lf.LF_assessment_question_type_true_false')]))->toHtml(), false);
+        $response = $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/questions/auto/preview', [
+            'quiz_section_id' => $section, 'counts' => ['all' => ['recognition' => 5]],
+        ], self::AJAX)->assertOk();
+        $this->assertSame([$trueFalse], array_column($response->json('questions'), 'id'));
+    }
+
     /** @param  array<string, array<string, int>>  $counts */
     private function preview(int $quizId, array $counts, ?int $categoryId = null, bool $withChildren = true, ?User $user = null): TestResponse
     {
@@ -159,7 +206,7 @@ class AssessmentQuizAutoTest extends TestCase
     {
         $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
         $this->actingAs($user)->postJson($base.'/quizzes', [
-            'title' => 'Đề ghép', 'assessment_type' => 'exam', 'max_attempts' => '1', 'show_result_mode' => 'after_grading',
+            'title' => 'Đề ghép', 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => '1', 'show_result_mode' => 'after_grading',
         ], self::AJAX)->assertCreated();
 
         return (int) DB::table('core_assessment_quizzes')->max('id');
@@ -168,7 +215,7 @@ class AssessmentQuizAutoTest extends TestCase
     private function category(string $name, ?int $parentId = null): int
     {
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/categories', array_filter([
-            'name' => $name, 'parent_id' => $parentId, 'status' => 'active',
+            'name' => $name, 'parent_id' => $parentId, 'status' => 'active', 'framework' => $parentId ? null : 'general',
         ], fn ($value) => $value !== null), self::AJAX)->assertSuccessful();
 
         return (int) DB::table('core_assessment_categories')->max('id');

@@ -80,9 +80,9 @@
                 @if ($quiz->status === 'published')
                     <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
                             data-ui-dialog-form-for="assessment-quiz-page"
-                            data-url="{{ route(str_replace('quizzes', 'registrations', $routePrefix).'.create', ['quiz_id' => $quiz->id]) }}" aria-haspopup="dialog">
+                            data-url="{{ route(str_replace('quizzes', 'assignments', $routePrefix).'.create', ['quiz_id' => $quiz->id]) }}" aria-haspopup="dialog">
                         <x-backend-icon name="plus" class="ui-icon" />
-                        {{ __('lf.LF_assessment_registration_grant_short') }}
+                        {{ __('lf.LF_assessment_assignment_create') }}
                     </button>
                     <form method="POST" action="{{ route($routePrefix.'.registration', $quiz->id) }}" class="ui-inline-form">
                         @csrf
@@ -145,6 +145,12 @@
             <div class="mk-table-top__actions">
                 <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
                         data-ui-dialog-form-for="assessment-quiz-page"
+                        data-url="{{ route($routePrefix.'.duplicate.create', $quiz->id) }}" aria-haspopup="dialog">
+                    <x-backend-icon name="copy" class="ui-icon" />
+                    {{ __('lf.LF_assessment_quiz_duplicate') }}
+                </button>
+                <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
+                        data-ui-dialog-form-for="assessment-quiz-page"
                         data-url="{{ route($routePrefix.'.edit', $quiz->id) }}" aria-haspopup="dialog">
                     <x-backend-icon name="square-pen" class="ui-icon" />
                     {{ __('lf.LF_assessment_quiz_edit') }}
@@ -166,8 +172,29 @@
             </div>
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_quiz_max_attempts') }}</dt>
-                <dd>{{ trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $quiz->max_attempts, ['count' => $quiz->max_attempts]) }}</dd>
+                <dd>{{ $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $quiz->max_attempts, ['count' => $quiz->max_attempts]) }}</dd>
             </div>
+            <div class="ui-summary__item">
+                <dt>{{ __('lf.LF_assessment_quiz_shuffle') }}</dt>
+                <dd>{{ __('lf.LF_assessment_quiz_shuffle_'.match (true) {
+                    $quiz->shuffle_questions && $quiz->shuffle_options => 'both',
+                    (bool) $quiz->shuffle_questions => 'questions_only',
+                    (bool) $quiz->shuffle_options => 'options_only',
+                    default => 'none',
+                }) }}</dd>
+            </div>
+            @if ($items->flatten(1)->contains('question_type', 'speaking'))
+                <div class="ui-summary__item">
+                    <dt>{{ __('lf.LF_assessment_quiz_record_once') }}</dt>
+                    <dd>{{ __($quiz->record_once ? 'lf.LF_assessment_quiz_record_once_on' : 'lf.LF_assessment_quiz_record_once_off') }}</dd>
+                </div>
+            @endif
+            @if ($hasAudio)
+                <div class="ui-summary__item">
+                    <dt>{{ __('lf.LF_assessment_quiz_listen_limit') }}</dt>
+                    <dd>{{ $quiz->listen_limit === null ? __('lf.LF_assessment_quiz_unlimited_listens') : trans_choice('lf.LF_assessment_quiz_listens_count', (int) $quiz->listen_limit, ['count' => $quiz->listen_limit]) }}</dd>
+                </div>
+            @endif
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_quiz_pass_score') }}</dt>
                 <dd>{{ $quiz->pass_score_percentage !== null ? $trim($quiz->pass_score_percentage).'%' : __('lf.LF_assessment_quiz_no_pass_score') }}</dd>
@@ -246,7 +273,7 @@
                 @foreach ($sections as $section)
                     @php $sectionItems = $items->get($section->id, collect()); @endphp
                     <tbody data-quiz-section="{{ $section->id }}">
-                        @if ($multiSection)
+                        @if ($multiSection || $section->quota)
                             <tr class="ui-quiz-section-row">
                                 <th scope="rowgroup" colspan="5" class="mk-text-cell">
                                     <span class="ui-quiz-section-title">{{ $section->title }}</span>
@@ -254,6 +281,15 @@
                                         @if ($section->skill_type) {{ __('lf.LF_assessment_question_skill_'.$section->skill_type) }} · @endif
                                         {{ trans_choice('lf.LF_assessment_quiz_totals', $sectionItems->count(), ['count' => $sectionItems->count(), 'points' => $trim($sectionItems->sum(fn ($i) => (float) $i->points))]) }}
                                     </span>
+                                    @if ($section->quota)
+                                        {{-- Chỉ tiêu of a template (ADR-0036 D11.2): a hint, nothing is refused. --}}
+                                        <span @class(['ui-caption', 'ui-quiz-quota', 'is-off' => $section->quota->count !== $section->quota->wanted || $section->quota->off !== []])>
+                                            {{ __('lf.LF_assessment_quiz_quota_progress', ['count' => $section->quota->count, 'wanted' => $section->quota->wanted]) }}@if ($section->quota_question_type) · {{ __('lf.LF_assessment_question_type_'.$section->quota_question_type) }}@endif
+                                            @if ($section->quota_points !== null) · {{ __('lf.LF_assessment_quiz_quota_points', ['points' => $trim($section->quota_points)]) }}@endif
+                                            @if ($section->quota_scoring_method) · {{ __('lf.LF_assessment_question_scoring_'.$section->quota_scoring_method) }}@endif
+                                            @if ($section->quota->off !== []) · {{ trans_choice('lf.LF_assessment_quiz_quota_off_count', count($section->quota->off), ['count' => count($section->quota->off)]) }}@endif
+                                        </span>
+                                    @endif
                                 </th>
                                 <td class="ux-action-cell">
                                     <span class="ui-passage-move">
@@ -305,6 +341,9 @@
                                     <p class="ui-caption">
                                         {{ __('lf.LF_assessment_question_type_'.$item->question_type) }}
                                         @if ($item->passage_title) · {{ __('lf.LF_assessment_question_in_passage', ['title' => $item->passage_title]) }} @endif
+                                        @if ($section->quota && in_array((int) $item->id, $section->quota->off, true))
+                                            · <span class="ui-quiz-quota is-off">{{ __('lf.LF_assessment_quiz_quota_off') }}</span>
+                                        @endif
                                     </p>
                                 </td>
                                 <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_question_points') }}">{{ $trim($item->points) }}</td>
@@ -443,6 +482,16 @@
                 </div>
             @endunless
         </div>
+        @php
+            // Publishing off plan is allowed (ADR-0036 D11.2); the page says so before the button is pressed.
+            $offPlan = $sections->filter(fn ($section) => $section->quota && ($section->quota->count !== $section->quota->wanted || $section->quota->off !== []));
+        @endphp
+        @if ($offPlan->isNotEmpty() && $quiz->status !== 'archived')
+            <p class="ui-quiz-notice" role="status">
+                <x-backend-icon name="circle-alert" class="ui-icon" />
+                {{ __('lf.LF_assessment_quiz_publish_quota_notice', ['sections' => $offPlan->pluck('title')->implode(', ')]) }}
+            </p>
+        @endif
         <div class="mk-table-scroll" role="region" aria-label="{{ __('lf.LF_assessment_quiz_versions') }}" tabindex="0">
             <table aria-labelledby="assessment-quiz-versions-title">
                 <thead>
@@ -480,6 +529,6 @@
         </div>
     </section>
 
-    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-quiz-dialog-title assessment-quiz-section-dialog-title assessment-quiz-item-dialog-title assessment-quiz-picker-title assessment-quiz-auto-title assessment-registration-dialog-title assessment-quiz-graders-dialog-title'])
+    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-quiz-dialog-title assessment-quiz-section-dialog-title assessment-quiz-item-dialog-title assessment-quiz-picker-title assessment-quiz-auto-title assessment-assignment-dialog-title assessment-quiz-graders-dialog-title'])
 </div>
 @endsection

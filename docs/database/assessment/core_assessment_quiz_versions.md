@@ -6,9 +6,25 @@ Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-06
+Last Updated: 2026-11-28
 
 Document Path: database/assessment/core_assessment_quiz_versions.md
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8–D10.9 (đợt 3B, Approved — Owner 2026-11-28; đã làm 2026-11-28):** chụp "Chỉ ghi âm một
+> lần". Xem mục Amendment D10.8–D10.9 bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6–D10.7 (đợt 3A, Approved — Owner 2026-11-27):** chụp hai cài đặt trộn thứ
+> tự. Xem mục Amendment D10.6 bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D5 (đợt 5, Approved — Owner 2026-11-27):** phiên bản
+> của Bài thi tổ hợp. Xem mục Amendment D5 bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7 (Approved — Owner 2026-11-27):** `passages_snapshot` mang `content_format`; không đổi schema.
+> Xem mục Amendment 2026-11-27 (D7) bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10 (đợt 3, Approved — Owner 2026-11-27):** chụp chế độ
+> `practice`, số lượt không giới hạn và `listen_limit`; `passages_snapshot` mang
+> lời thoại. Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
 
 ## Purpose
 
@@ -58,7 +74,7 @@ bấm *Xuất bản* tạo một dòng mới. Lần làm bài khoá vào một p
 | total_points | DECIMAL(10,2) NOT NULL | Tổng điểm. |
 | question_count | INT UNSIGNED NOT NULL | Số câu. |
 | sections_snapshot | JSON NOT NULL | Danh sách phần: `[{"key":1,"title":"Đọc","description":null,"skill_type":"reading"}]`. |
-| passages_snapshot | JSON NULL | Ngữ liệu theo id: `{"50":{"title":"...","content":"...","media":[{"media_file_id":7001,"media_role":"prompt_audio"}]}}`. |
+| passages_snapshot | JSON NULL | Ngữ liệu theo id: `{"50":{"title":"...","content":"...","media":[{"media_file_id":7001,"media_role":"prompt_audio","sort_order":1}]}}`; `sort_order` có từ 2026-11-28 (ADR-0036 D7.11). |
 | published_by | BIGINT UNSIGNED NOT NULL | Người xuất bản. |
 | published_at | TIMESTAMP NOT NULL | Thời điểm xuất bản. |
 | created_at | TIMESTAMP NULL | Thời điểm tạo. |
@@ -92,9 +108,106 @@ FOREIGN KEY (quiz_id, customer_id) REFERENCES core_assessment_quizzes(id, custom
 FOREIGN KEY (published_by) REFERENCES users(id);
 ```
 
+## Amendment 2026-11-27 (D7, Approved — Owner 2026-11-27) — định dạng của ngữ liệu
+
+Không đổi cột. Mỗi ngữ liệu trong `passages_snapshot` thêm `content_format`
+(`plain` / `markup`) khi xuất bản; snapshot cũ không có khoá coi là `plain`.
+
+## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — chế độ, số lượt, số lần nghe, lời thoại
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10
+(đợt 3). Phiên bản chụp các cột mới của
+[core_assessment_quizzes](core_assessment_quizzes.md) Amendment D3–D11.
+
+| Field | Type | Meaning |
+|---|---|---|
+| assessment_type | VARCHAR(20) NOT NULL | Chế độ tại lúc xuất bản: `exercise`, `exam`, `practice`. |
+| max_attempts | INT UNSIGNED NULL | Số lượt mỗi ghi danh; NULL = không giới hạn. |
+| listen_limit | TINYINT UNSIGNED NULL | Số lần nghe mỗi audio trong một lượt làm; NULL = không giới hạn. |
+
+```sql
+-- thay CHECK assessment_type và max_attempts cũ
+CHECK (assessment_type IN ('exercise','exam','practice'));
+CHECK (max_attempts IS NULL OR max_attempts >= 1);
+CHECK (listen_limit IS NULL OR listen_limit BETWEEN 1 AND 10);
+```
+
+* Phiên bản đã có giữ nguyên giá trị (`max_attempts` số, `listen_limit` NULL).
+* Xuất bản đề `exam` cần `duration_minutes` (khoá 1 của D3); phiên bản `exam`
+  cũ không giờ vẫn làm được như trước.
+* Xuất bản lệch chỉ tiêu của các phần (số câu, dạng câu, điểm mỗi câu, cách tính
+  điểm) thì trang đề cảnh báo rồi vẫn cho xuất bản (D11.2). Chỉ tiêu không chụp
+  vào phiên bản: học viên không cần.
+* Mỗi ngữ liệu trong `passages_snapshot` thêm khoá `transcript` (lời thoại, cùng
+  `content_format`; NULL khi không có) khi xuất bản. Snapshot cũ không có khoá coi
+  là không có lời thoại. Lời thoại không gửi cho học viên khi đang làm bài, chỉ
+  hiện ở trang kết quả khi được xem đáp án (D10.2).
+
+## Amendment 2026-11-27 (D5, Approved — Owner 2026-11-27) — phiên bản Bài thi tổ hợp
+
+Không thêm cột. Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D5.6 (đợt 5), xuất bản một đề `composite`
+([core_assessment_quizzes](core_assessment_quizzes.md) Amendment D5) tạo một
+dòng ở đây và các dòng
+[core_assessment_quiz_version_stages](core_assessment_quiz_version_stages.md),
+[core_assessment_quiz_version_stage_items](core_assessment_quiz_version_stage_items.md)
+trong cùng transaction, chốt `current_version_id` của từng đề thành phần:
+
+* `assessment_type = exam`; `listen_limit` NULL; `sections_snapshot = []`,
+  `passages_snapshot` NULL, không có `quiz_version_questions`.
+* `duration_minutes` = tổng giờ các chặng (từ Amendment 1.5 D5.9, đã làm 2026-11-28: cộng tổng giờ nghỉ); `total_points` = tổng `max_points`
+  của các chặng; `question_count` = 0.
+* `max_attempts`, `pass_score_percentage`, `show_result_mode` chép từ đề tổ hợp
+  như đề đơn.
+
+## Amendment 2026-11-27 (D10.6, Approved — Owner 2026-11-27) — chụp cài đặt trộn thứ tự
+
+Đã làm 2026-11-27: migration `2026_11_27_000700_add_assessment_shuffle_and_leaves`,
+kiểm trên MariaDB 11.4; test `AssessmentShuffleAndLeavesTest`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6 (đợt 3A). Phiên bản chụp hai cột mới của
+[core_assessment_quizzes](core_assessment_quizzes.md) Amendment D10.6.
+
+| Field | Type | Meaning |
+|---|---|---|
+| shuffle_questions | TINYINT(1) NOT NULL DEFAULT 0 | Trộn câu trong từng phần khi tạo lượt làm. |
+| shuffle_options | TINYINT(1) NOT NULL DEFAULT 0 | Trộn lựa chọn của câu trắc nghiệm khi tạo lượt làm. |
+
+```sql
+CHECK (shuffle_questions IN (0,1));
+CHECK (shuffle_options IN (0,1));
+```
+
+* Phiên bản đã có nhận 0: lượt làm mới của chúng vẫn theo thứ tự phiên bản.
+* `question_snapshot` của câu trắc nghiệm thêm khoá `keep_option_order`
+  (true / false) khi xuất bản; snapshot cũ không có khoá coi là false. Không đổi
+  cột của [core_assessment_quiz_version_questions](core_assessment_quiz_version_questions.md).
+* Thứ tự của từng lượt làm nằm ở `core_assessment_attempts.paper_order`
+  ([core_assessment_attempts](core_assessment_attempts.md) Amendment D10.6–D10.7).
+
+## Amendment 2026-11-28 (D10.8–D10.9, Approved — Owner 2026-11-28) — chụp "Chỉ ghi âm một lần" và thời gian chuẩn bị
+
+Đã làm 2026-11-28: migration `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`,
+kiểm trên MariaDB 11.4; test `AssessmentSpeakingOnceAndPrepareTest`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3 (đợt 3B). Phiên bản chụp cột mới của
+[core_assessment_quizzes](core_assessment_quizzes.md) Amendment D10.8.
+
+| Field | Type | Meaning |
+|---|---|---|
+| record_once | TINYINT(1) NOT NULL DEFAULT 0 | Câu Nói của lượt làm chỉ lưu một bản ghi. |
+
+```sql
+CHECK (record_once IN (0,1));
+```
+
+* Phiên bản đã có nhận 0: lượt làm của chúng vẫn ghi lại được như D10.4.
+* `question_snapshot` của câu Nói thêm khoá `prepare_seconds` khi câu có thời
+  gian chuẩn bị ([core_assessment_quiz_version_questions](core_assessment_quiz_version_questions.md)
+  Amendment D10.9). Không đổi cột của bảng đó.
+
 ## Sample Data
 
-`id=2500, customer_id=1, quiz_id=2000, version_no=2, title=TOPIK I - Đề 01, assessment_type=exam, duration_minutes=60, max_attempts=2, pass_score_percentage=70.00, show_result_mode=after_grading, total_points=100.00, question_count=40, published_by=20`
+`id=2500, customer_id=1, quiz_id=2000, version_no=2, title=TOPIK I - Đề 01, assessment_type=exam, duration_minutes=60, max_attempts=2, pass_score_percentage=70.00, show_result_mode=after_grading, total_points=100.00, question_count=40, published_by=20, listen_limit=2`
 
 ## Design Notes
 

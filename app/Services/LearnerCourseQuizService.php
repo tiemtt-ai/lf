@@ -3,9 +3,12 @@
 namespace App\Services;
 
 use App\Services\Assessment\AssessmentAttemptService;
+use App\Services\Assessment\AssessmentCompositeAttemptService;
+use App\Services\Assessment\AssessmentCompositeService;
 use App\Services\Assessment\AssessmentLearnerService;
 use App\Services\Assessment\AssessmentQuizService;
 use App\Support\CourseQuizVerdict;
+use App\Support\CourseType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -18,7 +21,7 @@ class LearnerCourseQuizService
     public function __construct(
         private readonly VersionActivityAccessService $activityAccess,
         private readonly VersionLessonAccessService $lessonAccess,
-        private readonly AssessmentAttemptService $attempts,
+        private readonly AssessmentCompositeAttemptService $composites,
         private readonly AssessmentLearnerService $learner,
     ) {}
 
@@ -33,15 +36,37 @@ class LearnerCourseQuizService
             return null;
         }
         $this->learner->closeOverdue($customerId, $studentId);
-        // A class that has ended starts no new attempt; one already open may still be finished (Amendment 1.4).
-        if (CourseClassReview::only($customerId, $enrollmentId)
-            && ! DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)->where('user_id', $studentId)
-                ->where('enrollment_id', $enrollmentId)->where('version_activity_id', $versionActivityId)
-                ->where('status', 'in_progress')->exists()) {
-            return null;
+        $open = DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)->where('user_id', $studentId)
+            ->where('enrollment_id', $enrollmentId)->where('version_activity_id', $versionActivityId)
+            ->where('status', 'in_progress')->exists();
+        if (! $open) {
+            // A class that has ended starts no new attempt; one already open may still be finished (Amendment 1.4).
+            if (CourseClassReview::only($customerId, $enrollmentId)) {
+                return null;
+            }
+            // A class learner gets another attempt only when the class page offers one (MK Live 3.1): not after "Đạt".
+            if ($this->classBased($customerId, $enrollmentId)) {
+                $activity = DB::table('core_course_template_version_activities')->where('customer_id', $customerId)
+                    ->where('id', $versionActivityId)->first();
+                $card = $this->cards($customerId, $studentId, $enrollmentId, collect([$activity]))->first();
+                if ($card === null || ! self::classOffersAttempt($card)) {
+                    return null;
+                }
+            }
         }
 
-        return $this->attempts->startForActivity($customerId, $studentId, $enrollmentId, $versionActivityId);
+        // A Bài thi tổ hợp starts its first stage with it (ADR-0032 Amendment 1.3); any other quiz as before.
+        return $this->composites->startForActivity($customerId, $studentId, $enrollmentId, $versionActivityId);
+    }
+
+    private function classBased(int $customerId, int $enrollmentId): bool
+    {
+        return CourseType::isClassBased(DB::table('core_course_enrollments as enrollments')
+            ->join('core_course_template_versions as versions', function ($join) use ($customerId): void {
+                $join->on('versions.id', '=', 'enrollments.version_id')->where('versions.customer_id', $customerId);
+            })
+            ->where('enrollments.customer_id', $customerId)->where('enrollments.id', $enrollmentId)
+            ->value('versions.course_type_snapshot'));
     }
 
     /**
@@ -72,11 +97,15 @@ class LearnerCourseQuizService
             ->whereIn('id', $quizActivities->pluck('id'))->pluck('assessment_quiz_version_id_snapshot', 'id');
         $versions = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)
             ->whereIn('id', $snapshots->filter()->values())->get()->keyBy('id');
+        // A Bài thi tổ hợp shows its stages instead of questions (ADR-0032 Amendment 1.3).
+        $stageCounts = DB::table(AssessmentCompositeService::VERSION_STAGES_TABLE)->where('customer_id', $customerId)
+            ->whereIn('quiz_version_id', $versions->keys())->groupBy('quiz_version_id')
+            ->selectRaw('quiz_version_id, count(*) as stages')->pluck('stages', 'quiz_version_id');
         $attempts = DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)
             ->where('user_id', $studentId)->where('enrollment_id', $enrollmentId)->whereIn('version_activity_id', $quizActivities->pluck('id'))
             ->orderBy('attempt_no')->get()->groupBy('version_activity_id');
 
-        return $quizActivities->mapWithKeys(function (object $activity) use ($snapshots, $versions, $attempts): array {
+        return $quizActivities->mapWithKeys(function (object $activity) use ($snapshots, $versions, $attempts, $stageCounts): array {
             $version = $versions->get($snapshots->get($activity->id));
             $mine = $attempts->get($activity->id, collect())->values();
             $finished = $mine->where('status', '!=', 'in_progress')->values()
@@ -85,10 +114,12 @@ class LearnerCourseQuizService
                     // Đạt / Chưa đạt against the Activity's threshold (ADR-0032 Amendment 1.1).
                     $attempt->verdict = CourseQuizVerdict::of($activity, $attempt, $attempt->visible);
                 });
-            $max = (int) ($version->max_attempts ?? 0);
+            // A version may give unlimited attempts (ADR-0036 D3): null.
+            $max = $version === null ? 0 : ($version->max_attempts === null ? null : (int) $version->max_attempts);
 
             return [$activity->id => (object) [
                 'version' => $version,
+                'stages' => $version === null ? 0 : (int) ($stageCounts[$version->id] ?? 0),
                 'open' => $mine->firstWhere('status', 'in_progress'),
                 'finished' => $finished,
                 // The attempt that counts: the graded one with the highest percentage (ADR-0032 D3), when it has a verdict.
@@ -96,7 +127,7 @@ class LearnerCourseQuizService
                     ->sortByDesc(fn (object $attempt): float => (float) $attempt->score_percentage)->first(),
                 'used' => $mine->count(),
                 'max' => $max,
-                'left' => max(0, $max - $mine->count()),
+                'left' => $max === null ? PHP_INT_MAX : max(0, $max - $mine->count()),
             ]];
         });
     }

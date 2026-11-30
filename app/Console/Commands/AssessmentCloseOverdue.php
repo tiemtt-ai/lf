@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Assessment\AssessmentAttemptService;
+use App\Services\Assessment\AssessmentCompositeAttemptService;
 use Illuminate\Console\Command;
 
 /**
@@ -16,7 +17,7 @@ class AssessmentCloseOverdue extends Command
 
     protected $description = 'Time out assessment attempts past their deadline.';
 
-    public function handle(AssessmentAttemptService $attempts): int
+    public function handle(AssessmentAttemptService $attempts, AssessmentCompositeAttemptService $composites): int
     {
         $customer = $this->option('customer');
         $limit = $this->option('limit');
@@ -28,7 +29,12 @@ class AssessmentCloseOverdue extends Command
         }
 
         $closed = $attempts->closeOverdue($customer !== null ? (int) $customer : null, (int) $limit);
+        // Bài thi tổ hợp (ADR-0036 D5): stages past their time end and the next ones start.
+        $stages = $composites->closeOverdue($customer !== null ? (int) $customer : null, (int) $limit);
         $this->info("Timed out {$closed} attempt(s).");
+        if ($stages > 0) {
+            $this->info("Caught up {$stages} composite exam(s).");
+        }
 
         return self::SUCCESS;
     }

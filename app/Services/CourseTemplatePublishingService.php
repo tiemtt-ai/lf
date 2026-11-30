@@ -410,10 +410,14 @@ class CourseTemplatePublishingService
         $quizzes = $quizIds->isEmpty() ? collect() : DB::table('core_assessment_quizzes')
             ->where('customer_id', $customerId)->whereIn('id', $quizIds)->sharedLock()
             ->get(['id', 'status', 'current_version_id'])->keyBy('id');
+        // A practice version never counts towards progress (ADR-0036 D3).
+        $practice = $quizzes->isEmpty() ? collect() : DB::table('core_assessment_quiz_versions')->where('customer_id', $customerId)
+            ->whereIn('id', $quizzes->pluck('current_version_id')->filter())->where('assessment_type', 'practice')->pluck('id')->map(fn ($id): int => (int) $id);
 
         foreach ($activities as $activity) {
             $quiz = $activity->activity_type === 'quiz' ? $quizzes->get((int) $activity->assessment_quiz_id) : null;
-            if ($activity->activity_type === 'quiz' && (! $quiz || $quiz->status !== 'published' || ! $quiz->current_version_id)) {
+            if ($activity->activity_type === 'quiz' && (! $quiz || $quiz->status !== 'published' || ! $quiz->current_version_id
+                || $practice->contains((int) $quiz->current_version_id))) {
                 throw ValidationException::withMessages(['publish' => __('lf.LF_course_template_publish_integrity_activity_quiz_unavailable', [
                     'activity' => $activity->title, 'lesson' => '',
                 ])]);

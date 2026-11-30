@@ -270,6 +270,43 @@ class AssessmentQuizBuilderTest extends TestCase
         $this->actingAs($this->admin)->get($base)->assertOk()->assertSeeText($changes);
     }
 
+    /** Only what a new version would freeze differently counts as a change to publish. */
+    public function test_saving_without_changes_reordering_passage_children_or_archiving_a_rubric_leaves_nothing_to_publish(): void
+    {
+        $settings = ['title' => 'Đề viết', 'pass_score_percentage' => '60', 'duration_minutes' => '30'];
+        $quiz = $this->quiz($this->admin, $settings);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/rubrics', [
+            'title' => 'Chấm viết', 'status' => 'active', 'items' => [['title' => 'Nội dung', 'max_points' => '10']],
+        ], self::AJAX)->assertCreated();
+        $rubric = (int) DB::table('core_assessment_rubrics')->max('id');
+        $passage = $this->passage($this->admin, 'Bài đọc');
+        $first = $this->question($this->admin, 'Con một', '1', 'published', $passage);
+        $this->question($this->admin, 'Con hai', '1', 'published', $passage);
+        $essay = $this->question($this->admin, 'Viết', '5', 'published', null, ['question_type' => 'essay', 'options' => [], 'rubric_id' => $rubric]);
+        $this->add($quiz, $this->sectionIds($quiz)[0], [$essay], [$passage])->assertCreated();
+        $base = self::ADMIN.'/quizzes/'.$quiz;
+        $this->actingAs($this->admin)->post($base.'/publish')->assertSessionHasNoErrors();
+        $this->assertSame($rubric, json_decode(DB::table('core_assessment_quiz_version_questions')->where('question_id', $essay)->value('rubric_snapshot'), true)['rubric_id']);
+        $changes = fn () => $this->actingAs($this->admin)->get($base)->assertOk();
+        $this->travel(5)->minutes();
+
+        $this->actingAs($this->admin)->putJson($base, $this->quizPayload($settings), self::AJAX)->assertSuccessful();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/passages/'.$passage.'/questions/'.$first.'/move', ['direction' => 'down']);
+        $this->actingAs($this->admin)->post(self::ADMIN.'/rubrics/'.$rubric.'/toggle-status');
+        $this->assertSame('archived', DB::table('core_assessment_rubrics')->where('id', $rubric)->value('status'));
+        $changes()->assertDontSeeText(__('lf.LF_assessment_quiz_unpublished_changes'));
+
+        // A frozen setting, or a criterion, is a change.
+        $this->actingAs($this->admin)->putJson(self::ADMIN.'/rubrics/'.$rubric, [
+            'title' => 'Chấm viết', 'status' => 'archived', 'items' => [['title' => 'Nội dung và bố cục', 'max_points' => '10']],
+        ], self::AJAX)->assertOk();
+        $changes()->assertSeeText(__('lf.LF_assessment_quiz_unpublished_changes'));
+        $this->actingAs($this->admin)->post($base.'/publish')->assertSessionHasNoErrors();
+        $this->travel(5)->minutes();
+        $this->actingAs($this->admin)->putJson($base, $this->quizPayload(['duration_minutes' => '45'] + $settings), self::AJAX)->assertSuccessful();
+        $changes()->assertSeeText(__('lf.LF_assessment_quiz_unpublished_changes'));
+    }
+
     /** The popup opens with the newest rows only; on a cut list its filter brings in the matches of the whole bank. */
     public function test_the_picker_filter_searches_the_whole_bank_when_the_list_is_cut(): void
     {
@@ -342,6 +379,56 @@ class AssessmentQuizBuilderTest extends TestCase
         $this->assertSame('draft', DB::table('core_assessment_quizzes')->value('status'));
 
         $this->actingAs($this->admin)->get($base)->assertOk()->assertSeeText(__('lf.LF_assessment_quiz_item_not_ready'));
+    }
+
+    public function test_publish_refuses_files_that_are_not_ready_and_a_pass_mark_on_a_quiz_worth_nothing(): void
+    {
+        $quiz = $this->quiz($this->admin, ['pass_score_percentage' => '60']);
+        $picture = $this->question($this->admin, 'Nhìn hình', '1', 'published', null, ['prompt_image_file' => UploadedFile::fake()->image('a.png', 30, 20)]);
+        $passage = $this->passage($this->admin, 'Bài nghe', ['prompt_audio_file' => UploadedFile::fake()->create('n.mp3', 20, 'audio/mpeg')]);
+        $this->question($this->admin, 'Con', '1', 'published', $passage);
+        $this->add($quiz, $this->sectionIds($quiz)[0], [$picture], [$passage])->assertCreated();
+        $base = self::ADMIN.'/quizzes/'.$quiz;
+        $publish = fn () => $this->actingAs($this->admin)->from($base)->post($base.'/publish');
+
+        // Both files still wait for their virus scan.
+        DB::table('media_files')->update(['status' => 'processing']);
+        $publish()->assertSessionHasErrors('publish');
+        $this->assertSame([
+            __('lf.LF_assessment_quiz_publish_error_media_question', ['question' => __('lf.LF_assessment_quiz_question_number', ['number' => 1])]),
+            __('lf.LF_assessment_quiz_publish_error_media_passage', ['passage' => 'Bài nghe']),
+        ], session('errors')->get('publish'));
+
+        // Ready files, but every question is worth 0 while the quiz has a pass mark.
+        DB::table('media_files')->update(['status' => 'ready']);
+        DB::table('core_assessment_quiz_questions')->update(['points' => 0]);
+        $publish()->assertSessionHasErrors(['publish' => __('lf.LF_assessment_quiz_publish_error_zero_points')]);
+        $this->assertSame(0, DB::table('core_assessment_quiz_versions')->count());
+
+        // Without a pass mark a quiz worth nothing may still be published.
+        DB::table('core_assessment_quizzes')->where('id', $quiz)->update(['pass_score_percentage' => null]);
+        $publish()->assertSessionHasNoErrors();
+    }
+
+    public function test_the_picker_lists_passages_with_questions_left_and_adding_takes_only_published_ones(): void
+    {
+        $quiz = $this->quiz($this->admin);
+        $kept = $this->passage($this->admin, 'Ngữ liệu còn câu');
+        $this->question($this->admin, 'Con', '1', 'published', $kept);
+        // Newer passages with nothing to add, more than the popup lists.
+        $row = (array) DB::table('core_assessment_passages')->find($kept);
+        unset($row['id']);
+        foreach (range(1, 300) as $n) {
+            DB::table('core_assessment_passages')->insert(['title' => 'Trống '.$n, 'created_at' => now()->addMinutes($n)] + $row);
+        }
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/questions/pick', self::AJAX)->assertOk()
+            ->assertSeeText('Ngữ liệu còn câu')->assertDontSeeText('Trống 1')
+            ->assertDontSeeText(__('lf.LF_assessment_quiz_picker_truncated'));
+
+        // A passage back in draft is refused, even by a request the picker never offered.
+        DB::table('core_assessment_passages')->where('id', $kept)->update(['status' => 'draft']);
+        $this->add($quiz, $this->sectionIds($quiz)[0], [], [$kept])->assertStatus(422)->assertJsonValidationErrors('passage_ids');
+        $this->assertSame([], $this->items($quiz));
     }
 
     public function test_archive_restore_and_registration_follow_the_lifecycle(): void
@@ -421,7 +508,7 @@ class AssessmentQuizBuilderTest extends TestCase
     /** @param  array<string, mixed>  $overrides */
     private function quizPayload(array $overrides = []): array
     {
-        return $overrides + ['title' => 'Đề mẫu', 'assessment_type' => 'exam', 'max_attempts' => '1', 'show_result_mode' => 'after_grading'];
+        return $overrides + ['title' => 'Đề mẫu', 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => '1', 'show_result_mode' => 'after_grading'];
     }
 
     /** @param  array<string, mixed>  $overrides */

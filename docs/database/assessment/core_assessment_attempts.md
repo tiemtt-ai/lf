@@ -1,14 +1,29 @@
 # Table: core_assessment_attempts
 
-Version: 2.1
+Version: 2.2
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-11
+Last Updated: 2026-11-27
 
 Document Path: database/assessment/core_assessment_attempts.md
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6–D10.7 (đợt 3A, Approved — Owner 2026-11-27):** thứ tự câu và
+> lựa chọn của lượt làm (`paper_order`), các lần rời trang khi thi. Xem mục
+> Amendment D10.6–D10.7 bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D5 (đợt 5, Approved — Owner 2026-11-27):** lượt làm
+> Bài thi tổ hợp và lượt làm con của đề thành phần (`attempt_stage_id`). Xem mục
+> Amendment D5 bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10 (đợt 3, Approved — Owner 2026-11-27):** lượt làm của đề Luyện
+> tập; không đổi schema. Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D4 (đợt 4, Approved — Owner 2026-11-27):** lượt làm của ghi danh
+> lượt giao khoá phiên bản chốt của lượt giao; Bài tập khoá khi hết hạn giới hạn
+> `deadline_at`. Không đổi cột. Xem mục Amendment D4 bên dưới.
 
 ## Purpose
 
@@ -50,7 +65,8 @@ Một lần học viên làm một phiên bản đề, theo
   tính lại cả bốn giá trị.
 * Allowed `status`: `in_progress`, `submitted`, `graded`. Allowed
   `grading_status`: `not_required`, `pending`, `completed`. Allowed
-  `submit_reason`: `student`, `timeout`.
+  `submit_reason`: `student`, `timeout`, `enrollment_cancelled` (Amendment
+  2026-11-27).
 * Học viên chỉ đọc attempt của chính mình. Giáo viên đọc attempt của đề mình
   tạo hoặc ghi danh mình cấp; `customer_admin` đọc mọi attempt của tenant.
 * Score / passed là bằng chứng đánh giá; không tự đổi trạng thái miền khác.
@@ -72,7 +88,7 @@ Một lần học viên làm một phiên bản đề, theo
 | attempt_no | INT UNSIGNED NOT NULL | Lần làm thứ mấy trong nguồn quyền. |
 | status | VARCHAR(20) NOT NULL DEFAULT 'in_progress' | Trạng thái. |
 | grading_status | VARCHAR(20) NOT NULL DEFAULT 'not_required' | Trạng thái chấm. |
-| submit_reason | VARCHAR(20) NULL | Học viên nộp / hết giờ. |
+| submit_reason | VARCHAR(20) NULL | Học viên nộp / hết giờ / ghi danh khóa học bị hủy. |
 | started_at | TIMESTAMP NOT NULL | Bắt đầu (giờ server). |
 | deadline_at | TIMESTAMP NULL | Hạn nộp (giờ server). |
 | submitted_at | TIMESTAMP NULL | Thời điểm nộp; hết giờ thì là `deadline_at`. |
@@ -93,7 +109,7 @@ Một lần học viên làm một phiên bản đề, theo
 CHECK ((quiz_registration_id IS NOT NULL) + (enrollment_id IS NOT NULL) = 1);
 CHECK (status IN ('in_progress','submitted','graded'));
 CHECK (grading_status IN ('not_required','pending','completed'));
-CHECK (submit_reason IS NULL OR submit_reason IN ('student','timeout'));
+CHECK (submit_reason IS NULL OR submit_reason IN ('student','timeout','enrollment_cancelled'));
 CHECK ((status = 'in_progress') = (submitted_at IS NULL));
 CHECK (attempt_no >= 1);
 CHECK (score_percentage IS NULL OR (score_percentage >= 0 AND score_percentage <= 100));
@@ -165,6 +181,85 @@ Product và Template Version dùng khóa ngoại một cột vì hai bảng chư
 `UNIQUE (id, customer_id)`; tenant được giữ qua khóa ngoại Enrollment và kiểm ứng
 dụng. Dữ liệu hiện có không có lần làm gắn khóa học.
 
+## Amendment 2026-11-27 (Approved, Owner) — kết thúc khi Enrollment bị hủy
+
+Lần làm trong khóa học không nhận câu trả lời và không cho học viên nộp khi
+Enrollment đã `cancelled` (ADR-0032 D2); trước đây chỉ hết giờ mới đóng nó, nên lần
+làm không giới hạn thời gian nằm `in_progress` mãi.
+
+* Enrollment chuyển `cancelled` (một dòng hay hàng loạt) thì sau khi transaction
+  của Enrollment commit, mọi lần làm `in_progress` của Enrollment đó kết thúc như
+  một lần nộp: chấm từ câu trả lời đã lưu, `submit_reason = enrollment_cancelled`,
+  `submitted_at` = lúc đóng, `time_spent_seconds` = `submitted_at - started_at`.
+  Câu tự luận / nói có bài thì vào Chờ chấm như mọi lần nộp.
+* Tác vụ `assessment:close-overdue` cũng đóng các lần làm như vậy còn sót (dữ liệu
+  có trước Amendment, hoặc lần đóng sau commit bị lỗi).
+* Kết quả không cộng vào tiến độ khóa học: Course Progress bỏ qua Enrollment
+  `cancelled` như trước.
+* Không đổi cột hay chỉ mục; chỉ mở rộng `chk_asm_att_reason`:
+
+```sql
+CHECK chk_asm_att_reason (submit_reason IS NULL
+    OR submit_reason IN ('student','timeout','enrollment_cancelled'));
+```
+
+Migration `2026_11_27_000100_allow_enrollment_cancelled_submit_reason`. `down`
+đổi các dòng `enrollment_cancelled` về `student` trước khi dựng lại CHECK cũ.
+
+## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — lượt làm Luyện tập, số lần nghe
+
+Không đổi cột. Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10 (đợt 3):
+
+* Chế độ của lượt làm là `assessment_type` của phiên bản nó khoá; bảng này không
+  chép lại.
+* Lượt làm của phiên bản `practice` không tính vào Kết quả học tập (ADR-0031):
+  service bỏ qua chúng khi gom kết quả. Trang "Đề thi của tôi" và kết quả của
+  chính lượt làm vẫn hiện như thường.
+* Luyện tập: học viên kiểm tra từng câu trong lúc làm (xem
+  [core_assessment_answers](core_assessment_answers.md) Amendment D3–D11). Nộp
+  bài và chấm như hiện nay; câu đã kiểm giữ điểm lúc kiểm.
+* Số lần nghe của lượt làm ghi ở
+  [core_assessment_attempt_media_plays](core_assessment_attempt_media_plays.md).
+
+## Amendment 2026-11-27 (D5, Approved — Owner 2026-11-27) — lượt làm Bài thi tổ hợp
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D5 (đợt 5) và bảng mới
+[core_assessment_attempt_stages](core_assessment_attempt_stages.md).
+
+* **Lượt làm tổ hợp** là lượt làm thường của phiên bản `composite`: nguồn quyền
+  là ghi danh (tự đăng ký hoặc Lượt giao), đếm `attempts_used`,
+  `deadline_at = started_at + duration_minutes` (tổng giờ các chặng), luật giờ
+  mở / giờ đóng của Lượt giao như Đề thi. Không có câu trả lời. Khi chặng cuối
+  kết thúc: `submitted_at` = lúc đó, `submit_reason` của chặng cuối.
+  `score` = tổng `score` các chặng, `max_score` = `total_points` của phiên bản;
+  `status = graded` khi mọi lượt làm con đã chấm xong; `grading_status` là
+  `pending` khi còn lượt làm con chờ chấm, `completed` hoặc `not_required` theo
+  các lượt làm con.
+* **Lượt làm con** của một đề thành phần trong một chặng: `attempt_stage_id` có
+  giá trị; `quiz_registration_id`, `enrollment_id` NULL; `quiz_id`,
+  `quiz_version_id` là đề thành phần và phiên bản đã chốt
+  (`component_version_id`); `user_id` của lượt làm tổ hợp; `attempt_no = 1`;
+  `deadline_at` = `deadline_at` của chặng. Làm, nộp, tự chấm, chấm tay, phân
+  công chấm như lượt làm thường. Không đếm vào ghi danh nào.
+* Học viên đọc lượt làm con của chính mình; quyền đọc của giáo viên như lượt làm
+  thường (đề mình tạo, đề mình được giao chấm, bài mình giữ), cộng với giáo viên
+  tạo bài thi tổ hợp.
+
+| Field | Type | Meaning |
+|---|---|---|
+| attempt_stage_id | BIGINT UNSIGNED NULL | Chặng của lượt làm tổ hợp khi đây là lượt làm con. |
+
+```sql
+-- thay CHECK một nguồn quyền
+CHECK ((quiz_registration_id IS NOT NULL) + (enrollment_id IS NOT NULL) + (attempt_stage_id IS NOT NULL) = 1);
+UNIQUE uk_asm_attempt_stage_version (customer_id, attempt_stage_id, quiz_version_id);
+FOREIGN KEY fk_asm_attempt_stage (attempt_stage_id, customer_id)
+    REFERENCES core_assessment_attempt_stages(id, customer_id);
+```
+
+Khoá tròn giữa hai bảng (lượt làm tổ hợp → chặng → lượt làm con) không chặn
+xoá vì lượt làm không bị xoá cứng.
+
 ## Sample Data
 
 `id=3000, customer_id=1, quiz_id=2000, quiz_version_id=2500, quiz_registration_id=2700, user_id=100, attempt_no=1, status=submitted, grading_status=pending, submit_reason=student, started_at=2026-11-10T02:00:00Z, deadline_at=2026-11-10T03:00:00Z, submitted_at=2026-11-10T02:45:00Z, time_spent_seconds=2700, score=62.50, max_score=100.00`
@@ -175,3 +270,64 @@ So với ADR-0003: Attempt khoá `quiz_version_id` thay vì `quiz_id` + `quiz_sn
 (phiên bản đã bất biến nên không cần chép lại); nguồn quyền mở rộng sang ghi danh;
 thêm `deadline_at`, `submit_reason`, `max_score`; bỏ trạng thái `expired`,
 `cancelled` (hết giờ là `submitted`/`graded` với `submit_reason = timeout`).
+
+## Amendment 2026-11-27 (D4, Approved — Owner 2026-11-27) — lượt làm của lượt giao
+
+Đã làm 2026-11-27: migration `2026_11_27_000500_create_assessment_quiz_assignments`,
+kiểm trên MariaDB 11.4; test `AssessmentAssignmentTest`.
+
+Không đổi cột, ràng buộc hay chỉ mục. Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D4 (đợt 4), với lượt làm
+có ghi danh `source = assigned` (xem
+[core_assessment_quiz_assignments](core_assessment_quiz_assignments.md)):
+
+* `quiz_version_id` là phiên bản chốt của lượt giao, không phải
+  `current_version_id` của đề tại lúc bắt đầu.
+* Điều kiện bắt đầu thêm (giờ mở, giờ đóng của Đề thi, khoá khi hết hạn của Bài
+  tập, còn trong lớp): xem Amendment D4 của
+  [core_assessment_quiz_registrations](core_assessment_quiz_registrations.md).
+* `deadline_at` = `started_at + duration_minutes` như cũ. Đề thi không cắt theo
+  giờ đóng (D4.3). Bài tập khoá khi hết hạn: `deadline_at = due_at` khi đề không
+  có giờ, hoặc `LEAST(started_at + duration_minutes, due_at)`; hết hạn thì đóng
+  như hết giờ (`submit_reason = timeout`, tác vụ `assessment:close-overdue`). Đổi
+  `due_at` của lượt giao cập nhật `deadline_at` các lượt đang làm của nó.
+* "Nộp muộn" (Bài tập không khoá): `submitted_at > due_at` của lượt giao, tính
+  lúc đọc; giáo viên tự quyết khi chấm (D4.2).
+* Học viên rời lớp: lượt đang làm vẫn lưu và nộp được.
+
+## Amendment 2026-11-27 (D10.6–D10.7, Approved — Owner 2026-11-27) — thứ tự của lượt làm, rời trang
+
+Đã làm 2026-11-27: migration `2026_11_27_000700_add_assessment_shuffle_and_leaves`,
+kiểm trên MariaDB 11.4; test `AssessmentShuffleAndLeavesTest`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2 (đợt 3A).
+
+| Field | Type | Meaning |
+|---|---|---|
+| paper_order | JSON NULL | Thứ tự học viên thấy: `{"questions": [version_question_id…], "options": {"<version_question_id>": [key…]}}`. NULL = thứ tự của phiên bản. |
+
+```sql
+CHECK (paper_order IS NULL OR JSON_VALID(paper_order));
+```
+
+* Ghi một lần trong transaction tạo lượt làm (ghi danh, hoạt động Quiz, lượt làm
+  con của Bài thi tổ hợp), khi phiên bản có `shuffle_questions` hoặc
+  `shuffle_options`; không bao giờ sửa sau đó. Lượt làm tổ hợp luôn NULL.
+* `questions` liệt kê đủ mọi câu của phiên bản: phần giữ thứ tự; trong phần,
+  câu lẻ và nhóm câu cùng ngữ liệu được trộn, câu trong nhóm giữ thứ tự. Khi chỉ
+  trộn lựa chọn thì `questions` theo thứ tự phiên bản.
+* `options` chỉ có câu Trắc nghiệm một / nhiều đáp án không
+  `keep_option_order`; giá trị là các `key` của `options_snapshot` theo thứ tự
+  hiện. Nhãn gán lại theo vị trí: lựa chọn ở vị trí thứ n nhận nhãn thứ n của
+  snapshot. Câu trả lời vẫn lưu `key`, nên chấm không đổi.
+* Trang làm bài, trang kết quả của học viên và trang chấm đọc cùng `paper_order`;
+  số câu theo thứ tự này. Xem trước đề, Thống kê, Xuất kết quả theo thứ tự phiên
+  bản.
+* Đọc an toàn: câu có trong phiên bản mà thiếu trong `paper_order` hiện cuối phần
+  của nó; `key` lạ bị bỏ qua.
+* Các lần rời trang khi thi nằm ở bảng mới
+  [core_assessment_attempt_leaves](core_assessment_attempt_leaves.md). Lượt làm
+  kết thúc thì lần rời đang mở được đóng ở `submitted_at` trong cùng transaction.
+
+Một cột JSON thay vì bảng thứ tự: dữ liệu ghi một lần, đọc cả khối cùng lượt làm,
+không cần ràng buộc từng dòng. Không dùng hạt giống ngẫu nhiên để tính lại: thứ
+tự phải giữ đúng như học viên đã thấy kể cả khi code đổi.

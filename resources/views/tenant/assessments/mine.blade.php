@@ -29,19 +29,21 @@
             <a class="student-button" href="{{ route('tenant.assessments') }}">{{ __('lf.LF_assessment_learner_browse') }}</a>
         </section>
     @else
-        @php $activeQuizIds = $registrations->where('status', 'active')->pluck('quiz_id')->map(fn ($id) => (int) $id); @endphp
         <div class="lf-exam-list">
             @foreach ($registrations as $registration)
                 @php
                     $open = $registration->attempts->firstWhere('status', 'in_progress');
-                    $left = max(0, (int) $registration->max_attempts - (int) $registration->attempts_used);
-                    $canStart = $registration->status === 'active' && $registration->quiz_status !== 'archived' && $registration->title !== null && $left > 0;
-                    $canRegisterAgain = $registration->status !== 'active' && ! $activeQuizIds->contains((int) $registration->quiz_id) && $registration->registration_open && $registration->quiz_status === 'published';
+                    // No limit (ADR-0036 D3): attempts never run out.
+                    $left = $registration->max_attempts === null ? PHP_INT_MAX : max(0, (int) $registration->max_attempts - (int) $registration->attempts_used);
+                    // Lượt giao (ADR-0036 D4): not open yet, closed, or no longer in the class.
+                    $issue = $registration->assignment_issue;
+                    $canStart = $registration->status === 'active' && $registration->quiz_status !== 'archived' && $registration->title !== null && $left > 0 && ! $issue;
                 @endphp
-                <article class="student-card lf-exam-row" aria-labelledby="registration-{{ $registration->id }}">
+                {{-- #assignment-{id}: where a reminder of the assignment leads (ADR-0037 D4.4). --}}
+                <article class="student-card lf-exam-row" aria-labelledby="registration-{{ $registration->id }}" @if ($registration->assignment_id) id="assignment-{{ $registration->assignment_id }}" @endif>
                     <div class="lf-exam-row__main">
                         <div class="lf-exam-card__top">
-                            <span @class(['student-badge', 'is-green' => $registration->assessment_type === 'exercise'])>{{ __('lf.LF_assessment_quiz_type_'.($registration->assessment_type ?? 'exam')) }}</span>
+                            <span @class(['student-badge', 'is-green' => in_array($registration->assessment_type, ['exercise', 'practice'], true)])>{{ $registration->quiz_kind === 'composite' ? __('lf.LF_assessment_composite') : __('lf.LF_assessment_quiz_type_'.($registration->assessment_type ?? 'exam')) }}</span>
                             @if ($registration->status === 'active' && $registration->quiz_status === 'archived' && ! $open)
                                 <span class="lf-exam-state is-cancelled">{{ __('lf.LF_my_learning_exam_quiz_archived') }}</span>
                             @else
@@ -50,10 +52,17 @@
                         </div>
                         <h2 id="registration-{{ $registration->id }}" class="lf-exam-card__title">{{ $registration->title ?? '—' }}</h2>
                         <ul class="lf-exam-facts">
-                            <li>{{ __('lf.LF_assessment_learner_fact_questions', ['count' => (int) $registration->question_count]) }}</li>
+                            @if ($registration->quiz_kind === 'composite')
+                                <li>{{ trans_choice('lf.LF_assessment_composite_stage_count', (int) $registration->stage_count, ['count' => (int) $registration->stage_count]) }}</li>
+                            @else
+                                <li>{{ __('lf.LF_assessment_learner_fact_questions', ['count' => (int) $registration->question_count]) }}</li>
+                            @endif
                             <li>{{ $registration->duration_minutes ? __('lf.LF_assessment_learner_fact_minutes', ['minutes' => $registration->duration_minutes]) : __('lf.LF_assessment_learner_fact_untimed') }}</li>
-                            <li>{{ __('lf.LF_assessment_learner_attempts_used', ['used' => $registration->attempts_used, 'max' => (int) $registration->max_attempts]) }}</li>
+                            <li>{{ $registration->max_attempts === null ? __('lf.LF_assessment_learner_attempts_used_unlimited', ['used' => $registration->attempts_used]) : __('lf.LF_assessment_learner_attempts_used', ['used' => $registration->attempts_used, 'max' => (int) $registration->max_attempts]) }}</li>
                             <li>{{ __('lf.LF_assessment_learner_source_'.$registration->source) }} · {{ $date($registration->registered_at) }}</li>
+                            @if ($registration->assignment_id && $registration->assignment_due_at)
+                                <li>{{ __($registration->assessment_type === 'exam' ? 'lf.LF_assessment_learner_closes_at' : 'lf.LF_assessment_learner_due_at', ['time' => $date($registration->assignment_due_at)]) }}</li>
+                            @endif
                         </ul>
 
                         @if ($registration->attempts->isNotEmpty())
@@ -73,7 +82,7 @@
                                                 {{ $attempt->status === 'graded' ? __('lf.LF_assessment_learner_submitted_short') : __('lf.LF_assessment_learner_waiting_grading') }}
                                             @endif
                                         </span>
-                                        <span class="lf-exam-attempts__date">{{ $date($attempt->submitted_at ?? $attempt->started_at) }}</span>
+                                        <span class="lf-exam-attempts__date">{{ $date($attempt->submitted_at ?? $attempt->started_at) }}@if ($attempt->late) · {{ __('lf.LF_assessment_assignment_late') }}@endif</span>
                                         @if ($attempt->status !== 'in_progress')
                                             <a class="student-text-link" href="{{ route('student.assessments.attempts.result', $attempt->id) }}">{{ __('lf.LF_assessment_learner_view_result') }}</a>
                                         @endif
@@ -96,11 +105,11 @@
                             @if ($registration->duration_minutes)
                                 <p class="student-section-copy">{{ __('lf.LF_assessment_learner_timer_note', ['minutes' => $registration->duration_minutes]) }}</p>
                             @endif
-                        @elseif ($canRegisterAgain)
-                            <form method="POST" action="{{ route('student.assessments.register', $registration->quiz_id) }}">
-                                @csrf
-                                <button class="student-button is-outline" type="submit">{{ __('lf.LF_assessment_learner_register_again') }}</button>
-                            </form>
+                        @elseif ($issue && $registration->status === 'active' && $left > 0)
+                            <p class="student-section-copy">{{ __('lf.LF_assessment_assignment_issue_'.$issue['reason'], ['time' => $issue['at']?->format('d/m/Y H:i')]) }}</p>
+                        @elseif ($registration->status === 'exhausted')
+                            {{-- No registering again (ADR-0036 D4.9): the number of attempts is a limit; the teacher gives more. --}}
+                            <p class="student-section-copy">{{ __('lf.LF_assessment_learner_attempts_used_up') }}</p>
                         @endif
                     </div>
                 </article>

@@ -3,6 +3,8 @@
 namespace App\Services\Assessment;
 
 use App\Models\User;
+use App\Services\Assessment\QuestionTypes\QuestionType;
+use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Services\MediaService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,7 @@ final class AssessmentQuizPublishService
 {
     public const VERSION_QUESTIONS_TABLE = 'core_assessment_quiz_version_questions';
 
-    private const MEDIA_USAGE = ['prompt_image' => 'image', 'prompt_audio' => 'audio', 'prompt_video' => 'video'];
+    private const MEDIA_USAGE = ['prompt_image' => 'image', 'prompt_audio' => 'audio', 'prompt_video' => 'video', 'option_image' => 'image'];
 
     public function __construct(
         private readonly AssessmentQuizService $quizzes,
@@ -28,6 +30,7 @@ final class AssessmentQuizPublishService
         private readonly AssessmentQuestionService $questions,
         private readonly MediaService $media,
         private readonly AssessmentRubricService $rubrics,
+        private readonly AssessmentCompositeService $composites,
     ) {}
 
     /** @return int the new version id */
@@ -37,6 +40,13 @@ final class AssessmentQuizPublishService
             $quiz = $this->quizzes->find($customerId, $user, $quizId, true);
             if ($quiz->status === 'archived') {
                 throw ValidationException::withMessages(['publish' => __('lf.LF_assessment_quiz_publish_error_archived')]);
+            }
+            if ($quiz->quiz_kind === 'composite') {
+                return $this->publishComposite($customerId, $user, $quiz);
+            }
+            // Khoá 1 of ADR-0036 D3; an older exam draft without a time limit gets one before it is published again.
+            if ($quiz->assessment_type === 'exam' && $quiz->duration_minutes === null) {
+                throw ValidationException::withMessages(['publish' => __('lf.LF_assessment_quiz_error_exam_duration')]);
             }
 
             $locale = $this->questions->locale();
@@ -54,17 +64,30 @@ final class AssessmentQuizPublishService
                 ->whereIn('id', $questionIds)->get()->keyBy('id');
             // Tiêu chí chấm frozen with the question (ADR-0026 D4), archived rubrics included.
             $rubrics = $questions->filter(fn (object $question) => $question->rubric_id !== null
-                && in_array($question->question_type, AssessmentQuestionService::GRADER_TYPES, true))
+                && QuestionTypes::get($question->question_type)->gradedByHand())
                 ->mapWithKeys(fn (object $question) => [(int) $question->id => $this->rubrics->snapshot($customerId, (int) $question->rubric_id)]);
             $passageIds = $items->pluck('passage_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
             $media = DB::table(AssessmentPromptMediaService::TABLE)->where('customer_id', $customerId)
                 ->where(fn ($query) => $query->whereIn('question_id', $questionIds)->orWhereIn('passage_id', $passageIds))
                 ->orderBy('media_role')->orderBy('sort_order')->get();
+            // Choice images (ADR-0036 D7) are checked and held like prompt media, but frozen with their choice.
+            $optionMedia = $options->flatten(1)->filter(fn (object $option) => $option->media_file_id !== null)
+                ->map(fn (object $option) => (object) ['question_id' => $option->question_id, 'passage_id' => null,
+                    'media_file_id' => $option->media_file_id, 'media_role' => 'option_image'])->values();
+            $this->assertMediaReady($customerId, $items, $media->concat($optionMedia));
+            // A pass mark on a quiz worth nothing could never be reached: every attempt would read Chưa đạt.
+            if ($quiz->pass_score_percentage !== null && $items->sum(fn (object $item) => (float) $item->points) <= 0) {
+                throw ValidationException::withMessages(['publish' => __('lf.LF_assessment_quiz_publish_error_zero_points')]);
+            }
 
             $passages = DB::table(AssessmentPassageService::TABLE)->where('customer_id', $customerId)->whereIn('id', $passageIds)->get()
                 ->mapWithKeys(fn (object $passage) => [(string) $passage->id => [
                     'title' => $passage->title,
                     'content' => $passage->content,
+                    'content_format' => $passage->content_format ?? AssessmentMarkup::PLAIN,
+                    // Lời thoại (ADR-0036 D10.2): only with an audio to go with it.
+                    'transcript' => $media->where('passage_id', $passage->id)->contains('media_role', 'prompt_audio') && filled($passage->transcript ?? null)
+                        ? $passage->transcript : null,
                     'skill_type' => $passage->skill_type,
                     'media' => $this->mediaRefs($media->where('passage_id', $passage->id)),
                 ]]);
@@ -81,6 +104,10 @@ final class AssessmentQuizPublishService
                 'assessment_type' => $quiz->assessment_type,
                 'duration_minutes' => $quiz->duration_minutes,
                 'max_attempts' => $quiz->max_attempts,
+                'listen_limit' => $quiz->listen_limit,
+                'shuffle_questions' => (bool) $quiz->shuffle_questions,
+                'shuffle_options' => (bool) $quiz->shuffle_options,
+                'record_once' => (bool) $quiz->record_once,
                 'pass_score_percentage' => $quiz->pass_score_percentage,
                 'show_result_mode' => $quiz->show_result_mode,
                 'total_points' => number_format($items->sum(fn (object $item) => (float) $item->points), 2, '.', ''),
@@ -104,8 +131,10 @@ final class AssessmentQuizPublishService
                 $question = $questions->get($item->question_id);
                 $content = $contents->get($item->question_id);
                 $rows = $options->get($item->question_id, collect())->values();
-                $type = $question->question_type;
-                $choice = in_array($type, AssessmentQuestionService::CHOICE_TYPES, true);
+                $type = QuestionTypes::get($question->question_type);
+                $questionMedia = $media->where('question_id', $question->id);
+                // A type that shuffles (Nối cặp, Sắp xếp) freezes options and answer from one shuffle.
+                ['options' => $optionsSnapshot, 'correct' => $correctSnapshot] = $type->snapshot($rows, $question);
 
                 return [
                     'customer_id' => $customerId,
@@ -114,37 +143,43 @@ final class AssessmentQuizPublishService
                     'passage_id' => $question->passage_id,
                     'section_key' => $sectionKeys[(int) $item->quiz_section_id],
                     'sort_order' => $i + 1,
-                    'question_type' => $type,
+                    'question_type' => $type->key(),
                     'skill_type' => $question->skill_type,
                     'points' => $item->points,
-                    'requires_manual_grading' => in_array($type, AssessmentQuestionService::GRADER_TYPES, true),
+                    'scoring_method' => $type->scoringMethod($question->scoring_method ?? null),
+                    'requires_manual_grading' => $type->gradedByHand(),
                     'question_snapshot' => json_encode([
                         'title' => $content?->title,
                         'prompt' => $content?->prompt,
                         'explanation' => $content?->explanation,
                         'reference_answer' => $content?->reference_answer,
-                        'allow_file_answer' => $type === 'essay' && (bool) $question->allow_file_answer,
-                        'media' => $this->mediaRefs($media->where('question_id', $question->id)),
-                    ], JSON_UNESCAPED_UNICODE),
-                    'options_snapshot' => $choice ? json_encode($rows->map(fn (object $option, int $n) => [
-                        'key' => (int) $option->sort_order,
-                        'label' => $option->option_label ?: chr(65 + $n),
-                        'text' => $option->option_text,
-                    ])->all(), JSON_UNESCAPED_UNICODE) : null,
+                        'content_format' => $content?->content_format ?? AssessmentMarkup::PLAIN,
+                        'allow_file_answer' => $type->allowsFileAnswer() && (bool) $question->allow_file_answer,
+                        'media' => $this->mediaRefs($questionMedia),
+                    ] + array_filter([
+                        // ADR-0036 D10: the transcript of its audio (hidden until the answer may be seen), and the limits
+                        // the take page shows; left out when the question has none.
+                        'transcript' => $questionMedia->contains('media_role', 'prompt_audio') && filled($content?->transcript ?? null) ? $content->transcript : null,
+                        'answer_length' => $question->question_type === 'essay' ? AnswerLength::fromQuestion($question) : null,
+                        'recording_max_seconds' => $question->question_type === 'speaking' && ($question->recording_max_seconds ?? null) !== null
+                            ? (int) $question->recording_max_seconds : null,
+                        // D10.6.3: the attempt leaves this question's choices in their order.
+                        'keep_option_order' => ($question->keep_option_order ?? false) ? true : null,
+                        // D10.9: the seconds to prepare before the recording starts.
+                        'prepare_seconds' => $question->question_type === 'speaking' && ($question->prepare_seconds ?? null) !== null
+                            ? (int) $question->prepare_seconds : null,
+                    ], fn ($value) => $value !== null), JSON_UNESCAPED_UNICODE),
+                    'options_snapshot' => $optionsSnapshot === null ? null : json_encode($optionsSnapshot, JSON_UNESCAPED_UNICODE),
                     'rubric_snapshot' => $rubrics->has((int) $question->id)
                         ? json_encode($rubrics->get((int) $question->id), JSON_UNESCAPED_UNICODE) : null,
-                    'correct_answer_snapshot' => match (true) {
-                        $choice => json_encode(['option_keys' => $rows->where('is_correct', true)->pluck('sort_order')->map(fn ($k) => (int) $k)->values()->all()]),
-                        $type === 'short_answer' => json_encode(['accepted' => $rows->pluck('option_text')->values()->all()], JSON_UNESCAPED_UNICODE),
-                        default => null,
-                    },
+                    'correct_answer_snapshot' => $correctSnapshot === null ? null : json_encode($correctSnapshot, JSON_UNESCAPED_UNICODE),
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
             })->all());
 
             // The version keeps its own hold on every file it shows.
-            foreach ($media->unique(fn (object $row) => $row->media_file_id.':'.$row->media_role) as $row) {
+            foreach ($media->concat($optionMedia)->unique(fn (object $row) => $row->media_file_id.':'.(self::MEDIA_USAGE[$row->media_role] ?? 'attachment')) as $row) {
                 $this->media->attachUsage((int) $row->media_file_id, 'assessment_quiz_version', $versionId,
                     self::MEDIA_USAGE[$row->media_role] ?? 'attachment');
             }
@@ -155,10 +190,102 @@ final class AssessmentQuizPublishService
                 'updated_by' => $user->id,
                 'updated_at' => $now,
             ]);
-            $this->exhaustUsedUp($customerId, $quizId, (int) $quiz->max_attempts, $now);
+            // Unlimited attempts never run out (ADR-0036 D3).
+            if ($quiz->max_attempts !== null) {
+                $this->exhaustUsedUp($customerId, $quizId, (int) $quiz->max_attempts, $now);
+            }
 
             return $versionId;
         });
+    }
+
+    /**
+     * Bài thi tổ hợp (ADR-0036 D5.6): freezes the stages and, for each component, the version it has now. The version
+     * is an exam with no questions: its time is the sum of the stages' and of the breaks between them, its points the sum of their maximums (the
+     * converted points, or a fixed stage's component total). Called inside publish()'s transaction, the quiz locked.
+     */
+    private function publishComposite(int $customerId, User $user, object $quiz): int
+    {
+        $stages = $this->composites->stages($customerId, (int) $quiz->id);
+        $errors = $this->composites->problems($user, $stages);
+        if ($errors !== []) {
+            throw ValidationException::withMessages(['publish' => $errors]);
+        }
+        // The components are read again under lock, so the versions frozen are the ones checked.
+        $components = DB::table(AssessmentQuizService::TABLE)->where('customer_id', $customerId)
+            ->whereIn('id', $stages->flatMap(fn (object $stage) => $stage->items->pluck('component_quiz_id')))->lockForUpdate()
+            ->get(['id', 'current_version_id'])->keyBy('id');
+        $max = fn (object $stage): float => $stage->converted_points !== null
+            ? (float) $stage->converted_points
+            : (float) $stage->items->first()->total_points;
+        $total = $stages->sum($max);
+        // A chặng Nói hẹn giờ is outside the clock (ADR-0038 D1.4): the sitting is the timed stages and their breaks.
+        $timed = $stages->where('stage_mode', 'timed')->values();
+        if ($quiz->pass_score_percentage !== null && $total <= 0) {
+            throw ValidationException::withMessages(['publish' => __('lf.LF_assessment_quiz_publish_error_zero_points')]);
+        }
+
+        $now = now();
+        $versionId = DB::table(AssessmentQuizService::VERSIONS_TABLE)->insertGetId([
+            'customer_id' => $customerId,
+            'quiz_id' => $quiz->id,
+            'version_no' => (int) DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quiz->id)->max('version_no') + 1,
+            'title' => $quiz->title,
+            'description' => $quiz->description,
+            'assessment_type' => 'exam',
+            // The longest sitting: every stage and every break between them (ADR-0036 D5.9); the last stage has none.
+            'duration_minutes' => (int) $timed->sum('duration_minutes') + (int) $timed->slice(0, -1)->sum('break_minutes'),
+            'max_attempts' => $quiz->max_attempts,
+            'listen_limit' => null,
+            'pass_score_percentage' => $quiz->pass_score_percentage,
+            'show_result_mode' => $quiz->show_result_mode,
+            'total_points' => number_format($total, 2, '.', ''),
+            'question_count' => 0,
+            'sections_snapshot' => '[]',
+            'passages_snapshot' => null,
+            'published_by' => $user->id,
+            'published_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        foreach ($stages->values() as $i => $stage) {
+            $stageId = DB::table(AssessmentCompositeService::VERSION_STAGES_TABLE)->insertGetId([
+                'customer_id' => $customerId,
+                'quiz_version_id' => $versionId,
+                'stage_no' => $i + 1,
+                'title' => $stage->title,
+                'duration_minutes' => $stage->duration_minutes,
+                'break_minutes' => $stage->stage_mode === 'interview' || (int) $stage->id === (int) $timed->last()->id ? 0 : (int) $stage->break_minutes,
+                'stage_mode' => $stage->stage_mode,
+                'interview_due_days' => $stage->interview_due_days,
+                'choose_count' => $stage->choose_count,
+                'converted_points' => $stage->converted_points,
+                'max_points' => number_format($max($stage), 2, '.', ''),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            DB::table(AssessmentCompositeService::VERSION_STAGE_ITEMS_TABLE)->insert($stage->items->values()->map(fn (object $item, int $j) => [
+                'customer_id' => $customerId,
+                'version_stage_id' => $stageId,
+                'component_quiz_id' => $item->component_quiz_id,
+                'component_version_id' => $components->get($item->component_quiz_id)->current_version_id,
+                'sort_order' => $j + 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->all());
+        }
+
+        DB::table(AssessmentQuizService::TABLE)->where('customer_id', $customerId)->where('id', $quiz->id)->update([
+            'current_version_id' => $versionId,
+            'status' => 'published',
+            'updated_by' => $user->id,
+            'updated_at' => $now,
+        ]);
+        if ($quiz->max_attempts !== null) {
+            $this->exhaustUsedUp($customerId, (int) $quiz->id, (int) $quiz->max_attempts, $now);
+        }
+
+        return $versionId;
     }
 
     /**
@@ -170,6 +297,8 @@ final class AssessmentQuizPublishService
     {
         $ids = DB::table(AssessmentRegistrationService::TABLE.' as r')
             ->where('r.customer_id', $customerId)->where('r.quiz_id', $quizId)->where('r.status', 'active')
+            // A Lượt giao keeps the version it froze (ADR-0036 D4.4): a new version does not change its attempts.
+            ->whereNull('r.assignment_id')
             ->where('r.attempts_used', '>=', $maxAttempts)
             ->whereNotExists(fn ($query) => $query->from(AssessmentAttemptService::TABLE.' as a')
                 ->whereColumn('a.quiz_registration_id', 'r.id')->where('a.customer_id', $customerId)->where('a.status', 'in_progress'))
@@ -192,10 +321,26 @@ final class AssessmentQuizPublishService
         $this->transition($customerId, $user, $quizId, 'archived', ['status' => 'published']);
     }
 
-    /** Opens or closes self-registration; only a published quiz can be open. */
+    /**
+     * Opens or closes self-registration; only a published quiz can be open. An exam being given (a Lượt giao not
+     * cancelled and not past its closing time) is not opened: it is either given or open to anyone, never both
+     * (ADR-0036 Amendment 1.7, D4.10).
+     */
     public function setRegistration(int $customerId, User $user, int $quizId, bool $open): void
     {
-        $this->transition($customerId, $user, $quizId, 'published', ['registration_open' => $open]);
+        DB::transaction(function () use ($customerId, $user, $quizId, $open): void {
+            if ($open) {
+                $quiz = $this->quizzes->find($customerId, $user, $quizId, true);
+                $type = $quiz->current_version_id === null ? null : DB::table(AssessmentQuizService::VERSIONS_TABLE)
+                    ->where('customer_id', $customerId)->where('id', $quiz->current_version_id)->value('assessment_type');
+                $given = DB::table(AssessmentAssignmentService::TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
+                    ->where('status', 'active')->where(fn ($query) => $query->whereNull('due_at')->orWhere('due_at', '>', now()))->exists();
+                if ($type === 'exam' && $given) {
+                    throw ValidationException::withMessages(['status' => __('lf.LF_assessment_quiz_error_exam_given')]);
+                }
+            }
+            $this->transition($customerId, $user, $quizId, 'published', ['registration_open' => $open]);
+        });
     }
 
     /** @return Collection<int, object> versions, newest first, with the publisher's name */
@@ -206,6 +351,24 @@ final class AssessmentQuizPublishService
             ->where('v.customer_id', $customerId)->where('v.quiz_id', $quizId)
             ->orderByDesc('v.version_no')
             ->get(['v.id', 'v.version_no', 'v.question_count', 'v.total_points', 'v.published_at', 'u.name as publisher_name']);
+    }
+
+    /**
+     * Every ready media file the version snapshot shows (question, choice and passage media), for signed URLs.
+     *
+     * @return Collection<int, int>
+     */
+    public function readyMediaIds(int $customerId, object $version): Collection
+    {
+        $ids = DB::table(self::VERSION_QUESTIONS_TABLE)
+            ->where('customer_id', $customerId)->where('quiz_version_id', $version->id)->get(['question_snapshot', 'options_snapshot'])
+            ->flatMap(fn ($row) => collect((json_decode((string) $row->question_snapshot, true) ?: [])['media'] ?? [])->pluck('media_file_id')
+                ->merge(collect(json_decode((string) $row->options_snapshot, true) ?: [])->pluck('media.media_file_id')->filter()))
+            ->merge(collect(json_decode((string) $version->passages_snapshot, true) ?: [])->flatMap(fn ($p) => collect($p['media'] ?? [])->pluck('media_file_id')))
+            ->unique();
+
+        return DB::table('media_files')->where('customer_id', $customerId)->whereIn('id', $ids)->where('status', 'ready')->pluck('id')
+            ->map(fn ($id) => (int) $id);
     }
 
     /** @param  array<string, mixed>  $values */
@@ -259,11 +422,20 @@ final class AssessmentQuizPublishService
         }
 
         $options = DB::table('core_assessment_question_options')->where('customer_id', $customerId)
-            ->whereIn('question_id', $items->pluck('question_id'))->where('locale', $locale)->get()->groupBy('question_id');
+            ->whereIn('question_id', $items->pluck('question_id'))->where('locale', $locale)->orderBy('sort_order')->get()->groupBy('question_id');
+        // The answer rules read the prompt (Điền chỗ trống) and the scoring method (Thang THPT needs 4 statements).
+        $context = DB::table(AssessmentQuestionService::TABLE.' as q')
+            ->leftJoin('core_assessment_question_contents as c', fn ($join) => $join->on('c.question_id', '=', 'q.id')
+                ->on('c.customer_id', '=', 'q.customer_id')->where('c.locale', '=', $locale))
+            ->where('q.customer_id', $customerId)->whereIn('q.id', $items->pluck('question_id'))
+            ->get(['q.id', 'q.scoring_method', 'q.numeric_tolerance', 'c.prompt', 'c.content_format'])->keyBy('id');
         foreach ($items as $position => $item) {
-            $rows = $options->get($item->question_id, collect())
-                ->map(fn (object $option) => ['text' => (string) $option->option_text, 'correct' => (bool) $option->is_correct])->values()->all();
-            if (AssessmentQuestionService::answerProblem($item->question_type, $rows) !== null) {
+            $rows = QuestionType::optionArrays($options->get($item->question_id, collect()));
+            $question = $context->get($item->question_id);
+            if (QuestionTypes::get($item->question_type)->answerProblem($rows, [
+                'prompt' => $question?->prompt, 'content_format' => $question?->content_format ?? AssessmentMarkup::PLAIN,
+                'scoring_method' => $question?->scoring_method, 'numeric_tolerance' => $question?->numeric_tolerance,
+            ]) !== null) {
                 $errors[] = __('lf.LF_assessment_quiz_publish_error_answers', [
                     'question' => __('lf.LF_assessment_quiz_question_number', ['number' => $position + 1]),
                 ]);
@@ -275,9 +447,38 @@ final class AssessmentQuizPublishService
         }
     }
 
-    /** @return list<array{media_file_id: int, media_role: string}> */
+    /**
+     * Every image and audio the version would show must be ready: the take page links only ready files, so one still being
+     * checked, failed or deleted would leave a question without its picture or listening.
+     */
+    private function assertMediaReady(int $customerId, Collection $items, Collection $media): void
+    {
+        $ready = DB::table('media_files')->where('customer_id', $customerId)->whereIn('id', $media->pluck('media_file_id')->unique())
+            ->where('status', 'ready')->pluck('id')->map(fn ($id) => (int) $id);
+        $missing = $media->reject(fn (object $row) => $ready->contains((int) $row->media_file_id));
+        if ($missing->isEmpty()) {
+            return;
+        }
+
+        $errors = [];
+        foreach ($items->values() as $position => $item) {
+            if ($missing->contains(fn (object $row) => (int) $row->question_id === (int) $item->question_id)) {
+                $errors[] = __('lf.LF_assessment_quiz_publish_error_media_question', [
+                    'question' => __('lf.LF_assessment_quiz_question_number', ['number' => $position + 1]),
+                ]);
+            }
+            if ($item->passage_id !== null && $missing->contains(fn (object $row) => (int) $row->passage_id === (int) $item->passage_id)) {
+                $errors[] = __('lf.LF_assessment_quiz_publish_error_media_passage', ['passage' => $item->passage_title]);
+            }
+        }
+
+        throw ValidationException::withMessages(['publish' => array_values(array_unique($errors))]);
+    }
+
+    /** @return list<array{media_file_id: int, media_role: string, sort_order: int}> sort_order: image n of the text (D7.11) */
     private function mediaRefs(Collection $rows): array
     {
-        return $rows->map(fn (object $row) => ['media_file_id' => (int) $row->media_file_id, 'media_role' => $row->media_role])->values()->all();
+        return $rows->map(fn (object $row) => ['media_file_id' => (int) $row->media_file_id, 'media_role' => $row->media_role,
+            'sort_order' => (int) $row->sort_order])->values()->all();
     }
 }

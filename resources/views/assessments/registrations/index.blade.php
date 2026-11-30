@@ -35,6 +35,10 @@
 
     <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_registrations')" :text="__('lf.LF_assessment_registrations_help')" />
 
+    <div class="ui-result-tabbar">
+        @include('assessments.registrations.partials.tabs', ['activeTab' => 'registrations', 'registrationRoute' => $routePrefix])
+    </div>
+
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" role="search" data-ui-live-filter>
@@ -96,9 +100,9 @@
                 <x-slot:create>
                     <button type="button" class="ui-button ui-button--outline cursor-interaction"
                             data-ui-dialog-form-open data-ui-dialog-form-for="assessment-registration-list"
-                            data-url="{{ route($routePrefix.'.create') }}" aria-haspopup="dialog">
+                            data-url="{{ route($assignmentRoute.'.create') }}" aria-haspopup="dialog">
                         <x-backend-icon name="plus" class="ui-icon" />
-                        {{ __('lf.LF_assessment_registration_create') }}
+                        {{ __('lf.LF_assessment_assignment_create') }}
                     </button>
                 </x-slot:create>
             </x-ui-list-toolbar>
@@ -156,8 +160,11 @@
                             </td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_registration_source') }}">
                                 {{ __('lf.LF_assessment_registration_source_'.$registration->source) }}
-                                @if ($registration->granter_name)
-                                    <p class="ui-caption">{{ __('lf.LF_assessment_registration_granted_by', ['name' => $registration->granter_name]) }}</p>
+                                @if ($registration->granter_name ?? $registration->assigner_name)
+                                    <p class="ui-caption">{{ __('lf.LF_assessment_registration_granted_by', ['name' => $registration->granter_name ?? $registration->assigner_name]) }}</p>
+                                @endif
+                                @if ($registration->assignment_id)
+                                    <p class="ui-caption"><a href="{{ route($assignmentRoute.'.show', $registration->assignment_id) }}">{{ __('lf.LF_assessment_assignment_view') }}</a></p>
                                 @endif
                             </td>
                             <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_registration_attempts') }}">
@@ -190,6 +197,6 @@
             :page-size-option="__('lf.LF_assessment_category_page_size_option', ['count' => $registrations->perPage()])" />
     </section>
 
-    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-registration-dialog-title'])
+    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-assignment-dialog-title'])
 </div>
 @endsection

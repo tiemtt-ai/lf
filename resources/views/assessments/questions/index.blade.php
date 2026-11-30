@@ -7,12 +7,12 @@
 
 @section('vite')
     @parent
-    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js', 'resources/js/admin-ui-kit-row-actions.js'])
+    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js', 'resources/js/assessment-markup.js', 'resources/js/admin-ui-kit-row-actions.js'])
 @endsection
 
 @section('content')
 @php
-    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['question_type'] || $filters['status'];
+    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['question_type'] || $filters['cognitive_level'] || $filters['status'];
     $statusClass = ['draft' => 'ui-status--draft', 'published' => 'ui-status--active', 'archived' => 'ui-status--archived'];
     $columns = $showAuthor ? 8 : 7;
 @endphp
@@ -33,7 +33,9 @@
         </div>
     @endif
 
-    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_questions')" :text="__('lf.LF_assessment_questions_help')" />
+    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_questions')" :text="__('lf.LF_assessment_questions_help')">
+        <x-assessment-framework-bar :framework="$framework" />
+    </x-ui-list-head>
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters">
@@ -67,8 +69,21 @@
                             data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
                             data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_filters') }}">
                         <option value="">{{ __('lf.LF_assessment_question_all_types') }}</option>
-                        @foreach (\App\Services\Assessment\AssessmentQuestionService::TYPES as $type)
+                        @foreach (\App\Services\Assessment\Frameworks::types($framework)['order'] as $type)
                             <option value="{{ $type }}" @selected($filters['question_type'] === $type)>{{ __('lf.LF_assessment_question_type_'.$type) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- Mức độ nhận thức shows where the framework classifies by it (ADR-0036 D6); a filter already set stays. --}}
+                <div class="ui-field mk-search" @if (! in_array('cognitive_level', \App\Services\Assessment\Frameworks::fields($framework), true) && ! $filters['cognitive_level']) hidden @endif>
+                    <label class="ui-field__label ui-sr-only" for="assessment-question-cognitive">{{ __('lf.LF_assessment_question_cognitive') }}</label>
+                    <select id="assessment-question-cognitive" name="cognitive_level" data-ui-kit-select
+                            data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
+                            data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_filters') }}">
+                        <option value="">{{ __('lf.LF_assessment_question_cognitive_any') }}</option>
+                        @foreach (\App\Services\Assessment\AssessmentQuestionService::COGNITIVE_LEVELS as $cognitive)
+                            <option value="{{ $cognitive }}" @selected($filters['cognitive_level'] === $cognitive)>{{ __('lf.LF_assessment_question_cognitive_'.$cognitive) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -116,10 +131,14 @@
                 {{-- Live slot: the export follows the current filters after a live search. --}}
                 <span class="ui-live-slot" data-ui-live-region="export">
                     <a class="ui-button ui-button--outline cursor-interaction" download
-                       href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}">
+                       href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}"
+                       @if ($exportSkipped > 0) title="{{ __('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped]) }}" aria-describedby="assessment-question-export-skipped" @endif>
                         <x-backend-icon name="file-output" class="ui-icon" />
                         {{ __('lf.LF_assessment_question_export') }}
                     </a>
+                    @if ($exportSkipped > 0)
+                        <span id="assessment-question-export-skipped" class="ui-caption">{{ __('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped]) }}</span>
+                    @endif
                 </span>
             </x-ui-list-toolbar>
         </div>

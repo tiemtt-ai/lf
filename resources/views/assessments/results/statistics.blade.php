@@ -7,7 +7,7 @@
 
 @section('vite')
     @parent
-    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js'])
+    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js'])
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
     $levelClass = ['easy' => 'ui-status--active', 'medium' => '', 'hard' => 'ui-status--danger'];
     $summary = $stats['summary'] ?? null;
 @endphp
-<div id="assessment-result-statistics" class="lf-admin-ui lf-admin-ui--list" data-assessment-section="results">
+<div id="assessment-result-statistics" class="lf-admin-ui lf-admin-ui--list" data-assessment-section="results" data-ui-dialog-form-scope>
     <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_results')" :text="__('lf.LF_assessment_statistics_help')" />
 
     @include('assessments.results.partials.tabs', ['activeTab' => 'statistics'])
@@ -84,6 +84,9 @@
             </div>
         </section>
 
+        @if ($composite)
+            @include('assessments.results.partials.composite-statistics')
+        @else
         <section class="mk-section" aria-labelledby="assessment-statistics-questions-title">
             <div class="ui-summary-head">
                 <div>
@@ -118,6 +121,12 @@
                                     <p class="ui-caption">
                                         {{ __('lf.LF_assessment_question_type_'.$row['type']) }}
                                         @unless ($row['in_current']) · {{ __('lf.LF_assessment_statistics_old_version') }} @endunless
+                                        @if ($row['corrected']) · <span data-key-corrected>{{ __('lf.LF_assessment_statistics_corrected') }}</span> @endif
+                                        {{-- Sửa đáp án (ADR-0036 Amendment 1.8, D9.6): where a question with an odd rate is seen. --}}
+                                        @if ($mayCorrect && $row['correctable'])
+                                            · <button type="button" class="ui-link-button cursor-interaction" data-ui-dialog-form-open aria-haspopup="dialog"
+                                                      data-url="{{ route($routePrefix.'.corrections.edit', $row['correctable']) }}">{{ __('lf.LF_assessment_correction_title') }}</button>
+                                        @endif
                                     </p>
                                 </td>
                                 <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_statistics_answered') }}">
@@ -156,6 +165,7 @@
                 </table>
             </div>
         </section>
+        @endif
     @endif
 </div>
 @endsection

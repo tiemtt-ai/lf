@@ -3,15 +3,18 @@
     $chosenSection = $sections->firstWhere('id', $sectionId) ?? $sections->first();
 @endphp
 {{--
-    Ghép tự động (ADR-0025 D6a): pick a category and how many questions per skill × level; "Bốc câu" asks the server
-    for a random preview (nothing saved), the user unticks what they do not want, and the form adds the rest through
-    the same route as "Thêm câu hỏi".
+    Ghép tự động (ADR-0025 D6a): pick a category and how many questions per cell; the table follows the quiz's
+    framework (ADR-0036 D6: kỹ năng × độ khó, độ khó or mức độ nhận thức), and a section with a quota type only takes
+    that type (D11.2). "Bốc câu" asks the server for a random preview (nothing saved), the user unticks what they do
+    not want, and the form adds the rest through the same route as "Thêm câu hỏi".
 --}}
 <form class="ui-modal__form" method="POST" novalidate data-modal-columns="3"
       action="{{ route($routePrefix.'.questions.add', $quizId) }}"
       data-auto-preview-url="{{ route($routePrefix.'.questions.auto-preview', $quizId) }}"
       x-data="{
           url: $el.dataset.autoPreviewUrl,
+          section: @js((string) $chosenSection->id),
+          quotaTypes: @js($quotaTypes),
           max: {{ $max }},
           total: 0,
           busy: false,
@@ -62,7 +65,8 @@
             @if ($sections->count() > 1)
                 <div class="ui-field">
                     <label class="ui-field__label" for="assessment-quiz-auto-section"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_section') }}</label>
-                    <select id="assessment-quiz-auto-section" name="quiz_section_id" data-ui-kit-select required {!! $selectLabels !!}>
+                    <select id="assessment-quiz-auto-section" name="quiz_section_id" data-ui-kit-select required {!! $selectLabels !!}
+                            @change="section = $event.target.value; done = false; picked = []; short = []">
                         @foreach ($sections as $section)
                             <option value="{{ $section->id }}" @selected((int) $chosenSection->id === (int) $section->id)>{{ $section->title }}</option>
                         @endforeach
@@ -70,6 +74,10 @@
                 </div>
             @else
                 <input type="hidden" name="quiz_section_id" value="{{ $chosenSection->id }}">
+            @endif
+            @if ($quotaTypes->isNotEmpty())
+                <p class="ui-caption ui-field--full" x-show="quotaTypes[section]" x-cloak
+                   x-text="@js(__('lf.LF_assessment_quiz_auto_quota_type')).replace(':type', quotaTypes[section] || '')"></p>
             @endif
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-auto-category">{{ __('lf.LF_assessment_question_category') }}</label>
@@ -94,26 +102,26 @@
             </div>
 
             <div class="ui-field ui-field--full" data-ui-error-for="counts">
-                <span class="ui-field__label" id="assessment-quiz-auto-table">{{ __('lf.LF_assessment_quiz_auto_table') }}</span>
+                <span class="ui-field__label" id="assessment-quiz-auto-table">{{ $axes['rows'] === null ? __('lf.LF_assessment_quiz_auto_table_'.$axes['columns']) : __('lf.LF_assessment_quiz_auto_table') }}</span>
                 <div class="ui-table-wrap">
                     <table class="ui-table ui-auto-table" aria-labelledby="assessment-quiz-auto-table">
                         <thead>
                             <tr>
-                                <th scope="col">{{ __('lf.LF_assessment_question_skill') }}</th>
-                                @foreach ($levels as $level)
-                                    <th scope="col">{{ __('lf.LF_assessment_question_level_'.$level) }}</th>
+                                <th scope="col">@if ($axes['rows'] === 'skill_type'){{ __('lf.LF_assessment_question_skill') }}@endif</th>
+                                @foreach ($columns as $column => $columnLabel)
+                                    <th scope="col">{{ $columnLabel }}</th>
                                 @endforeach
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($skills as $skill)
+                            @foreach ($rows as $row => $rowLabel)
                                 <tr>
-                                    <th scope="row">{{ __('lf.LF_assessment_question_skill_'.$skill) }}</th>
-                                    @foreach ($levels as $level)
+                                    <th scope="row">{{ $rowLabel }}</th>
+                                    @foreach ($columns as $column => $columnLabel)
                                         <td>
                                             <input type="number" min="0" max="{{ $max }}" step="1" inputmode="numeric" placeholder="0"
-                                                   name="counts[{{ $skill }}][{{ $level }}]" data-auto-count @input="count()"
-                                                   aria-label="{{ __('lf.LF_assessment_question_skill_'.$skill) }} · {{ __('lf.LF_assessment_question_level_'.$level) }}">
+                                                   name="counts[{{ $row }}][{{ $column }}]" data-auto-count @input="count()"
+                                                   aria-label="{{ $axes['rows'] === null ? $columnLabel : $rowLabel.' · '.$columnLabel }}">
                                         </td>
                                     @endforeach
                                 </tr>

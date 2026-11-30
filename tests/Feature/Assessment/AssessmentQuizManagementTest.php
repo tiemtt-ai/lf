@@ -108,7 +108,7 @@ class AssessmentQuizManagementTest extends TestCase
     public function test_index_filters_by_keyword_type_and_status(): void
     {
         $this->quiz($this->admin, ['title' => 'Bài tập từ vựng', 'assessment_type' => 'exercise']);
-        $this->quiz($this->admin, ['title' => 'Đề thi cuối kỳ', 'assessment_type' => 'exam']);
+        $this->quiz($this->admin, ['title' => 'Đề thi cuối kỳ', 'assessment_type' => 'exam', 'duration_minutes' => '45']);
 
         $this->actingAs($this->admin)->get(self::ADMIN.'?keyword='.urlencode('vựng'))->assertOk()
             ->assertSeeText('Bài tập từ vựng')->assertDontSeeText('Đề thi cuối kỳ');

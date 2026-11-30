@@ -34,7 +34,9 @@
         </div>
     @endif
 
-    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_quizzes')" :text="__('lf.LF_assessment_quizzes_help')" />
+    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_quizzes')" :text="__('lf.LF_assessment_quizzes_help')">
+        <x-assessment-framework-bar :framework="$framework" />
+    </x-ui-list-head>
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters">
@@ -67,6 +69,7 @@
                         @foreach (\App\Services\Assessment\AssessmentQuizService::TYPES as $type)
                             <option value="{{ $type }}" @selected($filters['assessment_type'] === $type)>{{ __('lf.LF_assessment_quiz_type_'.$type) }}</option>
                         @endforeach
+                        <option value="composite" @selected($filters['assessment_type'] === 'composite')>{{ __('lf.LF_assessment_composite') }}</option>
                     </select>
                 </div>
 
@@ -75,7 +78,7 @@
                     <select id="assessment-quiz-question-type" name="question_type" data-ui-kit-select {!! $selectLabels !!}>
                         <option value="">{{ __('lf.LF_assessment_quiz_all_question_types') }}</option>
                         <option value="manual" @selected($filters['question_type'] === 'manual')>{{ __('lf.LF_assessment_quiz_question_type_manual') }}</option>
-                        @foreach (\App\Services\Assessment\AssessmentQuestionService::TYPES as $questionType)
+                        @foreach (\App\Services\Assessment\QuestionTypes\QuestionTypes::keys() as $questionType)
                             <option value="{{ $questionType }}" @selected($filters['question_type'] === $questionType)>{{ __('lf.LF_assessment_question_type_'.$questionType) }}</option>
                         @endforeach
                     </select>
@@ -112,6 +115,12 @@
                             data-url="{{ route($routePrefix.'.create') }}" aria-haspopup="dialog">
                         <x-backend-icon name="plus" class="ui-icon" />
                         {{ __('lf.LF_assessment_quiz_create') }}
+                    </button>
+                    <button type="button" class="ui-button ui-button--outline cursor-interaction"
+                            data-ui-dialog-form-open data-ui-dialog-form-for="assessment-quiz-list"
+                            data-url="{{ route($routePrefix.'.create', ['kind' => 'composite']) }}" aria-haspopup="dialog">
+                        <x-backend-icon name="plus" class="ui-icon" />
+                        {{ __('lf.LF_assessment_composite_create') }}
                     </button>
                 </x-slot:create>
                 <button type="button" class="ui-button ui-button--outline cursor-interaction" disabled
@@ -176,9 +185,14 @@
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_quiz_title') }}">
                                 <span class="mk-name-line"><a class="mk-name-text" href="{{ route($routePrefix.'.show', $quiz->id) }}">{{ $quiz->title }}</a></span>
                                 <p class="ui-caption">
+                                    @if ($quiz->quiz_kind === 'composite')
+                                        {{ __('lf.LF_assessment_composite') }}
+                                        · {{ trans_choice('lf.LF_assessment_composite_stage_count', (int) $quiz->stage_count, ['count' => $quiz->stage_count]) }}
+                                    @else
                                     {{ __('lf.LF_assessment_quiz_type_'.$quiz->assessment_type) }}
                                     · {{ $quiz->duration_minutes ? __('lf.LF_assessment_quiz_minutes', ['count' => $quiz->duration_minutes]) : __('lf.LF_assessment_quiz_no_time_limit') }}
-                                    · {{ trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $quiz->max_attempts, ['count' => $quiz->max_attempts]) }}
+                                    @endif
+                                    · {{ $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $quiz->max_attempts, ['count' => $quiz->max_attempts]) }}
                                     @if ($quiz->registration_open) · {{ __('lf.LF_assessment_quiz_registration_open') }} @endif
                                 </p>
                             </td>
@@ -188,7 +202,7 @@
                             @if ($showAuthor)
                                 <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_question_author') }}">{{ $quiz->author_name }}</td>
                             @endif
-                            <td @class(['mk-count-cell', 'mk-na' => (int) $quiz->question_count === 0]) data-label="{{ __('lf.LF_assessment_quiz_question_count') }}">{{ number_format((int) $quiz->question_count) }}</td>
+                            <td @class(['mk-count-cell', 'mk-na' => (int) $quiz->question_count === 0]) data-label="{{ __('lf.LF_assessment_quiz_question_count') }}">{{ $quiz->quiz_kind === 'composite' ? '—' : number_format((int) $quiz->question_count) }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_grader_column') }}">
                                 @if (! $needsGrading)
                                     <span class="ui-caption" title="{{ __('lf.LF_assessment_grader_not_needed_tip') }}">{{ __('lf.LF_assessment_grader_not_needed') }}</span>
@@ -212,6 +226,14 @@
                                         data-tooltip="{{ __('lf.LF_assessment_quiz_edit') }}">
                                     <x-backend-icon name="square-pen" class="ui-icon" />
                                 </button>
+                                @if ($quiz->quiz_kind !== 'composite')
+                                <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open
+                                        data-url="{{ route($routePrefix.'.duplicate.create', $quiz->id) }}" aria-haspopup="dialog"
+                                        aria-label="{{ __('lf.LF_assessment_quiz_duplicate') }}: {{ $quiz->title }}"
+                                        data-tooltip="{{ __('lf.LF_assessment_quiz_duplicate') }}">
+                                    <x-backend-icon name="copy" class="ui-icon" />
+                                </button>
+                                @endif
                             </td>
                         </tr>
                     @empty

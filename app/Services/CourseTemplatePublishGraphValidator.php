@@ -300,7 +300,8 @@ class CourseTemplatePublishGraphValidator
             if ($type === 'quiz') {
                 // ADR-0032 D1: the quiz must be published now, since publish freezes its current version.
                 $quiz = $quizzes->get((int) $activity->assessment_quiz_id);
-                if (! $quiz || $quiz->status !== 'published' || ! $quiz->current_version_id) {
+                // A practice version never counts towards progress (ADR-0036 D3).
+                if (! $quiz || $quiz->status !== 'published' || ! $quiz->current_version_id || $quiz->assessment_type === 'practice') {
                     $this->add($issues, 'activity_quiz_unavailable', 'content', $context, $fragment);
                 } elseif ((bool) $activity->is_preview || ($activity->completion_rule === 'pass' && $quiz->show_result_mode === 'hidden')) {
                     $this->add($issues, 'activity_quiz_rules', 'content', $context, $fragment);
@@ -712,7 +713,7 @@ class CourseTemplatePublishGraphValidator
                 $join->on('v.id', '=', 'z.current_version_id')->on('v.customer_id', '=', 'z.customer_id');
             })
             ->where('z.customer_id', $customerId)->whereIn('z.id', $ids)
-            ->get(['z.id', 'z.status', 'z.current_version_id', 'v.show_result_mode'])->keyBy('id');
+            ->get(['z.id', 'z.status', 'z.current_version_id', 'v.show_result_mode', 'v.assessment_type'])->keyBy('id');
     }
 
     private function lessonFragment(object $lesson): string

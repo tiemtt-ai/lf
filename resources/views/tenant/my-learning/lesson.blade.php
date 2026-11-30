@@ -162,9 +162,11 @@
                         {{-- ADR-0032 D4: the frozen quiz version, attempts and what the learner may see of each. --}}
                         <div class="lf-learn-quiz" data-learn-quiz="{{ $activity->id }}">
                             <p class="lf-learn-lesson__meta">
-                                {{ __('lf.LF_my_learning_quiz_questions', ['count' => (int) $card->version->question_count]) }}
+                                {{ $card->stages > 0
+                                    ? trans_choice('lf.LF_assessment_composite_stage_count', $card->stages, ['count' => $card->stages])
+                                    : __('lf.LF_my_learning_quiz_questions', ['count' => (int) $card->version->question_count]) }}
                                 · {{ $card->version->duration_minutes ? __('lf.LF_my_learning_quiz_minutes', ['minutes' => (int) $card->version->duration_minutes]) : __('lf.LF_my_learning_quiz_untimed') }}
-                                · <span data-learn-quiz-attempts>{{ __('lf.LF_my_learning_quiz_attempts', ['used' => $card->used, 'max' => $card->max]) }}</span>
+                                · <span data-learn-quiz-attempts>{{ $card->max === null ? __('lf.LF_my_learning_exam_attempts_fact_unlimited', ['used' => $card->used]) : __('lf.LF_my_learning_quiz_attempts', ['used' => $card->used, 'max' => $card->max]) }}</span>
                             </p>
                             @if ($card->best)
                                 {{-- The attempt that counts, judged by the Activity's threshold (ADR-0032 Amendment 1.1). --}}

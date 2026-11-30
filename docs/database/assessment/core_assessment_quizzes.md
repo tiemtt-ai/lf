@@ -6,13 +6,27 @@ Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-06
+Last Updated: 2026-11-28
 
 Document Path: database/assessment/core_assessment_quizzes.md
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8–D10.9 (đợt 3B, Approved — Owner 2026-11-28; đã làm 2026-11-28):** cài đặt "Chỉ ghi âm
+> một lần" (`record_once`). Xem mục Amendment D10.8 bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6–D10.7 (đợt 3A, Approved — Owner 2026-11-27):** hai cài đặt trộn thứ tự
+> câu và lựa chọn. Xem mục Amendment D10.6 bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D5 (đợt 5, Approved — Owner 2026-11-27):** Bài thi tổ
+> hợp là một loại đề (`quiz_kind = composite`). Xem mục Amendment D5 bên dưới.
 
 > **Liên quan — [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D2 (Approved 2026-11-07):** "Giao chấm đề" nằm ở
 > [core_assessment_grader_scopes](core_assessment_grader_scopes.md). Bảng này
 > không đổi schema.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10, D11 (đợt 3, Approved — Owner 2026-11-27):** ba chế độ
+> Bài tập / Đề thi / Luyện tập (`assessment_type` thêm `practice`), số lượt không
+> giới hạn (`max_attempts` NULL), số lần nghe (`listen_limit`), tạo đề từ mẫu và
+> nhân bản đề. Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
 
 ## Purpose
 
@@ -107,9 +121,205 @@ FOREIGN KEY (updated_by) REFERENCES users(id);
 `current_version_id` và `core_assessment_quiz_versions.quiz_id` tham chiếu vòng;
 migration tạo khoá `current_version_id` sau khi tạo bảng versions.
 
+## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — ba chế độ, số lần nghe, mẫu đề, nhân bản
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10.1,
+D11 (đợt 3).
+
+### Cột đổi và cột mới
+
+| Field | Type | Meaning |
+|---|---|---|
+| assessment_type | VARCHAR(20) NOT NULL DEFAULT 'exercise' | Chế độ: `exercise` Bài tập, `exam` Đề thi, `practice` Luyện tập. |
+| max_attempts | INT UNSIGNED NULL DEFAULT 1 | Số lượt mỗi ghi danh; NULL = không giới hạn. |
+| listen_limit | TINYINT UNSIGNED NULL | Số lần nghe mỗi audio trong một lượt làm (D10.1); NULL = không giới hạn. |
+
+```sql
+-- thay CHECK assessment_type và max_attempts cũ
+CHECK (assessment_type IN ('exercise','exam','practice'));
+CHECK (max_attempts IS NULL OR max_attempts >= 1);
+CHECK (listen_limit IS NULL OR listen_limit BETWEEN 1 AND 10);
+```
+
+### Ba chế độ (D3)
+
+Chọn chế độ trong form thì các ô điền sẵn theo bảng dưới; người soạn vẫn sửa
+được, trừ hai mục khoá.
+
+| | Bài tập | Đề thi | Luyện tập |
+|---|---|---|---|
+| `duration_minutes` | NULL | bắt buộc (gợi ý 60) | NULL |
+| `max_attempts` | 3 | 1 | NULL |
+| `show_result_mode` | `immediately` | `after_grading` | `immediately` |
+| `listen_limit` | NULL | 2 | NULL |
+| Kiểm tra từng câu (D10.5) | Không | Không | Có |
+| Tính vào Kết quả học tập | Có | Có | Không |
+
+* **Khoá 1 — Đề thi luôn có giờ.** Service từ chối lưu và xuất bản đề `exam` khi
+  `duration_minutes` NULL. Không thêm CHECK ở database: dữ liệu hiện có còn đề
+  thi không giờ (dev: 1 bản nháp, 3 phiên bản); phiên bản đã xuất bản giữ nguyên,
+  bản nháp phải đặt giờ trước lần xuất bản sau.
+* **Khoá 2 — Luyện tập không tính vào Kết quả học tập.** Trang Kết quả học tập
+  (ADR-0031) bỏ qua lượt làm của phiên bản `practice`; không có cột cờ riêng.
+* **Luyện tập** chỉ đến tay học viên qua *Mở đăng ký* hoặc được cấp; không chọn
+  được trong hoạt động Quiz của khoá học (ADR-0032), vì hoạt động đó tính vào
+  tiến độ. Đổi đề đang là hoạt động Quiz sang Luyện tập thì service từ chối.
+* **`max_attempts` NULL** dùng được ở cả ba chế độ (mặc định chỉ Luyện tập). Ghi
+  danh không bao giờ chuyển `exhausted` khi phiên bản không giới hạn (xem
+  [core_assessment_quiz_registrations](core_assessment_quiz_registrations.md)).
+* Đổi chế độ của đề đã xuất bản là thay đổi bản nháp: tới học viên khi xuất bản
+  lại; lượt làm đã có giữ chế độ của phiên bản nó khoá.
+* Trang công khai *Bài thi* và danh sách Đề / Bài tập có thêm nhãn và bộ lọc
+  Luyện tập.
+
+### Số lần nghe (D10.1)
+
+`listen_limit` áp cho mọi audio của đề (`prompt_audio` của câu và ngữ liệu), chụp
+vào phiên bản. Server đếm ở
+[core_assessment_attempt_media_plays](core_assessment_attempt_media_plays.md).
+Ô hiện trong form đề theo công cụ của bộ khung (Ngoại ngữ, Tổng quát; xem
+[core_assessment_categories](core_assessment_categories.md) Amendment D3–D11);
+ở bộ khung khác ô tắt (không gửi, lưu NULL) trừ khi đề đã có giới hạn. Trang đề
+chỉ hiện dòng Số lần nghe khi đề có audio. Đề không có audio thì giá trị không
+có tác dụng: server chỉ đếm `prompt_audio`.
+
+### Tạo đề từ mẫu (D11)
+
+* Mẫu đề là dữ liệu hệ thống trong code (registry `QuizTemplates`), không phải
+  bảng (D1 quy tắc 5). Mỗi mẫu có: bộ khung, chế độ, `duration_minutes`,
+  `listen_limit`, danh sách phần với tên, kỹ năng và chỉ tiêu.
+* "Tạo đề" mở danh sách mẫu của bộ khung đang soạn, đứng đầu là Đề trống
+  (Tổng quát thấy mọi mẫu). Chọn mẫu thì form đề mở với cài đặt và tên của mẫu;
+  lưu form thì service tạo bản nháp trong một transaction: dòng đề với cài đặt
+  của form, các phần với chỉ tiêu (cột `quota_*` của
+  [core_assessment_quiz_sections](core_assessment_quiz_sections.md)). Không tạo
+  câu hỏi.
+* Đề không lưu nó đến từ mẫu nào: dựng xong thì đề tự do (D11.3); chỉ tiêu ở từng
+  phần sửa hoặc xoá được.
+* Mẫu đợt này: Đề trống; Kiểm tra 15 phút, Kiểm tra giữa kỳ / cuối kỳ (THCS,
+  THPT); Tốt nghiệp THPT theo từng môn; Phiếu bài tập (Tiểu học); TOPIK I (Ngoại
+  ngữ). Đánh giá năng lực kiểu HSA cần Bài thi tổ hợp, làm ở đợt 5. Số câu và
+  thời lượng của mẫu kỳ thi lấy theo cấu trúc chính thức đã công bố; nội dung
+  từng mẫu ghi ở `LF-Core-Assessment.md` khi triển khai.
+
+### Nhân bản đề (D11.4)
+
+* "Nhân bản" trên danh sách đề và trang đề, hai lựa chọn: **Kèm câu hỏi** (chép
+  cài đặt, phần, chỉ tiêu và các dòng `quiz_questions` trỏ về cùng câu trong ngân
+  hàng) hoặc **Chỉ khung** (chép cài đặt, phần và chỉ tiêu). Không chép câu hỏi,
+  ngữ liệu, phiên bản, ghi danh, người chấm.
+* Bản sao là đề mới `draft` của người nhân bản (`created_by`), tên "Bản sao của
+  …", `registration_open = false`, cùng danh mục.
+* Ai được nhân bản: người xem được đề nguồn (admin mọi đề, giáo viên đề mình
+  tạo). Kèm câu hỏi thì mọi câu, ngữ liệu phải còn dùng được (không `archived`);
+  câu không còn dùng được bị bỏ và báo số câu bị bỏ.
+* Không cần cột mới: bản sao không giữ liên kết với đề nguồn.
+
+## Amendment 2026-11-27 (D5, Approved — Owner 2026-11-27) — Bài thi tổ hợp
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D5 (đợt 5). Bài thi tổ hợp là một dòng của bảng này để dùng chung
+ghi danh, mở đăng ký, Lượt giao, số lượt và cách hiện kết quả (D5.7). Cấu trúc
+của nó là các chặng ([core_assessment_quiz_stages](core_assessment_quiz_stages.md),
+[core_assessment_quiz_stage_items](core_assessment_quiz_stage_items.md)), không
+có phần và câu.
+
+| Field | Type | Meaning |
+|---|---|---|
+| quiz_kind | VARCHAR(20) NOT NULL DEFAULT 'single' | `single`: đề đơn; `composite`: Bài thi tổ hợp. |
+
+```sql
+CHECK chk_asm_quiz_kind (quiz_kind IN ('single','composite'));
+-- D5.7: chỉ ở chế độ Đề thi; giờ đặt ở chặng; số lần nghe theo đề thành phần
+CHECK chk_asm_quiz_composite (quiz_kind = 'single' OR (assessment_type = 'exam' AND duration_minutes IS NULL AND listen_limit IS NULL));
+INDEX idx_asm_quiz_kind (customer_id, quiz_kind, status);
+```
+
+* Mọi đề đã có là `single`. `quiz_kind` chọn khi tạo, không đổi sau đó.
+* Đề `composite` không có phần (không tạo phần mặc định), không dùng mẫu đề,
+  Ghép tự động hay nhân bản trong đợt này; `max_attempts`,
+  `pass_score_percentage`, `show_result_mode`, `registration_open`, danh mục
+  dùng như đề đơn. Xuất bản cần ít nhất một chặng, mỗi chặng đủ đề theo luật của
+  chặng, mọi đề thành phần đang `published`.
+* Đề thành phần chỉ là đề `single`, không ở chế độ Luyện tập.
+* Lưu trữ một đề đơn đang nằm trong bản nháp tổ hợp: được phép; tổ hợp không
+  xuất bản được cho tới khi gỡ đề đó. Phiên bản tổ hợp đã xuất bản không bị ảnh
+  hưởng.
+* Đề `composite` chưa gắn được vào khoá học (hoạt động Quiz, ADR-0032).
+
+### Điểm Owner xác nhận khi duyệt (2026-11-27, "Duyệt, làm tiếp")
+
+1. Bài thi tổ hợp nằm cùng danh sách Đề / Bài tập (cột hoặc bộ lọc loại, nút
+   "Tạo bài thi tổ hợp"); dùng chung ghi danh, mở đăng ký, Lượt giao; chưa gắn
+   vào khoá học.
+2. Đề thành phần: đề đơn đã xuất bản ở chế độ Bài tập hoặc Đề thi (không Luyện
+   tập, không lồng tổ hợp); một đề chỉ xuất hiện một lần trong tổ hợp; chặng cố
+   định đúng một đề; chặng tự chọn có 2–10 đề, chọn 1 ≤ K < N; tối đa 10 chặng.
+3. Chặng tự chọn bắt buộc có điểm quy đổi, để tổng điểm như nhau dù thí sinh
+   chọn đề nào; chặng cố định không đặt thì tính điểm gốc.
+4. Kết quả hiện theo cách hiện kết quả của tổ hợp. Kết quả & Chấm bài có một
+   dòng cho lượt làm tổ hợp (điểm từng chặng, tổng); bài của từng đề thành phần
+   chấm như bài thường, vẫn vào tab Chờ chấm kèm tên tổ hợp và chặng. Lượt làm
+   trong tổ hợp không tính vào Thống kê của đề thành phần (giờ khác).
+5. Vắng mặt: chặng cố định tự bắt đầu, bài trống 0 điểm; chặng tự chọn chưa chọn
+   khi hết giờ thì 0 điểm; quay lại giữa chặng vẫn làm phần giờ còn lại.
+
+## Amendment 2026-11-27 (D10.6, Approved — Owner 2026-11-27) — trộn thứ tự câu và lựa chọn
+
+Đã làm 2026-11-27: migration `2026_11_27_000700_add_assessment_shuffle_and_leaves`,
+kiểm trên MariaDB 11.4; test `AssessmentShuffleAndLeavesTest`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6 (đợt 3A).
+
+| Field | Type | Meaning |
+|---|---|---|
+| shuffle_questions | TINYINT(1) NOT NULL DEFAULT 0 | Trộn thứ tự câu trong từng phần, riêng cho mỗi lượt làm. |
+| shuffle_options | TINYINT(1) NOT NULL DEFAULT 0 | Trộn thứ tự lựa chọn của câu trắc nghiệm, riêng cho mỗi lượt làm. |
+
+```sql
+CHECK (shuffle_questions IN (0,1));
+CHECK (shuffle_options IN (0,1));
+```
+
+* Chọn chế độ thì form điền sẵn: Đề thi bật cả hai; Bài tập, Luyện tập tắt cả
+  hai. Người soạn đổi được ở mọi chế độ.
+* Đề `composite` luôn 0 và form không hiện hai ô: mỗi đề thành phần dùng cài đặt
+  của phiên bản đã chốt. Service ghi 0 khi lưu đề tổ hợp.
+* Đề đã có nhận 0 (migration không bật cho đề cũ, kể cả Đề thi). Đổi cài đặt là
+  thay đổi bản nháp, tới học viên khi xuất bản lại.
+* Nhân bản đề chép hai cột. Mẫu đề (D11) chỉ mang chế độ; hai ô điền theo chế độ.
+* ADR-0003 có `shuffle_sections`, `shuffle_questions`; ADR-0025 bỏ ở giai đoạn 1
+  (Design Notes). Amendment này thêm lại `shuffle_questions` với nghĩa "trong
+  từng phần"; không trộn thứ tự các phần.
+
+## Amendment 2026-11-28 (D10.8, Approved — Owner 2026-11-28) — chỉ ghi âm một lần
+
+Đã làm 2026-11-28: migration `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`,
+kiểm trên MariaDB 11.4; test `AssessmentSpeakingOnceAndPrepareTest`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8 (đợt 3B).
+
+| Field | Type | Meaning |
+|---|---|---|
+| record_once | TINYINT(1) NOT NULL DEFAULT 0 | Mỗi câu Nói của lượt làm chỉ lưu một bản ghi: không ghi lại, không chọn tệp. |
+
+```sql
+CHECK (record_once IN (0,1));
+```
+
+* Chọn chế độ thì form điền sẵn: Đề thi bật; Bài tập, Luyện tập tắt. Người soạn
+  đổi được ở mọi chế độ. Như "Số lần nghe", ô chỉ hiện khi bộ khung có công cụ
+  ghi âm (Ngoại ngữ, Tổng quát) hoặc đề đã bật; ô ẩn thì lưu 0.
+* Đề `composite` luôn 0 và form không hiện ô: mỗi đề thành phần dùng cài đặt của
+  phiên bản đã chốt. Service ghi 0 khi lưu đề tổ hợp.
+* Đề đã có nhận 0 (migration không bật cho đề cũ, kể cả Đề thi). Đổi cài đặt là
+  thay đổi bản nháp, tới học viên khi xuất bản lại.
+* Nhân bản đề chép cột. Mẫu đề (D11) chỉ mang chế độ; ô điền theo chế độ.
+* Đề không có câu Nói vẫn lưu được giá trị; không có tác dụng.
+
 ## Sample Data
 
-`id=2000, customer_id=1, category_id=1, created_by=20, title=TOPIK I - Đề 01, assessment_type=exam, duration_minutes=60, max_attempts=2, pass_score_percentage=70.00, show_result_mode=after_grading, registration_open=true, current_version_id=2500, status=published`
+`id=2000, customer_id=1, category_id=1, created_by=20, title=TOPIK I - Đề 01, assessment_type=exam, duration_minutes=60, max_attempts=2, pass_score_percentage=70.00, show_result_mode=after_grading, registration_open=true, current_version_id=2500, status=published, listen_limit=2`
+`id=2001, customer_id=1, category_id=1, created_by=20, title=Luyện nghe TOPIK - Bài 3, assessment_type=practice, duration_minutes=NULL, max_attempts=NULL, show_result_mode=immediately, registration_open=true, status=published, listen_limit=NULL`
 
 ## Design Notes
 

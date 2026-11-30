@@ -1,0 +1,472 @@
+<?php
+
+namespace Tests\Feature\Assessment;
+
+use App\Models\User;
+use App\Services\Assessment\AssessmentMarkup;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/**
+ * Văn bản có đánh dấu and pictures of a question (ADR-0036 D7): marked-up prompt, choices, explanation and passage
+ * shown as HTML only when drawn, up to five prompt images, one image per choice, all frozen in the published version.
+ */
+class AssessmentFormattedContentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SITE = 'https://tenant-a.localhost';
+
+    private const ADMIN = 'https://tenant-a.localhost/admin/assessments';
+
+    private const AJAX = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'];
+
+    private int $customerId;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['app.url' => 'https://localhost', 'app.base_domain' => 'localhost', 'app.tenant_scheme' => 'https', 'media.disk' => 'media_local']);
+        Storage::fake('media_local');
+
+        $this->customerId = $this->createTenant('tenant-a');
+        $this->admin = $this->createUser($this->customerId, 'customer_admin');
+    }
+
+    public function test_markup_renders_marks_and_formulas_and_escapes_everything_else(): void
+    {
+        $html = fn (string $text) => (string) AssessmentMarkup::html($text, AssessmentMarkup::MARKUP);
+
+        $this->assertSame('<strong>đậm</strong> <em>nghiêng</em> <u>gạch</u> x<sup>2</sup> H<sub>2</sub>O', $html('**đậm** *nghiêng* __gạch__ x^{2} H_{2}O'));
+        $this->assertSame('a<br>b', $html("a\r\nb"));
+        $this->assertSame('&lt;script&gt;alert(1)&lt;/script&gt; <strong>&amp;</strong>', $html('<script>alert(1)</script> **&**'));
+        // Nothing inside a formula is a mark; its TeX is kept for KaTeX and stays readable until drawn.
+        $this->assertSame('<span class="lf-math" data-tex="\frac{a*b}{c_1}">\( \frac{a*b}{c_1} \)</span>', $html('\( \frac{a*b}{c_1} \)'));
+        $this->assertSame('<span class="lf-math" data-tex="\ce{H2O &lt;- &quot;x&quot;}">\( \ce{H2O &lt;- &quot;x&quot;} \)</span>', $html('\( \ce{H2O <- "x"} \)'));
+        // A backslash keeps the sign; a mark without its pair or with a space inside stays as typed.
+        $this->assertSame('*không* 2 * 3 * 4 **mở', $html('\*không\* 2 * 3 * 4 **mở'));
+        // Placeholder characters typed into the content cannot inject kept HTML.
+        $this->assertSame('ab', $html("a\u{E000}b"));
+
+        // Plain content (before D7, Excel) is shown exactly as typed.
+        $this->assertSame('**không đậm** &lt;b&gt;', (string) AssessmentMarkup::html('**không đậm** <b>', AssessmentMarkup::PLAIN));
+        $this->assertSame('**không đậm**', (string) AssessmentMarkup::html('**không đậm**', null));
+
+        // Lists read the text without marks; a formula becomes its TeX.
+        $this->assertSame("đậm và x^2 < 3\nH2", AssessmentMarkup::plain("**đậm** và \\( x^2 \\) < 3\nH_{2}", AssessmentMarkup::MARKUP));
+        $this->assertSame('**a**', AssessmentMarkup::plain('**a**', AssessmentMarkup::PLAIN));
+
+        // Opening plain content in the editor escapes only what would change, so it still shows the same.
+        $this->assertSame('Câu hỏi thường', AssessmentMarkup::fromPlain('Câu hỏi thường'));
+        $escaped = AssessmentMarkup::fromPlain('2*3*4 = x_{1} \\ y');
+        $this->assertSame('2\\*3\\*4 = x\\_\\{1\\} \\\\ y', $escaped);
+        $this->assertSame(e('2*3*4 = x_{1} \\ y'), (string) AssessmentMarkup::html($escaped, AssessmentMarkup::MARKUP));
+    }
+
+    public function test_the_editor_saves_markup_and_opens_plain_content_unchanged(): void
+    {
+        $id = $this->question(['prompt' => '**Chọn** \( x^2 \)', 'explanation' => 'Vì *vậy*']);
+        $this->assertSame('markup', DB::table('core_assessment_question_contents')->where('question_id', $id)->value('content_format'));
+
+        // The list shows the prompt as text.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()->assertSeeText('Chọn x^2')->assertDontSeeText('**Chọn**');
+
+        // A question written before D7 (plain) opens with its signs escaped, so saving keeps how it reads.
+        DB::table('core_assessment_question_contents')->where('question_id', $id)->update(['prompt' => '2*3*4', 'content_format' => 'plain']);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$id.'/edit', self::AJAX)->assertOk()
+            ->assertSee('2\*3\*4', false)
+            ->assertSee('data-markup-editor', false)
+            ->assertSee('data-markup-field', false);
+    }
+
+    public function test_preview_renders_the_text_for_authors_only(): void
+    {
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/markup-preview', ['text' => '**a** <b>'], self::AJAX)
+            ->assertOk()->assertExactJson(['html' => '<strong>a</strong> &lt;b&gt;']);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/markup-preview', ['text' => str_repeat('a', 50001)], self::AJAX)->assertUnprocessable();
+
+        $student = $this->createUser($this->customerId, 'student');
+        $this->actingAs($student)->postJson(self::ADMIN.'/markup-preview', ['text' => 'a'], self::AJAX)->assertStatus(403);
+    }
+
+    public function test_a_question_shows_up_to_five_prompt_images_each_once(): void
+    {
+        $files = [];
+        foreach (['prompt_image', 'prompt_image_2', 'prompt_image_3', 'prompt_image_4', 'prompt_image_5'] as $n => $slot) {
+            // Different sizes: the Media library keeps one file for identical content.
+            $files[$slot.'_file'] = UploadedFile::fake()->image("h{$n}.png", 20 + $n, 20);
+        }
+        $id = $this->question($files);
+
+        $rows = DB::table('core_assessment_question_media')->where('question_id', $id)->orderBy('sort_order')->get();
+        $this->assertSame([1, 2, 3, 4, 5], $rows->pluck('sort_order')->map(fn ($v) => (int) $v)->all());
+        $this->assertSame(['prompt_image'], $rows->pluck('media_role')->unique()->values()->all());
+        $this->assertSame(5, DB::table('media_file_usages')->where('owner_type', 'assessment_question')->where('owner_id', $id)
+            ->where('usage_type', 'image')->where('status', 'active')->count());
+
+        // Removing the third keeps the others in their slots.
+        $this->update($id, ['remove_prompt_image_3' => 1]);
+        $this->assertSame([1, 2, 4, 5], DB::table('core_assessment_question_media')->where('question_id', $id)->orderBy('sort_order')
+            ->pluck('sort_order')->map(fn ($v) => (int) $v)->all());
+
+        // The same file may not fill two slots.
+        $first = (int) $rows[0]->media_file_id;
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/'.$id, $this->payload(['_method' => 'PUT', 'prompt_image_3_library_id' => $first]), self::AJAX)
+            ->assertUnprocessable();
+        $this->assertSame(4, DB::table('core_assessment_question_media')->where('question_id', $id)->count());
+    }
+
+    public function test_a_choice_keeps_one_image_with_its_usage(): void
+    {
+        $id = $this->question([
+            'options' => [['text' => '', 'correct' => 1], ['text' => 'Hai', 'correct' => 0]],
+            'option_image_files' => [0 => UploadedFile::fake()->image('a.png', 20, 20)],
+        ]);
+        $options = DB::table('core_assessment_question_options')->where('question_id', $id)->orderBy('sort_order')->get();
+        // A choice may be only a picture.
+        $this->assertSame(['', 'Hai'], $options->pluck('option_text')->map(fn ($v) => (string) $v)->all());
+        $image = (int) $options[0]->media_file_id;
+        $this->assertNotSame(0, $image);
+        $this->assertNull($options[1]->media_file_id);
+        $usage = fn (int $media) => DB::table('media_file_usages')->where('media_file_id', $media)->where('owner_type', 'assessment_question')
+            ->where('owner_id', $id)->where('usage_type', 'image')->value('status');
+        $this->assertSame('active', $usage($image));
+
+        // The editor sends the saved image back by id; it stays.
+        $this->update($id, ['options' => [['text' => 'Một', 'correct' => 1, 'media_id' => $image], ['text' => 'Hai', 'correct' => 0]]]);
+        $this->assertSame($image, (int) DB::table('core_assessment_question_options')->where('question_id', $id)->where('sort_order', 1)->value('media_file_id'));
+        $this->assertSame('active', $usage($image));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$id.'/edit', self::AJAX)->assertOk()->assertSee('\u0022media_id\u0022:'.$image, false);
+
+        // A replacement upload releases the old one; leaving the id out removes the image.
+        $this->update($id, ['options' => [['text' => 'Một', 'correct' => 1, 'media_id' => $image], ['text' => 'Hai', 'correct' => 0]],
+            'option_image_files' => [0 => UploadedFile::fake()->image('b.png', 30, 20)]]);
+        $replaced = (int) DB::table('core_assessment_question_options')->where('question_id', $id)->where('sort_order', 1)->value('media_file_id');
+        $this->assertNotSame($image, $replaced);
+        $this->assertSame('detached', $usage($image));
+        $this->assertSame('active', $usage($replaced));
+
+        $this->update($id, ['options' => [['text' => 'Một', 'correct' => 1], ['text' => 'Hai', 'correct' => 0]]]);
+        $this->assertSame(0, DB::table('core_assessment_question_options')->where('question_id', $id)->whereNotNull('media_file_id')->count());
+        $this->assertSame('detached', $usage($replaced));
+        $this->assertTrue(DB::table('media_files')->where('id', $replaced)->exists());
+    }
+
+    public function test_a_choice_cannot_point_at_a_file_the_user_may_not_use(): void
+    {
+        $other = $this->createTenant('tenant-b');
+        $foreign = $this->mediaRow($this->createUser($other, 'customer_admin'), $other);
+        $notReady = $this->mediaRow($this->admin, $this->customerId, 'image', 'processing');
+        $audio = $this->mediaRow($this->admin, $this->customerId, 'audio');
+
+        foreach ([$foreign, $notReady, $audio] as $mediaId) {
+            $this->actingAs($this->admin)->post(self::ADMIN.'/questions', $this->payload([
+                'options' => [['text' => 'Một', 'correct' => 1, 'media_id' => $mediaId], ['text' => 'Hai', 'correct' => 0]],
+            ]), self::AJAX)->assertUnprocessable()->assertJsonValidationErrors('options');
+        }
+        $this->assertSame(0, DB::table('core_assessment_questions')->count());
+
+        // A teacher may not pick an admin's unshared file either.
+        $teacher = $this->createUser($this->customerId, 'teacher');
+        $adminImage = $this->mediaRow($this->admin, $this->customerId);
+        $this->actingAs($teacher)->post(self::SITE.'/teacher/assessments/questions', $this->payload([
+            'options' => [['text' => 'Một', 'correct' => 1, 'media_id' => $adminImage], ['text' => 'Hai', 'correct' => 0]],
+        ]), self::AJAX)->assertUnprocessable()->assertJsonValidationErrors('options');
+        $this->assertSame(0, DB::table('core_assessment_questions')->count());
+    }
+
+    public function test_publishing_freezes_format_and_choice_images_and_waits_for_ready_files(): void
+    {
+        $id = $this->question([
+            'prompt' => '**Chọn** \( \frac{1}{2} \)',
+            'explanation' => 'Vì *vậy*',
+            'options' => [['text' => '*Sai*', 'correct' => 0], ['text' => 'Đúng', 'correct' => 1]],
+            'option_image_files' => [1 => UploadedFile::fake()->image('b.png', 20, 20)],
+        ]);
+        $image = (int) DB::table('core_assessment_question_options')->where('question_id', $id)->where('sort_order', 2)->value('media_file_id');
+        $passage = $this->passage('Bài đọc', 'Đoạn **in đậm**');
+        $quiz = $this->quiz([$id], [$passage]);
+        $base = self::ADMIN.'/quizzes/'.$quiz;
+
+        DB::table('media_files')->where('id', $image)->update(['status' => 'processing']);
+        $this->actingAs($this->admin)->from($base)->post($base.'/publish')->assertSessionHasErrors('publish');
+        $this->assertSame(0, DB::table('core_assessment_quiz_versions')->count());
+
+        DB::table('media_files')->where('id', $image)->update(['status' => 'ready']);
+        $this->actingAs($this->admin)->from($base)->post($base.'/publish')->assertSessionHasNoErrors();
+
+        $version = DB::table('core_assessment_quiz_versions')->sole();
+        $row = DB::table('core_assessment_quiz_version_questions')->where('question_id', $id)->sole();
+        $this->assertSame('markup', json_decode($row->question_snapshot, true)['content_format']);
+        $this->assertSame([
+            ['key' => 1, 'label' => 'A', 'text' => '*Sai*'],
+            ['key' => 2, 'label' => 'B', 'text' => 'Đúng', 'media' => ['media_file_id' => $image, 'media_role' => 'option_image']],
+        ], json_decode($row->options_snapshot, true));
+        $this->assertSame('markup', json_decode($version->passages_snapshot, true)[(string) $passage]['content_format']);
+        // The version holds the choice image too.
+        $this->assertTrue(DB::table('media_file_usages')->where('media_file_id', $image)->where('owner_type', 'assessment_quiz_version')
+            ->where('owner_id', $version->id)->where('status', 'active')->exists());
+    }
+
+    public function test_taking_and_reviewing_show_marks_formulas_and_choice_images(): void
+    {
+        $id = $this->question([
+            'prompt' => '**Chọn** \( \frac{1}{2} \)',
+            'explanation' => 'Vì *vậy*',
+            'options' => [['text' => '*Sai*', 'correct' => 0], ['text' => 'Đúng', 'correct' => 1]],
+            'option_image_files' => [1 => UploadedFile::fake()->image('b.png', 20, 20)],
+        ]);
+        $passage = $this->passage('Bài đọc', 'Đoạn **in đậm**');
+        $plain = $this->question(['prompt' => 'Câu cũ **không đậm**']);
+        DB::table('core_assessment_question_contents')->where('question_id', $plain)->update(['content_format' => 'plain']);
+        $quiz = $this->quiz([$id, $plain], [$passage]);
+        $base = self::ADMIN.'/quizzes/'.$quiz;
+        $this->actingAs($this->admin)->post($base.'/publish')->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post($base.'/registration', ['open' => '1'])->assertSessionHasNoErrors();
+
+        $student = $this->createUser($this->customerId, 'student');
+        $this->actingAs($student)->post(self::SITE.'/assessments/'.$quiz.'/register')->assertSessionHasNoErrors();
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->value('id');
+        $this->actingAs($student)->post(self::SITE.'/assessments/registrations/'.$registration.'/start');
+        $attempt = (int) DB::table('core_assessment_attempts')->value('id');
+
+        $this->actingAs($student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()
+            ->assertSee('<strong>Chọn</strong>', false)
+            ->assertSee('<span class="lf-math" data-tex="\frac{1}{2}">', false)
+            ->assertSee('<em>Sai</em>', false)
+            ->assertSee('Đoạn <strong>in đậm</strong>', false)
+            ->assertSee('lf-exam-option__image', false)
+            // A question written before D7 still reads as typed.
+            ->assertSee('Câu cũ **không đậm**', false)
+            ->assertDontSee('Vì <em>vậy</em>', false);
+
+        $vq = (int) DB::table('core_assessment_quiz_version_questions')->where('question_id', $id)->value('id');
+        $this->actingAs($student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => [
+            $vq => ['present' => '1', 'option_keys' => ['2']],
+        ]])->assertRedirect(self::SITE.'/assessments/attempts/'.$attempt.'/result');
+
+        $this->actingAs($student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
+            ->assertSee('<strong>Chọn</strong>', false)->assertSee('Vì <em>vậy</em>', false)->assertSee('lf-exam-option__image', false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$attempt)->assertOk()
+            ->assertSee('<strong>Chọn</strong>', false)->assertSee('<em>Sai</em>', false)->assertSee('ui-result-option__image', false)
+            ->assertSee('Đoạn <strong>in đậm</strong>', false);
+    }
+
+    public function test_tables_and_image_lines_are_blocks_and_read_as_text_in_lists(): void
+    {
+        $html = fn (string $text, ?array $images = null) => (string) AssessmentMarkup::html($text, AssessmentMarkup::MARKUP, null, $images);
+
+        // A header row (second line of ---), inline marks and formulas in cells; `\|` and a `|` inside a formula stay in the cell.
+        $table = "Bảng:\n| **x** | \\( |x| \\) |\n| --- | --- |\n| 1 | a\\|b |\n\nSau";
+        $this->assertSame('Bảng:<div class="lf-table-wrap"><table class="lf-table"><thead><tr><th><strong>x</strong></th>'
+            .'<th><span class="lf-math" data-tex="|x|">\( |x| \)</span></th></tr></thead><tbody><tr><td>1</td><td>a|b</td></tr></tbody></table></div>Sau', $html($table));
+        // A short row is padded; no header without the --- line.
+        $this->assertSame('<div class="lf-table-wrap"><table class="lf-table"><tbody><tr><td>a</td><td>b</td></tr><tr><td>c</td><td></td></tr></tbody></table></div>',
+            $html("| a | b |\n| c |"));
+        // Past 10 columns (or 30 rows) it stays text, as typed (Amendment 1.6, point 3).
+        $wide = '| '.implode(' | ', range(1, 11)).' |';
+        $this->assertSame(e($wide), $html($wide));
+        $this->assertStringNotContainsString('<table', $html(implode("\n", array_fill(0, 31, '| a |'))));
+        // Blanks work in cells.
+        $this->assertStringContainsString('<td>(1)</td>', (string) AssessmentMarkup::html('| [[1]] |', AssessmentMarkup::MARKUP, fn (int $n) => "($n)"));
+
+        // An image line is drawn where it stands, in its size; a missing file or a list leaves a line break.
+        $images = [2 => ['url' => 'https://cdn.test/2.png', 'id' => 7]];
+        $this->assertSame('A<figure class="lf-figure lf-figure--small"><img data-exam-media="7" src="https://cdn.test/2.png" alt="Ảnh 2" loading="lazy"></figure>B',
+            $html("A\n[[image:2|small]]\nB", $images));
+        $this->assertSame('A<br>B', $html("A\n[[image:1]]\nB", $images));
+        $this->assertSame('A<br>B', $html("A\n[[image:2]]\nB"));
+        // Not on a line of its own, it is text.
+        $this->assertSame('x [[image:2]]', $html('x [[image:2]]', $images));
+        $this->assertStringContainsString('lf-figure--wide lf-figure--placeholder">Ảnh 3</div>', (string) AssessmentMarkup::preview('[[image:3|wide]]'));
+
+        // Choices, statements and transcripts take inline marks only (D7.10.4).
+        $this->assertSame('| <strong>a</strong> |', (string) AssessmentMarkup::line('| **a** |', AssessmentMarkup::MARKUP));
+        $this->assertSame('[[image:1]]', (string) AssessmentMarkup::line('[[image:1]]', AssessmentMarkup::MARKUP));
+
+        // Lists: a row per line, cells joined by " | "; image lines dropped.
+        $this->assertSame("Bảng:\nx | |x|\n1 | a|b\nSau", AssessmentMarkup::plain($table, AssessmentMarkup::MARKUP));
+        $this->assertSame("A\nB", AssessmentMarkup::plain("A\n[[image:2]]\nB", AssessmentMarkup::MARKUP));
+
+        // Which images a text places, and the media list without them (numbered by sort_order, else position).
+        $this->assertSame([2, 4], AssessmentMarkup::placed("[[image:2]]\nx\n[[image:4|wide]]\n[[image:2]]", AssessmentMarkup::MARKUP));
+        $this->assertSame([], AssessmentMarkup::placed('[[image:2]]', AssessmentMarkup::PLAIN));
+        $media = [
+            ['media_file_id' => 10, 'media_role' => 'prompt_image', 'sort_order' => 1],
+            ['media_file_id' => 11, 'media_role' => 'prompt_image', 'sort_order' => 3],
+            ['media_file_id' => 12, 'media_role' => 'prompt_audio', 'sort_order' => 1],
+        ];
+        $this->assertSame([10, 12], array_column(AssessmentMarkup::unplaced($media, '[[image:3]]', AssessmentMarkup::MARKUP), 'media_file_id'));
+        $this->assertSame([1 => ['url' => 'u10', 'id' => 10], 3 => ['url' => null, 'id' => 11]], AssessmentMarkup::figures($media, [10 => 'u10']));
+        $old = [['media_file_id' => 10, 'media_role' => 'prompt_image'], ['media_file_id' => 11, 'media_role' => 'prompt_image']];
+        $this->assertSame([10], array_column(AssessmentMarkup::unplaced($old, '[[image:2]]', AssessmentMarkup::MARKUP), 'media_file_id'));
+
+        // Plain content opened in the editor keeps `|` and an image token as typed.
+        $escaped = AssessmentMarkup::fromPlain("| a |\n[[image:1]]");
+        $this->assertSame(e("| a |\n[[image:1]]"), str_replace('<br>', "\n", (string) AssessmentMarkup::html($escaped, AssessmentMarkup::MARKUP)));
+    }
+
+    public function test_saving_refuses_a_text_that_places_an_image_it_does_not_have(): void
+    {
+        $image = fn (string $name, int $width) => UploadedFile::fake()->image($name, $width, 20);
+
+        // Question: image 2 is placed but only image 1 is there.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions', $this->payload([
+            'prompt' => "Xem hình\n[[image:2]]", 'prompt_image_file' => $image('a.png', 21),
+        ]), self::AJAX)->assertUnprocessable()->assertJsonValidationErrors(['prompt' => 'Ảnh 2 chưa có']);
+        $this->assertSame(0, DB::table('core_assessment_questions')->count());
+
+        $id = $this->question(['prompt' => "Xem hình\n[[image:2]]", 'prompt_image_2_file' => $image('b.png', 22)]);
+        // Removing it while the text still places it is refused; replacing it in the same save is not.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/'.$id, $this->payload(['_method' => 'PUT', 'prompt' => "Xem hình\n[[image:2]]", 'remove_prompt_image_2' => 1]), self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors('prompt');
+        $this->update($id, ['prompt' => "Xem hình\n[[image:2]]", 'remove_prompt_image_2' => 1, 'prompt_image_2_file' => $image('c.png', 23)]);
+        $this->update($id, ['prompt' => 'Không còn đặt ảnh', 'remove_prompt_image_2' => 1]);
+        $this->assertSame(0, DB::table('core_assessment_question_media')->where('question_id', $id)->count());
+
+        // Passage: five image slots (Amendment 1.6, point 1); image 5 must be there to be placed.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/passages', ['title' => 'Bài', 'content' => "Đoạn\n[[image:5|wide]]", 'status' => 'published'], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors(['content' => 'Ảnh 5 chưa có']);
+        $files = [];
+        foreach (['prompt_image', 'prompt_image_2', 'prompt_image_3', 'prompt_image_4', 'prompt_image_5'] as $n => $slot) {
+            $files[$slot.'_file'] = $image("p{$n}.png", 30 + $n);
+        }
+        $this->actingAs($this->admin)->post(self::ADMIN.'/passages', ['title' => 'Bài', 'content' => "Đoạn\n[[image:5|wide]]", 'status' => 'published'] + $files, self::AJAX)
+            ->assertCreated();
+        $passage = (int) DB::table('core_assessment_passages')->max('id');
+        $this->assertSame([1, 2, 3, 4, 5], DB::table('core_assessment_question_media')->where('passage_id', $passage)->where('media_role', 'prompt_image')
+            ->orderBy('sort_order')->pluck('sort_order')->map(fn ($v) => (int) $v)->all());
+        $this->actingAs($this->admin)->get(self::ADMIN.'/passages/'.$passage)->assertOk()
+            ->assertSee('lf-figure lf-figure--wide', false)->assertSeeText('Ảnh 4');
+    }
+
+    public function test_a_placed_image_is_drawn_in_the_text_and_not_again_below_it(): void
+    {
+        $id = $this->question([
+            'prompt' => "Quan sát\n[[image:2|small]]\n| a | b |\n| --- | --- |\n| 1 | 2 |",
+            'prompt_image_file' => UploadedFile::fake()->image('a.png', 41, 20),
+            'prompt_image_2_file' => UploadedFile::fake()->image('b.png', 42, 20),
+        ]);
+        [$first, $second] = DB::table('core_assessment_question_media')->where('question_id', $id)->orderBy('sort_order')->pluck('media_file_id')->map(fn ($v) => (int) $v)->all();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/passages', ['title' => 'Bài', 'content' => "Đọc\n[[image:1]]", 'status' => 'published',
+            'prompt_image_file' => UploadedFile::fake()->image('p.png', 43, 20)], self::AJAX)->assertCreated();
+        $passage = (int) DB::table('core_assessment_passages')->max('id');
+        $passageImage = (int) DB::table('core_assessment_question_media')->where('passage_id', $passage)->value('media_file_id');
+        $this->question(['passage_id' => $passage, 'prompt' => 'Câu của bài đọc']);
+        $quiz = $this->quiz([$id], [$passage]);
+        $base = self::ADMIN.'/quizzes/'.$quiz;
+        $this->actingAs($this->admin)->post($base.'/publish')->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post($base.'/registration', ['open' => '1'])->assertSessionHasNoErrors();
+
+        // The version keeps each image's number.
+        $snapshot = json_decode(DB::table('core_assessment_quiz_version_questions')->where('question_id', $id)->value('question_snapshot'), true);
+        $this->assertSame([['media_file_id' => $first, 'media_role' => 'prompt_image', 'sort_order' => 1], ['media_file_id' => $second, 'media_role' => 'prompt_image', 'sort_order' => 2]], $snapshot['media']);
+
+        $student = $this->createUser($this->customerId, 'student');
+        $this->actingAs($student)->post(self::SITE.'/assessments/'.$quiz.'/register')->assertSessionHasNoErrors();
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->value('id');
+        $this->actingAs($student)->post(self::SITE.'/assessments/registrations/'.$registration.'/start');
+        $attempt = (int) DB::table('core_assessment_attempts')->value('id');
+
+        $page = $this->actingAs($student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()
+            ->assertSee('<figure class="lf-figure lf-figure--small"><img data-exam-media="'.$second.'"', false)
+            ->assertSee('<div class="lf-table-wrap"><table class="lf-table"><thead><tr><th>a</th>', false)
+            ->assertSee('<figure class="lf-figure lf-figure--medium"><img data-exam-media="'.$passageImage.'"', false)
+            ->getContent();
+        // Each image once: the placed ones only in the text, image 1 below the prompt as before.
+        $this->assertSame(1, substr_count($page, 'data-exam-media="'.$second.'"'));
+        $this->assertSame(1, substr_count($page, 'data-exam-media="'.$passageImage.'"'));
+        $this->assertSame(1, substr_count($page, 'class="lf-exam-media" data-exam-media="'.$first.'"'));
+
+        $this->actingAs($student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => []]);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$attempt)->assertOk()
+            ->assertSee('lf-figure lf-figure--small', false)->assertSee('<table class="lf-table">', false);
+    }
+
+    // ---- fixtures ----
+
+    /** @param  array<string, mixed>  $extra */
+    private function payload(array $extra = []): array
+    {
+        return $extra + [
+            'question_type' => 'single_choice', 'default_points' => '1', 'status' => 'published', 'prompt' => 'Chọn đáp án',
+            'options' => [['text' => 'Một', 'correct' => 1], ['text' => 'Hai', 'correct' => 0]],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function question(array $extra = []): int
+    {
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions', $this->payload($extra), self::AJAX)->assertCreated();
+
+        return (int) DB::table('core_assessment_questions')->max('id');
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function update(int $id, array $extra): void
+    {
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/'.$id, $this->payload($extra + ['_method' => 'PUT']), self::AJAX)->assertOk();
+    }
+
+    private function passage(string $title, string $content): int
+    {
+        $this->actingAs($this->admin)->post(self::ADMIN.'/passages', ['title' => $title, 'content' => $content, 'status' => 'published'], self::AJAX)->assertCreated();
+        $passage = (int) DB::table('core_assessment_passages')->max('id');
+        $this->question(['passage_id' => $passage, 'prompt' => 'Câu của bài đọc']);
+
+        return $passage;
+    }
+
+    /**
+     * @param  list<int>  $questionIds
+     * @param  list<int>  $passageIds
+     */
+    private function quiz(array $questionIds, array $passageIds): int
+    {
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', [
+            'title' => 'Đề định dạng', 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => '1', 'show_result_mode' => 'immediately',
+        ], self::AJAX)->assertCreated();
+        $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
+        $section = (int) DB::table('core_assessment_quiz_sections')->where('quiz_id', $quiz)->value('id');
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/questions', [
+            'quiz_section_id' => $section, 'question_ids' => $questionIds, 'passage_ids' => $passageIds,
+        ], self::AJAX)->assertCreated();
+
+        return $quiz;
+    }
+
+    private function mediaRow(User $owner, int $customerId, string $type = 'image', string $status = 'ready'): int
+    {
+        $name = uniqid('m').($type === 'image' ? '.png' : '.mp3');
+
+        return DB::table('media_files')->insertGetId([
+            'customer_id' => $customerId, 'uploaded_by' => $owner->id,
+            'file_type' => $type, 'mime_type' => $type === 'image' ? 'image/png' : 'audio/mpeg', 'original_name' => $name, 'display_name' => $name,
+            'extension' => pathinfo($name, PATHINFO_EXTENSION), 'storage_disk' => 'media_local', 'storage_bucket' => 'lf-test-media', 'storage_region' => 'ap-southeast-1',
+            'storage_key' => "tenants/{$customerId}/library/{$name}", 'checksum' => 'sha256:'.hash('sha256', $customerId.$name),
+            'file_size_bytes' => 32, 'visibility' => 'private', 'status' => $status, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function createTenant(string $slug): int
+    {
+        return DB::table('saas_customers')->insertGetId([
+            'name' => $slug, 'slug' => $slug, 'subdomain' => $slug, 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function createUser(int $customerId, string $role): User
+    {
+        return User::forceCreate([
+            'customer_id' => $customerId, 'name' => ucfirst($role).' '.uniqid(), 'email' => $role.'-'.$customerId.'-'.uniqid().'@example.test',
+            'password' => Hash::make('password123'), 'role' => $role, 'status' => 'active', 'email_verified_at' => now(),
+        ]);
+    }
+}

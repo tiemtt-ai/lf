@@ -10,9 +10,11 @@ import { installCoursePopup } from './learner-course-popup';
 import { learnerActivity, learnerCompletion } from './learner-lesson';
 import { installSessionCountdowns } from './learner-session-countdown';
 import { installStudentSite } from './student-site';
+import { installNotificationBell } from './student-notifications';
 
 installDialogInitialFocus(window.HTMLDialogElement);
 installStudentSite(document);
+installNotificationBell(document, window);
 installCoursePopup(document, window);
 installSessionCountdowns(document, window);
 
@@ -818,4 +820,14 @@ document.addEventListener('submit', async (event) => {
 // Taking a Kiểm tra attempt on the tenant website: loaded only on that page.
 if (document.querySelector('[data-exam-attempt]')) {
     import('./tenant-assessment-take.js');
+}
+
+// A Bài thi tổ hợp in progress (ADR-0036 D5): the running stage's clock and the confirmations.
+if (document.querySelector('[data-exam-composite]')) {
+    import('./tenant-assessment-composite.js');
+}
+
+// Formulas in Kiểm tra content (ADR-0036 D7): KaTeX is loaded only where a page shows one.
+if (document.querySelector('.lf-math[data-tex]')) {
+    import('./assessment-markup.js');
 }

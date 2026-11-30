@@ -3,17 +3,20 @@
 namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
+use App\Services\Assessment\AssessmentAssignmentService as Assignments;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\AssessmentRegistrationService as Registrations;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * Ghi danh of the Kiểm tra module, admin and teacher side: the list of registrations, granting a published quiz to
- * students and cancelling. Admins see the tenant, teachers the registrations of their own quizzes.
+ * Ghi danh of the Kiểm tra module, admin and teacher side: the list of registrations and cancelling. Giving a quiz to
+ * students is a Lượt giao (ADR-0036 D4, AssessmentAssignmentController). Admins see the tenant, teachers the
+ * registrations of their own quizzes.
  */
 final class AssessmentRegistrationController extends Controller
 {
@@ -42,9 +45,14 @@ final class AssessmentRegistrationController extends Controller
         $registrations = $this->registrations->scoped($customerId, $user)
             ->leftJoin('users as s', 's.id', '=', 'r.student_id')
             ->leftJoin('users as g', 'g.id', '=', 'r.granted_by')
-            ->leftJoin(Quizzes::VERSIONS_TABLE.' as v', function ($join): void {
-                $join->on('v.id', '=', 'z.current_version_id')->on('v.customer_id', '=', 'z.customer_id');
+            ->leftJoin(Assignments::TABLE.' as qa', function ($join): void {
+                $join->on('qa.id', '=', 'r.assignment_id')->on('qa.customer_id', '=', 'r.customer_id');
             })
+            // A Lượt giao counts its attempts against the version it froze (ADR-0036 D4.4).
+            ->leftJoin(Quizzes::VERSIONS_TABLE.' as v', function ($join): void {
+                $join->on('v.id', '=', DB::raw('COALESCE(qa.quiz_version_id, z.current_version_id)'))->on('v.customer_id', '=', 'z.customer_id');
+            })
+            ->leftJoin('users as ag', 'ag.id', '=', 'qa.assigned_by')
             ->when($filters['keyword'] !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('s.name', 'like', '%'.$filters['keyword'].'%')
                 ->orWhere('s.email', 'like', '%'.$filters['keyword'].'%')))
@@ -52,7 +60,7 @@ final class AssessmentRegistrationController extends Controller
             ->when($filters['source'], fn ($query, $source) => $query->where('r.source', $source))
             ->when($filters['status'], fn ($query, $status) => $query->where('r.status', $status))
             ->select('r.*', 's.name as student_name', 's.email as student_email', 'g.name as granter_name',
-                'z.title as quiz_title', 'v.max_attempts')
+                'z.title as quiz_title', 'v.max_attempts', 'ag.name as assigner_name')
             ->orderByDesc('r.registered_at')
             ->orderByDesc('r.id')
             ->paginate(10)
@@ -64,42 +72,8 @@ final class AssessmentRegistrationController extends Controller
             'quizzes' => $this->quizzes->scoped($customerId, $user)->whereNotNull('current_version_id')->orderBy('title')->get(['id', 'title']),
             'routePrefix' => $this->routePrefix($request),
             'quizRoute' => str_replace('registrations', 'quizzes', $this->routePrefix($request)),
+            'assignmentRoute' => str_replace('registrations', 'assignments', $this->routePrefix($request)),
         ]);
-    }
-
-    public function create(Request $request): View
-    {
-        abort_unless($request->ajax(), 404);
-        $customerId = $this->customerId();
-
-        return view('assessments.registrations.dialog', [
-            'quizzes' => $this->registrations->grantableQuizzes($customerId, $request->user()),
-            'quizId' => (int) $request->query('quiz_id'),
-            'students' => $this->registrations->students($customerId)->orderBy('name')->limit(2000)->get(['id', 'name', 'email']),
-            'routePrefix' => $this->routePrefix($request),
-        ]);
-    }
-
-    public function store(Request $request): JsonResponse|RedirectResponse
-    {
-        $validated = $request->validate([
-            'quiz_id' => ['required', 'integer'],
-            'student_ids' => ['required', 'array', 'min:1', 'max:500'],
-            'student_ids.*' => ['integer', 'distinct'],
-            'note' => ['nullable', 'string', 'max:500'],
-        ]);
-        $note = trim((string) ($validated['note'] ?? ''));
-        $result = $this->registrations->grant($this->customerId(), $request->user(), (int) $validated['quiz_id'],
-            array_map('intval', $validated['student_ids']), $note === '' ? null : $note);
-
-        $message = trans_choice('lf.LF_assessment_registration_granted', $result['granted'], ['count' => $result['granted']]);
-        if ($result['skipped'] > 0) {
-            $message .= ' '.trans_choice('lf.LF_assessment_registration_skipped', $result['skipped'], ['count' => $result['skipped']]);
-        }
-
-        return $request->expectsJson()
-            ? response()->json(['message' => $message], 201)
-            : back()->with('success', $message);
     }
 
     public function bulkCancel(Request $request): JsonResponse|RedirectResponse

@@ -25,7 +25,7 @@ final class AssessmentPassageService
 
     /**
      * @param  array{title: string, content: string|null, category_id: int|null, skill_type: string|null,
-     *     difficulty_level: string|null, status: string}  $data
+     *     difficulty_level: string|null, status: string, transcript?: string|null}  $data  a missing transcript is kept
      */
     public function save(int $customerId, User $user, ?int $passageId, array $data): int
     {
@@ -37,6 +37,9 @@ final class AssessmentPassageService
                 'category_id' => $data['category_id'],
                 'title' => $data['title'],
                 'content' => $data['content'],
+                // Saved from the editor: văn bản có đánh dấu (ADR-0036 D7); older passages stay plain until saved.
+                'content_format' => $data['content_format'] ?? AssessmentMarkup::MARKUP,
+                ...(array_key_exists('transcript', $data) ? ['transcript' => $data['transcript']] : []),
                 'skill_type' => $data['skill_type'],
                 'difficulty_level' => $data['difficulty_level'],
                 'status' => $data['status'],
@@ -83,17 +86,17 @@ final class AssessmentPassageService
         $count = fn (string $table) => fn ($query) => $query->from($table)->selectRaw('count(*)')
             ->whereColumn($table.'.question_id', 'q.id')->where($table.'.customer_id', $customerId);
 
-        return DB::table(AssessmentQuestionService::TABLE.' as q')
+        return AssessmentMarkup::plainPrompts(DB::table(AssessmentQuestionService::TABLE.' as q')
             ->leftJoin('core_assessment_question_contents as c', function ($join) use ($locale): void {
                 $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')->where('c.locale', '=', $locale);
             })
             ->where('q.customer_id', $customerId)
             ->where('q.passage_id', $passageId)
-            ->select('q.*', 'c.prompt')
+            ->select('q.*', 'c.prompt', 'c.content_format')
             ->selectSub($count('core_assessment_quiz_version_questions'), 'version_count')
             ->selectSub($count('core_assessment_quiz_questions'), 'quiz_count')
             ->orderBy('q.passage_sort_order')
-            ->get();
+            ->get());
     }
 
     /** Position for a new child: after the last one. Call inside a transaction that locked the passage. */
@@ -184,7 +187,8 @@ final class AssessmentPassageService
             (clone $table)->where('id', $id)->update(['passage_sort_order' => $offset + $position]);
         }
         foreach ($orderedIds as $position => $id) {
-            (clone $table)->where('id', $id)->update(['passage_sort_order' => $position + 1, 'updated_at' => now()]);
+            // Not an edit of the question: a quiz keeps its own order of the children, so this leaves nothing to publish.
+            (clone $table)->where('id', $id)->update(['passage_sort_order' => $position + 1]);
         }
     }
 

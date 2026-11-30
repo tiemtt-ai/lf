@@ -18,7 +18,7 @@ use Tests\TestCase;
  */
 class AssessmentStatisticsTest extends TestCase
 {
-    use RefreshDatabase;
+    use AssignsQuizzes, RefreshDatabase;
 
     private const ADMIN = 'https://tenant-a.localhost/admin/assessments';
 
@@ -110,7 +110,7 @@ class AssessmentStatisticsTest extends TestCase
             $attempt = $this->startAttempt($this->grant($quiz, $this->admin, $student()));
             $vq = DB::table('core_assessment_quiz_version_questions')->where('quiz_version_id', $attempt->quiz_version_id)->get()->keyBy('question_id');
             $this->attempts->saveAnswer($this->customerId, $attempt->id, $vq[$q['single']]->id, ['option_keys' => [2]]);
-            $this->attempts->saveAnswer($this->customerId, $attempt->id, $vq[$q['true_false']]->id, ['option_keys' => [$i < 3 ? 1 : 2]]);
+            $this->attempts->saveAnswer($this->customerId, $attempt->id, $vq[$q['true_false']]->id, ['response' => ['1' => $i < 3 ? 'true' : 'false']]);
             $this->attempts->submit($this->customerId, $attempt->id);
         }
         DB::table('core_assessment_answers')->where('question_id', $q['single'])->update(['is_correct' => 1]);
@@ -158,7 +158,7 @@ class AssessmentStatisticsTest extends TestCase
     {
         $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
         $this->actingAs($user)->postJson($base.'/quizzes', [
-            'title' => 'Đề đủ dạng '.uniqid(), 'assessment_type' => 'exam', 'max_attempts' => (string) $attempts,
+            'title' => 'Đề đủ dạng '.uniqid(), 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => (string) $attempts,
             'pass_score_percentage' => '60', 'show_result_mode' => 'after_grading',
         ], self::AJAX)->assertCreated();
         $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
@@ -186,8 +186,7 @@ class AssessmentStatisticsTest extends TestCase
 
     private function grant(int $quizId, User $user, User $student): int
     {
-        $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
-        $this->actingAs($user)->postJson($base.'/registrations', ['quiz_id' => $quizId, 'student_ids' => [$student->id]], self::AJAX)->assertCreated();
+        $this->assignQuiz($user, $quizId, [$student])->assertCreated();
 
         return (int) DB::table('core_assessment_quiz_registrations')->max('id');
     }

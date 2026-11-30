@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0",
-  "generated_or_updated_at": "2026-11-19",
+  "generated_or_updated_at": "2026-11-30",
   "root": "docs",
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 357,
+  "document_count": 376,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -1805,6 +1805,163 @@
       "routing_source": "LF-INDEX.md"
     },
     {
+      "path": "adr/ADR-0036-Assessment-Universal-Platform.md",
+      "title": "ADR-0036 — Assessment Universal Platform",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question-types",
+        "scoring",
+        "assignment",
+        "composite-exam"
+      ],
+      "keywords": {
+        "vi": [
+          "nền tảng kiểm tra dùng chung",
+          "bộ khung",
+          "bài tập",
+          "đề thi",
+          "luyện tập",
+          "lượt giao",
+          "bài thi tổ hợp",
+          "điểm từng phần",
+          "công thức",
+          "dạng câu",
+          "mẫu đề",
+          "HSA"
+        ],
+        "en": [
+          "universal assessment platform",
+          "profile",
+          "homework",
+          "exam",
+          "practice",
+          "assignment",
+          "composite exam",
+          "partial credit",
+          "formula",
+          "question types",
+          "quiz template"
+        ]
+      },
+      "identifiers": [
+        "ADR-0036"
+      ],
+      "related_documents": [
+        "adr/ADR-0003-Assessment-Foundation.md",
+        "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "adr/ADR-0026-Assessment-Rubric.md",
+        "adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md",
+        "adr/ADR-0031-Learner-Learning-Results.md",
+        "adr/ADR-0032-Course-Quiz-Activity.md",
+        "core/LF-Core-Assessment.md",
+        "database/assessment/README.md",
+        "adr/ADR-0038-Assessment-Speaking-Interview-Stage.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "adr/ADR-0037-Notifications.md",
+      "title": "ADR-0037 — Thông báo trong web và nhắc Lượt giao",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "notification",
+        "assessment",
+        "assignment",
+        "reminder"
+      ],
+      "keywords": {
+        "vi": [
+          "thông báo",
+          "chuông",
+          "nhắc nhở",
+          "lượt giao",
+          "sắp hết hạn",
+          "hộp thư"
+        ],
+        "en": [
+          "notification",
+          "bell",
+          "reminder",
+          "assignment",
+          "due soon",
+          "inbox"
+        ]
+      },
+      "identifiers": [
+        "ADR-0037"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/notification/README.md",
+        "database/notification/notification_inbox.md",
+        "database/assessment/core_assessment_quiz_assignments.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "adr/ADR-0038-Assessment-Speaking-Interview-Stage.md",
+      "title": "ADR-0038 — Chặng Nói theo lịch hẹn của Bài thi tổ hợp",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "composite-exam",
+        "speaking",
+        "interview"
+      ],
+      "keywords": {
+        "vi": [
+          "thi nói",
+          "giám khảo",
+          "ca hỏi thi",
+          "đặt lịch",
+          "bài thi tổ hợp",
+          "vắng hẹn"
+        ],
+        "en": [
+          "speaking interview",
+          "examiner",
+          "interview slot",
+          "booking",
+          "composite exam",
+          "no-show"
+        ]
+      },
+      "identifiers": [
+        "ADR-0038"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "adr/ADR-0032-Course-Quiz-Activity.md",
+        "adr/ADR-0037-Notifications.md",
+        "database/assessment/core_assessment_interview_slots.md",
+        "database/assessment/core_assessment_interview_bookings.md",
+        "database/assessment/core_assessment_attempt_stages.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
       "path": "adr/README.md",
       "title": "LearnForge Architecture Decision Records",
       "area": "adr",
@@ -3173,6 +3330,166 @@
       "routing_source": "LF-INDEX.md"
     },
     {
+      "path": "database/assessment/core_assessment_assignment_series.md",
+      "title": "Table: core_assessment_assignment_series",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "assignment",
+        "recurring assignment"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "giao lặp lại",
+          "lượt giao hằng tuần"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "recurring assignment",
+          "weekly assignment"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_assignment_series"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_attempt_leaves.md",
+      "title": "Table: core_assessment_attempt_leaves",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "attempt",
+        "exam integrity"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "rời trang",
+          "rời trang khi thi"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "leave page",
+          "tab switch"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_attempt_leaves"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_attempt_media_plays.md",
+      "title": "Table: core_assessment_attempt_media_plays",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "attempt",
+        "listening"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "số lần nghe",
+          "giới hạn nghe"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "listen limit",
+          "media plays"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_attempt_media_plays"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_attempt_stages.md",
+      "title": "Table: core_assessment_attempt_stages",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "composite-exam"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "chặng",
+          "lượt làm",
+          "đồng hồ chặng",
+          "bài thi tổ hợp"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "attempt stage",
+          "stage timer",
+          "composite exam"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_attempt_stages"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md",
+        "database/assessment/core_assessment_quizzes.md",
+        "adr/ADR-0038-Assessment-Speaking-Interview-Stage.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
       "path": "database/assessment/core_assessment_attempts.md",
       "title": "Table: core_assessment_attempts",
       "area": "database",
@@ -3369,6 +3686,85 @@
       "related_documents": [
         "adr/ADR-0025-Assessment-Simple-Administration.md",
         "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_interview_bookings.md",
+      "title": "Table: core_assessment_interview_bookings",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "composite-exam",
+        "interview"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "lịch thi nói",
+          "đặt lịch"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "interview booking"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_interview_bookings"
+      ],
+      "related_documents": [
+        "adr/ADR-0038-Assessment-Speaking-Interview-Stage.md",
+        "database/assessment/README.md",
+        "database/assessment/core_assessment_attempt_stages.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_interview_slots.md",
+      "title": "Table: core_assessment_interview_slots",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "composite-exam",
+        "interview"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "ca hỏi thi",
+          "giám khảo"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "interview slot",
+          "examiner"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_interview_slots"
+      ],
+      "related_documents": [
+        "adr/ADR-0038-Assessment-Speaking-Interview-Stage.md",
+        "database/assessment/README.md",
+        "database/assessment/core_assessment_attempt_stages.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"
@@ -3665,6 +4061,47 @@
       "routing_source": "LF-INDEX.md"
     },
     {
+      "path": "database/assessment/core_assessment_quiz_assignments.md",
+      "title": "Table: core_assessment_quiz_assignments",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "assignment",
+        "cohort"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "lượt giao",
+          "giao bài",
+          "hạn nộp"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "quiz assignment",
+          "due date"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_quiz_assignments"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md",
+        "database/assessment/core_assessment_quiz_registrations.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
       "path": "database/assessment/core_assessment_quiz_questions.md",
       "title": "Table: core_assessment_quiz_questions",
       "area": "database",
@@ -3789,6 +4226,90 @@
       "routing_source": "LF-INDEX.md"
     },
     {
+      "path": "database/assessment/core_assessment_quiz_stage_items.md",
+      "title": "Table: core_assessment_quiz_stage_items",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "composite-exam"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "đề thành phần",
+          "chặng",
+          "bài thi tổ hợp"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "stage item",
+          "component quiz",
+          "composite exam"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_quiz_stage_items"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md",
+        "database/assessment/core_assessment_quizzes.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_quiz_stages.md",
+      "title": "Table: core_assessment_quiz_stages",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "composite-exam"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "chặng",
+          "bài thi tổ hợp",
+          "giờ chặng",
+          "chặng tự chọn"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "quiz stage",
+          "composite exam",
+          "elective stage"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_quiz_stages"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md",
+        "database/assessment/core_assessment_quizzes.md",
+        "adr/ADR-0038-Assessment-Speaking-Interview-Stage.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
       "path": "database/assessment/core_assessment_quiz_version_questions.md",
       "title": "Table: core_assessment_quiz_version_questions",
       "area": "database",
@@ -3826,6 +4347,90 @@
       "related_documents": [
         "adr/ADR-0025-Assessment-Simple-Administration.md",
         "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_quiz_version_stage_items.md",
+      "title": "Table: core_assessment_quiz_version_stage_items",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "composite-exam"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "đề thành phần",
+          "phiên bản",
+          "bài thi tổ hợp"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "version stage item",
+          "component version",
+          "composite exam"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_quiz_version_stage_items"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md",
+        "database/assessment/core_assessment_quizzes.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_quiz_version_stages.md",
+      "title": "Table: core_assessment_quiz_version_stages",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "composite-exam"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "chặng",
+          "phiên bản",
+          "bài thi tổ hợp",
+          "điểm quy đổi"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "version stage",
+          "composite exam",
+          "converted points"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_quiz_version_stages"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md",
+        "database/assessment/core_assessment_quizzes.md",
+        "adr/ADR-0038-Assessment-Speaking-Interview-Stage.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"
@@ -4025,6 +4630,85 @@
       "related_documents": [
         "adr/ADR-0025-Assessment-Simple-Administration.md",
         "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_user_preferences.md",
+      "title": "Table: core_assessment_user_preferences",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "framework",
+        "authoring"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "bộ khung",
+          "đang soạn cho"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "assessment framework",
+          "author preference"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_user_preferences"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_version_question_corrections.md",
+      "title": "Table: core_assessment_version_question_corrections",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "grading",
+        "answer key correction"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "sửa đáp án",
+          "chấm lại"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "answer key correction",
+          "regrade"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_version_question_corrections"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "database/assessment/README.md",
+        "database/assessment/core_assessment_gradings.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"
@@ -7648,6 +8332,75 @@
         "platform/LF-Media-Processing-Contract.md",
         "platform/LF-Media-Read-Contract.md",
         "adr/ADR-0019-Media-Structured-Extraction-Boundary.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/notification/README.md",
+      "title": "MIỀN NGHIỆP VỤ NOTIFICATION",
+      "area": "database",
+      "document_type": "database_overview",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "notification"
+      ],
+      "keywords": {
+        "vi": [
+          "tổng quan cơ sở dữ liệu",
+          "tài liệu cơ sở dữ liệu",
+          "thông báo"
+        ],
+        "en": [
+          "database overview",
+          "database documentation",
+          "notification"
+        ]
+      },
+      "identifiers": [],
+      "related_documents": [
+        "adr/ADR-0037-Notifications.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/notification/notification_inbox.md",
+      "title": "Table: notification_inbox",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "notification"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "hộp thư thông báo",
+          "chuông"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "notification inbox",
+          "bell"
+        ]
+      },
+      "identifiers": [
+        "notification_inbox"
+      ],
+      "related_documents": [
+        "adr/ADR-0037-Notifications.md",
+        "database/notification/README.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"
@@ -11339,6 +12092,49 @@
         "adr/ADR-0025-Assessment-Simple-Administration.md",
         "core/LF-Core-Assessment.md",
         "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "quality/LF-Assessment-Exam-Integrity-Proposal.md",
+      "title": "LF Assessment Exam Integrity Proposal",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Approved",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "exam-integrity",
+        "grading"
+      ],
+      "keywords": {
+        "vi": [
+          "hiện đáp án sau giờ đóng",
+          "đăng ký lại",
+          "số lượt làm",
+          "sửa đáp án",
+          "chấm lại"
+        ],
+        "en": [
+          "answer release",
+          "re-registration",
+          "max attempts",
+          "answer key correction",
+          "regrade"
+        ]
+      },
+      "identifiers": [
+        "AssessmentLearnerService",
+        "AssessmentGradingService"
+      ],
+      "related_documents": [
+        "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "core/LF-Core-Assessment.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

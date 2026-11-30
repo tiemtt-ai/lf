@@ -1,12 +1,12 @@
 # LF-Core-Course.md
 
-Version: 3.24
+Version: 3.26
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-11-22
+Last Updated: 2026-11-30
 
 Document Path: core/LF-Core-Course.md
 
@@ -507,16 +507,23 @@ the declaration only; actual time-window calculation, Session rescheduling,
 automatic activation and learner reminders belong to the future Cohort/Session
 runtime contract.
 
-A Quiz Activity may be authored with a provisional positive integer
-`assessment_quiz_id`, but any Template containing a Quiz Activity is blocked
-from publish. Publishing remains blocked until Assessment Phase 2 defines the
-tenant-owned, published and immutable Quiz binding.
+A Quiz Activity stores a positive integer `assessment_quiz_id`. Since
+[ADR-0032](../adr/ADR-0032-Course-Quiz-Activity.md) (Implemented) a Template
+containing Quiz Activities publishes: publish freezes each Quiz's current
+version into the Version Activity (D1). Publish is blocked for a Quiz Activity
+only when its Quiz is not usable (not `published`, no current version, or a
+Luyện tập Quiz), when the Activity is a preview lesson, or when its completion
+rule is `pass` while the Quiz hides its result
+(`CourseTemplatePublishGraphValidator`: `activity_quiz_unavailable`,
+`activity_quiz_rules`).
 
 Quiz Picker Amendment (Owner 2026-11-10): the id is chosen in a filter-and-pick
 dialog, not typed. Only a published, non-archived Quiz of the tenant is accepted;
 a teacher picks only Quizzes they created, an admin any Quiz of the tenant. An
-already stored id that is no longer eligible is kept when re-saved unchanged.
-Publish stays blocked as above.
+already stored id that is no longer eligible is kept when re-saved unchanged
+(publish then reports it as above). A published Bài thi tổ hợp is pickable like a
+single Quiz ([ADR-0032 Amendment 1.3](../adr/ADR-0032-Course-Quiz-Activity.md),
+2026-11-28); a Luyện tập Quiz never is (ADR-0036 D3).
 
 Publish and every Section, Lesson or Activity mutation serialize through the
 same working Template lock. Validation runs after that lock and before any
@@ -1704,6 +1711,10 @@ Enrollment đã khóa Version.
   `external_link_url_snapshot`. Không lên Bảng điện tử, không nằm trong thư viện Media.
 * Quiz trong khóa học hiện Đạt / Chưa đạt theo ngưỡng hoàn thành của Activity, ở cả thẻ Quiz
   lẫn trang kết quả ([ADR-0032](../adr/ADR-0032-Course-Quiz-Activity.md) Amendment 1.1).
+* Học viên khóa theo lớp chỉ bắt đầu được lượt Quiz mới khi thẻ Quiz trên trang lớp cho làm:
+  còn lượt và chưa nộp lần nào hoặc lần được tính "Chưa đạt"; server kiểm cùng luật đó
+  (`LearnerCourseQuizService::start`), không chỉ ẩn nút. Lượt đang làm dở vẫn làm tiếp được
+  (2026-11-27).
 
 ---
 

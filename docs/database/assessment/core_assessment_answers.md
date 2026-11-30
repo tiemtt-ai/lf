@@ -6,9 +6,22 @@ Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-06
+Last Updated: 2026-11-28
 
 Document Path: database/assessment/core_assessment_answers.md
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8–D10.9 (đợt 3B, Approved — Owner 2026-11-28; đã làm 2026-11-28):** thêm `prepare_started_at` (lúc
+> bắt đầu chuẩn bị câu Nói); service từ chối bản ghi thứ hai khi phiên bản bật
+> "Chỉ ghi âm một lần". Xem mục Amendment D10.8–D10.9 bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9 (Approved — Owner 2026-11-27):** thêm `answer_type`
+> `structured` và cột `response_data` cho Đúng / Sai nhiều ý và ba dạng mới; điểm
+> từng phần; giáo viên sửa được điểm câu tự chấm dạng gõ chữ.
+> Xem mục Amendment 2026-11-27 (D8–D9) bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10.5 (đợt 3, Approved — Owner 2026-11-27):** thêm `checked_at` cho
+> kiểm tra từng câu ở chế độ Luyện tập. Xem mục Amendment 2026-11-27 (D3–D11)
+> bên dưới.
 
 ## Purpose
 
@@ -95,6 +108,139 @@ FOREIGN KEY (attempt_id, customer_id) REFERENCES core_assessment_attempts(id, cu
 FOREIGN KEY (quiz_version_question_id, customer_id) REFERENCES core_assessment_quiz_version_questions(id, customer_id);
 FOREIGN KEY (question_id, customer_id) REFERENCES core_assessment_questions(id, customer_id);
 ```
+
+## Amendment 2026-11-27 (D8–D9, Approved — Owner 2026-11-27) — bài làm của dạng mới, điểm từng phần
+
+Đã triển khai 2026-11-27: migration
+`2026_11_27_000300_add_assessment_question_types_and_partial_scoring`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9 (đợt 2).
+
+### Cột
+
+| Field | Type | Meaning |
+|---|---|---|
+| response_data | JSON NULL | Bài làm có cấu trúc, khi `answer_type = structured`. |
+
+```sql
+-- thay CHECK answer_type cũ
+CHECK (answer_type IN ('option','text','audio','structured'));
+CHECK (response_data IS NULL OR answer_type = 'structured');
+```
+
+| Dạng | `answer_type` | Bài làm |
+|---|---|---|
+| `true_false` (snapshot mới) | `structured` | `{"1":true,"2":false}` — key của ý → Đúng / Sai |
+| `true_false` (snapshot cũ) | `option` | như cũ |
+| `short_answer` kiểu chữ / số | `text` | `answer_text` như cũ |
+| `fill_blank` | `structured` | `{"1":"Hà Nội","2":3}` — số ô → chữ đã gõ hoặc key lựa chọn |
+| `matching` | `structured` | `{"1":3,"2":1}` — key vế trái → key vế phải |
+| `ordering` | `structured` | `[3,1,2]` — key theo thứ tự học viên xếp |
+
+Server bỏ key không có trong snapshot, ý / ô / vế chưa trả lời thì không có
+trong bài làm, một vế phải chỉ được nối một lần (nối lần sau thay lần trước).
+
+### Chấm khi nộp
+
+Mỗi câu cho ra tỉ lệ `r` từ 0 đến 1; `score = round(r × max_score, 2)`;
+`is_correct = (r = 1)`. Câu có `0 < score < max_score` là **đúng một phần**
+(không cần cột; suy ra từ điểm).
+
+"Phần" của từng dạng: ý (Đúng / Sai), lựa chọn đúng (trắc nghiệm nhiều đáp án),
+ô (Điền chỗ trống), vế trái (Nối cặp), mục (Sắp xếp). Gọi `n` là số phần, `d` là
+số phần làm đúng.
+
+| `scoring_method` | `r` |
+|---|---|
+| `all_or_nothing` | 1 khi mọi phần đúng (trắc nghiệm nhiều đáp án: tập chọn bằng đúng tập đúng), ngược lại 0 — như hiện nay |
+| `per_part` | `d / n` |
+| `per_part`, trắc nghiệm nhiều đáp án | `max(0, đ/C − s/W)`: `đ` số lựa chọn đúng đã chọn, `C` số lựa chọn đúng, `s` số lựa chọn sai đã chọn, `W` số lựa chọn sai (W = 0 thì bỏ vế trừ) |
+| `thpt_true_false` (4 ý) | `d` = 0, 1, 2, 3, 4 → 0; 0,1; 0,25; 0,5; 1 |
+
+* **Phần đúng:** ý chọn đúng Đúng / Sai; ô gõ khớp một đáp án chấp nhận (so như
+  Đáp án ngắn) hoặc ô chọn đúng lựa chọn; vế trái nối đúng vế phải; mục nằm đúng
+  vị trí. Phần bỏ trống là sai.
+* **Đáp án số:** câu trả lời đọc được thành số (dấu phẩy hoặc chấm thập phân,
+  có thể có dấu âm, không dấu phân cách hàng nghìn) và `|số − đáp án| ≤
+  tolerance` với một đáp án của snapshot; so bằng số thập phân chính xác, không
+  dùng số thực. Không đọc được thành số thì sai.
+* Không có điểm âm (D9); Đáp án số, trắc nghiệm một đáp án và câu cũ chấm như
+  hiện nay.
+
+### Giáo viên sửa điểm câu tự chấm (D8.5)
+
+* Chỉ câu `short_answer` và `fill_blank` (dạng gõ chữ) của lượt đã nộp; các dạng
+  chọn không sửa. Người sửa được là người được chấm lượt làm đó (ADR-0025 D11,
+  ADR-0027).
+* Sửa điểm ghi lịch sử ở [core_assessment_gradings](core_assessment_gradings.md)
+  (Amendment D8–D9), chép `score`, `feedback` sang Answer, đặt
+  `grading_status = graded`, `is_correct = (score = max_score)`, rồi tính lại
+  tổng của Attempt như khi chấm tự luận.
+* Lượt làm không quay lại `pending`; câu tự chấm chưa sửa vẫn `not_required`.
+
+### Thống kê
+
+Tỉ lệ của câu ở tab Thống kê: câu có `scoring_method` khác `all_or_nothing`
+dùng điểm trung bình đạt được ÷ điểm tối đa; câu còn lại giữ tỉ lệ làm đúng
+(D9).
+
+## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — kiểm tra từng câu khi Luyện tập
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10.5 (đợt 3).
+
+| Field | Type | Meaning |
+|---|---|---|
+| checked_at | TIMESTAMP NULL | Lúc học viên bấm "Kiểm tra" câu này (chỉ Luyện tập); NULL = chưa kiểm. |
+
+```sql
+CHECK (checked_at IS NULL OR (answered_at IS NOT NULL AND score IS NOT NULL AND grading_status = 'not_required'));
+```
+
+* Chỉ có ở lượt làm của phiên bản `practice`, với câu tự chấm (mọi dạng trừ
+  `essay`, `speaking`). Bài tập và Đề thi không bao giờ có `checked_at`: đáp án
+  không gửi trước khi lượt làm kết thúc (ADR-0025 D10).
+* "Kiểm tra" chỉ bấm được khi câu đã có câu trả lời. Trong một transaction,
+  service lưu câu trả lời đang có trên trang, chấm ngay như khi nộp (`score`,
+  `is_correct`, cách tính điểm của phiên bản), đặt `checked_at`, rồi trả về cho
+  riêng câu đó: đúng / sai / đúng một phần, từng phần đúng sai, đáp án và giải
+  thích.
+* **Câu đã kiểm thì khoá**: lưu câu trả lời mới cho câu đó bị từ chối; trang làm
+  bài hiện kết quả thay cho ô trả lời. Muốn làm lại thì bắt đầu lượt mới (Luyện
+  tập không giới hạn lượt).
+* Nộp bài: câu đã kiểm giữ nguyên điểm, câu chưa kiểm chấm như hiện nay. Sửa
+  điểm câu gõ chữ (Amendment D8–D9) vẫn áp dụng sau khi nộp.
+* Đáp án và giải thích của câu chưa kiểm vẫn không gửi cho học viên trước khi nộp.
+
+## Amendment 2026-11-28 (D10.8–D10.9, Approved — Owner 2026-11-28) — ghi âm một lần, lúc bắt đầu chuẩn bị
+
+Đã làm 2026-11-28: migration `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`,
+kiểm trên MariaDB 11.4; test `AssessmentSpeakingOnceAndPrepareTest`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3 (đợt 3B).
+
+| Field | Type | Meaning |
+|---|---|---|
+| prepare_started_at | TIMESTAMP NULL | Lúc học viên bấm "Bắt đầu" ở câu Nói có thời gian chuẩn bị (giờ server); NULL = chưa bắt đầu. |
+
+```sql
+CHECK (prepare_started_at IS NULL OR answer_type = 'audio');
+```
+
+* **Bắt đầu chuẩn bị:** khi học viên bấm "Bắt đầu" (đã có quyền micro), trong
+  một transaction khoá lượt làm `in_progress`, service tạo dòng câu trả lời của
+  câu (`answer_type = audio`, `answered_at` NULL) nếu chưa có và đặt
+  `prepare_started_at = now()` nếu còn NULL. Đã có thì giữ nguyên: tải lại trang
+  không được chuẩn bị lại. Chỉ cho câu `speaking` có `prepare_seconds` trong
+  snapshot.
+* Dòng chưa có bản ghi vẫn là "chưa trả lời" (câu Nói tính là đã trả lời khi có
+  tệp ở [core_assessment_answer_files](core_assessment_answer_files.md)); nộp bài
+  chấm 0 như câu bỏ trống.
+* Trang làm bài tính thời gian chuẩn bị còn lại =
+  `prepare_seconds − (now − prepare_started_at)` theo giờ server.
+* **Chỉ ghi âm một lần (D10.8):** khi phiên bản có `record_once = 1`, lưu bản ghi
+  cho câu đã có `speaking_recording` bị từ chối (trừ khi gửi lại đúng tệp đó);
+  tệp vừa tải lên bị xoá nếu không được dùng. Kiểm trong transaction khoá lượt
+  làm, nên hai tab không lưu được hai bản.
 
 ## Sample Data
 

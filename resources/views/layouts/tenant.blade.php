@@ -14,6 +14,10 @@
         $tenant = \App\Support\TenantContext::customer();
         $currentUser = auth()->user();
         $studentMode = $currentUser?->role === 'student';
+        // Chuông thông báo (ADR-0037 D3): the unread count is in the first paint, then asked again every 60 seconds.
+        $unreadNotifications = $studentMode && \App\Support\TenantContext::customerId()
+            ? app(\App\Services\Notifications\NotificationService::class)->unreadCount((int) \App\Support\TenantContext::customerId(), (int) $currentUser->id)
+            : 0;
         $img = fn (string $file) => asset('assets/student/'.$file);
         // "Khóa học" (tự học) and "Lớp học" are the two filtered views of the catalogue `/courses` (LF-Navigation § Main Menu).
         $courseMenu = request()->routeIs('tenant.courses.*')
@@ -75,6 +79,29 @@
 
                 <div class="sb2b-actions">
                     @if ($studentMode)
+                        <details class="sb2b-bell" data-notification-bell
+                                 data-list-url="{{ route('student.notifications.index') }}"
+                                 data-count-url="{{ route('student.notifications.count') }}"
+                                 data-open-url="{{ route('student.notifications.open', ['id' => 0]) }}"
+                                 data-read-all-url="{{ route('student.notifications.read-all') }}"
+                                 data-csrf="{{ csrf_token() }}"
+                                 data-unread-label="{{ __('lf.LF_notification_unread', ['count' => '__COUNT__']) }}"
+                                 data-bell-label="{{ __('lf.LF_notification_bell') }}"
+                                 data-loading="{{ __('lf.LF_notification_loading') }}"
+                                 data-empty="{{ __('lf.LF_notification_empty') }}"
+                                 data-error="{{ __('lf.LF_notification_error') }}">
+                            <summary aria-label="{{ $unreadNotifications ? __('lf.LF_notification_unread', ['count' => $unreadNotifications]) : __('lf.LF_notification_bell') }}">
+                                <svg class="sb2b-bell__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                                <span class="sb2b-bell__count" data-notification-count aria-hidden="true" @if (! $unreadNotifications) hidden @endif>{{ $unreadNotifications > 99 ? '99+' : $unreadNotifications }}</span>
+                            </summary>
+                            <div class="sb2b-popover sb2b-bell__panel">
+                                <div class="sb2b-bell__head">
+                                    <strong>{{ __('lf.LF_notification_bell') }}</strong>
+                                    <button type="button" class="sb2b-bell__read-all" data-notification-read-all @if (! $unreadNotifications) hidden @endif>{{ __('lf.LF_notification_read_all') }}</button>
+                                </div>
+                                <ul class="sb2b-bell__list" data-notification-list aria-live="polite"></ul>
+                            </div>
+                        </details>
                         <details class="sb2b-account">
                             <summary aria-label="{{ __('lf.LF_student_site_account') }}">
                                 <span class="sb2b-account__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M4.7 20v-1.4a7.3 7.3 0 0 1 14.6 0V20"/></svg></span>

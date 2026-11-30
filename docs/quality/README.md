@@ -1,12 +1,12 @@
 # LearnForge Quality
 
-Version: 1.18
+Version: 1.19
 
 Document Status: Approved
 
 Implementation Status: Not Applicable
 
-Last Updated: 2026-10-18
+Last Updated: 2026-11-30
 
 Document Path: quality/README.md
 
@@ -50,6 +50,7 @@ criteria hay không.
 * [LF-Assessment-Rubric-Architecture-Review.md](LF-Assessment-Rubric-Architecture-Review.md) — rà ADR-0026 và database docs rubric trước migration; PASS, Owner duyệt 2026-11-06.
 * [LF-Assessment-Dynamic-Quiz-Proposal.md](LF-Assessment-Dynamic-Quiz-Proposal.md) — đề động "ghép khi soạn": tham khảo question_bank, nguồn của ADR-0025 Amendment 1.2 (D6a); Owner duyệt 2026-11-07.
 * [LF-Assessment-Quiz-Grader-Bulk-Proposal.md](LF-Assessment-Quiz-Grader-Bulk-Proposal.md) — giao chấm theo đề ở danh sách Đề / Bài tập, bỏ giao theo danh mục và từng bài; nguồn của ADR-0027 Amendment 1.2; Owner duyệt 2026-11-07 (có chép gán danh mục).
+* [LF-Assessment-Exam-Integrity-Proposal.md](LF-Assessment-Exam-Integrity-Proposal.md) — đề xuất ba quy tắc cho kỳ thi thật: đáp án Đề thi hiện sau giờ đóng, tự đăng ký một lần, sửa đáp án và chấm lại sau khi thi; Owner duyệt 2026-11-30, nguồn của ADR-0036 Amendment 1.7 và 1.8.
 * [LF-Assessment-Rubric-Proposal.md](LF-Assessment-Rubric-Proposal.md) — đề xuất Rubric (tiêu chí chấm) cho câu tự luận / nói; Owner duyệt, nguồn của ADR-0026.
 * [LF-Assessment-Simple-Admin-Proposal.md](LF-Assessment-Simple-Admin-Proposal.md) — phân tích question_bank và đề xuất quản trị Assessment đơn giản, nguồn của ADR-0025; Owner đã duyệt (2026-11-06).
 * [LF-Assessment-Learner-Regression-Audit.md](LF-Assessment-Learner-Regression-Audit.md) — regression audit HIGH phía học viên module Kiểm tra, ghi âm và Media Library; PASS WITH DOCUMENTED RISKS (2026-11-06).

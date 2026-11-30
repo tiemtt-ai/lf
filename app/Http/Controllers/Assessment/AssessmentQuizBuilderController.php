@@ -4,12 +4,19 @@ namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCategoryService;
+use App\Services\Assessment\AssessmentCompositeService;
+use App\Services\Assessment\AssessmentFrameworkService;
 use App\Services\Assessment\AssessmentGraderService;
+use App\Services\Assessment\AssessmentInterviewService;
+use App\Services\Assessment\AssessmentMarkup;
 use App\Services\Assessment\AssessmentQuestionService as Questions;
 use App\Services\Assessment\AssessmentQuizDraftService as Drafts;
 use App\Services\Assessment\AssessmentQuizPublishService as Publisher;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\AssessmentRegistrationService;
+use App\Services\Assessment\Frameworks;
+use App\Services\Assessment\QuestionTypes\QuestionTypes;
+use App\Services\Assessment\QuestionTypes\Scoring;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -39,23 +46,30 @@ final class AssessmentQuizBuilderController extends Controller
         private readonly Publisher $publisher,
         private readonly Questions $questions,
         private readonly AssessmentGraderService $graders,
+        private readonly AssessmentFrameworkService $frameworks,
+        private readonly AssessmentCompositeService $composites,
     ) {}
 
     public function show(Request $request, int $id): View
     {
         $customerId = $this->customerId();
         $quiz = $this->quizzes->find($customerId, $request->user(), $id);
+        if ($quiz->quiz_kind === 'composite') {
+            return $this->compositeShow($request, $quiz);
+        }
         $items = $this->drafts->items($customerId, $id, $this->questions->locale());
         $versions = $this->publisher->versions($customerId, $id);
         $current = $versions->firstWhere('id', $quiz->current_version_id);
+        $itemsBySection = $items->groupBy('quiz_section_id');
 
         return view('assessments.quizzes.show', [
             'quiz' => $quiz,
             'category' => $quiz->category_id
                 ? DB::table(AssessmentCategoryService::TABLE)->where('customer_id', $customerId)->where('id', $quiz->category_id)->value('name')
                 : null,
-            'sections' => $this->drafts->sections($customerId, $id),
-            'items' => $items->groupBy('quiz_section_id'),
+            'sections' => $this->drafts->withQuotaProgress($this->drafts->sections($customerId, $id), $itemsBySection),
+            'items' => $itemsBySection,
+            'hasAudio' => $this->drafts->hasAudio($customerId, $id),
             'itemCount' => $items->count(),
             'totalPoints' => $items->sum(fn (object $item) => (float) $item->points),
             'versions' => $versions,
@@ -74,12 +88,46 @@ final class AssessmentQuizBuilderController extends Controller
         ]);
     }
 
+    /** Bài thi tổ hợp (ADR-0036 D5): its stages and component quizzes instead of sections and questions. */
+    private function compositeShow(Request $request, object $quiz): View
+    {
+        $customerId = $this->customerId();
+        $versions = $this->publisher->versions($customerId, (int) $quiz->id);
+        $current = $versions->firstWhere('id', $quiz->current_version_id);
+        $stages = $this->composites->stages($customerId, (int) $quiz->id);
+        // Ca hỏi thi (ADR-0038 D2): for the chặng Nói hẹn giờ of the published version.
+        $interviews = app(AssessmentInterviewService::class);
+        $interviewStage = $interviews->interviewStage($customerId, $quiz);
+        $pastSlots = $request->query('slots') === 'past';
+
+        return view('assessments.quizzes.composite', [
+            'interviewStage' => $interviewStage,
+            'slots' => $interviewStage ? $interviews->slots($customerId, (int) $quiz->id, $pastSlots) : collect(),
+            'pastSlots' => $pastSlots,
+            'quiz' => $quiz,
+            'category' => $quiz->category_id
+                ? DB::table(AssessmentCategoryService::TABLE)->where('customer_id', $customerId)->where('id', $quiz->category_id)->value('name')
+                : null,
+            'stages' => $stages,
+            'problems' => $this->composites->problems($request->user(), $stages),
+            'versions' => $versions,
+            'currentVersion' => $current,
+            // The draft changed after the current version, or a component has a newer version a new publish would take.
+            'hasChanges' => $current !== null && (($quiz->content_updated_at !== null
+                && strtotime((string) $quiz->content_updated_at) > strtotime((string) $current->published_at))
+                || $this->composites->componentsChanged($customerId, (int) $current->id)),
+            'activeRegistrations' => DB::table(AssessmentRegistrationService::TABLE)
+                ->where('customer_id', $customerId)->where('quiz_id', $quiz->id)->where('status', 'active')->count(),
+            'routePrefix' => $this->routePrefix($request),
+        ]);
+    }
+
     // ---- Sections ----
 
     public function createSection(Request $request, int $id): View
     {
         abort_unless($request->ajax(), 404);
-        $this->quizzes->find($this->customerId(), $request->user(), $id);
+        $this->single($this->customerId(), $request->user(), $id);
 
         return $this->sectionDialog($request, $id, null);
     }
@@ -95,7 +143,7 @@ final class AssessmentQuizBuilderController extends Controller
     {
         abort_unless($request->ajax(), 404);
         $customerId = $this->customerId();
-        $this->quizzes->find($customerId, $request->user(), $id);
+        $this->single($customerId, $request->user(), $id);
 
         return $this->sectionDialog($request, $id, $this->drafts->section($customerId, $id, $sectionId));
     }
@@ -133,7 +181,7 @@ final class AssessmentQuizBuilderController extends Controller
         abort_unless($request->ajax(), 404);
         $customerId = $this->customerId();
         $user = $request->user();
-        $this->quizzes->find($customerId, $user, $id);
+        $this->single($customerId, $user, $id);
         $locale = $this->questions->locale();
 
         // Typing in the filter of a cut list: the matching rows of the whole bank, appended to the list on screen.
@@ -167,21 +215,31 @@ final class AssessmentQuizBuilderController extends Controller
         ]);
     }
 
-    /** Ghép tự động (ADR-0025 D6a): category and the skill × level table; the preview fills the list to confirm. */
+    /**
+     * Ghép tự động (ADR-0025 D6a): category and the table of counts, whose axes follow the quiz's framework (ADR-0036
+     * D6); the preview fills the list to confirm.
+     */
     public function autoQuestions(Request $request, int $id): View
     {
         abort_unless($request->ajax(), 404);
         $customerId = $this->customerId();
-        $this->quizzes->find($customerId, $request->user(), $id);
+        $quiz = $this->single($customerId, $request->user(), $id);
+        $axes = $this->autoAxes($request, $quiz);
+        $cells = Drafts::autoCells($axes);
+        $sections = $this->drafts->sections($customerId, $id);
 
         return view('assessments.quizzes.auto', [
             'quizId' => $id,
-            'sections' => $this->drafts->sections($customerId, $id),
+            'sections' => $sections,
             'sectionId' => (int) $request->query('section_id'),
+            // A section with a quota type only takes that type (ADR-0036 D11.2).
+            'quotaTypes' => $sections->filter(fn (object $section) => $section->quota_question_type !== null)
+                ->mapWithKeys(fn (object $section) => [(int) $section->id => __('lf.LF_assessment_question_type_'.$section->quota_question_type)]),
             'categories' => DB::table(AssessmentCategoryService::TABLE)->where('customer_id', $customerId)
                 ->where('status', 'active')->orderBy('name')->get(['id', 'name']),
-            'skills' => Drafts::AUTO_SKILLS,
-            'levels' => Drafts::AUTO_LEVELS,
+            'axes' => $axes,
+            'rows' => collect($cells['rows'])->mapWithKeys(fn (string $row) => [$row => $this->autoLabel($axes['rows'], $row)]),
+            'columns' => collect($cells['columns'])->mapWithKeys(fn (string $column) => [$column => $this->autoLabel($axes['columns'], $column)]),
             'max' => Drafts::AUTO_MAX,
             'routePrefix' => $this->routePrefix($request),
         ]);
@@ -189,21 +247,26 @@ final class AssessmentQuizBuilderController extends Controller
 
     public function autoPreview(Request $request, int $id): JsonResponse
     {
+        $customerId = $this->customerId();
+        $quiz = $this->single($customerId, $request->user(), $id);
+        $axes = $this->autoAxes($request, $quiz);
+        $cells = Drafts::autoCells($axes);
         $rules = [
+            'quiz_section_id' => ['nullable', 'integer', 'min:1'],
             'category_id' => ['nullable', 'integer', 'min:1'],
             'with_children' => ['nullable', 'boolean'],
             'counts' => ['nullable', 'array'],
         ];
-        foreach (Drafts::AUTO_SKILLS as $skill) {
-            foreach (Drafts::AUTO_LEVELS as $level) {
-                $rules['counts.'.$skill.'.'.$level] = ['nullable', 'integer', 'min:0', 'max:'.Drafts::AUTO_MAX];
+        foreach ($cells['rows'] as $row) {
+            foreach ($cells['columns'] as $column) {
+                $rules['counts.'.$row.'.'.$column] = ['nullable', 'integer', 'min:0', 'max:'.Drafts::AUTO_MAX];
             }
         }
         $validated = $request->validate($rules);
         $counts = [];
-        foreach (Drafts::AUTO_SKILLS as $skill) {
-            foreach (Drafts::AUTO_LEVELS as $level) {
-                $counts[$skill][$level] = (int) ($validated['counts'][$skill][$level] ?? 0);
+        foreach ($cells['rows'] as $row) {
+            foreach ($cells['columns'] as $column) {
+                $counts[$row][$column] = (int) ($validated['counts'][$row][$column] ?? 0);
             }
         }
         $total = array_sum(array_map('array_sum', $counts));
@@ -215,10 +278,13 @@ final class AssessmentQuizBuilderController extends Controller
             return response()->json(['message' => $message, 'errors' => ['counts' => [$message]]], 422);
         }
 
-        $result = $this->drafts->autoPick($this->customerId(), $request->user(), $id,
+        $result = $this->drafts->autoPick($customerId, $request->user(), $id,
+            isset($validated['quiz_section_id']) ? (int) $validated['quiz_section_id'] : null,
             isset($validated['category_id']) ? (int) $validated['category_id'] : null,
-            $request->boolean('with_children'), $counts, $this->questions->locale());
+            $request->boolean('with_children'), $axes, $counts, $this->questions->locale());
         $trim = fn ($points) => rtrim(rtrim(number_format((float) $points, 2, '.', ''), '0'), '.');
+        // The preview names the question's values on the table's fields; an empty one is left out.
+        $fields = array_values(array_filter([$axes['rows'], $axes['columns']]));
 
         return response()->json([
             'questions' => $result['questions']->map(fn (object $question) => [
@@ -226,8 +292,7 @@ final class AssessmentQuizBuilderController extends Controller
                 'prompt' => (string) $question->prompt,
                 'meta' => implode(' · ', [
                     __('lf.LF_assessment_question_type_'.$question->question_type),
-                    __('lf.LF_assessment_question_skill_'.$question->skill_type),
-                    __('lf.LF_assessment_question_level_'.$question->difficulty_level),
+                    ...array_map(fn (string $field) => $this->autoLabel($field, $question->{$field}), array_filter($fields, fn (string $field) => $question->{$field} !== null)),
                     $question->category_name ?? __('lf.LF_assessment_question_no_category'),
                 ]),
                 'points' => __('lf.LF_assessment_quiz_points_value', ['points' => $trim($question->default_points)]),
@@ -235,12 +300,32 @@ final class AssessmentQuizBuilderController extends Controller
             // Cells that could not be filled, said in words: "Đọc · Dễ: cần 5, có 3".
             'short' => collect($result['cells'])->filter(fn (array $cell) => $cell['found'] < $cell['wanted'])
                 ->map(fn (array $cell) => __('lf.LF_assessment_quiz_auto_short', [
-                    'cell' => __('lf.LF_assessment_question_skill_'.$cell['skill']).' · '.__('lf.LF_assessment_question_level_'.$cell['level']),
+                    'cell' => implode(' · ', array_filter([
+                        $axes['rows'] === null ? null : $this->autoLabel($axes['rows'], $cell['row']),
+                        $this->autoLabel($axes['columns'], $cell['column']),
+                    ])),
                     'wanted' => $cell['wanted'],
                     'found' => $cell['found'],
                 ]))->values(),
             'wanted' => $total,
         ]);
+    }
+
+    /** Axes of the quiz's framework: its category's, else the author's "Đang soạn cho". */
+    private function autoAxes(Request $request, object $quiz): array
+    {
+        return Frameworks::autoAxes($this->frameworks->forForm($this->customerId(), $request->user(), $quiz->category_id));
+    }
+
+    private function autoLabel(?string $field, string $value): string
+    {
+        return match (true) {
+            $value === Drafts::AUTO_ALL => __('lf.LF_assessment_quiz_auto_all_rows'),
+            $value === Drafts::AUTO_UNSET => __('lf.LF_assessment_quiz_auto_unset_'.$field),
+            $field === 'skill_type' => __('lf.LF_assessment_question_skill_'.$value),
+            $field === 'difficulty_level' => __('lf.LF_assessment_question_level_'.$value),
+            default => __('lf.LF_assessment_question_cognitive_'.$value),
+        };
     }
 
     public function addQuestions(Request $request, int $id): JsonResponse
@@ -270,14 +355,15 @@ final class AssessmentQuizBuilderController extends Controller
     {
         abort_unless($request->ajax(), 404);
         $customerId = $this->customerId();
-        $this->quizzes->find($customerId, $request->user(), $id);
+        $this->single($customerId, $request->user(), $id);
         $item = $this->drafts->item($customerId, $id, $itemId);
 
         return view('assessments.quizzes.item-dialog', [
             'quizId' => $id,
             'item' => $item,
-            'prompt' => DB::table('core_assessment_question_contents')->where('customer_id', $customerId)
-                ->where('question_id', $item->question_id)->where('locale', $this->questions->locale())->value('prompt'),
+            'prompt' => ($content = DB::table('core_assessment_question_contents')->where('customer_id', $customerId)
+                ->where('question_id', $item->question_id)->where('locale', $this->questions->locale())->first(['prompt', 'content_format']))
+                ? AssessmentMarkup::plain($content->prompt, $content->content_format, ($item->question_type ?? null) === 'fill_blank') : null,
             'sections' => $this->drafts->sections($customerId, $id),
             'routePrefix' => $this->routePrefix($request),
         ]);
@@ -345,6 +431,15 @@ final class AssessmentQuizBuilderController extends Controller
         return back()->with('success', __($open ? 'lf.LF_assessment_quiz_registration_opened' : 'lf.LF_assessment_quiz_registration_closed'));
     }
 
+    /** A single quiz of this user; a composite has stages instead (AssessmentCompositeController). */
+    private function single(int $customerId, $user, int $quizId): object
+    {
+        $quiz = $this->quizzes->find($customerId, $user, $quizId);
+        abort_if($quiz->quiz_kind === 'composite', 404);
+
+        return $quiz;
+    }
+
     private function sectionDialog(Request $request, int $quizId, ?object $section): View
     {
         return view('assessments.quizzes.section-dialog', [
@@ -354,20 +449,32 @@ final class AssessmentQuizBuilderController extends Controller
         ]);
     }
 
-    /** @return array{title: string, description: string|null, skill_type: string|null} */
+    /** @return array<string, mixed> the section, with its quota (ADR-0036 D11) */
     private function validatedSection(Request $request): array
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
             'skill_type' => ['nullable', 'string', Rule::in(Questions::SKILLS)],
+            'quota_question_count' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'quota_question_type' => ['nullable', 'string', Rule::in(QuestionTypes::keys())],
+            'quota_points' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999'],
+            'quota_scoring_method' => ['nullable', 'string', Rule::in(Scoring::METHODS)],
         ]);
         $description = trim((string) ($validated['description'] ?? ''));
+        $count = isset($validated['quota_question_count']) ? (int) $validated['quota_question_count'] : null;
+        if ($count === null && (isset($validated['quota_question_type']) || isset($validated['quota_points']) || isset($validated['quota_scoring_method']))) {
+            throw ValidationException::withMessages(['quota_question_count' => __('lf.LF_assessment_quiz_quota_error_needs_count')]);
+        }
 
         return [
             'title' => trim($validated['title']),
             'description' => $description === '' ? null : $description,
             'skill_type' => $validated['skill_type'] ?? null,
+            'quota_question_count' => $count,
+            'quota_question_type' => $validated['quota_question_type'] ?? null,
+            'quota_points' => isset($validated['quota_points']) ? (string) $validated['quota_points'] : null,
+            'quota_scoring_method' => $validated['quota_scoring_method'] ?? null,
         ];
     }
 

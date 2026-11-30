@@ -131,6 +131,11 @@
     align-items: start;
 }
 
+/* A notification leads to #assignment-{id} (ADR-0037 D4.4): clear of the sticky site header. */
+.lf-exam-row[id] {
+    scroll-margin-top: 136px;
+}
+
 .lf-exam-row__actions {
     display: grid;
     justify-items: end;
@@ -318,6 +323,49 @@ img.lf-exam-media {
     object-fit: contain;
 }
 
+/* Bảng và ảnh đặt trong văn bản (ADR-0036 D7.10, D7.11): a wide table scrolls on its own; an image keeps its own
+   size up to the chosen width, never larger. */
+.lf-table-wrap {
+    max-width: 100%;
+    margin: 8px 0;
+    overflow-x: auto;
+}
+
+.lf-table {
+    border-collapse: collapse;
+    white-space: normal;
+    line-height: 1.5;
+}
+
+.lf-table th,
+.lf-table td {
+    min-width: 48px;
+    padding: 6px 10px;
+    border: 1px solid var(--student-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.lf-table th {
+    background: var(--student-surface-tint);
+    font-weight: 700;
+}
+
+.lf-figure {
+    margin: 8px 0;
+}
+
+.lf-figure img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 10px;
+}
+
+.lf-figure--small img { max-width: min(100%, 240px); }
+.lf-figure--medium img { max-width: min(100%, 420px); }
+.lf-figure--placeholder { display: grid; place-items: center; height: 72px; max-width: 420px; border: 1px dashed var(--student-border); border-radius: 10px; font-size: 14px; }
+
 .lf-exam-options {
     margin: 0;
     padding: 0;
@@ -375,6 +423,15 @@ label.lf-exam-option:has(input:focus-visible) {
 .lf-exam-option__text {
     flex: 1 1 auto;
     overflow-wrap: anywhere;
+}
+
+/* Ảnh lựa chọn (ADR-0036 D7): beside its text, small enough to keep the choices in view. */
+.lf-exam-option__image {
+    flex: 0 0 auto;
+    max-width: min(160px, 40%);
+    max-height: 120px;
+    object-fit: contain;
+    border-radius: 8px;
 }
 
 .lf-exam-option__note {
@@ -814,6 +871,187 @@ li.lf-exam-option {
     margin-top: 8px;
 }
 
+/* Luyện tập (ADR-0036 D10.5): the check button, then the question's result in place of its answer fields. */
+.lf-exam-check {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.lf-exam-check [data-check-status]:empty {
+    display: none;
+}
+
+.lf-exam-checked {
+    display: grid;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.lf-exam-checked__verdict {
+    justify-self: start;
+    margin: 0;
+}
+
+/* Số lần nghe (D10.1) and giới hạn độ dài (D10.3). */
+.lf-exam-listen {
+    display: grid;
+    gap: 4px;
+}
+
+.lf-exam-listen audio[data-listen-spent] {
+    opacity: .55;
+}
+
+.lf-exam-listen__left,
+.lf-exam-length {
+    margin: 0;
+    font-size: 13px;
+}
+
+.lf-exam-length.is-error {
+    color: var(--student-danger-text);
+}
+
+.lf-exam-composite {
+    display: grid;
+    gap: 16px;
+}
+
+/* Bài thi tổ hợp (ADR-0036 D5): the stages in order; the running one stands out. */
+.lf-exam-stages {
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+    list-style: none;
+}
+
+.lf-exam-stage {
+    padding: 18px 22px;
+    display: grid;
+    gap: 14px;
+}
+
+.lf-exam-stage.is-running {
+    border-color: var(--student-primary);
+    box-shadow: 0 0 0 1px var(--student-primary);
+}
+
+.lf-exam-composite .lf-exam-stage.is-done,
+.lf-exam-composite .lf-exam-stage:not(.is-running) {
+    background: var(--student-surface-soft);
+}
+
+.lf-exam-stage__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 16px;
+}
+
+.lf-exam-stage__clock {
+    text-align: right;
+}
+
+.lf-exam-stage__clock .lf-exam-timer {
+    margin: 0;
+}
+
+.lf-exam-stage__quizzes {
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    list-style: none;
+}
+
+.lf-exam-stage__quizzes li {
+    padding: 10px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    border: 1px solid var(--student-border);
+    border-radius: var(--student-radius-sm);
+    background: var(--student-surface);
+}
+
+.lf-exam-stage__quizzes li > span:first-child {
+    flex: 1 1 auto;
+    font-weight: 700;
+}
+
+.lf-exam-stage__choose,
+.lf-exam-stage__submit {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+}
+
+/* "Chọn K đề" waits for exactly K ticks. */
+.lf-exam-stage__choose .student-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.lf-exam-stage__options {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+}
+
+.lf-exam-stage__option {
+    padding: 10px 12px;
+    display: flex;
+    gap: 10px;
+    align-items: start;
+    border: 1px solid var(--student-border);
+    border-radius: var(--student-radius-sm);
+    background: var(--student-surface);
+}
+
+.lf-exam-stage__option:has(input:checked) {
+    border-color: var(--student-primary);
+    background: var(--student-primary-soft);
+}
+
+.lf-exam-stage__option span {
+    display: grid;
+    gap: 2px;
+}
+
+/* Chặng Nói hẹn giờ (ADR-0038 D3): the student's ca and the ca to choose. */
+.lf-exam-interview,
+.lf-exam-interview__booking,
+.lf-exam-interview__pick {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+}
+
+.lf-exam-interview__booking {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--student-border);
+    border-radius: var(--student-radius-sm);
+    background: var(--student-surface);
+}
+
+.lf-exam-interview__time {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.lf-exam-stage__score {
+    font-size: 18px;
+    white-space: nowrap;
+}
+
 @media (max-width: 992px) {
     .lf-exam-take__layout {
         /* minmax: a wide control (a file input) must not push the column past a small screen. */
@@ -925,5 +1163,190 @@ li.lf-exam-option {
 
     .lf-exam-filters .student-form-control {
         max-width: none;
+    }
+}
+
+/* Đáp án từng phần (ADR-0036 D8): ý Đúng / Sai, ô trống trong đề bài, nối cặp, sắp xếp; bài làm từng phần ở trang kết quả. */
+.lf-exam-statements,
+.lf-exam-match,
+.lf-exam-parts {
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    list-style: none;
+}
+
+.lf-exam-statement,
+.lf-exam-match__row,
+.lf-exam-part,
+.lf-exam-order__item {
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--student-border);
+    border-radius: 12px;
+    background: var(--student-surface);
+}
+
+.lf-exam-statement__choices {
+    margin-left: auto;
+    display: flex;
+    flex: 0 0 auto;
+    gap: 8px;
+}
+
+.lf-exam-truth {
+    padding: 6px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--student-border);
+    border-radius: 999px;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.lf-exam-truth:has(input:checked) {
+    border-color: var(--student-primary);
+    background: var(--student-primary-soft);
+}
+
+.lf-exam-truth:has(input:focus-visible) {
+    outline: 2px solid var(--student-primary);
+    outline-offset: 2px;
+}
+
+.lf-exam-truth input {
+    accent-color: var(--student-primary);
+}
+
+.lf-exam-blanks {
+    line-height: 2.4;
+}
+
+.lf-exam-blank {
+    min-width: 120px;
+    max-width: 100%;
+    padding: 4px 10px;
+    border: 1px solid var(--student-border);
+    border-radius: 8px;
+    background: var(--student-surface);
+    font: inherit;
+    line-height: 1.4;
+}
+
+/* The site resets selects to appearance: none; a drawn chevron shows the blank opens a list. */
+.lf-exam-blank--select {
+    padding-right: 30px;
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--student-text-soft) 50%),
+        linear-gradient(135deg, var(--student-text-soft) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+}
+
+.lf-exam-blank:focus-visible {
+    outline: 2px solid var(--student-primary);
+    outline-offset: 1px;
+    border-color: var(--student-primary);
+}
+
+.lf-exam-match__right {
+    margin: 0 0 10px;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    list-style: none;
+}
+
+.lf-exam-match__right li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.lf-exam-match__row .lf-exam-blank {
+    flex: 0 1 260px;
+}
+
+.lf-exam-order {
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    list-style: none;
+    counter-reset: lf-order;
+}
+
+.lf-exam-order__item::before {
+    counter-increment: lf-order;
+    content: counter(lf-order) ".";
+    min-width: 22px;
+    color: var(--student-text-soft);
+    font-weight: 800;
+}
+
+.lf-exam-order__moves {
+    margin-left: auto;
+    display: flex;
+    gap: 4px;
+}
+
+.lf-exam-order__move {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--student-border);
+    border-radius: 8px;
+    background: var(--student-surface-soft);
+    cursor: pointer;
+    font-weight: 800;
+}
+
+.lf-exam-order__move:focus-visible {
+    outline: 2px solid var(--student-primary);
+    outline-offset: 2px;
+}
+
+.lf-exam-order__item:first-child [data-order-move="up"],
+.lf-exam-order__item:last-child [data-order-move="down"] {
+    visibility: hidden;
+}
+
+.lf-exam-part__body {
+    display: grid;
+    gap: 2px;
+}
+
+.lf-exam-part__given {
+    font-weight: 700;
+}
+
+.lf-exam-part.is-right {
+    border-color: var(--student-green-start);
+    background: var(--student-green-soft);
+}
+
+.lf-exam-part.is-wrong {
+    border-color: var(--student-danger);
+    background: var(--student-danger-soft);
+}
+
+.lf-blank-ref {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .lf-exam-statement,
+    .lf-exam-match__row {
+        flex-wrap: wrap;
+    }
+
+    .lf-exam-statement__choices {
+        margin-left: 40px;
     }
 }

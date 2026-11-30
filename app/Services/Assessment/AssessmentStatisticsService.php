@@ -3,6 +3,7 @@
 namespace App\Services\Assessment;
 
 use App\Models\User;
+use App\Services\Assessment\QuestionTypes\Scoring;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -23,6 +24,9 @@ final class AssessmentStatisticsService
     /** Below this many counted answers a question gets no Dễ / Vừa / Khó: too few to say. */
     public const MIN_FOR_LEVEL = 5;
 
+    /** Khoảng điểm of a Bài thi tổ hợp's spread: 10 bands of 10% (ADR-0036 D5.10.1). */
+    public const BANDS = 10;
+
     public function __construct(private readonly AssessmentGradingService $grading) {}
 
     /**
@@ -33,15 +37,48 @@ final class AssessmentStatisticsService
         $attempts = $this->grading->scoped($customerId, $user)
             ->where('a.quiz_id', $quizId)
             ->whereIn('a.status', ['submitted', 'graded'])
+            // Not the attempts of a Bài thi tổ hợp's stages: another clock (ADR-0036 D5, Owner 2026-11-27).
+            ->whereNull('a.attempt_stage_id')
             ->get(['a.id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed']);
 
+        return ['summary' => $this->summary($attempts), 'questions' => $this->questions($customerId, $quizId, $attempts->pluck('id'))];
+    }
+
+    /**
+     * Thống kê of a Bài thi tổ hợp (ADR-0036 D5.10): the totals as any quiz plus the spread of scores, each stage and
+     * the quizzes of its elective stages. Only composite attempts whose grading is done count; the versions are taken
+     * together, a stage known by its number and named after the newest version.
+     *
+     * @return array{summary: array<string, int|float|null>, distribution: list<int>, stages: list<array<string, mixed>>}
+     */
+    public function forComposite(int $customerId, User $user, int $quizId): array
+    {
+        $attempts = $this->grading->scoped($customerId, $user)
+            ->where('a.quiz_id', $quizId)->whereIn('a.status', ['submitted', 'graded'])->whereNull('a.attempt_stage_id')
+            ->get(['a.id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed']);
+        $final = $attempts->filter(fn ($attempt) => $attempt->grading_status !== 'pending');
+
+        $distribution = array_fill(0, self::BANDS, 0);
+        foreach ($final as $attempt) {
+            $distribution[min(self::BANDS - 1, (int) floor((float) $attempt->score_percentage / (100 / self::BANDS)))]++;
+        }
+
+        return ['summary' => $this->summary($attempts), 'distribution' => $distribution, 'stages' => $this->stages($customerId, $quizId, $final->pluck('id'))];
+    }
+
+    /**
+     * @param  Collection<int, object>  $attempts
+     * @return array<string, int|float|null>
+     */
+    private function summary(Collection $attempts): array
+    {
         // An attempt with answers still waiting for grading has a provisional score (ungraded answers count 0), so
         // the score figures use only attempts whose grading is done.
         $final = $attempts->filter(fn ($attempt) => $attempt->grading_status !== 'pending');
         $percentages = $final->pluck('score_percentage')->map(fn ($value) => (float) $value);
         $judged = $final->filter(fn ($attempt) => $attempt->passed !== null);
 
-        $summary = [
+        return [
             'submitted' => $attempts->count(),
             'pending' => $attempts->count() - $final->count(),
             'graded' => $final->count(),
@@ -50,8 +87,61 @@ final class AssessmentStatisticsService
             'lowest' => $final->isEmpty() ? null : round($percentages->min(), 1),
             'pass_rate' => $judged->isEmpty() ? null : round($judged->filter(fn ($a) => (bool) $a->passed)->count() / $judged->count() * 100, 1),
         ];
+    }
 
-        return ['summary' => $summary, 'questions' => $this->questions($customerId, $quizId, $attempts->pluck('id'))];
+    /**
+     * Each stage of the composite attempts given (D5.10.2–3): its points (the ones counted in the total), how many
+     * passed it with no answer at all, and for an elective stage how often each quiz was chosen and its average.
+     *
+     * @param  Collection<int, int>  $attemptIds
+     * @return list<array<string, mixed>>
+     */
+    private function stages(int $customerId, int $quizId, Collection $attemptIds): array
+    {
+        // The newest version names the stages and says which are elective.
+        $newest = DB::table(AssessmentCompositeService::VERSION_STAGES_TABLE.' as vs')
+            ->join(AssessmentQuizService::VERSIONS_TABLE.' as v', 'v.id', '=', 'vs.quiz_version_id')
+            ->where('vs.customer_id', $customerId)->where('v.customer_id', $customerId)->where('v.quiz_id', $quizId)
+            ->orderByDesc('v.version_no')->orderBy('vs.stage_no')
+            ->get(['vs.stage_no', 'vs.title', 'vs.choose_count', 'vs.max_points', 'v.version_no'])
+            ->groupBy('stage_no')->map(fn (Collection $rows) => $rows->first())->sortKeys();
+        $rows = $attemptIds->isEmpty() ? collect() : DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)
+            ->where('customer_id', $customerId)->whereIn('attempt_id', $attemptIds)->get(['id', 'stage_no', 'score', 'max_score']);
+        $children = $rows->isEmpty() ? collect() : DB::table(AssessmentAttemptService::TABLE.' as c')
+            ->join(AssessmentQuizService::TABLE.' as z', function ($join): void {
+                $join->on('z.id', '=', 'c.quiz_id')->on('z.customer_id', '=', 'c.customer_id');
+            })
+            ->where('c.customer_id', $customerId)->whereIn('c.attempt_stage_id', $rows->pluck('id'))
+            ->get(['c.id', 'c.attempt_stage_id', 'c.quiz_id', 'c.score_percentage', 'z.title']);
+        $answered = $children->isEmpty() ? collect() : DB::table(AssessmentAttemptService::ANSWERS_TABLE)
+            ->where('customer_id', $customerId)->whereIn('attempt_id', $children->pluck('id'))->whereNotNull('answered_at')
+            ->distinct()->pluck('attempt_id')->flip();
+        $childrenOf = $children->groupBy('attempt_stage_id');
+
+        return $newest->map(function (object $stage) use ($rows, $childrenOf, $answered): array {
+            $mine = $rows->where('stage_no', $stage->stage_no);
+            $scores = $mine->pluck('score')->filter(fn ($value) => $value !== null)->map(fn ($value) => (float) $value);
+            $kids = $mine->flatMap(fn (object $row) => $childrenOf->get($row->id, collect()));
+
+            return [
+                'stage_no' => (int) $stage->stage_no,
+                'title' => (string) $stage->title,
+                'max' => (float) $stage->max_points,
+                'count' => $scores->count(),
+                'average' => $scores->isEmpty() ? null : round($scores->avg(), 2),
+                'highest' => $scores->isEmpty() ? null : round($scores->max(), 2),
+                'lowest' => $scores->isEmpty() ? null : round($scores->min(), 2),
+                // Bỏ chặng: not one answer in any of the stage's quizzes (or no quiz chosen).
+                'skipped' => $mine->filter(fn (object $row) => $childrenOf->get($row->id, collect())
+                    ->every(fn (object $child) => ! $answered->has($child->id)))->count(),
+                'choices' => $stage->choose_count === null ? null : $kids->groupBy('quiz_id')
+                    ->map(fn (Collection $group) => [
+                        'title' => (string) $group->first()->title,
+                        'chosen' => $group->count(),
+                        'average' => round($group->avg(fn (object $child) => (float) $child->score_percentage), 1),
+                    ])->sortByDesc('chosen')->values()->all(),
+            ];
+        })->values()->all();
     }
 
     /**
@@ -65,7 +155,7 @@ final class AssessmentStatisticsService
             ->join(AssessmentQuizService::VERSIONS_TABLE.' as v', 'v.id', '=', 'vq.quiz_version_id')
             ->where('vq.customer_id', $customerId)->where('v.customer_id', $customerId)->where('v.quiz_id', $quizId)
             ->orderByDesc('v.version_no')->orderBy('vq.sort_order')
-            ->get(['vq.id', 'vq.question_id', 'vq.question_type', 'vq.requires_manual_grading', 'vq.question_snapshot', 'v.version_no']);
+            ->get(['vq.id', 'vq.question_id', 'vq.question_type', 'vq.scoring_method', 'vq.requires_manual_grading', 'vq.question_snapshot', 'v.version_no']);
 
         $answers = $attemptIds->isEmpty() ? collect() : DB::table(AssessmentAttemptService::ANSWERS_TABLE)
             ->where('customer_id', $customerId)
@@ -73,12 +163,19 @@ final class AssessmentStatisticsService
             ->whereIn('quiz_version_question_id', $versionQuestions->pluck('id'))
             ->get(['quiz_version_question_id', 'is_correct', 'score', 'max_score', 'grading_status']);
         $sourceOf = $versionQuestions->pluck('question_id', 'id');
+        // Điểm từng phần (ADR-0036 D9): an answer to a question scored by parts counts its share of the points.
+        $byParts = $versionQuestions->filter(fn (object $vq) => ($vq->scoring_method ?? Scoring::ALL_OR_NOTHING) !== Scoring::ALL_OR_NOTHING)
+            ->pluck('id')->map(fn ($id) => (int) $id)->flip();
         $answersBySource = $answers->groupBy(fn ($answer) => $sourceOf[$answer->quiz_version_question_id]);
+        // Sửa đáp án (ADR-0036 Amendment 1.8, D9.6): frozen questions with answers, and those whose key was corrected.
+        $answered = $answers->pluck('quiz_version_question_id')->map(fn ($id) => (int) $id)->unique()->flip();
+        $corrected = DB::table(AssessmentKeyCorrectionService::TABLE)->where('customer_id', $customerId)->where('is_current', true)
+            ->whereIn('quiz_version_question_id', $versionQuestions->pluck('id'))->pluck('quiz_version_question_id')->map(fn ($id) => (int) $id)->flip();
 
         $newestVersion = $versionQuestions->max('version_no');
 
         return $versionQuestions->groupBy('question_id')
-            ->map(function (Collection $rows, $questionId) use ($answersBySource, $newestVersion): array {
+            ->map(function (Collection $rows, $questionId) use ($answersBySource, $newestVersion, $byParts, $answered, $corrected): array {
                 $latest = $rows->first();
                 $snapshot = json_decode((string) $latest->question_snapshot, true) ?: [];
                 $given = $answersBySource->get($questionId, collect());
@@ -91,12 +188,15 @@ final class AssessmentStatisticsService
                     $counted = $graded->count();
                 } else {
                     $counted = $given->count();
-                    $rate = $counted > 0 ? round($given->filter(fn ($a) => (bool) $a->is_correct)->count() / $counted * 100, 1) : null;
+                    // Right or not; by parts, the score earned over the points (core_assessment_answers Amendment D8–D9).
+                    $rate = $counted > 0 ? round($given->sum(fn ($a) => $byParts->has((int) $a->quiz_version_question_id)
+                        ? ((float) $a->max_score > 0 ? (float) $a->score / (float) $a->max_score : 0.0)
+                        : (float) (bool) $a->is_correct) / $counted * 100, 1) : null;
                 }
 
                 return [
                     'question_id' => (int) $questionId,
-                    'prompt' => (string) ($snapshot['prompt'] ?? ''),
+                    'prompt' => AssessmentMarkup::plain((string) ($snapshot['prompt'] ?? ''), $snapshot['content_format'] ?? null, $latest->question_type === 'fill_blank'),
                     'type' => (string) $latest->question_type,
                     'manual' => $manual,
                     'answered' => $given->count(),
@@ -107,6 +207,9 @@ final class AssessmentStatisticsService
                         ? null
                         : ($rate >= self::EASY_AT ? 'easy' : ($rate <= self::HARD_AT ? 'hard' : 'medium')),
                     'in_current' => (int) $latest->version_no === (int) $newestVersion,
+                    // The newest frozen question that has answers: the one "Sửa đáp án" opens (rows come newest first).
+                    'correctable' => $manual ? null : (($target = $rows->first(fn (object $vq) => $answered->has((int) $vq->id))) ? (int) $target->id : null),
+                    'corrected' => $rows->contains(fn (object $vq) => $corrected->has((int) $vq->id)),
                 ];
             })
             ->values();

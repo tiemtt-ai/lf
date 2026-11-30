@@ -14,6 +14,7 @@ export default defineConfig({
                 'resources/js/admin-ui-kit-cleanup.js',
                 'resources/js/admin-ui-kit-multiselect.js',
                 'resources/js/course-template-activity-status.js',
+                'resources/js/assessment-markup.js',
                 'resources/css/auth.css',
                 'resources/css/tenant-site.css',
                 'resources/js/app.js',

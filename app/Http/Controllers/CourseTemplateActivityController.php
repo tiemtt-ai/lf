@@ -1761,7 +1761,7 @@ class CourseTemplateActivityController extends Controller
         $this->authorizeTemplateAccess($customerId, $template);
         $validated = $request->validate([
             'keyword' => ['nullable', 'string', 'max:100'],
-            'assessment_type' => ['nullable', Rule::in(AssessmentQuizService::TYPES)],
+            'assessment_type' => ['nullable', Rule::in(AssessmentQuizService::COURSE_TYPES)],
         ]);
         $keyword = trim((string) ($validated['keyword'] ?? ''));
 
@@ -1774,24 +1774,39 @@ class CourseTemplateActivityController extends Controller
             ->when($validated['assessment_type'] ?? null, fn ($query, $type) => $query->where('z.assessment_type', $type))
             ->selectSub(fn ($query) => $query->from('core_assessment_quiz_version_questions as vq')->selectRaw('count(*)')
                 ->whereColumn('vq.quiz_version_id', 'z.current_version_id')->where('vq.customer_id', $customerId), 'question_count')
-            ->addSelect('z.id', 'z.title', 'z.assessment_type', 'z.duration_minutes', 'cat.name as category_name', 'author.name as author_name')
+            ->selectSub(fn ($query) => $query->from('core_assessment_quiz_version_stages as vs')->selectRaw('count(*)')
+                ->whereColumn('vs.quiz_version_id', 'z.current_version_id')->where('vs.customer_id', $customerId), 'stage_count')
+            // A Bài thi tổ hợp's time is its published version's: the stages and the breaks between them (ADR-0036 D5.9).
+            ->selectSub(fn ($query) => $query->from('core_assessment_quiz_versions as cv')->select('cv.duration_minutes')
+                ->whereColumn('cv.id', 'z.current_version_id')->where('cv.customer_id', $customerId), 'version_minutes')
+            ->addSelect('z.id', 'z.title', 'z.assessment_type', 'z.quiz_kind', 'z.duration_minutes', 'cat.name as category_name', 'author.name as author_name')
             ->orderBy('z.title')->orderBy('z.id')
             ->limit(30)->get();
 
-        return response()->json(['items' => $rows->map(fn (object $row): array => [
-            'id' => (int) $row->id,
-            'name' => (string) $row->title,
-            'type' => __('lf.LF_assessment_quiz_type_'.$row->assessment_type),
-            'category' => (string) ($row->category_name ?? ''),
-            'questions' => trans_choice('lf.LF_course_template_activity_quiz_questions', (int) $row->question_count, ['count' => (int) $row->question_count]),
-            'duration' => $row->duration_minutes ? __('lf.LF_course_template_activity_quiz_minutes', ['count' => (int) $row->duration_minutes]) : __('lf.LF_course_template_activity_quiz_untimed'),
-            'owner' => (string) ($row->author_name ?? '—'),
-        ])->values()]);
+        return response()->json(['items' => $rows->map(function (object $row): array {
+            $composite = $row->quiz_kind === 'composite';
+            $minutes = $composite ? $row->version_minutes : $row->duration_minutes;
+
+            return [
+                'id' => (int) $row->id,
+                'name' => (string) $row->title,
+                'type' => $composite ? __('lf.LF_assessment_composite') : __('lf.LF_assessment_quiz_type_'.$row->assessment_type),
+                'category' => (string) ($row->category_name ?? ''),
+                'questions' => $composite
+                    ? trans_choice('lf.LF_assessment_composite_stage_count', (int) $row->stage_count, ['count' => (int) $row->stage_count])
+                    : trans_choice('lf.LF_course_template_activity_quiz_questions', (int) $row->question_count, ['count' => (int) $row->question_count]),
+                'duration' => $minutes ? __('lf.LF_course_template_activity_quiz_minutes', ['count' => (int) $minutes]) : __('lf.LF_course_template_activity_quiz_untimed'),
+                'owner' => (string) ($row->author_name ?? '—'),
+            ];
+        })->values()]);
     }
 
     private function pickableQuizzes(int $customerId): Builder
     {
-        return app(AssessmentQuizService::class)->scoped($customerId, request()->user(), 'z')->where('z.status', 'published');
+        // Practice never counts towards course progress (ADR-0036 D3), so it is not a Quiz activity. A Bài thi tổ hợp is
+        // one, like an exam (ADR-0032 Amendment 1.3).
+        return app(AssessmentQuizService::class)->scoped($customerId, request()->user(), 'z')->where('z.status', 'published')
+            ->where('z.assessment_type', '<>', 'practice');
     }
 
     /** @return array{id: int, name: string}|null the Quiz an Activity points to, by tenant only (the id may predate the picker) */

@@ -10,12 +10,12 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Ghi danh, admin and teacher side (ADR-0025 D7–D9): granting a published quiz to students (one active registration
- * per student and quiz), the list and its filters, cancelling without deleting.
+ * Ghi danh, admin and teacher side (ADR-0025 D7–D9, ADR-0036 D4): giving a published quiz to students through a Lượt
+ * giao, the list and its filters, cancelling without deleting.
  */
 class AssessmentRegistrationManagementTest extends TestCase
 {
-    use RefreshDatabase;
+    use AssignsQuizzes, RefreshDatabase;
 
     private const ADMIN = 'https://tenant-a.localhost/admin/assessments';
 
@@ -44,36 +44,46 @@ class AssessmentRegistrationManagementTest extends TestCase
         $this->teacher = $this->createUser($this->customerId, 'teacher');
     }
 
-    public function test_granting_creates_one_active_registration_per_student_and_skips_holders(): void
+    public function test_giving_a_quiz_makes_one_assigned_registration_per_student_and_adding_skips_holders(): void
     {
         $quiz = $this->publishedQuiz($this->admin, 'TOPIK 01', 3);
         $a = $this->createUser($this->customerId, 'student', 'An');
         $b = $this->createUser($this->customerId, 'student', 'Bình');
 
-        $this->actingAs($this->admin)->get(self::ADMIN.'/registrations/create?quiz_id='.$quiz, self::AJAX)->assertOk()
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/create?quiz_id='.$quiz, self::AJAX)->assertOk()
             ->assertSeeText('TOPIK 01')->assertSeeText('An')->assertSeeText('Bình')
             ->assertSee('<option value="'.$quiz.'" selected', false);
 
         $this->grant($quiz, [$a->id], 'Lớp sáng')->assertCreated()
-            ->assertJson(['message' => trans_choice('lf.LF_assessment_registration_granted', 1, ['count' => 1])]);
-        $this->grant($quiz, [$a->id, $b->id])->assertCreated()
-            ->assertJson(['message' => trans_choice('lf.LF_assessment_registration_granted', 1, ['count' => 1]).' '
+            ->assertJson(['message' => trans_choice('lf.LF_assessment_assignment_created', 1, ['count' => 1])]);
+        $assignment = (int) DB::table('core_assessment_quiz_assignments')->value('id');
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/students', ['student_ids' => [$a->id, $b->id]], self::AJAX)
+            ->assertCreated()
+            ->assertJson(['message' => trans_choice('lf.LF_assessment_assignment_students_added', 1, ['count' => 1]).' '
                 .trans_choice('lf.LF_assessment_registration_skipped', 1, ['count' => 1])]);
 
+        // From ADR-0036 D4 no new `granted` row: the giver and the note sit on the assignment.
         $rows = DB::table('core_assessment_quiz_registrations')->orderBy('id')->get();
-        $this->assertSame([[$a->id, 'granted', $this->admin->id, 'active', 0, 'Lớp sáng'], [$b->id, 'granted', $this->admin->id, 'active', 0, null]],
-            $rows->map(fn ($r) => [(int) $r->student_id, $r->source, (int) $r->granted_by, $r->status, (int) $r->attempts_used, $r->note])->all());
+        $this->assertSame([[$a->id, 'assigned', $assignment, null, 'active', 0], [$b->id, 'assigned', $assignment, null, 'active', 0]],
+            $rows->map(fn ($r) => [(int) $r->student_id, $r->source, (int) $r->assignment_id, $r->granted_by, $r->status, (int) $r->attempts_used])->all());
+        $this->assertSame(['Lớp sáng', $this->admin->id], [
+            DB::table('core_assessment_quiz_assignments')->value('note'), (int) DB::table('core_assessment_quiz_assignments')->value('assigned_by'),
+        ]);
 
         $this->actingAs($this->admin)->get(self::ADMIN.'/registrations')->assertOk()
             ->assertSee('data-assessment-section="registrations"', false)
             ->assertSeeText('An')->assertSeeText('TOPIK 01')->assertSeeText('0 / 3')
-            ->assertSeeText(__('lf.LF_assessment_registration_status_active'));
+            ->assertSeeText(__('lf.LF_assessment_registration_source_assigned'))
+            ->assertSeeText(__('lf.LF_assessment_registration_status_active'))
+            ->assertSee('assignments/create', false)
+            ->assertSee('assignments/'.$assignment, false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz)->assertOk()
             ->assertSeeText(trans_choice('lf.LF_assessment_registration_active_count', 2, ['count' => 2]))
-            ->assertSee('registrations/create?quiz_id='.$quiz, false);
+            ->assertSee('assignments/create?quiz_id='.$quiz, false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/registrations/create', self::AJAX)->assertNotFound();
     }
 
-    public function test_only_published_quizzes_and_active_students_of_the_tenant_can_be_granted(): void
+    public function test_only_published_quizzes_and_active_students_of_the_tenant_can_be_given(): void
     {
         $draft = $this->quiz($this->admin, 'Nháp');
         $published = $this->publishedQuiz($this->admin, 'Đã xuất bản');
@@ -92,11 +102,11 @@ class AssessmentRegistrationManagementTest extends TestCase
         $this->grant($published, [$student->id])->assertUnprocessable()->assertJsonValidationErrors(['quiz_id']);
         $this->assertSame(0, DB::table('core_assessment_quiz_registrations')->count());
 
-        $this->actingAs($this->admin)->get(self::ADMIN.'/registrations/create', self::AJAX)->assertOk()
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/create', self::AJAX)->assertOk()
             ->assertDontSeeText('Nháp')->assertDontSeeText('Ngừng');
     }
 
-    public function test_cancel_keeps_the_row_and_allows_a_new_grant(): void
+    public function test_cancel_keeps_the_row_and_allows_giving_again(): void
     {
         $quiz = $this->publishedQuiz($this->admin);
         $student = $this->createUser($this->customerId, 'student');
@@ -109,7 +119,7 @@ class AssessmentRegistrationManagementTest extends TestCase
         $this->assertSame(['cancelled', $this->admin->id], [$row->status, (int) $row->cancelled_by]);
         $this->assertNotNull($row->cancelled_at);
 
-        // Cancelling again is refused; a new grant makes a fresh active registration.
+        // Cancelling again is refused; giving the quiz again makes a fresh active registration.
         $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/registrations', ['ids' => [$id]], self::AJAX)->assertStatus(409);
         $this->grant($quiz, [$student->id])->assertCreated();
         $this->assertSame(['cancelled', 'active'], DB::table('core_assessment_quiz_registrations')->orderBy('id')->pluck('status')->all());
@@ -124,7 +134,7 @@ class AssessmentRegistrationManagementTest extends TestCase
         $this->grant($q1, [$an->id])->assertCreated();
         $this->grant($q2, [$binh->id])->assertCreated();
         DB::table('core_assessment_quiz_registrations')->where('student_id', $binh->id)->update([
-            'source' => 'self_registered', 'granted_by' => null,
+            'source' => 'self_registered', 'granted_by' => null, 'assignment_id' => null,
         ]);
 
         $this->actingAs($this->admin)->get(self::ADMIN.'/registrations?keyword='.urlencode('Bình'))->assertOk()
@@ -137,7 +147,7 @@ class AssessmentRegistrationManagementTest extends TestCase
             ->assertSeeText(__('lf.LF_assessment_registration_filter_empty'));
     }
 
-    public function test_teachers_grant_and_see_only_registrations_of_their_own_quizzes(): void
+    public function test_teachers_give_and_see_only_registrations_of_their_own_quizzes(): void
     {
         $other = $this->createUser($this->customerId, 'teacher');
         $mine = $this->publishedQuiz($this->teacher, 'Đề của tôi');
@@ -145,6 +155,8 @@ class AssessmentRegistrationManagementTest extends TestCase
         $an = $this->createUser($this->customerId, 'student', 'Học viên An');
         $binh = $this->createUser($this->customerId, 'student', 'Học viên Bình');
 
+        $this->teachingCohort($this->teacher, [$an]);
+        $this->teachingCohort($other, [$binh]);
         $this->grant($mine, [$an->id], null, $this->teacher)->assertCreated();
         $this->grant($theirs, [$an->id], null, $this->teacher)->assertNotFound();
         $this->grant($theirs, [$binh->id], null, $other)->assertCreated();
@@ -152,7 +164,7 @@ class AssessmentRegistrationManagementTest extends TestCase
 
         $this->actingAs($this->teacher)->get(self::TEACHER.'/registrations')->assertOk()
             ->assertSeeText('Học viên An')->assertDontSeeText('Học viên Bình');
-        $this->actingAs($this->teacher)->get(self::TEACHER.'/registrations/create', self::AJAX)->assertOk()
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/assignments/create', self::AJAX)->assertOk()
             ->assertSeeText('Đề của tôi')->assertDontSeeText('Đề người khác');
         $this->actingAs($this->teacher)->deleteJson(self::TEACHER.'/registrations', ['ids' => [$theirRegistration]], self::AJAX)->assertNotFound();
         $this->assertSame('active', DB::table('core_assessment_quiz_registrations')->where('id', $theirRegistration)->value('status'));
@@ -172,10 +184,10 @@ class AssessmentRegistrationManagementTest extends TestCase
 
         $this->actingAs($otherAdmin)->get($base)->assertOk()->assertDontSeeText('Học viên A');
         $this->actingAs($otherAdmin)->deleteJson($base, ['ids' => [$id]], self::AJAX)->assertNotFound();
-        $this->actingAs($otherAdmin)->postJson($base, ['quiz_id' => $quiz, 'student_ids' => [$student->id]], self::AJAX)->assertNotFound();
+        $this->actingAs($otherAdmin)->postJson('https://tenant-b.localhost/admin/assessments/assignments', ['quiz_id' => $quiz, 'target_type' => 'students', 'student_ids' => [$student->id]], self::AJAX)->assertNotFound();
 
         $this->actingAs($student)->get(self::ADMIN.'/registrations')->assertForbidden();
-        $this->actingAs($student)->postJson(self::TEACHER.'/registrations', ['quiz_id' => $quiz, 'student_ids' => [$student->id]], self::AJAX)->assertForbidden();
+        $this->actingAs($student)->postJson(self::TEACHER.'/assignments', ['quiz_id' => $quiz, 'target_type' => 'students', 'student_ids' => [$student->id]], self::AJAX)->assertForbidden();
         $this->assertSame(1, DB::table('core_assessment_quiz_registrations')->count());
     }
 
@@ -189,8 +201,8 @@ class AssessmentRegistrationManagementTest extends TestCase
         $user ??= $this->admin;
         $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
 
-        return $this->actingAs($user)->postJson($base.'/registrations', array_filter([
-            'quiz_id' => $quizId, 'student_ids' => $studentIds, 'note' => $note,
+        return $this->actingAs($user)->postJson($base.'/assignments', $this->closingFor($quizId) + array_filter([
+            'quiz_id' => $quizId, 'target_type' => 'students', 'student_ids' => $studentIds, 'note' => $note,
         ], fn ($value) => $value !== null), self::AJAX);
     }
 
@@ -198,7 +210,7 @@ class AssessmentRegistrationManagementTest extends TestCase
     {
         $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
         $this->actingAs($user)->postJson($base.'/quizzes', [
-            'title' => $title, 'assessment_type' => 'exam', 'max_attempts' => (string) $attempts, 'show_result_mode' => 'after_grading',
+            'title' => $title, 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => (string) $attempts, 'show_result_mode' => 'after_grading',
         ], self::AJAX)->assertCreated();
 
         return (int) DB::table('core_assessment_quizzes')->max('id');

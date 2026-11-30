@@ -24,7 +24,25 @@ final class AssessmentQuizService
 
     public const VERSIONS_TABLE = 'core_assessment_quiz_versions';
 
-    public const TYPES = ['exercise', 'exam'];
+    public const TYPES = ['exercise', 'exam', 'practice'];
+
+    /** The modes a course Quiz activity may use: practice does not count towards progress (ADR-0036 D3). */
+    public const COURSE_TYPES = ['exercise', 'exam'];
+
+    /**
+     * What choosing a mode fills in the form (ADR-0036 D3); the author may change every value, except that an exam
+     * always has a time limit. `max_attempts` null = unlimited.
+     */
+    public const MODE_DEFAULTS = [
+        'exercise' => ['duration_minutes' => null, 'max_attempts' => 3, 'show_result_mode' => 'immediately', 'listen_limit' => null,
+            'shuffle_questions' => false, 'shuffle_options' => false, 'record_once' => false],
+        'exam' => ['duration_minutes' => 60, 'max_attempts' => 1, 'show_result_mode' => 'after_grading', 'listen_limit' => 2,
+            'shuffle_questions' => true, 'shuffle_options' => true, 'record_once' => true],
+        'practice' => ['duration_minutes' => null, 'max_attempts' => null, 'show_result_mode' => 'immediately', 'listen_limit' => null,
+            'shuffle_questions' => false, 'shuffle_options' => false, 'record_once' => false],
+    ];
+
+    public const MAX_LISTEN_LIMIT = 10;
 
     public const RESULT_MODES = ['immediately', 'after_grading', 'score_only', 'hidden'];
 
@@ -34,13 +52,31 @@ final class AssessmentQuizService
      * Saves the quiz settings. Status, current version and registration are not set here: they follow publishing.
      *
      * @param  array{title: string, description: string|null, category_id: int|null, assessment_type: string,
-     *     duration_minutes: int|null, max_attempts: int, pass_score_percentage: string|null, show_result_mode: string}  $data
+     *     duration_minutes: int|null, max_attempts: int|null, listen_limit?: int|null, pass_score_percentage: string|null,
+     *     show_result_mode: string, quiz_kind?: string, shuffle_questions?: bool, shuffle_options?: bool,
+     *     record_once?: bool}  $data
+     * @param  list<array<string, mixed>>  $sections  a new quiz's sections (a template's), instead of the default one
      */
-    public function save(int $customerId, User $user, ?int $quizId, array $data): int
+    public function save(int $customerId, User $user, ?int $quizId, array $data, array $sections = []): int
     {
-        return DB::transaction(function () use ($customerId, $user, $quizId, $data): int {
+        return DB::transaction(function () use ($customerId, $user, $quizId, $data, $sections): int {
             $existing = $quizId === null ? null : $this->find($customerId, $user, $quizId, true);
+            // Chosen when the quiz is made, never changed (ADR-0036 D5). A composite is an exam timed by its stages.
+            $kind = $existing->quiz_kind ?? (($data['quiz_kind'] ?? 'single') === 'composite' ? 'composite' : 'single');
+            if ($kind === 'composite') {
+                $data['assessment_type'] = 'exam';
+                $data['duration_minutes'] = null;
+                $data['listen_limit'] = null;
+                // Each component keeps the shuffle settings of its own frozen version (ADR-0036 D10.6.1).
+                $data['shuffle_questions'] = false;
+                $data['shuffle_options'] = false;
+                // … and "Chỉ ghi âm một lần" of its own version (ADR-0036 Amendment 1.3, D10.8.1).
+                $data['record_once'] = false;
+            }
             $this->assertCategory($customerId, $data['category_id'], $existing?->category_id);
+            if ($kind === 'single') {
+                $this->assertMode($customerId, $quizId, $data, $existing);
+            }
             $now = now();
             $values = [
                 'category_id' => $data['category_id'],
@@ -49,6 +85,11 @@ final class AssessmentQuizService
                 'assessment_type' => $data['assessment_type'],
                 'duration_minutes' => $data['duration_minutes'],
                 'max_attempts' => $data['max_attempts'],
+                'listen_limit' => $data['listen_limit'] ?? null,
+                // 0 / 1, so "nothing changed" below compares like with like.
+                'shuffle_questions' => (int) (bool) ($data['shuffle_questions'] ?? false),
+                'shuffle_options' => (int) (bool) ($data['shuffle_options'] ?? false),
+                'record_once' => (int) (bool) ($data['record_once'] ?? false),
                 'pass_score_percentage' => $data['pass_score_percentage'],
                 'show_result_mode' => $data['show_result_mode'],
                 'updated_by' => $user->id,
@@ -58,6 +99,15 @@ final class AssessmentQuizService
             ];
 
             if ($existing !== null) {
+                // Saving without changing what a version freezes (the category is not frozen) leaves nothing to publish.
+                $frozen = ['title', 'description', 'assessment_type', 'duration_minutes', 'max_attempts', 'listen_limit', 'shuffle_questions',
+                    'shuffle_options', 'record_once', 'pass_score_percentage', 'show_result_mode'];
+                $same = fn (string $field): bool => is_numeric($existing->{$field}) && is_numeric($values[$field])
+                    ? (float) $existing->{$field} === (float) $values[$field]
+                    : (string) $existing->{$field} === (string) $values[$field];
+                if (collect($frozen)->every($same)) {
+                    unset($values['content_updated_at']);
+                }
                 DB::table(self::TABLE)->where('customer_id', $customerId)->where('id', $quizId)->update($values);
 
                 return $quizId;
@@ -65,18 +115,30 @@ final class AssessmentQuizService
 
             $id = DB::table(self::TABLE)->insertGetId($values + [
                 'customer_id' => $customerId,
+                'quiz_kind' => $kind,
                 'created_by' => $user->id,
                 'status' => 'draft',
                 'created_at' => $now,
             ]);
-            DB::table(self::SECTIONS_TABLE)->insert([
+            // A composite has stages instead of sections (ADR-0036 D5).
+            if ($kind === 'composite') {
+                return $id;
+            }
+            $sections = $sections === [] ? [['title' => __('lf.LF_assessment_quiz_default_section')]] : $sections;
+            DB::table(self::SECTIONS_TABLE)->insert(array_map(fn (array $section, int $i): array => [
                 'customer_id' => $customerId,
                 'quiz_id' => $id,
-                'title' => __('lf.LF_assessment_quiz_default_section'),
-                'sort_order' => 1,
+                'title' => $section['title'],
+                'description' => $section['description'] ?? null,
+                'skill_type' => $section['skill_type'] ?? null,
+                'sort_order' => $i + 1,
+                'quota_question_count' => $section['quota_question_count'] ?? null,
+                'quota_question_type' => $section['quota_question_type'] ?? null,
+                'quota_points' => $section['quota_points'] ?? null,
+                'quota_scoring_method' => $section['quota_scoring_method'] ?? null,
                 'created_at' => $now,
                 'updated_at' => $now,
-            ]);
+            ], $sections, array_keys($sections)));
 
             return $id;
         });
@@ -122,6 +184,12 @@ final class AssessmentQuizService
             }
 
             DB::table(self::QUESTIONS_TABLE)->where('customer_id', $customerId)->whereIn('quiz_id', $ids)->delete();
+            // A never-published Bài thi tổ hợp takes its stages along (ADR-0036 D5). A component of one is always
+            // published, so it is stopped by its versions above.
+            DB::table(AssessmentCompositeService::STAGE_ITEMS_TABLE)->where('customer_id', $customerId)
+                ->whereIn('stage_id', DB::table(AssessmentCompositeService::STAGES_TABLE)->where('customer_id', $customerId)->whereIn('quiz_id', $ids)->select('id'))
+                ->delete();
+            DB::table(AssessmentCompositeService::STAGES_TABLE)->where('customer_id', $customerId)->whereIn('quiz_id', $ids)->delete();
             DB::table(self::SECTIONS_TABLE)->where('customer_id', $customerId)->whereIn('quiz_id', $ids)->delete();
             DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn('id', $ids)->delete();
 
@@ -129,9 +197,120 @@ final class AssessmentQuizService
         });
     }
 
+    /**
+     * Nhân bản đề (ADR-0036 D11.4): a new draft of the user, "Bản sao của …", with the source's settings, sections and
+     * quotas; with its questions too when asked (the same bank questions, not copies). A question that is archived, or
+     * whose passage is, or that the user can no longer reach, is left out and counted. Versions, registrations and
+     * graders are never copied.
+     *
+     * @return array{id: int, skipped: int}
+     */
+    public function duplicate(int $customerId, User $user, int $quizId, bool $withQuestions): array
+    {
+        return DB::transaction(function () use ($customerId, $user, $quizId, $withQuestions): array {
+            $source = $this->find($customerId, $user, $quizId);
+            // Not for a composite in this batch (ADR-0036 D5).
+            abort_if($source->quiz_kind === 'composite', 404);
+            $now = now();
+            $id = DB::table(self::TABLE)->insertGetId([
+                'customer_id' => $customerId,
+                'category_id' => $source->category_id,
+                'created_by' => $user->id,
+                'updated_by' => $user->id,
+                'title' => mb_strimwidth(__('lf.LF_assessment_quiz_copy_title', ['title' => $source->title]), 0, 255, '…'),
+                'description' => $source->description,
+                'assessment_type' => $source->assessment_type,
+                'duration_minutes' => $source->duration_minutes,
+                'max_attempts' => $source->max_attempts,
+                'listen_limit' => $source->listen_limit,
+                'shuffle_questions' => $source->shuffle_questions,
+                'shuffle_options' => $source->shuffle_options,
+                'record_once' => $source->record_once,
+                'pass_score_percentage' => $source->pass_score_percentage,
+                'show_result_mode' => $source->show_result_mode,
+                'registration_open' => false,
+                'status' => 'draft',
+                'content_updated_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $sections = DB::table(self::SECTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)->orderBy('sort_order')->get();
+            $sectionIds = [];
+            foreach ($sections as $section) {
+                $sectionIds[$section->id] = DB::table(self::SECTIONS_TABLE)->insertGetId([
+                    'customer_id' => $customerId,
+                    'quiz_id' => $id,
+                    'title' => $section->title,
+                    'description' => $section->description,
+                    'skill_type' => $section->skill_type,
+                    'sort_order' => $section->sort_order,
+                    'metadata' => $section->metadata,
+                    'quota_question_count' => $section->quota_question_count,
+                    'quota_question_type' => $section->quota_question_type,
+                    'quota_points' => $section->quota_points,
+                    'quota_scoring_method' => $section->quota_scoring_method,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            $skipped = 0;
+            if ($withQuestions) {
+                $usable = app(AssessmentQuestionService::class)->scoped($customerId, $user, 'q')
+                    ->leftJoin(AssessmentPassageService::TABLE.' as p', function ($join): void {
+                        $join->on('p.id', '=', 'q.passage_id')->on('p.customer_id', '=', 'q.customer_id');
+                    })
+                    ->where('q.status', '<>', 'archived')
+                    ->where(fn ($query) => $query->whereNull('q.passage_id')->orWhere('p.status', '<>', 'archived'))
+                    ->select('q.id');
+                $items = DB::table(self::QUESTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
+                    ->orderBy('quiz_section_id')->orderBy('sort_order')->get();
+                $kept = $items->whereIn('question_id', $usable->pluck('q.id')->map(fn ($id) => (int) $id)->all());
+                $skipped = $items->count() - $kept->count();
+                // Sort orders are renumbered per section, so a left-out question leaves no gap.
+                $kept->groupBy('quiz_section_id')->each(function ($rows, $sectionId) use ($customerId, $id, $sectionIds, $now): void {
+                    DB::table(self::QUESTIONS_TABLE)->insert($rows->values()->map(fn ($row, int $i) => [
+                        'customer_id' => $customerId,
+                        'quiz_id' => $id,
+                        'quiz_section_id' => $sectionIds[$sectionId],
+                        'question_id' => $row->question_id,
+                        'sort_order' => $i + 1,
+                        'points' => $row->points,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ])->all());
+                });
+            }
+
+            return ['id' => $id, 'skipped' => $skipped];
+        });
+    }
+
     public function versionCount(int $customerId, int $quizId): int
     {
         return DB::table(self::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)->count();
+    }
+
+    /** Unlimited attempts or none left: `max_attempts` null on a version means any number (ADR-0036 D3). */
+    public static function attemptsLeft(mixed $maxAttempts, int $used): bool
+    {
+        return $maxAttempts === null || $used < (int) $maxAttempts;
+    }
+
+    /**
+     * Khoá 1 of D3: an exam always has a time limit (the service, not the database, since older exams have none).
+     * A practice quiz never counts towards course progress, so a quiz a course Quiz activity points to cannot become one.
+     */
+    private function assertMode(int $customerId, ?int $quizId, array $data, ?object $existing): void
+    {
+        if ($data['assessment_type'] === 'exam' && $data['duration_minutes'] === null) {
+            throw ValidationException::withMessages(['duration_minutes' => __('lf.LF_assessment_quiz_error_exam_duration')]);
+        }
+        if ($data['assessment_type'] === 'practice' && $existing?->assessment_type !== 'practice' && $quizId !== null
+            && DB::table('core_course_template_activities')->where('customer_id', $customerId)->where('assessment_quiz_id', $quizId)->exists()) {
+            throw ValidationException::withMessages(['assessment_type' => __('lf.LF_assessment_quiz_error_practice_in_course')]);
+        }
     }
 
     private function assertCategory(int $customerId, ?int $categoryId, mixed $currentCategoryId): void

@@ -361,6 +361,10 @@ class CourseTemplateActivityManagementTest extends TestCase
         $ownDraft = $quiz('Own draft', 'draft', $teacher);
         $ownArchived = $quiz('Own archived', 'archived', $teacher);
         $theirs = $quiz('Colleague published', 'published', $colleague);
+        // Luyện tập never counts towards a course (ADR-0036 D3): not offered, not accepted.
+        $ownPractice = $quiz('Own practice', 'published', $teacher);
+        DB::table('core_assessment_quizzes')->where('id', $ownPractice)->update(['assessment_type' => 'practice', 'duration_minutes' => null]);
+        DB::table('core_assessment_quiz_versions')->where('quiz_id', $ownPractice)->update(['assessment_type' => 'practice']);
         [$otherCustomer] = $this->createHierarchy('tenant-b', 'other');
         $foreign = $quiz('Foreign published', 'published', $this->createUser($otherCustomer, 'customer_admin'), $otherCustomer);
 
@@ -376,7 +380,7 @@ class CourseTemplateActivityManagementTest extends TestCase
         // Saving accepts only a pickable Quiz.
         $url = $this->activityCollectionUrl('teacher', $templateId, $sectionId, $lessonId);
         $payload = fn (int $quizId) => $this->validActivityData(['title' => 'Quiz', 'activity_type' => 'quiz', 'assessment_quiz_id' => $quizId, 'completion_rule' => 'pass', 'completion_threshold' => 70]);
-        foreach ([$ownDraft, $ownArchived, $theirs, $foreign, 999999] as $refused) {
+        foreach ([$ownDraft, $ownArchived, $theirs, $foreign, $ownPractice, 999999] as $refused) {
             $this->actingAs($teacher)->post($url, $payload($refused))
                 ->assertSessionHasErrors(['assessment_quiz_id' => __('lf.LF_course_template_activity_quiz_unavailable')]);
         }

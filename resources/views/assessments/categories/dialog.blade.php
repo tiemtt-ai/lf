@@ -3,8 +3,10 @@
     $selectedParentId = (string) ($category?->parent_id ?? '');
     $selectedStatus = $category?->status ?? 'active';
 @endphp
+{{-- Bộ khung (ADR-0036 D6.3) belongs to a root only: the field shows while Danh mục cha is empty. --}}
 <form class="ui-modal__form" method="POST" novalidate
-      action="{{ $isEdit ? route($routePrefix.'.update', $category->id) : route($routePrefix.'.store') }}">
+      action="{{ $isEdit ? route($routePrefix.'.update', $category->id) : route($routePrefix.'.store') }}"
+      x-data="{ parent: @js($selectedParentId) }">
     @csrf
     @if ($isEdit)
         @method('PUT')
@@ -27,7 +29,7 @@
         </div>
         <div class="ui-field">
             <label class="ui-field__label" for="assessment-category-form-parent">{{ __('lf.LF_assessment_category_parent') }}</label>
-            <select id="assessment-category-form-parent" name="parent_id" data-ui-kit-select
+            <select id="assessment-category-form-parent" name="parent_id" data-ui-kit-select x-model="parent"
                     data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
                     data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_selection') }}">
                 <option value="" @selected($selectedParentId === '')>{{ __('lf.LF_assessment_category_root') }}</option>
@@ -35,6 +37,17 @@
                     <option value="{{ $parent->id }}" @selected($selectedParentId === (string) $parent->id)>{{ $parent->name }}</option>
                 @endforeach
             </select>
+        </div>
+        <div class="ui-field" x-show="parent === ''">
+            <label class="ui-field__label" for="assessment-category-form-framework"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_framework') }}</label>
+            <select id="assessment-category-form-framework" name="framework" data-ui-kit-select required aria-describedby="assessment-category-form-framework-help"
+                    data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
+                    data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_selection') }}">
+                @foreach (\App\Services\Assessment\Frameworks::KEYS as $frameworkOption)
+                    <option value="{{ $frameworkOption }}" @selected($framework === $frameworkOption)>{{ \App\Services\Assessment\Frameworks::label($frameworkOption) }}</option>
+                @endforeach
+            </select>
+            <p id="assessment-category-form-framework-help" class="ui-caption">{{ __('lf.LF_assessment_category_framework_help') }}</p>
         </div>
         <div class="ui-field">
             <label class="ui-field__label" for="assessment-category-form-status"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</label>

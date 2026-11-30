@@ -11,13 +11,18 @@
 
 @section('vite')
     @parent
-    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js', 'resources/js/admin-ui-kit-row-actions.js'])
+    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js', 'resources/js/assessment-markup.js', 'resources/js/admin-ui-kit-row-actions.js'])
 @endsection
 
 @section('content')
 @php
     $statusClass = ['draft' => 'ui-status--draft', 'published' => 'ui-status--active', 'archived' => 'ui-status--archived'];
     $archived = $passage->status === 'archived';
+    // Image n of the content is the n-th image slot (ADR-0036 D7.11).
+    $imageSlots = collect(array_keys($media))->filter(fn (string $slot) => str_starts_with($slot, 'prompt_image'))->values();
+    $figures = $imageSlots->mapWithKeys(fn (string $slot, int $i) => [$i + 1 => $media[$slot] ? ['url' => $media[$slot]['url']] : null])->filter()->all();
+    $placedSlots = collect(\App\Services\Assessment\AssessmentMarkup::placed($passage->content, $passage->content_format ?? 'plain'))
+        ->map(fn (int $n) => $imageSlots->get($n - 1))->filter()->all();
 @endphp
 <div id="assessment-passage-page" class="lf-admin-ui lf-admin-ui--list" data-ui-dialog-form-scope data-ui-row-actions
      data-assessment-section="passages" data-assessment-passage="{{ $passage->id }}"
@@ -74,27 +79,28 @@
             </div>
             <div class="ui-summary__item ui-summary__item--wide">
                 <dt>{{ __('lf.LF_assessment_passage_content') }}</dt>
-                <dd class="ui-passage-content">{{ filled($passage->content) ? $passage->content : __('lf.LF_assessment_passage_no_content') }}</dd>
+                <dd class="ui-passage-content">{{ filled($passage->content) ? \App\Services\Assessment\AssessmentMarkup::html($passage->content, $passage->content_format ?? 'plain', null, $figures) : __('lf.LF_assessment_passage_no_content') }}</dd>
             </div>
-            @foreach (['prompt_image', 'prompt_audio', 'prompt_video'] as $role)
-                @if ($media[$role] ?? null)
-                    <div class="ui-summary__item ui-summary__item--wide">
-                        <dt>{{ __('lf.LF_assessment_passage_'.$role) }}</dt>
-                        <dd>
-                            @if ($media[$role]['url'])
-                                @if ($role === 'prompt_image')
-                                    <img class="ui-passage-media" src="{{ $media[$role]['url'] }}" alt="{{ $media[$role]['name'] }}">
-                                @elseif ($role === 'prompt_audio')
-                                    <audio class="ui-passage-media" controls preload="metadata" src="{{ $media[$role]['url'] }}"></audio>
-                                @else
-                                    <video class="ui-passage-media" controls preload="metadata" src="{{ $media[$role]['url'] }}"></video>
-                                @endif
+            {{-- Images the content places are drawn in it; the others are listed here (ADR-0036 D7.11). --}}
+            @foreach ($media as $slot => $item)
+                @continue (! $item || in_array($slot, $placedSlots, true))
+                @php $role = str_starts_with($slot, 'prompt_image') ? 'prompt_image' : $slot; @endphp
+                <div class="ui-summary__item ui-summary__item--wide">
+                    <dt>{{ $role === 'prompt_image' ? __('lf.LF_assessment_markup_image_alt', ['number' => $imageSlots->search($slot) + 1]) : __('lf.LF_assessment_passage_'.$role) }}</dt>
+                    <dd>
+                        @if ($item['url'])
+                            @if ($role === 'prompt_image')
+                                <img class="ui-passage-media" src="{{ $item['url'] }}" alt="{{ $item['name'] }}">
+                            @elseif ($role === 'prompt_audio')
+                                <audio class="ui-passage-media" controls preload="metadata" src="{{ $item['url'] }}"></audio>
                             @else
-                                <span class="ui-caption">{{ $media[$role]['name'] }} · {{ __('lf.LF_assessment_passage_media_processing') }}</span>
+                                <video class="ui-passage-media" controls preload="metadata" src="{{ $item['url'] }}"></video>
                             @endif
-                        </dd>
-                    </div>
-                @endif
+                        @else
+                            <span class="ui-caption">{{ $item['name'] }} · {{ __('lf.LF_assessment_passage_media_processing') }}</span>
+                        @endif
+                    </dd>
+                </div>
             @endforeach
         </dl>
     </section>

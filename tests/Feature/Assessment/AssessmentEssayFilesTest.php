@@ -180,7 +180,7 @@ class AssessmentEssayFilesTest extends TestCase
     private function quiz(): array
     {
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', [
-            'title' => 'Đề viết', 'assessment_type' => 'exam', 'max_attempts' => '1', 'pass_score_percentage' => '60', 'show_result_mode' => 'immediately',
+            'title' => 'Đề viết', 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => '1', 'pass_score_percentage' => '60', 'show_result_mode' => 'immediately',
         ], self::AJAX)->assertCreated();
         $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
         $q = [

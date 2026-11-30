@@ -10,6 +10,9 @@ Last Updated: 2026-11-06
 
 Document Path: database/assessment/core_assessment_quiz_sections.md
 
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D11 (đợt 3, Approved — Owner 2026-11-27):** mỗi phần có chỉ
+> tiêu từ mẫu đề (cột `quota_*`). Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
+
 ## Purpose
 
 Các phần của bản nháp đề, ví dụ Nghe, Đọc, Viết, theo
@@ -65,9 +68,49 @@ FOREIGN KEY (customer_id) REFERENCES saas_customers(id);
 FOREIGN KEY (quiz_id, customer_id) REFERENCES core_assessment_quizzes(id, customer_id) ON DELETE CASCADE;
 ```
 
+## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — chỉ tiêu của phần
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D11 (đợt 3).
+
+### Cột mới
+
+| Field | Type | Meaning |
+|---|---|---|
+| quota_question_count | SMALLINT UNSIGNED NULL | Số câu dự kiến của phần; NULL = phần không có chỉ tiêu. |
+| quota_question_type | VARCHAR(30) NULL | Dạng câu dự kiến; NULL = dạng nào cũng được. |
+| quota_points | DECIMAL(8,2) NULL | Điểm mỗi câu dự kiến; NULL = dùng điểm mặc định của câu. |
+| quota_scoring_method | VARCHAR(30) NULL | Cách tính điểm dự kiến; NULL = không đòi. |
+
+```sql
+CHECK (quota_question_count IS NULL OR quota_question_count BETWEEN 1 AND 500);
+CHECK (quota_question_type IS NULL OR quota_question_type IN ('single_choice','multiple_choice','true_false',
+       'short_answer','fill_blank','matching','ordering','essay','speaking'));
+CHECK (quota_points IS NULL OR quota_points >= 0);
+CHECK (quota_scoring_method IS NULL OR quota_scoring_method IN ('all_or_nothing','per_part','thpt_true_false'));
+CHECK (quota_question_count IS NOT NULL OR (quota_question_type IS NULL AND quota_points IS NULL
+       AND quota_scoring_method IS NULL));
+```
+
+### Quy tắc
+
+* Chỉ tiêu do mẫu đề điền khi tạo đề (xem
+  [core_assessment_quizzes](core_assessment_quizzes.md) Amendment D3–D11);
+  người soạn sửa hoặc xoá trong form phần. Đề trống và đề cũ không có chỉ tiêu.
+* **Chỉ tiêu là gợi ý, không chặn** (D11.2). Trang đề hiện tiến độ từng phần
+  ("8 / 12 câu Trắc nghiệm một đáp án") và đánh dấu câu lệch dạng, lệch điểm hay
+  lệch cách tính điểm (cách tính điểm là của câu trong ngân hàng, đề không đổi
+  nó). Xuất bản lệch chỉ tiêu thì cảnh báo, vẫn cho.
+* Thêm câu vào phần có `quota_points` thì điểm của câu trong đề là `quota_points`
+  thay vì `default_points` của câu; sửa được như hiện nay.
+* "Ghép tự động" của phần có chỉ tiêu điền sẵn số câu còn thiếu và dạng câu; trục
+  phân loại theo bộ khung của đề (kỹ năng × độ khó, hoặc mức độ nhận thức).
+* Chỉ tiêu không vào `sections_snapshot` của phiên bản.
+* Nhân bản đề chép chỉ tiêu cùng phần.
+
 ## Sample Data
 
 `id=2100, customer_id=1, quiz_id=2000, title=Đọc hiểu, skill_type=reading, sort_order=1`
+`id=2101, customer_id=1, quiz_id=2010, title=Phần II. Đúng / Sai, sort_order=2, quota_question_count=4, quota_question_type=true_false, quota_points=1.00, quota_scoring_method=thpt_true_false`
 
 ## Design Notes
 

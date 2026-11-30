@@ -131,7 +131,8 @@ class AssessmentQuestionManagementTest extends TestCase
         $options = fn (int $id) => DB::table('core_assessment_question_options')->where('question_id', $id)->orderBy('sort_order')
             ->get()->map(fn ($option) => [$option->option_text, (int) $option->is_correct])->all();
 
-        $this->assertSame([[__('lf.LF_assessment_question_true'), 0], [__('lf.LF_assessment_question_false'), 1]], $options($trueFalse));
+        // Đúng / Sai (ADR-0036 D8.1): one statement without text, is_correct = the statement is true.
+        $this->assertSame([['', 0]], $options($trueFalse));
         $this->assertSame([['서울', 1], ['Seoul', 1]], $options($short));
         $this->assertSame([], $options($essay));
         $this->assertSame('Bài mẫu', DB::table('core_assessment_question_contents')->where('question_id', $essay)->value('reference_answer'));
@@ -217,13 +218,13 @@ class AssessmentQuestionManagementTest extends TestCase
         $short = $this->storedQuestion($this->admin, ['question_type' => 'short_answer', 'accepted_answers' => ['xin chào']]);
 
         $this->actingAs($this->admin)->get(self::ADMIN.'/'.$trueFalse.'/edit', self::AJAX)->assertOk()
-            ->assertSee('name="true_false_answer" value="false" checked', false);
+            ->assertSee('rows: '.Js::from(collect([['text' => '', 'answer' => 'false']])), false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/'.$short.'/edit', self::AJAX)->assertOk()
             ->assertSee('answers: '.Js::from(collect(['xin chào'])), false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/create')->assertNotFound();
         // A new question starts with two empty choices to type into.
         $this->actingAs($this->admin)->get(self::ADMIN.'/create', self::AJAX)->assertOk()
-            ->assertSee('options: '.Js::from(collect([['text' => '', 'correct' => false], ['text' => '', 'correct' => false]])), false);
+            ->assertSee('options: '.Js::from(collect([['text' => '', 'correct' => false, 'media_id' => null, 'image_url' => null], ['text' => '', 'correct' => false, 'media_id' => null, 'image_url' => null]])), false);
     }
 
     public function test_delete_refuses_questions_used_by_a_quiz_and_removes_children_of_free_ones(): void

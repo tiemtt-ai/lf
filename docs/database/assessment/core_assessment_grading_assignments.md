@@ -1,12 +1,12 @@
 # Table: core_assessment_grading_assignments
 
-Version: 1.0
+Version: 1.1
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-11-07
+Last Updated: 2026-11-27
 
 Document Path: database/assessment/core_assessment_grading_assignments.md
 
@@ -37,8 +37,15 @@ Ai đang giữ một bài làm để chấm ("Giao chấm", "Nhận chấm") và
 * Chỉ giao được Attempt `submitted` hoặc `graded`. Người giữ phải là `teacher`
   đang hoạt động; admin và người tạo đề không cần giữ bài để chấm.
 * Khi lần chấm cuối làm Attempt sang `graded`, dòng `active` chuyển `completed`
-  trong cùng transaction. Người của dòng `active` hoặc `completed` mới nhất được
-  xem và chấm lại Attempt (ADR-0027 D1 tầng 3).
+  trong cùng transaction nếu chính người giữ cho điểm cuối; admin hoặc người tạo
+  đề cho điểm cuối thì dòng đó chuyển `released`, `ended_by_user_id` = người
+  chấm, để bài không bị tính là của người giữ (2026-11-27). Người của dòng
+  `active` hoặc `completed` mới nhất được xem và chấm lại Attempt (ADR-0027 D1
+  tầng 3).
+* Người giữ không còn chấm được (tài khoản ngừng hoạt động hoặc mất quyền
+  `assessment.grading`, ADR-0033 D3) thì dòng `active` của họ chuyển `released`,
+  `ended_by_user_id` NULL, trước khi danh sách Kết quả, trang bài làm, Nhận chấm
+  hay lưu điểm đọc người giữ; bài trở lại "chưa ai nhận" (2026-11-27).
 * Chấm lại một bài đã `graded` không mở lại assignment.
 
 ## Fields
@@ -53,7 +60,7 @@ Ai đang giữ một bài làm để chấm ("Giao chấm", "Nhận chấm") và
 | assignment_type | VARCHAR(20) NOT NULL | `assigned`, `claimed`. |
 | status | VARCHAR(20) NOT NULL DEFAULT 'active' | `active`, `released`, `completed`. |
 | ended_at | TIMESTAMP NULL | Lúc chuyển khỏi `active`. |
-| ended_by_user_id | BIGINT UNSIGNED NULL | Người đổi / trả lại; NULL khi `completed`. |
+| ended_by_user_id | BIGINT UNSIGNED NULL | Người đổi / trả lại / chấm thay; NULL khi `completed` hoặc hệ thống trả lại vì người giữ mất quyền. |
 | created_at | TIMESTAMP NULL | Lúc giao / nhận. |
 | updated_at | TIMESTAMP NULL | Thời điểm cập nhật. |
 | active_flag | TINYINT NULL (stored) | `CASE WHEN status = 'active' THEN 1 END`, cho unique một dòng active. |

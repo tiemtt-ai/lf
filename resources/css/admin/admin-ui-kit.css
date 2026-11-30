@@ -2468,6 +2468,9 @@
 .lf-admin-ui .ui-chip .ui-chip__check { display: none; width: 14px; height: 14px; }
 .lf-admin-ui .ui-chip:has(input:checked) { border-color: var(--ui-primary); background: var(--ui-color-eef0fb); color: var(--ui-primary); font-weight: 500; }
 .lf-admin-ui .ui-chip:has(input:checked) .ui-chip__check { display: block; }
+/* A chip that is a link (a filter of a list, e.g. Ca hỏi thi: Sắp tới / Đã qua). */
+.lf-admin-ui a.ui-chip { text-decoration: none; }
+.lf-admin-ui a.ui-chip.is-active { border-color: var(--ui-primary); background: var(--ui-color-eef0fb); color: var(--ui-primary); font-weight: 500; }
 .lf-admin-ui .ui-chip:has(input:disabled) { opacity: .5; cursor: not-allowed; }
 /* A choice the form fixes (a live session is always during the session): it reads as chosen, not as unavailable. */
 .lf-admin-ui .ui-chip.is-fixed:has(input:checked) { opacity: 1; cursor: default; }
@@ -3711,10 +3714,73 @@
 .lf-admin-ui .ui-question-answers__row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .lf-admin-ui .ui-question-answers__row--text { grid-template-columns: minmax(0, 1fr) auto; }
 .lf-admin-ui .ui-question-answers__correct { min-height: 0; font-weight: 500; }
+/* Ảnh lựa chọn and ảnh đề bài (ADR-0036 D7). */
+.lf-admin-ui .ui-question-answers__row--image { grid-template-columns: 56px minmax(0, 1fr) auto auto; }
+.lf-admin-ui .ui-question-answers__image { position: relative; display: inline-flex; align-items: center; }
+.lf-admin-ui .ui-question-answers__thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--ui-border); }
+.lf-admin-ui .ui-question-answers__image-pick { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px dashed var(--ui-border); border-radius: 6px; color: var(--ui-muted); }
+.lf-admin-ui .ui-question-answers__image-pick:focus-within { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+.lf-admin-ui .ui-question-answers__image-remove { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; border: 0; background: var(--ui-muted); color: var(--ui-white); font-size: 12px; line-height: 18px; padding: 0; }
+.lf-admin-ui .ui-question-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.lf-admin-ui .ui-result-option__image { display: block; max-width: 220px; max-height: 160px; margin-top: 6px; border-radius: 6px; }
+/* Đáp án từng phần (ADR-0036 D8): ý Đúng / Sai, ô trống, cặp nối, mục sắp xếp. */
+.lf-admin-ui .ui-question-parts__label { color: var(--ui-muted); font-weight: 500; text-align: center; }
+.lf-admin-ui .ui-question-parts__statement { grid-template-columns: 32px minmax(0, 1fr) auto auto; }
+.lf-admin-ui .ui-question-parts__truth { margin-top: 0; gap: 12px; flex-wrap: nowrap; }
+.lf-admin-ui .ui-question-parts__pair { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) auto; }
+.lf-admin-ui .ui-question-parts__blanks { display: grid; gap: 10px; }
+.lf-admin-ui .ui-question-parts__blank { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 8px; }
+.lf-admin-ui .ui-question-parts__blank-head { display: flex; align-items: center; gap: 16px; }
+.lf-admin-ui .ui-question-parts__blank-head .ui-radio-group__options { margin-top: 0; }
+.lf-admin-ui .ui-question-parts__blank-head .ux-row-delete { margin-left: auto; }
+.lf-admin-ui .lf-blank-ref { font-weight: 600; white-space: nowrap; }
+.lf-admin-ui .ui-question-parts__tolerance { display: grid; gap: 6px; max-width: 260px; margin-top: 8px; }
+/* Thanh công cụ văn bản có đánh dấu. */
+.lf-admin-ui .ui-markup-toolbar { display: grid; gap: 6px; margin-bottom: 6px; }
+.lf-admin-ui .ui-markup-toolbar__buttons { display: flex; flex-wrap: wrap; gap: 4px; }
+.lf-admin-ui .ui-markup-toolbar__button { min-width: 34px; height: 30px; padding: 0 8px; border: 1px solid var(--ui-border); border-radius: 6px; background: var(--ui-white); font-size: 13px; }
+.lf-admin-ui .ui-markup-toolbar__button:hover { background: var(--ui-color-f7f8fa); }
+.lf-admin-ui .ui-markup-toolbar__button[aria-pressed="true"] { background: var(--ui-color-eef0fb); border-color: var(--ui-primary); }
+.lf-admin-ui .ui-markup-toolbar__preview { margin-left: auto; }
+.lf-admin-ui .ui-markup-toolbar__preview-box { min-height: 40px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-color-f7f8fa); }
+.lf-admin-ui .ui-markup-toolbar__button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+/* Popups of the toolbar (ADR-0036 Amendment 1.6): nested dialogs over the question or passage form. */
+.lf-admin-ui .ui-markup-popup { --modal-columns: 1; --modal-width: 680px; }
+.lf-admin-ui .ui-markup-popup--table { --modal-width: 860px; }
+.lf-admin-ui .ui-markup-popup--image { --modal-width: 520px; }
+.lf-admin-ui .ui-markup-popup__body { display: grid; gap: 12px; }
+.lf-admin-ui .ui-markup-popup__body > .ui-caption { margin: 0; }
+.lf-admin-ui .ui-markup-popup__modes { display: flex; gap: 4px; }
+.lf-admin-ui .ui-markup-popup__palette .ui-markup-toolbar__button { min-width: 38px; font-size: 15px; }
+.lf-admin-ui .ui-markup-popup__field { display: block; width: 100%; min-height: 64px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 8px; font-size: 22px; }
+.lf-admin-ui .ui-markup-popup__field:focus-within { border-color: var(--ui-primary); outline: 0; }
+.lf-admin-ui .ui-markup-popup__field::part(menu-toggle) { display: none; }
+.lf-admin-ui .ui-markup-popup__latex { display: grid; gap: 8px; }
+.lf-admin-ui .ui-markup-popup__source { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+.lf-admin-ui .ui-markup-popup__preview { min-height: 48px; padding: 10px 12px; border: 1px dashed var(--ui-border); border-radius: 8px; font-size: 18px; overflow-x: auto; }
+.lf-admin-ui .ui-markup-popup__preview.is-invalid { color: var(--ui-danger); font-size: 13px; }
+.lf-admin-ui .ui-markup-popup__table-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 18px; }
+.lf-admin-ui .ui-markup-popup__count input { width: 96px; }
+.lf-admin-ui .ui-markup-popup__grid { display: grid; grid-template-columns: repeat(var(--columns, 3), minmax(110px, 1fr)); gap: 6px; max-height: 340px; overflow: auto; }
+.lf-admin-ui .ui-markup-popup__grid input { min-width: 0; }
+.lf-admin-ui .ui-markup-popup__grid input.is-header { font-weight: 600; background: var(--ui-color-f7f8fa); }
 .lf-admin-ui .ui-question-passage-note { margin: 0 0 14px; }
 .lf-admin-ui .ui-passage-content { white-space: pre-line; font-weight: 400; }
 .lf-admin-ui .ui-passage-media { display: block; max-width: min(100%, 560px); border-radius: 8px; }
 .lf-admin-ui audio.ui-passage-media { width: 100%; }
+/* Bảng và ảnh đặt trong văn bản (ADR-0036 D7.10, D7.11); the editor's preview draws numbered boxes for images. */
+.lf-admin-ui .lf-table-wrap { max-width: 100%; margin: 8px 0; overflow-x: auto; }
+/* Not the admin list table (full width, blue header, right-aligned numbers): a plain table of the content. */
+.lf-admin-ui .lf-table { width: auto; min-width: 0; border-collapse: collapse; white-space: normal; line-height: 1.5; font-variant-numeric: normal; }
+.lf-admin-ui .lf-table th, .lf-admin-ui .lf-table td { min-width: 48px; height: auto; padding: 6px 10px; border: 1px solid var(--ui-border); color: var(--ui-text); text-align: left; vertical-align: top; white-space: normal; }
+.lf-admin-ui .lf-table th { background: var(--ui-color-f7f8fa); font-weight: 600; }
+.lf-admin-ui .lf-figure { margin: 8px 0; }
+.lf-admin-ui .lf-figure img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+.lf-admin-ui .lf-figure--small img { max-width: min(100%, 240px); }
+.lf-admin-ui .lf-figure--medium img { max-width: min(100%, 420px); }
+.lf-admin-ui .lf-figure--placeholder { display: grid; place-items: center; height: 72px; border: 1px dashed var(--ui-border); border-radius: 8px; background: var(--ui-white); color: var(--ui-muted); font-size: 13px; }
+.lf-admin-ui .lf-figure--placeholder.lf-figure--small { width: min(100%, 240px); }
+.lf-admin-ui .lf-figure--placeholder.lf-figure--medium { width: min(100%, 420px); }
 .lf-admin-ui .ui-passage-section-title { margin: 0; font-size: 18px; font-weight: 500; }
 .lf-admin-ui .ui-passage-prompt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
 .lf-admin-ui .ui-passage-move { display: inline-flex; }
@@ -3741,6 +3807,16 @@
 .lf-admin-ui .ui-asm-col-status { width: 132px; }
 .lf-admin-ui .ui-asm-table :is(th, td).mk-count-cell { text-align: center; }
 .lf-admin-ui .ui-asm-nowrap { white-space: nowrap; }
+/* Lặp lại hằng tuần (ADR-0036 D4.7): days and hours of the due time side by side. */
+.lf-admin-ui .ui-asm-due-after { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lf-admin-ui .ui-asm-series-head { padding: 16px 16px 12px; }
+.lf-admin-ui .ui-asm-series-head .ui-caption { margin: 4px 0 0; }
+/* Lượt giao (ADR-0036 D4): "Nộp muộn" under a status. */
+.lf-admin-ui .ui-asm-late { margin: 2px 0 0; color: var(--ui-warning); font-weight: 600; }
+/* Rời trang khi thi (ADR-0036 D10.7): the count stands out; the list of leaves opens under it. */
+.lf-admin-ui .ui-asm-leaves__count { color: var(--ui-warning); font-weight: 600; }
+.lf-admin-ui .ui-asm-leaves summary { cursor: pointer; margin-top: 2px; }
+.lf-admin-ui .ui-asm-leaves ol { margin: 4px 0 0; padding-left: 18px; }
 .lf-admin-ui .ui-asm-import .ui-field__error { white-space: pre-line; }
 .lf-admin-ui .ui-asm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0 20px 20px; } /* stat tiles sit right under the quiz picker */
 .lf-admin-ui .ui-asm-stats .ui-summary__item { padding: 12px 14px; border: 1px solid var(--ui-color-eceef3); border-radius: 6px; }
@@ -3755,6 +3831,12 @@
 .lf-admin-ui .ui-asm-stats dd .ui-caption { display: block; font-size: 12.5px; line-height: 18px; font-weight: 400; }
 .lf-admin-ui .mk-tablebar--filters .ui-asm-stats-quiz { flex: 0 1 380px; max-width: 100%; }
 @media (max-width: 720px) { .lf-admin-ui .ui-asm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Thống kê Bài thi tổ hợp (ADR-0036 D5.10): one bar per 10% band, its count printed beside it. */
+.lf-admin-ui .ui-asm-dist__col-band { width: 140px; }
+.lf-admin-ui .ui-asm-dist__col-count { width: 96px; }
+.lf-admin-ui .ui-asm-dist__bar { display: block; width: var(--ui-asm-dist); min-width: 2px; height: 10px; border-radius: 0 4px 4px 0; background: var(--ui-primary); }
+.lf-admin-ui .ui-asm-stats-choice .mk-text-cell { padding-left: 32px; }
+
 /* Quiz page tabs (as on the Course Template page): the notice sits between the identity card and the tabs. */
 .lf-admin-ui .ui-quiz-tabs { margin-top: 16px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 .lf-admin-ui [data-ui-live-region="changes"] > .ui-quiz-notice { margin: 12px 0 0; }
@@ -3769,9 +3851,17 @@
 .lf-admin-ui :is(.ui-page-head__tip, .ui-field__label--tip .ui-source-icon)[data-tooltip]::after { max-width: 300px; font-size: 12px; }
 .lf-admin-ui .ui-field__label--tip .ui-source-icon { color: var(--ui-muted); cursor: help; }
 .lf-admin-ui .ui-quiz-notice { display: flex; align-items: center; gap: 8px; margin: 16px 20px 0; padding: 10px 14px; border-radius: 8px; background: var(--ui-warning-soft); color: var(--ui-warning); font-size: 14px; }
+/* Bài thi tổ hợp (ADR-0036 D5): what stops publishing, one line each. */
+.lf-admin-ui .ui-composite-problems { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .lf-admin-ui .ui-quiz-section-row th, .lf-admin-ui .ui-quiz-section-row td { background: var(--ui-color-eef0f5); }
 .lf-admin-ui .ui-quiz-section-row th { font-weight: 400; }
 .lf-admin-ui .ui-quiz-section-title { display: block; font-weight: 600; color: var(--ui-text); }
+/* Chỉ tiêu of a template section (ADR-0036 D11.2): green-free hint, amber while the section differs from it. */
+.lf-admin-ui .ui-quiz-quota { display: block; }
+.lf-admin-ui p .ui-quiz-quota { display: inline; }
+.lf-admin-ui .ui-quiz-quota.is-off { color: var(--ui-warning); }
+.lf-admin-ui .ui-result-length { margin-top: 6px; }
+.lf-admin-ui .ui-result-length.is-off { color: var(--ui-warning); }
 /* Ghép tự động (ADR-0025 D6a): the skill × level table and the cells it could not fill. */
 .lf-admin-ui .ui-auto-table tbody th { background: transparent; color: inherit; font-weight: 500; white-space: nowrap; padding: 6px 14px; border-bottom: 1px solid var(--ui-color-ecedf3); }
 .lf-admin-ui .ui-auto-table td { padding: 6px 14px; }
@@ -4032,3 +4122,26 @@
     .lf-admin-ui .mk-table-scroll > table:not(.enr-table) > tbody > tr.mk-empty-row > td { height: auto; padding: 24px 16px; text-align: center !important; }
     .lf-admin-ui .mk-table-scroll > table:not(.enr-table) .mk-empty > [role=status] { inline-size: auto; }
 }
+/* Bộ khung (ADR-0036 D6): "Đang soạn cho" under the page title, and "Trung tâm dạy gì?" on an admin's first visit. */
+.lf-admin-ui .ui-framework-switch { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.lf-admin-ui .ui-framework-switch .ui-field__label { margin: 0; white-space: nowrap; }
+.lf-admin-ui .ui-framework-switch .ux-combo { width: 220px; }
+.lf-admin-ui .ui-framework-setup { margin-top: 16px; padding: 18px 20px; border: 1px solid var(--ui-border); border-radius: var(--ui-control-radius); background: var(--ui-surface, #fff); }
+.lf-admin-ui .ui-framework-setup__title { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--ui-text); }
+.lf-admin-ui .ui-framework-setup__choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin: 14px 0; }
+.lf-admin-ui .ui-framework-setup__choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-control-radius); }
+.lf-admin-ui .ui-framework-setup__choice:has(input:checked) { border-color: var(--ui-primary); }
+.lf-admin-ui .ui-framework-setup__choice input { margin-top: 3px; }
+.lf-admin-ui .ui-framework-setup__name { display: block; font-weight: 600; color: var(--ui-text); }
+.lf-admin-ui .ui-framework-setup__actions { display: flex; flex-direction: row-reverse; gap: 8px; }
+/* Mẫu đề (ADR-0036 D11): the template list "Tạo đề" opens first. */
+.lf-admin-ui .ui-quiz-templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lf-admin-ui .ui-quiz-template { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: var(--ui-control-radius); background: none; text-align: left; font: inherit; }
+.lf-admin-ui .ui-quiz-template:hover, .lf-admin-ui .ui-quiz-template:focus-visible { border-color: var(--ui-primary); }
+.lf-admin-ui .ui-quiz-template__name { font-weight: 600; color: var(--ui-text); }
+
+/* Buổi hỏi thi Nói (ADR-0038 D4.2): the state note and the scoring form below the student's header. */
+.lf-admin-ui .mk-section.ui-interview-note { margin-top: 18px; padding: 18px 22px; }
+.lf-admin-ui .mk-section.ui-interview-paper { margin-top: 18px; padding-bottom: 18px; }
+.lf-admin-ui .ui-interview-paper > .mk-tablebar, .lf-admin-ui .ui-interview-paper > .mk-table-top__actions { padding-inline: 22px; }
+.lf-admin-ui .ui-interview-paper > .mk-table-top__actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; }

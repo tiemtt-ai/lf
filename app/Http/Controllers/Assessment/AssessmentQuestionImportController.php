@@ -3,16 +3,16 @@
 namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
-use App\Services\Assessment\AssessmentCategoryService;
+use App\Services\Assessment\AssessmentFrameworkService;
 use App\Services\Assessment\AssessmentQuestionImportService;
 use App\Services\Assessment\AssessmentQuestionService;
+use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Support\SimpleXlsx;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -22,15 +22,20 @@ use Illuminate\View\View;
  */
 final class AssessmentQuestionImportController extends Controller
 {
-    public function __construct(private readonly AssessmentQuestionImportService $import) {}
+    public function __construct(
+        private readonly AssessmentQuestionImportService $import,
+        private readonly AssessmentFrameworkService $frameworks,
+    ) {}
 
     public function create(Request $request): View
     {
         abort_unless($request->ajax(), 404);
 
+        $customerId = $this->customerId();
+
         return view('assessments.questions.import-dialog', [
-            'categories' => DB::table(AssessmentCategoryService::TABLE)->where('customer_id', $this->customerId())
-                ->where('status', 'active')->orderBy('name')->get(['id', 'name']),
+            // Đang soạn cho (ADR-0036 D6.1): the framework's categories, as in the question form.
+            'categories' => $this->frameworks->categoryOptions($customerId, $this->frameworks->current($customerId, $request->user())),
             'routePrefix' => $this->routePrefix($request),
             'maxRows' => AssessmentQuestionImportService::MAX_ROWS,
         ]);
@@ -45,12 +50,16 @@ final class AssessmentQuestionImportController extends Controller
         ]);
 
         $rows = $this->import->read($request->file('file'));
+        $customerId = $this->customerId();
+        $categoryId = isset($validated['category_id']) ? (int) $validated['category_id'] : null;
         $count = $this->import->import(
-            $this->customerId(),
+            $customerId,
             $request->user(),
             $rows,
-            isset($validated['category_id']) ? (int) $validated['category_id'] : null,
+            $categoryId,
             $validated['status'],
+            // The rows take the framework of their category, else the author's "Đang soạn cho" (as the form does).
+            $this->frameworks->forForm($customerId, $request->user(), $categoryId),
         );
         $message = trans_choice('lf.LF_assessment_question_import_done', $count, ['count' => $count]);
 
@@ -59,9 +68,12 @@ final class AssessmentQuestionImportController extends Controller
             : redirect()->route($this->routePrefix($request).'.index')->with('success', $message);
     }
 
-    public function template(): Response
+    /** Tệp mẫu in the columns of the author's "Đang soạn cho" (ADR-0036 D6). */
+    public function template(Request $request): Response
     {
-        return $this->xlsx($this->import->templateRows(), __('lf.LF_assessment_question_import_template_file'));
+        $framework = $this->frameworks->current($this->customerId(), $request->user());
+
+        return $this->xlsx($this->import->templateRows($framework), __('lf.LF_assessment_question_import_template_file'));
     }
 
     /** Xuất Excel: the questions of the current list filters, in the import columns. */
@@ -71,13 +83,16 @@ final class AssessmentQuestionImportController extends Controller
             'keyword' => ['nullable', 'string', 'max:255'],
             'category_id' => ['nullable', 'integer'],
             'question_type' => ['nullable', 'string'],
+            'cognitive_level' => ['nullable', 'string'],
             'status' => ['nullable', 'string'],
         ]);
         $rows = $this->import->exportRows($this->customerId(), $request->user(), [
             'keyword' => trim($validated['keyword'] ?? ''),
             'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
-            'question_type' => in_array($validated['question_type'] ?? null, AssessmentQuestionService::TYPES, true) ? $validated['question_type'] : null,
+            'question_type' => QuestionTypes::exists($validated['question_type'] ?? null) ? $validated['question_type'] : null,
             'status' => in_array($validated['status'] ?? null, AssessmentQuestionService::STATUSES, true) ? $validated['status'] : null,
+            'cognitive_level' => in_array($validated['cognitive_level'] ?? null, AssessmentQuestionService::COGNITIVE_LEVELS, true) ? $validated['cognitive_level'] : null,
+            'framework' => $this->frameworks->current($this->customerId(), $request->user()),
         ]);
 
         return $this->xlsx($rows, __('lf.LF_assessment_question_export_file').'-'.now()->format('Ymd-His'));

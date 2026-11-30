@@ -4,17 +4,15 @@ namespace App\Services\Assessment;
 
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Ghi danh of the Kiểm tra module (core_assessment_quiz_registrations, ADR-0025 D7–D8): one student's right to take one
- * quiz. This side is the admin / teacher one: granting a published quiz to students and cancelling. Learners register
- * themselves on the tenant website (built with the learner side).
+ * quiz. This side is the admin / teacher one: listing and cancelling. Learners register themselves on the tenant
+ * website; a Lượt giao gives its students theirs (AssessmentAssignmentService, ADR-0036 D4).
  *
- * A student has at most one active registration per quiz; a registration is never deleted, only cancelled. Teachers
- * grant and see only the registrations of quizzes they created; admins the whole tenant.
+ * A student has at most one active registration per quiz outside an assignment and one per assignment; a registration
+ * is never deleted, only cancelled. Teachers see only the registrations of quizzes they created; admins the tenant.
  */
 final class AssessmentRegistrationService
 {
@@ -22,9 +20,8 @@ final class AssessmentRegistrationService
 
     public const STATUSES = ['active', 'exhausted', 'cancelled'];
 
-    public const SOURCES = ['self_registered', 'granted'];
-
-    public function __construct(private readonly AssessmentQuizService $quizzes) {}
+    /** `granted` stays for rows made before ADR-0036 D4; new ones come from a Lượt giao (`assigned`). */
+    public const SOURCES = ['self_registered', 'granted', 'assigned'];
 
     /** Registrations this user may see, joined to their quiz as `z`. */
     public function scoped(int $customerId, User $user, string $alias = 'r'): Builder
@@ -35,51 +32,6 @@ final class AssessmentRegistrationService
             })
             ->where($alias.'.customer_id', $customerId)
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where('z.created_by', $user->id));
-    }
-
-    /**
-     * Grants a published quiz to students. Students who already hold an active registration for it are skipped.
-     *
-     * @param  list<int>  $studentIds
-     * @return array{granted: int, skipped: int}
-     */
-    public function grant(int $customerId, User $user, int $quizId, array $studentIds, ?string $note): array
-    {
-        return DB::transaction(function () use ($customerId, $user, $quizId, $studentIds, $note): array {
-            $quiz = $this->quizzes->find($customerId, $user, $quizId, true);
-            if ($quiz->status !== 'published' || $quiz->current_version_id === null) {
-                throw ValidationException::withMessages(['quiz_id' => __('lf.LF_assessment_registration_error_quiz_not_published')]);
-            }
-
-            $students = $this->students($customerId)->whereIn('id', $studentIds)->pluck('id')->map(fn ($id) => (int) $id);
-            if ($students->count() !== count($studentIds)) {
-                throw ValidationException::withMessages(['student_ids' => __('lf.LF_assessment_registration_error_student')]);
-            }
-
-            $holding = DB::table(self::TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
-                ->where('status', 'active')->whereIn('student_id', $studentIds)->lockForUpdate()
-                ->pluck('student_id')->map(fn ($id) => (int) $id)->flip();
-            $new = $students->reject(fn (int $id) => $holding->has($id))->values();
-
-            $now = now();
-            if ($new->isNotEmpty()) {
-                DB::table(self::TABLE)->insert($new->map(fn (int $studentId) => [
-                    'customer_id' => $customerId,
-                    'quiz_id' => $quizId,
-                    'student_id' => $studentId,
-                    'source' => 'granted',
-                    'granted_by' => $user->id,
-                    'status' => 'active',
-                    'attempts_used' => 0,
-                    'registered_at' => $now,
-                    'note' => $note,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ])->all());
-            }
-
-            return ['granted' => $new->count(), 'skipped' => $students->count() - $new->count()];
-        });
     }
 
     /**
@@ -110,16 +62,9 @@ final class AssessmentRegistrationService
         });
     }
 
-    /** Active students of the tenant: who can be granted a quiz. */
+    /** Active students of the tenant: who an admin can give a quiz to (a Lượt giao). */
     public function students(int $customerId): Builder
     {
         return DB::table('users')->where('customer_id', $customerId)->where('role', 'student')->where('status', 'active');
-    }
-
-    /** Published quizzes this user may grant, by title. */
-    public function grantableQuizzes(int $customerId, User $user): Collection
-    {
-        return $this->quizzes->scoped($customerId, $user)->where('status', 'published')->whereNotNull('current_version_id')
-            ->orderBy('title')->get(['id', 'title']);
     }
 }

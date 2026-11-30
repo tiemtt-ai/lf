@@ -10,6 +10,16 @@ Last Updated: 2026-11-06
 
 Document Path: database/assessment/core_assessment_passages.md
 
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7 (Approved — Owner 2026-11-27):** thêm cột `content_format` cho `content`.
+> Xem mục Amendment 2026-11-27 (D7) bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10.2 (đợt 3, Approved — Owner 2026-11-27):** thêm cột `transcript`
+> (lời thoại). Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.6 (đợt 3E, Approved — Owner 2026-11-28; đã làm 2026-11-28):** `content` dạng `markup` nhận
+> bảng và ảnh xen giữa chữ ([core_assessment_question_contents](core_assessment_question_contents.md)); ngữ liệu có tối đa 5 ảnh
+> ([core_assessment_question_media](core_assessment_question_media.md)). Không đổi cột.
+
 ## Purpose
 
 Ngữ liệu dùng chung: một đoạn đọc, bài nghe hoặc video có nhiều câu hỏi con,
@@ -79,6 +89,41 @@ FOREIGN KEY (category_id, customer_id) REFERENCES core_assessment_categories(id,
 FOREIGN KEY (created_by) REFERENCES users(id);
 FOREIGN KEY (updated_by) REFERENCES users(id);
 ```
+
+## Amendment 2026-11-27 (D7, Approved — Owner 2026-11-27) — nội dung có đánh dấu
+
+Thay dòng "`content` là HTML từ editor" ở Business Rules (chưa từng làm; hiện là
+văn bản thuần). Thêm cột:
+
+| Field | Type | Meaning |
+|---|---|---|
+| content_format | VARCHAR(20) NOT NULL DEFAULT 'plain' | `plain` hoặc `markup`, cùng cú pháp với [core_assessment_question_contents](core_assessment_question_contents.md). |
+
+```sql
+CONSTRAINT chk_asm_psg_format CHECK (content_format IN ('plain','markup'));
+```
+
+Ngữ liệu cũ nhận `plain`. Ảnh của ngữ liệu giữ như hiện nay (một ảnh, một âm
+thanh, một video); giới hạn 5 ảnh của D7.5 chỉ áp cho câu hỏi.
+
+## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — lời thoại
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10.2 (đợt 3).
+
+| Field | Type | Meaning |
+|---|---|---|
+| transcript | LONGTEXT NULL | Lời thoại của bài nghe; cùng `content_format` với `content`. NULL = không có. |
+
+* Ngữ liệu có audio (`prompt_audio`) có hai ô: "Nội dung hiện khi làm bài"
+  (`content`) và "Lời thoại" (`transcript`). Form chỉ hiện ô Lời thoại khi ngữ liệu
+  có audio; gỡ hết audio thì giữ giá trị nhưng không hiện và không chụp.
+* Xuất bản chụp `transcript` vào `quiz_versions.passages_snapshot`. Lời thoại
+  không gửi cho học viên khi đang làm bài; ở trang kết quả hiện cùng đáp án, theo
+  `show_result_mode` (D10.2).
+* Dữ liệu cũ giữ nguyên chỗ (D10.2): lời thoại người soạn đã viết trong `content`
+  không bị tách tự động.
+* Đổi `transcript` là thay đổi bản nháp như đổi `content` (cờ "có thay đổi chưa
+  xuất bản").
 
 ## Sample Data
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Assessment\AssessmentAttemptService;
 use App\Support\CourseType;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -283,6 +284,9 @@ class CourseEnrollmentLifecycleService
                         'updated_at' => $now,
                     ]);
             }
+            if ($transition['target'] === 'cancelled') {
+                $this->closeQuizAttempts($customerId, $ids);
+            }
 
             return $enrollments->count();
         }, 3);
@@ -341,7 +345,21 @@ class CourseEnrollmentLifecycleService
                 'cancelled_at' => $target === 'cancelled' ? now() : $enrollment->cancelled_at,
                 'updated_at' => now(),
             ]);
+            if ($target === 'cancelled') {
+                $this->closeQuizAttempts($customerId, [$id]);
+            }
         }, 3);
+    }
+
+    /**
+     * A Quiz attempt left open by a cancelled Enrollment can be neither answered nor handed in (ADR-0032 D2): it is ended
+     * once the cancellation has committed (core_assessment_attempts Amendment 2026-11-27).
+     *
+     * @param  list<int>  $enrollmentIds
+     */
+    private function closeQuizAttempts(int $customerId, array $enrollmentIds): void
+    {
+        DB::afterCommit(fn () => app(AssessmentAttemptService::class)->closeForCancelledEnrollments($customerId, $enrollmentIds));
     }
 
     private function assertActivationEligible(int $customerId, object $enrollment, bool $requireActiveProduct): void

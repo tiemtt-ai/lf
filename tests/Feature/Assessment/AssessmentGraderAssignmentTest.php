@@ -19,7 +19,7 @@ use Tests\TestCase;
  */
 class AssessmentGraderAssignmentTest extends TestCase
 {
-    use RefreshDatabase;
+    use AssignsQuizzes, RefreshDatabase;
 
     private const ADMIN = 'https://tenant-a.localhost/admin/assessments';
 
@@ -110,7 +110,7 @@ class AssessmentGraderAssignmentTest extends TestCase
         $lan = $this->createUser($this->customerId, 'teacher', 'Cô Lan');
         $written = $this->quiz($this->admin);
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', [
-            'title' => 'Đề trắc nghiệm', 'assessment_type' => 'exam', 'max_attempts' => '1', 'show_result_mode' => 'after_grading',
+            'title' => 'Đề trắc nghiệm', 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => '1', 'show_result_mode' => 'after_grading',
         ], self::AJAX)->assertCreated();
         $choice = (int) DB::table('core_assessment_quizzes')->max('id');
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/questions', ['question_type' => 'single_choice', 'default_points' => '1', 'prompt' => 'Chọn một',
@@ -328,6 +328,33 @@ class AssessmentGraderAssignmentTest extends TestCase
         $this->assertSame([['claimed', 'completed', $lan->id]], $rows());
     }
 
+    public function test_a_holder_who_can_no_longer_grade_stops_blocking_and_an_admin_finishing_lets_the_holder_go(): void
+    {
+        $lan = $this->createUser($this->customerId, 'teacher', 'Cô Lan');
+        $minh = $this->createUser($this->customerId, 'teacher', 'Thầy Minh');
+        $quiz = $this->quiz($this->admin);
+        $rows = fn (object $attempt) => DB::table('core_assessment_grading_assignments')->where('attempt_id', $attempt->id)->orderBy('id')->get()
+            ->map(fn ($row) => [$row->status, (int) $row->assigned_to_user_id])->all();
+        $this->save($this->admin, [$quiz], [$lan->id, $minh->id], 'add')->assertOk();
+
+        // Lan holds an attempt, then leaves the centre: Minh finds it in his Chờ chấm and grades it.
+        $first = $this->submittedAttempt($this->grant($quiz));
+        $this->actingAs($lan)->post(self::TEACHER.'/results/'.$first->id.'/claim')->assertSessionHasNoErrors();
+        DB::table('users')->where('id', $lan->id)->update(['status' => 'inactive']);
+        $this->actingAs($minh)->get(self::TEACHER.'/results?tab=pending')->assertOk()->assertSee('results/'.$first->id.'/claim', false);
+        $this->grade($minh, $first)->assertSessionHasNoErrors();
+        $this->assertSame([['released', $lan->id], ['completed', $minh->id]], $rows($first));
+
+        // Lan is back and holds another attempt; the admin gives the last score, so it is not counted as hers.
+        DB::table('users')->where('id', $lan->id)->update(['status' => 'active']);
+        $second = $this->submittedAttempt($this->grant($quiz));
+        $this->actingAs($lan)->post(self::TEACHER.'/results/'.$second->id.'/claim')->assertSessionHasNoErrors();
+        $this->grade($this->admin, $second)->assertSessionHasNoErrors();
+        $this->assertSame('graded', DB::table('core_assessment_attempts')->where('id', $second->id)->value('status'));
+        $this->assertSame([['released', $lan->id]], $rows($second));
+        $this->assertSame((int) $this->admin->id, (int) DB::table('core_assessment_grading_assignments')->where('attempt_id', $second->id)->value('ended_by_user_id'));
+    }
+
     public function test_the_quiz_creator_grading_takes_nothing(): void
     {
         $hoa = $this->createUser($this->customerId, 'teacher', 'Cô Hoa');
@@ -384,7 +411,7 @@ class AssessmentGraderAssignmentTest extends TestCase
     {
         $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
         $this->actingAs($user)->postJson($base.'/quizzes', [
-            'title' => 'Đề viết '.uniqid(), 'assessment_type' => 'exam', 'max_attempts' => '1', 'show_result_mode' => 'after_grading',
+            'title' => 'Đề viết '.uniqid(), 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => '1', 'show_result_mode' => 'after_grading',
         ], self::AJAX)->assertCreated();
         $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
         DB::table('core_assessment_quizzes')->where('id', $quiz)->update(['category_id' => $categoryId]);
@@ -403,9 +430,8 @@ class AssessmentGraderAssignmentTest extends TestCase
     private function grant(int $quizId, ?User $user = null): int
     {
         $user ??= $this->admin;
-        $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
         $student = $this->createUser($this->customerId, 'student', 'Học viên Lan');
-        $this->actingAs($user)->postJson($base.'/registrations', ['quiz_id' => $quizId, 'student_ids' => [$student->id]], self::AJAX)->assertCreated();
+        $this->assignQuiz($user, $quizId, [$student])->assertCreated();
 
         return (int) DB::table('core_assessment_quiz_registrations')->max('id');
     }

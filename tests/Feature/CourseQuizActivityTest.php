@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\CourseEnrollmentLifecycleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -148,6 +149,42 @@ class CourseQuizActivityTest extends TestCase
             ->assertRedirect(self::HOST.'/my-courses')->assertSessionHas('lf_learn_notice', __('lf.LF_assessment_attempt_course_cancelled'));
         $this->actingAs($this->student)->withSession(['lf_learn_notice' => __('lf.LF_assessment_attempt_course_cancelled')])
             ->get(self::HOST.'/my-courses')->assertOk()->assertSeeText(__('lf.LF_assessment_attempt_course_cancelled'));
+
+        // Untimed, it would never time out: the scheduled task ends it (core_assessment_attempts Amendment 2026-11-27).
+        $this->artisan('assessment:close-overdue')->assertSuccessful();
+        $closed = DB::table('core_assessment_attempts')->find($open->id);
+        $this->assertSame(['graded', 'enrollment_cancelled'], [$closed->status, $closed->submit_reason]);
+        $this->actingAs($this->student)->get(self::HOST.'/assessments/attempts/'.$open->id.'/result')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_result_reason_enrollment_cancelled'));
+    }
+
+    /** Cancelling an Enrollment, one or many at once, ends its open attempts from the answers saved. */
+    public function test_cancelling_an_enrollment_ends_its_open_attempts(): void
+    {
+        [$quiz, $version] = $this->quiz(['title' => 'Kiểm tra không giới hạn giờ', 'max_attempts' => '3']);
+        [$product, $courseVersion, $lesson] = $this->course('Khóa sẽ hủy');
+        $activity = $this->quizActivity($courseVersion, $lesson, $quiz, $version, ['completion_rule' => 'submit']);
+        $lifecycle = app(CourseEnrollmentLifecycleService::class);
+
+        $enrollment = $this->enroll($this->student, $product, $courseVersion);
+        $open = $this->startAttempt(self::HOST.'/my-courses/'.$enrollment.'/activities/'.$activity.'/attempts');
+        $this->actingAs($this->student)->postJson(self::HOST.'/assessments/attempts/'.$open->id.'/answers',
+            ['question' => $this->singleQuestion($open), 'option_keys' => ['2']], self::AJAX)->assertOk();
+        $lifecycle->cancel($this->customer, $enrollment);
+        $closed = DB::table('core_assessment_attempts')->find($open->id);
+        $this->assertSame(['graded', 'enrollment_cancelled', '2.00'], [$closed->status, $closed->submit_reason, number_format((float) $closed->score, 2, '.', '')]);
+        // No progress for a cancelled Enrollment.
+        $this->assertNotSame('completed', DB::table('core_course_activity_progress')->where('enrollment_id', $enrollment)
+            ->where('version_activity_id', $activity)->value('status'));
+
+        $other = $this->user('student', 'Học viên hủy hàng loạt');
+        $second = $this->enroll($other, $product, $courseVersion);
+        $this->actingAs($other)->post(self::HOST.'/my-courses/'.$second.'/activities/'.$activity.'/attempts')->assertRedirect();
+        $lifecycle->bulkTransition($this->customer, [$second], 'cancel');
+        $this->assertSame(['graded', 'enrollment_cancelled'], [
+            DB::table('core_assessment_attempts')->where('enrollment_id', $second)->value('status'),
+            DB::table('core_assessment_attempts')->where('enrollment_id', $second)->value('submit_reason'),
+        ]);
     }
 
     public function test_pass_waits_for_grading_and_graders_see_the_course(): void
@@ -260,6 +297,9 @@ class CourseQuizActivityTest extends TestCase
         $this->actingAs($this->student)->get(self::HOST.'/my-courses/classes/'.$cohort)->assertOk()->assertDontSee('data-learn-quiz-start', false);
         $this->actingAs($this->student)->get(self::HOST.'/assessments/attempts/'.$open->id.'/result')->assertOk()
             ->assertDontSeeText(__('lf.LF_assessment_learner_retry'));
+        // Nor does the server start one when asked directly.
+        $this->actingAs($this->student)->post($start)->assertForbidden();
+        $this->assertSame(1, DB::table('core_assessment_attempts')->where('enrollment_id', $enrollment)->count());
     }
 
     public function test_a_course_attempt_shows_passed_or_not_by_the_activity_threshold(): void
@@ -345,7 +385,7 @@ class CourseQuizActivityTest extends TestCase
     private function quiz(array $settings, bool $essay = false): array
     {
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', $settings + [
-            'assessment_type' => 'exam', 'pass_score_percentage' => '60', 'show_result_mode' => 'immediately',
+            'assessment_type' => 'exam', 'duration_minutes' => '60', 'pass_score_percentage' => '60', 'show_result_mode' => 'immediately',
         ], self::AJAX)->assertCreated();
         $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
         $make = function (array $payload): int {

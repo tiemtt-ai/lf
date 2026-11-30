@@ -3,6 +3,7 @@
 namespace App\Services\Assessment;
 
 use App\Models\User;
+use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -44,7 +45,24 @@ final class AssessmentGradingService
                 ->when($coverage !== [], fn ($query) => $query->orWhereIn($alias.'.quiz_id', $coverage))
                 ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentGraderService::ASSIGNMENTS_TABLE.' as ga_scope')
                     ->whereColumn('ga_scope.attempt_id', $alias.'.id')->whereColumn('ga_scope.customer_id', $alias.'.customer_id')
-                    ->where('ga_scope.assigned_to_user_id', $user->id)->whereIn('ga_scope.status', ['active', 'completed']))));
+                    ->where('ga_scope.assigned_to_user_id', $user->id)->whereIn('ga_scope.status', ['active', 'completed']))
+                // The quizzes of a stage reach the teacher who made the Bài thi tổ hợp too (ADR-0036 D5, read only).
+                ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentCompositeAttemptService::STAGES_TABLE.' as st_scope')
+                    ->join(AssessmentAttemptService::TABLE.' as ca_scope', function ($join): void {
+                        $join->on('ca_scope.id', '=', 'st_scope.attempt_id')->on('ca_scope.customer_id', '=', 'st_scope.customer_id');
+                    })
+                    ->join(AssessmentQuizService::TABLE.' as cz_scope', function ($join): void {
+                        $join->on('cz_scope.id', '=', 'ca_scope.quiz_id')->on('cz_scope.customer_id', '=', 'ca_scope.customer_id');
+                    })
+                    ->whereColumn('st_scope.id', $alias.'.attempt_stage_id')->whereColumn('st_scope.customer_id', $alias.'.customer_id')
+                    ->where('cz_scope.created_by', $user->id))
+                // The speaking quiz of a chặng Nói hẹn giờ reaches the examiner of a ca it was booked in (ADR-0038 D4).
+                ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentInterviewService::BOOKINGS_TABLE.' as ib_scope')
+                    ->join(AssessmentInterviewService::SLOTS_TABLE.' as is_scope', function ($join): void {
+                        $join->on('is_scope.id', '=', 'ib_scope.slot_id')->on('is_scope.customer_id', '=', 'ib_scope.customer_id');
+                    })
+                    ->whereColumn('ib_scope.attempt_stage_id', $alias.'.attempt_stage_id')->whereColumn('ib_scope.customer_id', $alias.'.customer_id')
+                    ->whereIn('ib_scope.status', ['booked', 'done'])->where('is_scope.examiner_id', $user->id))));
     }
 
     /**
@@ -75,12 +93,17 @@ final class AssessmentGradingService
      * Grades one essay / speaking answer of a submitted attempt. A question with a frozen rubric takes one score per
      * criterion and its question score is worked out from them (ADR-0026 D5); `$score` is then ignored.
      *
+     * Also changes the score the system gave a typed answer (Đáp án ngắn, Điền chỗ trống; ADR-0036 D8.5): the first
+     * change keeps the system's score as a `system_auto` grading first, so the history starts with it. Changing it
+     * takes no grading assignment and never sends the attempt back to waiting for grading.
+     *
      * @param  array<int|string, mixed>|null  $criteria  criterion key => score
      */
     public function grade(int $customerId, User $user, int $attemptId, int $answerId, ?string $score, ?string $feedback, ?array $criteria = null): void
     {
         DB::transaction(function () use ($customerId, $user, $attemptId, $answerId, $score, $feedback, $criteria): void {
             $attempt = $this->find($customerId, $user, $attemptId, true);
+            $this->graders->releaseStaleHolders($customerId, $attemptId);
             if ($attempt->status === 'in_progress') {
                 throw ValidationException::withMessages(['score' => __('lf.LF_assessment_result_error_in_progress')]);
             }
@@ -88,21 +111,22 @@ final class AssessmentGradingService
             if (! $may) {
                 throw ValidationException::withMessages(['score' => __('lf.LF_assessment_grader_error_held', ['name' => $holder->name])]);
             }
-            // ADR-0027 Amendment 1.1: a teacher grading a pending attempt nobody holds takes it, so no one else grades it
-            // at the same time. The attempt row is locked above, so a second teacher waits here and then finds a holder.
-            if (! $holder && $user->role === 'teacher' && (int) $attempt->quiz_created_by !== (int) $user->id
-                && $attempt->grading_status === 'pending') {
-                $this->graders->takeOnGrading($customerId, (int) $attemptId, (int) $user->id);
-            }
-
             $answer = DB::table(AssessmentAttemptService::ANSWERS_TABLE)->where('customer_id', $customerId)
                 ->where('attempt_id', $attemptId)->where('id', $answerId)->lockForUpdate()->first();
             abort_if(! $answer, 404);
-            $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('id', $answer->quiz_version_question_id)->first();
-            if (! $question->requires_manual_grading) {
+            $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)
+                ->where('id', $answer->quiz_version_question_id)->first();
+            $override = ! $question->requires_manual_grading;
+            if ($override && ! QuestionTypes::get($question->question_type)->allowsScoreOverride()) {
                 throw ValidationException::withMessages(['score' => __('lf.LF_assessment_result_error_auto')]);
             }
-            $rubric = json_decode((string) $question->rubric_snapshot, true);
+            // ADR-0027 Amendment 1.1: a teacher grading a pending attempt nobody holds takes it, so no one else grades it
+            // at the same time. The attempt row is locked above, so a second teacher waits here and then finds a holder.
+            if (! $override && ! $holder && $user->role === 'teacher' && (int) $attempt->quiz_created_by !== (int) $user->id
+                && $attempt->grading_status === 'pending') {
+                $this->graders->takeOnGrading($customerId, (int) $attemptId, (int) $user->id);
+            }
+            $rubric = $override ? null : json_decode((string) $question->rubric_snapshot, true);
             $rubricResult = null;
             if (is_array($rubric)) {
                 ['score' => $value, 'result' => $rubricResult] = AssessmentRubricService::score($rubric, $criteria ?? [], (float) $answer->max_score);
@@ -117,8 +141,24 @@ final class AssessmentGradingService
             }
 
             $now = now();
-            DB::table(AssessmentAttemptService::GRADINGS_TABLE)->where('customer_id', $customerId)->where('answer_id', $answerId)
-                ->where('is_current', true)->update(['is_current' => false, 'updated_at' => $now]);
+            $history = DB::table(AssessmentAttemptService::GRADINGS_TABLE)->where('customer_id', $customerId)->where('answer_id', $answerId);
+            if ($override && ! (clone $history)->exists()) {
+                DB::table(AssessmentAttemptService::GRADINGS_TABLE)->insert([
+                    'customer_id' => $customerId,
+                    'attempt_id' => $attemptId,
+                    'answer_id' => $answerId,
+                    'grader_user_id' => null,
+                    'grading_type' => 'system_auto',
+                    'score' => $answer->score ?? 0,
+                    'feedback' => null,
+                    'rubric_result' => null,
+                    'is_current' => false,
+                    'graded_at' => $attempt->submitted_at ?? $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+            (clone $history)->where('is_current', true)->update(['is_current' => false, 'updated_at' => $now]);
             DB::table(AssessmentAttemptService::GRADINGS_TABLE)->insert([
                 'customer_id' => $customerId,
                 'attempt_id' => $attemptId,
@@ -135,7 +175,7 @@ final class AssessmentGradingService
             ]);
             DB::table(AssessmentAttemptService::ANSWERS_TABLE)->where('id', $answerId)->update([
                 'score' => $score, 'feedback' => $feedback, 'grading_status' => 'graded', 'updated_at' => $now,
-            ]);
+            ] + ($override ? ['is_correct' => (float) $score >= (float) $answer->max_score] : []));
 
             $stillPending = DB::table(AssessmentAttemptService::ANSWERS_TABLE)->where('customer_id', $customerId)
                 ->where('attempt_id', $attemptId)->where('grading_status', 'pending')->exists();
@@ -143,7 +183,7 @@ final class AssessmentGradingService
                 DB::table(AssessmentAttemptService::TABLE)->where('id', $attemptId)->update([
                     'status' => 'graded', 'grading_status' => 'completed', 'graded_at' => $now, 'updated_at' => $now,
                 ]);
-                $this->graders->complete($customerId, $attemptId);
+                $this->graders->complete($customerId, $attemptId, (int) $user->id);
             }
             $this->attempts->recalculate($customerId, $attemptId);
         });

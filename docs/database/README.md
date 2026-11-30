@@ -31,6 +31,7 @@ database/
 ├── learning/
 ├── assessment/
 ├── media/
+├── notification/
 ├── track/
 ├── ai/
 ├── saas/

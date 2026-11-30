@@ -2,8 +2,9 @@
 
 namespace App\Services\Assessment;
 
-use App\Services\TeacherPermissions;
 use App\Models\User;
+use App\Services\Assessment\QuestionTypes\QuestionTypes;
+use App\Services\TeacherPermissions;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -76,7 +77,7 @@ final class AssessmentGraderService
                     $join->on('gqq.id', '=', 'gq.question_id')->on('gqq.customer_id', '=', 'gq.customer_id');
                 })
                 ->whereColumn('gq.quiz_id', $quizColumn)->where('gq.customer_id', $customerId)
-                ->whereIn('gqq.question_type', AssessmentQuestionService::GRADER_TYPES))
+                ->whereIn('gqq.question_type', QuestionTypes::gradedByHand()))
             ->orWhereExists(fn (Builder $version) => $version->selectRaw('1')->from(AssessmentQuizService::VERSIONS_TABLE.' as gv')
                 ->join(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE.' as gvq', function ($join): void {
                     $join->on('gvq.quiz_version_id', '=', 'gv.id')->on('gvq.customer_id', '=', 'gv.customer_id');
@@ -214,6 +215,7 @@ final class AssessmentGraderService
         abort_unless($user->role === 'teacher', 403);
         DB::transaction(function () use ($customerId, $user, $attemptId): void {
             $attempt = $this->lockAttempt($customerId, $attemptId);
+            $this->releaseStaleHolders($customerId, $attemptId);
             if ($attempt->grading_status !== 'pending' || $attempt->status === 'in_progress') {
                 throw ValidationException::withMessages(['assignment' => __('lf.LF_assessment_grader_error_not_pending')]);
             }
@@ -248,10 +250,33 @@ final class AssessmentGraderService
         });
     }
 
-    /** The attempt is fully graded: whoever held it finished (call inside the grading transaction). */
-    public function complete(int $customerId, int $attemptId): void
+    /**
+     * The attempt is fully graded (call inside the grading transaction). The holder finished it when they gave the last
+     * score; when an admin or the quiz creator did, the holder is let go instead, so the attempt is not counted as theirs.
+     */
+    public function complete(int $customerId, int $attemptId, int $graderId): void
     {
+        $holder = $this->activeHolder($customerId, $attemptId);
+        if ($holder && (int) $holder->user_id !== $graderId) {
+            $this->endActive($customerId, $attemptId, 'released', $graderId);
+
+            return;
+        }
         $this->endActive($customerId, $attemptId, 'completed', null);
+    }
+
+    /**
+     * Lets go of attempts held by a teacher who can no longer grade (deactivated, or no longer holding
+     * `assessment.grading`, ADR-0033 D3), so they stop blocking the other graders. Run before the holder is read.
+     *
+     * @return int attempts let go
+     */
+    public function releaseStaleHolders(int $customerId, ?int $attemptId = null): int
+    {
+        return DB::table(self::ASSIGNMENTS_TABLE)->where('customer_id', $customerId)->where('status', 'active')
+            ->when($attemptId !== null, fn ($query) => $query->where('attempt_id', $attemptId))
+            ->whereNotIn('assigned_to_user_id', $this->teachers($customerId)->select('users.id'))
+            ->update(['status' => 'released', 'ended_at' => now(), 'ended_by_user_id' => null, 'updated_at' => now()]);
     }
 
     /**

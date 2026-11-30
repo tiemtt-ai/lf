@@ -1,0 +1,333 @@
+<?php
+
+namespace Tests\Feature\Assessment;
+
+use App\Models\User;
+use App\Services\Assessment\AssessmentAttemptService;
+use App\Support\TenantContext;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+/**
+ * Lượt giao (ADR-0036 D4, core_assessment_quiz_assignments): giving a quiz version to a class or picked students, with
+ * its opening time and deadline / closing time; late joiners, who may assign, cancelling, and "Nộp muộn".
+ */
+class AssessmentAssignmentTest extends TestCase
+{
+    use AssignsQuizzes, RefreshDatabase;
+
+    private const ADMIN = 'https://tenant-a.localhost/admin/assessments';
+
+    private const TEACHER = 'https://tenant-a.localhost/teacher/assessments';
+
+    private const SITE = 'https://tenant-a.localhost';
+
+    private const AJAX = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'];
+
+    private int $customerId;
+
+    private User $admin;
+
+    private User $teacher;
+
+    private User $student;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['app.url' => 'https://localhost', 'app.base_domain' => 'localhost', 'app.tenant_scheme' => 'https']);
+        $this->customerId = DB::table('saas_customers')->insertGetId([
+            'name' => 'tenant-a', 'slug' => 'tenant-a', 'subdomain' => 'tenant-a', 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->admin = $this->createUser('customer_admin');
+        $this->teacher = $this->createUser('teacher');
+        $this->student = $this->createUser('student', 'Học viên An');
+        Carbon::setTestNow('2026-12-01 08:00:00');
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_a_class_assignment_reaches_members_now_and_late_joiners_when_they_open_their_page(): void
+    {
+        $quiz = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '', 'max_attempts' => '2']);
+        $cohort = $this->teachingCohort($this->teacher, [$this->student]);
+        $left = $this->createUser('student', 'Đã rời lớp');
+        $seat = $this->seatInCohort($cohort, $left);
+        DB::table('core_course_cohort_students')->where('id', $seat)->update(['status' => 'withdrawn', 'left_at' => now()]);
+
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments', [
+            'quiz_id' => $quiz, 'target_type' => 'cohort', 'cohort_id' => $cohort, 'due_at' => '2026-12-08T17:00', 'note' => 'Tuần 1',
+        ], self::AJAX)->assertCreated()->assertJson(['message' => trans_choice('lf.LF_assessment_assignment_created', 1, ['count' => 1])]);
+        $assignment = DB::table('core_assessment_quiz_assignments')->first();
+        $this->assertSame(['cohort', $cohort, '2026-12-01 08:00:00', '2026-12-08 17:00:00', 0, 'active'],
+            [$assignment->target_type, (int) $assignment->cohort_id, (string) $assignment->opens_at, (string) $assignment->due_at, (int) $assignment->lock_after_due, $assignment->status]);
+        $this->assertSame([$this->student->id], DB::table('core_assessment_quiz_registrations')->pluck('student_id')->map(fn ($id) => (int) $id)->all());
+
+        // Someone who joins afterwards gets the registration when opening "Đề thi của tôi" — once.
+        $late = $this->createUser('student', 'Vào lớp sau');
+        $this->seatInCohort($cohort, $late);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.$assignment->id)->assertOk()
+            ->assertSeeText('Vào lớp sau')->assertSeeText(__('lf.LF_assessment_assignment_state_waiting'))->assertDontSeeText('Đã rời lớp');
+        $this->actingAs($late)->get(self::SITE.'/assessments/my')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_learner_due_at', ['time' => '08/12/2026 17:00']));
+        $this->actingAs($late)->get(self::SITE.'/assessments/my')->assertOk();
+        $this->assertSame(1, DB::table('core_assessment_quiz_registrations')->where('student_id', $late->id)->where('source', 'assigned')->count());
+
+        // Not after the deadline.
+        $later = $this->createUser('student', 'Vào lớp quá hạn');
+        $this->seatInCohort($cohort, $later);
+        Carbon::setTestNow('2026-12-09 08:00:00');
+        $this->actingAs($later)->get(self::SITE.'/assessments/my')->assertOk();
+        $this->assertSame(0, DB::table('core_assessment_quiz_registrations')->where('student_id', $later->id)->count());
+
+        // The list shows it under Lượt giao, next to Ghi danh.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments')->assertOk()
+            ->assertSee('course-template-tab', false)->assertSeeText(__('lf.LF_assessment_assignment_tab_registrations'))
+            ->assertSeeText('08/12/2026 17:00')->assertSeeText('0 / 2');
+    }
+
+    public function test_times_follow_the_mode_of_the_version(): void
+    {
+        $exam = $this->quiz($this->admin);
+        $practice = $this->quiz($this->admin, ['assessment_type' => 'practice', 'max_attempts' => '', 'duration_minutes' => '', 'show_result_mode' => 'immediately']);
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '']);
+
+        $this->assignQuiz($this->admin, $exam, [$this->student], ['due_at' => '2026-12-01T07:00'])->assertUnprocessable()->assertJsonValidationErrors('due_at');
+        $this->assignQuiz($this->admin, $exam, [$this->student], ['due_at' => '2026-12-02T08:00', 'lock_after_due' => 1])->assertUnprocessable()->assertJsonValidationErrors('lock_after_due');
+        $this->assignQuiz($this->admin, $practice, [$this->student], ['due_at' => '2026-12-02T08:00'])->assertUnprocessable()->assertJsonValidationErrors('due_at');
+        $this->assignQuiz($this->admin, $exercise, [$this->student], ['lock_after_due' => 1])->assertUnprocessable()->assertJsonValidationErrors('lock_after_due');
+        $this->assertSame(0, DB::table('core_assessment_quiz_assignments')->count());
+
+        $this->assignQuiz($this->admin, $practice, [$this->student])->assertCreated();
+        $this->assertNull(DB::table('core_assessment_quiz_assignments')->value('due_at'));
+    }
+
+    public function test_an_exam_starts_only_inside_its_window_and_keeps_its_full_time(): void
+    {
+        $exam = $this->quiz($this->admin, ['duration_minutes' => '60']);
+        $this->assignQuiz($this->admin, $exam, [$this->student], ['opens_at' => '2026-12-01T09:00', 'due_at' => '2026-12-01T10:00'])->assertCreated();
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->value('id');
+
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_assignment_issue_not_open', ['time' => '01/12/2026 09:00']));
+        $this->start($registration)->assertSessionHasErrors('attempt');
+
+        Carbon::setTestNow('2026-12-01 09:50:00');
+        $this->start($registration)->assertSessionHasNoErrors();
+        // Started before closing: the whole hour, past the closing time.
+        $this->assertSame('2026-12-01 10:50:00', (string) DB::table('core_assessment_attempts')->value('deadline_at'));
+
+        $other = $this->createUser('student');
+        $this->assignQuiz($this->admin, $exam, [$other], ['opens_at' => '2026-12-01T09:00', 'due_at' => '2026-12-01T10:00'])->assertCreated();
+        Carbon::setTestNow('2026-12-01 10:00:00');
+        $this->actingAs($other)->post(self::SITE.'/assessments/registrations/'.DB::table('core_assessment_quiz_registrations')->max('id').'/start')
+            ->assertSessionHasErrors('attempt');
+    }
+
+    public function test_an_exam_is_given_with_a_closing_time_and_keeps_its_answers_until_it_has_closed(): void
+    {
+        $exam = $this->quiz($this->admin, ['show_result_mode' => 'immediately']);
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '', 'show_result_mode' => 'immediately']);
+        $result = fn (int $attempt) => $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk();
+        $sit = function (int $quiz, array $times) {
+            $this->assignQuiz($this->admin, $quiz, [$this->student], $times)->assertCreated();
+            $this->start((int) DB::table('core_assessment_quiz_registrations')->max('id'))->assertSessionHasNoErrors();
+            $attempt = (int) DB::table('core_assessment_attempts')->max('id');
+            $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => []])->assertRedirect();
+
+            return $attempt;
+        };
+
+        // An exam is not given without a closing time (D4.8); asked bare, as assignQuiz() would add one.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments', ['quiz_id' => $exam, 'target_type' => 'students', 'student_ids' => [$this->student->id]], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors('due_at');
+        $this->assertSame(0, DB::table('core_assessment_quiz_assignments')->count());
+
+        // 60 minutes, closing at 10:00: the last student may sit until 11:00, so the answers come at 11:00 (and grace).
+        $attempt = $sit($exam, ['due_at' => '2026-12-01T10:00']);
+        $assignment = (int) DB::table('core_assessment_quiz_assignments')->max('id');
+        $this->assertSame('graded', DB::table('core_assessment_attempts')->where('id', $attempt)->value('status'));
+        $result($attempt)->assertSeeText('0 / 1')->assertDontSee('lf-exam-review', false)
+            ->assertSeeText(__('lf.LF_assessment_learner_answers_at', ['time' => '11:00 01/12/2026']));
+        Carbon::setTestNow('2026-12-01 11:00:00');
+        $result($attempt)->assertDontSee('lf-exam-review', false)->assertSee('data-answers-at', false);
+        Carbon::setTestNow('2026-12-01 11:00:31');
+        $result($attempt)->assertSee('lf-exam-review', false)->assertDontSee('data-answers-at', false);
+
+        // The moment follows the assignment: a later closing time holds the answers again.
+        $edit = fn (array $times) => $this->actingAs($this->admin)->putJson(self::ADMIN.'/assignments/'.$assignment, $times + ['opens_at' => '2026-12-01T08:00'], self::AJAX);
+        $edit(['due_at' => '2026-12-02T10:00'])->assertSuccessful();
+        $result($attempt)->assertDontSee('lf-exam-review', false)->assertSeeText(__('lf.LF_assessment_learner_answers_at', ['time' => '11:00 02/12/2026']));
+        // A closing time is not taken away again; an assignment made before the rule keeps having none and holds nothing.
+        $edit(['due_at' => ''])->assertUnprocessable()->assertJsonValidationErrors('due_at');
+        DB::table('core_assessment_quiz_assignments')->where('id', $assignment)->update(['due_at' => null]);
+        $edit(['due_at' => ''])->assertSuccessful();
+        $result($attempt)->assertSee('lf-exam-review', false);
+
+        // An exercise answers at once, due time or not.
+        $result($sit($exercise, ['due_at' => '2026-12-05T10:00']))->assertSee('lf-exam-review', false)->assertDontSee('data-answers-at', false);
+
+        // Given again: the page of the new assignment says who sat this quiz before (D4.11); the first one has nobody.
+        $this->assignQuiz($this->admin, $exam, [$this->student], ['due_at' => '2026-12-03T10:00'])->assertCreated();
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.DB::table('core_assessment_quiz_assignments')->max('id'))->assertOk()
+            ->assertSeeText(trans_choice('lf.LF_assessment_assignment_earlier_attempts', 1, ['count' => 1]));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.$assignment)->assertOk()->assertDontSee('data-earlier-attempts', false);
+    }
+
+    public function test_an_exercise_counts_late_submissions_and_a_locked_one_closes_at_its_deadline(): void
+    {
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '', 'max_attempts' => '3']);
+        $this->assignQuiz($this->admin, $exercise, [$this->student], ['due_at' => '2026-12-01T09:00'])->assertCreated();
+        $open = (int) DB::table('core_assessment_quiz_registrations')->max('id');
+
+        Carbon::setTestNow('2026-12-01 10:00:00');
+        $this->start($open)->assertSessionHasNoErrors();
+        $attempt = (int) DB::table('core_assessment_attempts')->max('id');
+        TenantContext::set(DB::table('saas_customers')->find($this->customerId));
+        app(AssessmentAttemptService::class)->submit($this->customerId, $attempt);
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()->assertSeeText(__('lf.LF_assessment_assignment_late'));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results')->assertOk()->assertSeeText(__('lf.LF_assessment_assignment_late'));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$attempt)->assertOk()->assertSeeText(__('lf.LF_assessment_assignment_late'));
+
+        // Locked after the deadline: an attempt started before it ends at it, and none starts after it.
+        Carbon::setTestNow('2026-12-02 08:00:00');
+        $this->assignQuiz($this->admin, $exercise, [$this->student], ['due_at' => '2026-12-02T08:30', 'lock_after_due' => 1])->assertCreated();
+        $locked = (int) DB::table('core_assessment_quiz_registrations')->max('id');
+        $assignment = (int) DB::table('core_assessment_quiz_assignments')->max('id');
+        $this->start($locked)->assertSessionHasNoErrors();
+        $lockedAttempt = DB::table('core_assessment_attempts')->where('quiz_registration_id', $locked)->first();
+        $this->assertSame('2026-12-02 08:30:00', (string) $lockedAttempt->deadline_at);
+
+        // Moving the deadline moves the open attempt with it.
+        $this->actingAs($this->admin)->putJson(self::ADMIN.'/assignments/'.$assignment, [
+            'opens_at' => '2026-12-02T08:00', 'due_at' => '2026-12-02T08:45', 'lock_after_due' => 1,
+        ], self::AJAX)->assertOk();
+        $this->assertSame('2026-12-02 08:45:00', (string) DB::table('core_assessment_attempts')->where('id', $lockedAttempt->id)->value('deadline_at'));
+
+        Carbon::setTestNow('2026-12-02 09:00:00');
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk();
+        $closed = DB::table('core_assessment_attempts')->where('id', $lockedAttempt->id)->first();
+        $this->assertNotSame('in_progress', $closed->status);
+        $this->assertSame(['timeout', '2026-12-02 08:45:00'], [$closed->submit_reason, (string) $closed->submitted_at]);
+        $this->start($locked)->assertSessionHasErrors('attempt');
+    }
+
+    public function test_the_version_stays_and_publishing_again_does_not_use_up_an_assignment(): void
+    {
+        $exam = $this->quiz($this->admin, ['max_attempts' => '1']);
+        $first = (int) DB::table('core_assessment_quizzes')->where('id', $exam)->value('current_version_id');
+        $this->assignQuiz($this->admin, $exam, [$this->student])->assertCreated();
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->value('id');
+
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/publish')->assertSessionHasNoErrors();
+        $this->assertNotSame($first, (int) DB::table('core_assessment_quizzes')->where('id', $exam)->value('current_version_id'));
+        $this->assertSame('active', DB::table('core_assessment_quiz_registrations')->where('id', $registration)->value('status'));
+
+        $this->start($registration)->assertSessionHasNoErrors();
+        $this->assertSame($first, (int) DB::table('core_assessment_attempts')->value('quiz_version_id'));
+
+        // A second assignment of the same quiz is how a student takes it again; a self registration stays apart.
+        $this->assignQuiz($this->admin, $exam, [$this->student])->assertCreated();
+        $this->assertSame(2, DB::table('core_assessment_quiz_registrations')->where('student_id', $this->student->id)->where('status', '!=', 'cancelled')->count());
+    }
+
+    public function test_teachers_assign_their_own_quizzes_to_classes_they_teach(): void
+    {
+        $mine = $this->quiz($this->teacher);
+        $theirs = $this->quiz($this->admin);
+        $taught = $this->teachingCohort($this->teacher, [$this->student]);
+        $outsider = $this->createUser('student', 'Ngoài lớp');
+        $helper = $this->createUser('teacher');
+        $assisted = $this->teachingCohort($helper, [$outsider], 'assistant');
+        $finished = $this->teachingCohort($this->teacher, [$outsider], 'teacher', 'completed');
+
+        $dialog = $this->actingAs($this->teacher)->get(self::TEACHER.'/assignments/create', self::AJAX)->assertOk();
+        $name = fn (int $cohort) => DB::table('core_course_cohorts')->where('id', $cohort)->value('name');
+        $dialog->assertSeeText($name($taught))->assertDontSeeText($name($finished))->assertDontSeeText($name($assisted))->assertDontSeeText('Ngoài lớp');
+
+        $this->post(self::TEACHER.'/assignments', $this->closingFor($mine) + ['quiz_id' => $mine, 'target_type' => 'cohort', 'cohort_id' => $finished], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
+        $this->assignQuiz($this->teacher, $mine, [$outsider], [], false)->assertUnprocessable()->assertJsonValidationErrors('student_ids');
+        $this->assignQuiz($this->teacher, $theirs, [$this->student], [], false)->assertNotFound();
+        $this->assignQuiz($helper, $this->quiz($helper), [], ['target_type' => 'cohort', 'cohort_id' => $assisted], false)
+            ->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
+
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/assignments', $this->closingFor($mine) + ['quiz_id' => $mine, 'target_type' => 'cohort', 'cohort_id' => $taught], self::AJAX)
+            ->assertCreated();
+        $this->assignQuiz($this->admin, $theirs, [$outsider])->assertCreated();
+        $adminAssignment = (int) DB::table('core_assessment_quiz_assignments')->max('id');
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/assignments')->assertOk()->assertSeeText(DB::table('core_assessment_quizzes')->where('id', $mine)->value('title'))
+            ->assertDontSeeText(DB::table('core_assessment_quizzes')->where('id', $theirs)->value('title'));
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/assignments/'.$adminAssignment)->assertNotFound();
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/assignments/'.$adminAssignment.'/cancel', [], self::AJAX)->assertNotFound();
+    }
+
+    public function test_cancelling_closes_its_registrations_and_a_left_student_cannot_start(): void
+    {
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '', 'max_attempts' => '2']);
+        $cohort = $this->teachingCohort($this->teacher, [$this->student]);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments', ['quiz_id' => $exercise, 'target_type' => 'cohort', 'cohort_id' => $cohort], self::AJAX)->assertCreated();
+        $assignment = (int) DB::table('core_assessment_quiz_assignments')->value('id');
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->value('id');
+
+        DB::table('core_course_cohort_students')->where('cohort_id', $cohort)->update(['status' => 'withdrawn', 'left_at' => now()]);
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()->assertSeeText(__('lf.LF_assessment_assignment_issue_left_class'));
+        $this->start($registration)->assertSessionHasErrors('attempt');
+        DB::table('core_course_cohort_students')->where('cohort_id', $cohort)->update(['status' => 'active', 'left_at' => null]);
+
+        // Students can be added only to a hand-picked assignment.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.$assignment.'/students', self::AJAX)->assertNotFound();
+
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/cancel', [], self::AJAX)->assertOk()
+            ->assertJson(['message' => __('lf.LF_assessment_assignment_cancelled')]);
+        $this->assertSame(['cancelled', 'cancelled'], [
+            DB::table('core_assessment_quiz_assignments')->value('status'), DB::table('core_assessment_quiz_registrations')->value('status'),
+        ]);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/cancel', [], self::AJAX)->assertUnprocessable();
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.$assignment.'/edit', self::AJAX)->assertNotFound();
+        $this->start($registration)->assertSessionHasErrors();
+    }
+
+    // ---- fixtures ----
+
+    private function start(int $registrationId)
+    {
+        return $this->actingAs($this->student)->post(self::SITE.'/assessments/registrations/'.$registrationId.'/start');
+    }
+
+    /** A published quiz with one choice question (Đề thi, 60 minutes, one attempt unless told otherwise). */
+    private function quiz(User $user, array $settings = []): int
+    {
+        $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
+        $this->actingAs($user)->postJson($base.'/questions', [
+            'question_type' => 'single_choice', 'prompt' => 'Chọn '.uniqid(), 'status' => 'published', 'default_points' => '1',
+            'scoring_method' => 'all_or_nothing', 'options' => [['text' => 'Sai', 'correct' => 0], ['text' => 'Đúng', 'correct' => 1]],
+        ], self::AJAX)->assertCreated();
+        $question = (int) DB::table('core_assessment_questions')->max('id');
+        $this->actingAs($user)->postJson($base.'/quizzes', $settings + [
+            'title' => 'Đề '.uniqid(), 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => '1', 'show_result_mode' => 'after_grading',
+        ], self::AJAX)->assertCreated();
+        $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
+        $section = (int) DB::table('core_assessment_quiz_sections')->where('quiz_id', $quiz)->value('id');
+        $this->actingAs($user)->postJson($base.'/quizzes/'.$quiz.'/questions', ['quiz_section_id' => $section, 'question_ids' => [$question]], self::AJAX)->assertCreated();
+        $this->actingAs($user)->post($base.'/quizzes/'.$quiz.'/publish')->assertSessionHasNoErrors();
+
+        return $quiz;
+    }
+
+    private function createUser(string $role, ?string $name = null): User
+    {
+        return User::forceCreate([
+            'customer_id' => $this->customerId, 'name' => $name ?? ucfirst($role).' '.uniqid(), 'email' => $role.'-'.uniqid().'@example.test',
+            'password' => Hash::make('password123'), 'role' => $role, 'status' => 'active', 'email_verified_at' => now(),
+        ]);
+    }
+}

@@ -1,6 +1,7 @@
 /**
  * Row actions for UI Kit lists. Three triggers, all asking through the shared LF confirmation dialog
- * (window.LFConfirm, danger tone) before anything is sent, all answered as XHR/JSON:
+ * (window.LFConfirm, danger tone unless the trigger's `data-confirm-tone` says otherwise, e.g. `primary` for "Nhắc học
+ * viên") before anything is sent, all answered as XHR/JSON:
  *  - `[data-ui-row-delete]` (data-url, data-confirm-title/-message/-label): DELETE (method spoofing);
  *  - `[data-ui-bulk-delete]`: DELETE of every checked `[data-ui-bulk-item]` (their values go as `data-ui-bulk-name`,
  *    default `ids[]`; ":count" in the confirm message is replaced), with the select-all box
@@ -44,7 +45,7 @@ export function initUiKitRowActions(scope, deps = {}) {
                 title: attr(trigger, 'data-confirm-title'),
                 message: confirmMessage ?? attr(trigger, 'data-confirm-message'),
                 confirmLabel: attr(trigger, 'data-confirm-label'),
-                tone: 'danger',
+                tone: attr(trigger, 'data-confirm-tone') || 'danger',
                 trigger,
             });
             if (!confirmed) return;

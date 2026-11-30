@@ -19,7 +19,7 @@ use Tests\TestCase;
  */
 class AssessmentRubricTest extends TestCase
 {
-    use RefreshDatabase;
+    use AssignsQuizzes, RefreshDatabase;
 
     private const ADMIN = 'https://tenant-a.localhost/admin/assessments';
 
@@ -165,7 +165,7 @@ class AssessmentRubricTest extends TestCase
         ], self::AJAX)->assertOk();
         $this->assertSame($vq->rubric_snapshot, DB::table('core_assessment_quiz_version_questions')->where('id', $vq->id)->value('rubric_snapshot'));
 
-        $this->actingAs($this->admin)->postJson(self::ADMIN.'/registrations', ['quiz_id' => $quiz, 'student_ids' => [$this->student->id]], self::AJAX)->assertCreated();
+        $this->assignQuiz($this->admin, $quiz, [$this->student])->assertCreated();
         TenantContext::set(DB::table('saas_customers')->find($this->customerId));
         $attempts = app(AssessmentAttemptService::class);
         $attempt = $attempts->start($this->customerId, (int) DB::table('core_assessment_quiz_registrations')->max('id'));
@@ -191,7 +191,8 @@ class AssessmentRubricTest extends TestCase
             array_map(fn ($row) => ['key' => $row['key'], 'score' => (int) $row['score']], json_decode((string) $grading->rubric_result, true)));
         $this->assertEquals(8, (float) DB::table('core_assessment_attempts')->where('id', $attempt->id)->value('score'));
 
-        // The student sees each criterion with the feedback once graded.
+        // The student sees each criterion with the feedback once graded and the exam has closed (ADR-0036 D4.8).
+        $this->travelTo(now()->addDays(31));
         $this->actingAs($this->student)->get('https://tenant-a.localhost/assessments/attempts/'.$attempt->id.'/result')->assertOk()
             ->assertSee('Viết câu 54')->assertSee('Ngôn ngữ')->assertSee('20 / 26')->assertSee('Khá');
     }
@@ -232,7 +233,7 @@ class AssessmentRubricTest extends TestCase
     {
         $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
         $this->actingAs($user)->postJson($base.'/quizzes', [
-            'title' => 'Đề viết', 'assessment_type' => 'exam', 'max_attempts' => '1', 'show_result_mode' => 'after_grading',
+            'title' => 'Đề viết', 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => '1', 'show_result_mode' => 'after_grading',
         ], self::AJAX)->assertCreated();
         $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
         $section = (int) DB::table('core_assessment_quiz_sections')->where('quiz_id', $quiz)->value('id');

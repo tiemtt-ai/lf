@@ -161,7 +161,7 @@
                                     <th scope="row">{{ $row->title ?? '—' }}
                                         @if ($row->course_title) <span class="student-results__note">{{ $row->course_title }}</span> @endif</th>
                                     <td>{{ $row->status_label }}</td>
-                                    <td>{{ $row->submitted->count() }}/{{ (int) $row->max_attempts }}</td>
+                                    <td>{{ $row->submitted->count() }}@if ($row->max_attempts !== null)/{{ (int) $row->max_attempts }}@endif</td>
                                     <td>
                                         @if (! $row->latest)
                                             —

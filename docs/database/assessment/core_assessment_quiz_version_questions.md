@@ -6,13 +6,28 @@ Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-06
+Last Updated: 2026-11-28
 
 Document Path: database/assessment/core_assessment_quiz_version_questions.md
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8–D10.9 (đợt 3B, Approved — Owner 2026-11-28; đã làm 2026-11-28):** `question_snapshot` của câu Nói
+> thêm `prepare_seconds`; không đổi cột. Xem mục Amendment D10.9 bên dưới.
 
 > **Thay đổi đề xuất — [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D5 (Approved 2026-11-07):** `question_snapshot`
 > thêm khoá `allow_file_answer` (true / false) khi xuất bản; snapshot cũ không
 > có khoá coi là `false`. Không đổi schema của bảng này.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7 (Approved — Owner 2026-11-27):** snapshot mang định dạng và ảnh lựa chọn;
+> không đổi schema.
+> Xem mục Amendment 2026-11-27 (D7) bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9 (Approved — Owner 2026-11-27):** thêm ba dạng câu và
+> cột `scoring_method`; snapshot của Đúng / Sai nhiều ý, Đáp án số và ba dạng mới.
+> Xem mục Amendment 2026-11-27 (D8–D9) bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10 (đợt 3, Approved — Owner 2026-11-27):** `question_snapshot` mang
+> lời thoại, giới hạn độ dài tự luận và thời gian ghi âm; không đổi schema. Xem
+> mục Amendment 2026-11-27 (D3–D11) bên dưới.
 
 ## Purpose
 
@@ -62,7 +77,7 @@ nguồn duy nhất để hiển thị đề cho học viên, chấm và xem lạ
 | skill_type | VARCHAR(50) NULL | Kỹ năng tại lúc xuất bản. |
 | points | DECIMAL(8,2) NOT NULL | Điểm tối đa của câu. |
 | requires_manual_grading | BOOLEAN NOT NULL DEFAULT false | Câu cần giáo viên chấm. |
-| question_snapshot | JSON NOT NULL | `{"title":...,"prompt":...,"explanation":...,"reference_answer":...,"media":[{"media_file_id":..,"media_role":..}]}`. |
+| question_snapshot | JSON NOT NULL | `{"title":...,"prompt":...,"explanation":...,"reference_answer":...,"media":[{"media_file_id":..,"media_role":..,"sort_order":..}]}`; `sort_order` có từ 2026-11-28 (ADR-0036 D7.11). |
 | options_snapshot | JSON NULL | `[{"key":1,"label":"A","text":"..."}]`; NULL với essay/speaking/short_answer. |
 | rubric_snapshot | JSON NULL | `{"rubric_id":4000,"title":"...","total_points":50,"items":[{"key":1,"title":"Nội dung","description":"...","max_points":12}]}`. |
 | correct_answer_snapshot | JSON NULL | Lựa chọn: `{"option_keys":[1]}`; short_answer: `{"accepted":["seoul"]}`; NULL với essay/speaking. |
@@ -100,6 +115,100 @@ FOREIGN KEY (passage_id, customer_id) REFERENCES core_assessment_passages(id, cu
 
 Khoá ngoại tới câu hỏi và ngữ liệu nguồn hợp lệ vì nguồn chỉ được lưu trữ, không
 xoá cứng, khi đã nằm trong một phiên bản (ADR-0025 D9).
+
+## Amendment 2026-11-27 (D7, Approved — Owner 2026-11-27) — snapshot có định dạng và ảnh lựa chọn
+
+Không đổi cột. Khi xuất bản:
+
+* `question_snapshot` thêm `content_format` (`plain` / `markup`); `media` giữ
+  mọi ảnh đề bài theo `sort_order` (tối đa 5).
+* Mỗi phần tử `options_snapshot` có ảnh thì thêm
+  `"media": {"media_file_id": 7003, "media_role": "option_image"}`.
+* Phiên bản giữ usage riêng cho ảnh lựa chọn như cho ảnh đề bài
+  (`owner_type = assessment_quiz_version`, `usage_type = image`).
+* Snapshot cũ không có các khoá này: coi là `plain`, lựa chọn không ảnh.
+
+## Amendment 2026-11-27 (D8–D9, Approved — Owner 2026-11-27) — dạng câu mới và cách tính điểm
+
+Đã triển khai 2026-11-27: migration
+`2026_11_27_000300_add_assessment_question_types_and_partial_scoring`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9 (đợt 2).
+
+### Cột
+
+| Field | Type | Meaning |
+|---|---|---|
+| scoring_method | VARCHAR(30) NOT NULL DEFAULT 'all_or_nothing' | Cách tính điểm chụp từ câu khi xuất bản (D9). |
+
+```sql
+-- thay CHECK question_type cũ
+CHECK (question_type IN ('single_choice','multiple_choice','true_false','short_answer',
+                         'fill_blank','matching','ordering','essay','speaking'));
+CHECK (scoring_method IN ('all_or_nothing','per_part','thpt_true_false'));
+CHECK (scoring_method = 'all_or_nothing'
+       OR question_type IN ('multiple_choice','true_false','fill_blank','matching','ordering'));
+CHECK (scoring_method <> 'thpt_true_false' OR question_type = 'true_false');
+```
+
+Dòng đã có nhận `all_or_nothing`, đúng cách chúng đã được chấm. Bài đã làm
+không bị tính lại (D9).
+
+### Snapshot theo dạng câu
+
+`key` luôn là số thứ tự trong snapshot, không phải id dòng soạn thảo.
+
+| Dạng | `options_snapshot` | `correct_answer_snapshot` |
+|---|---|---|
+| `true_false` (mới) | `[{"key":1,"label":"a","text":"..."}]` — ý; một ý không chữ thì `text` = `""` | `{"statements":{"1":true,"2":false}}` |
+| `short_answer` kiểu số | NULL | `{"numbers":["2.5"],"tolerance":"0.05"}` (`tolerance` NULL khi không có) |
+| `fill_blank` | `{"blanks":[{"no":1,"kind":"input"},{"no":2,"kind":"select","choices":[{"key":1,"text":"..."}]}]}` | `{"blanks":{"1":{"accepted":["Hà Nội"]},"2":{"key":2}}}` |
+| `matching` | `{"left":[{"key":1,"text":"..."}],"right":[{"key":1,"label":"A","text":"..."}]}` | `{"pairs":{"1":3,"2":1}}` |
+| `ordering` | `[{"key":1,"text":"..."}]` theo thứ tự hiện | `{"order":[3,1,2]}` |
+
+* **Không lộ đáp án qua thứ tự hay `key`:** vế phải của Nối cặp (kèm mục nhiễu)
+  và các mục của Sắp xếp được xáo một lần khi xuất bản, rồi đánh `key` theo thứ
+  tự đã xáo; mọi học viên của phiên bản thấy cùng thứ tự (không trộn theo từng
+  lượt làm, D10 "làm sau"). Sắp xếp xáo lại tới khi khác thứ tự đúng.
+* **Đúng / Sai cũ:** phiên bản xuất bản trước đợt 2 giữ hai lựa chọn Đúng, Sai
+  với `{"option_keys":[1]}` và tiếp tục chấm theo cách cũ. Bộ chấm phân biệt hai
+  kiểu bằng khoá `statements`.
+* `short_answer` kiểu chữ giữ `{"accepted":[...]}`; bộ chấm phân biệt bằng khoá
+  `numbers`.
+* Xuất bản từ chối câu `thpt_true_false` không đủ đúng 4 ý, như các lỗi đáp án
+  khác.
+
+## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — lời thoại và giới hạn khi làm bài
+
+Không đổi cột. Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10 (đợt 3), khi xuất bản `question_snapshot` thêm:
+
+| Khoá | Khi nào có | Nguồn |
+|---|---|---|
+| `transcript` | Câu có `prompt_audio` và có lời thoại | `question_contents.transcript` |
+| `answer_length` | Câu `essay` có giới hạn: `{"unit":"words","min":150,"max":300}` | `questions.answer_length_*` |
+| `recording_max_seconds` | Câu `speaking` có giới hạn | `questions.recording_max_seconds` |
+
+* `transcript` thuộc nhóm không gửi khi đang làm bài, như `explanation` và
+  `correct_answer_snapshot`.
+* `answer_length` và `recording_max_seconds` gửi cho học viên được (trang làm bài
+  cần để hiện bộ đếm và tự dừng ghi âm).
+* Snapshot cũ không có khoá: không lời thoại, không giới hạn.
+
+## Amendment 2026-11-28 (D10.9, Approved — Owner 2026-11-28) — thời gian chuẩn bị trong snapshot
+
+Đã làm 2026-11-28: migration `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`,
+kiểm trên MariaDB 11.4; test `AssessmentSpeakingOnceAndPrepareTest`.
+
+Không đổi cột. Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.9 (đợt 3B), khi xuất bản
+`question_snapshot` thêm:
+
+| Khoá | Khi nào có | Nguồn |
+|---|---|---|
+| `prepare_seconds` | Câu `speaking` có thời gian chuẩn bị | `questions.prepare_seconds` |
+
+* Gửi cho học viên được (trang làm bài cần để đếm ngược), như
+  `recording_max_seconds`.
+* Snapshot cũ không có khoá: không có thời gian chuẩn bị.
 
 ## Sample Data
 

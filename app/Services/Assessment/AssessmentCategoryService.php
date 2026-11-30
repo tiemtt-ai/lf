@@ -29,7 +29,7 @@ final class AssessmentCategoryService
     ];
 
     /**
-     * @param  array{name: string, parent_id?: int|null, description?: string|null, status: string}  $data
+     * @param  array{name: string, parent_id?: int|null, description?: string|null, status: string, framework?: string|null}  $data
      */
     public function create(int $customerId, array $data): int
     {
@@ -46,6 +46,7 @@ final class AssessmentCategoryService
                 'description' => $data['description'] ?? null,
                 'sort_order' => $this->nextSortOrder($customerId, $parentId),
                 'status' => Str::lower($data['status']),
+                'framework' => $this->framework($parentId, $data['framework'] ?? null),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -53,7 +54,7 @@ final class AssessmentCategoryService
     }
 
     /**
-     * @param  array{name: string, parent_id?: int|null, description?: string|null, status: string}  $data
+     * @param  array{name: string, parent_id?: int|null, description?: string|null, status: string, framework?: string|null}  $data
      */
     public function update(int $customerId, int $id, array $data): void
     {
@@ -73,6 +74,7 @@ final class AssessmentCategoryService
                 'description' => $data['description'] ?? null,
                 'sort_order' => $parentChanged ? $this->nextSortOrder($customerId, $parentId) : $category->sort_order,
                 'status' => Str::lower($data['status']),
+                'framework' => $this->framework($parentId, $data['framework'] ?? null),
                 'updated_at' => now(),
             ]);
         });
@@ -191,6 +193,22 @@ final class AssessmentCategoryService
         }
 
         return $found;
+    }
+
+    /**
+     * Bộ khung lives on the root only (ADR-0036 D6.3): a child has none and a root must have one. A root moved under
+     * another category loses its own; a child moved up must be given one (the form suggests its old root's).
+     */
+    private function framework(?int $parentId, ?string $framework): ?string
+    {
+        if ($parentId !== null) {
+            return null;
+        }
+        if (! Frameworks::exists($framework)) {
+            throw ValidationException::withMessages(['framework' => __('lf.LF_assessment_category_error_framework')]);
+        }
+
+        return $framework;
     }
 
     private function checkedParent(int $customerId, ?int $parentId, ?int $editingId): ?int

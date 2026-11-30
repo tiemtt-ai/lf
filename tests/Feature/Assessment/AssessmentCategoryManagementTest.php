@@ -72,9 +72,9 @@ class AssessmentCategoryManagementTest extends TestCase
 
     public function test_admin_creates_a_category_with_a_unique_slug(): void
     {
-        $this->actingAs($this->admin)->postJson(self::BASE, ['name' => 'Đọc hiểu', 'status' => 'active'], self::AJAX)
+        $this->actingAs($this->admin)->postJson(self::BASE, ['name' => 'Đọc hiểu', 'status' => 'active', 'framework' => 'language'], self::AJAX)
             ->assertCreated()->assertJson(['message' => __('lf.LF_assessment_category_created')]);
-        $this->actingAs($this->admin)->postJson(self::BASE, ['name' => 'Đọc  hiểu', 'status' => 'active'], self::AJAX)
+        $this->actingAs($this->admin)->postJson(self::BASE, ['name' => 'Đọc  hiểu', 'status' => 'active', 'framework' => 'general'], self::AJAX)
             ->assertCreated();
 
         $this->assertSame(
@@ -126,7 +126,7 @@ class AssessmentCategoryManagementTest extends TestCase
         $row = DB::table('core_assessment_categories')->find($b);
         $this->assertSame([$a, $slug, 'archived', 'Ghi chú'], [(int) $row->parent_id, $row->slug, $row->status, $row->description]);
 
-        $this->actingAs($this->admin)->putJson(self::BASE.'/'.$b, ['name' => 'Bê', 'status' => 'active'], self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->putJson(self::BASE.'/'.$b, ['name' => 'Bê', 'status' => 'active', 'framework' => 'general'], self::AJAX)->assertOk();
         $this->assertSame('be', DB::table('core_assessment_categories')->where('id', $b)->value('slug'));
     }
 

@@ -2,8 +2,11 @@
 
 namespace App\Services\Assessment;
 
+use App\Services\Assessment\QuestionTypes\QuestionTypes;
+use App\Services\Assessment\QuestionTypes\Scoring;
 use App\Services\CourseProgressRecorder;
 use App\Services\MediaService;
+use DateTimeInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,8 +30,12 @@ final class AssessmentAttemptService
 
     public const FILES_TABLE = 'core_assessment_answer_files';
 
+    public const PLAYS_TABLE = 'core_assessment_attempt_media_plays';
+
     /** Files per essay answer when the question allows them (ADR-0027 D5). */
     public const MAX_ATTACHMENTS = 3;
+
+    public function __construct(private readonly AssessmentAssignmentService $assignments) {}
 
     /**
      * Starts (or resumes) a course attempt on a Quiz Activity (ADR-0032 D2), on the quiz version frozen when the course
@@ -62,7 +69,7 @@ final class AssessmentAttemptService
             }
             $used = DB::table(self::TABLE)->where('customer_id', $customerId)->where('enrollment_id', $enrollmentId)
                 ->where('version_activity_id', $versionActivityId)->count();
-            if ($used >= (int) $version->max_attempts) {
+            if (! AssessmentQuizService::attemptsLeft($version->max_attempts, $used)) {
                 throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_attempt_error_no_attempts')]);
             }
 
@@ -82,6 +89,7 @@ final class AssessmentAttemptService
                 'started_at' => $now,
                 'deadline_at' => $version->duration_minutes ? $now->copy()->addMinutes((int) $version->duration_minutes) : null,
                 'max_score' => $version->total_points,
+                'paper_order' => $this->drawPaperOrder($customerId, $version),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -94,7 +102,8 @@ final class AssessmentAttemptService
     }
 
     /**
-     * Starts (or resumes) an attempt on the quiz's current version. Locks the registration so attempts are counted once.
+     * Starts (or resumes) an attempt on the quiz's current version, or for a registration of a Lượt giao on the version
+     * frozen by it (ADR-0036 D4.4), within its times. Locks the registration so attempts are counted once.
      */
     public function start(int $customerId, int $registrationId): object
     {
@@ -113,13 +122,22 @@ final class AssessmentAttemptService
             }
 
             $quiz = DB::table(AssessmentQuizService::TABLE)->where('customer_id', $customerId)->where('id', $registration->quiz_id)->first();
-            $version = $quiz?->current_version_id
-                ? DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $quiz->current_version_id)->first()
+            $assignment = $registration->assignment_id
+                ? DB::table(AssessmentAssignmentService::TABLE)->where('customer_id', $customerId)->where('id', $registration->assignment_id)->first()
+                : null;
+            $versionId = $assignment ? $assignment->quiz_version_id : $quiz?->current_version_id;
+            $version = $versionId
+                ? DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $versionId)->first()
                 : null;
             if (! $version || $quiz->status === 'archived') {
                 throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_attempt_error_quiz')]);
             }
-            if ((int) $registration->attempts_used >= (int) $version->max_attempts) {
+            if ($assignment && ($issue = $this->assignments->startIssue($customerId, $assignment, $version->assessment_type, (int) $registration->student_id))) {
+                throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_assignment_issue_'.$issue['reason'], [
+                    'time' => $issue['at']?->format('d/m/Y H:i'),
+                ])]);
+            }
+            if (! AssessmentQuizService::attemptsLeft($version->max_attempts, (int) $registration->attempts_used)) {
                 throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_attempt_error_no_attempts')]);
             }
 
@@ -134,8 +152,11 @@ final class AssessmentAttemptService
                 'status' => 'in_progress',
                 'grading_status' => 'not_required',
                 'started_at' => $now,
-                'deadline_at' => $version->duration_minutes ? $now->copy()->addMinutes((int) $version->duration_minutes) : null,
+                'deadline_at' => $assignment
+                    ? $this->assignments->deadline($assignment, $version, $now)
+                    : ($version->duration_minutes ? $now->copy()->addMinutes((int) $version->duration_minutes) : null),
                 'max_score' => $version->total_points,
+                'paper_order' => $this->drawPaperOrder($customerId, $version),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -148,31 +169,163 @@ final class AssessmentAttemptService
 
     /**
      * Saves (upserts) one answer while the attempt is open. Option keys that are not in the snapshot are dropped.
+     * Returns the fingerprint of the answer as stored (self::fingerprint()).
      *
-     * @param  array{option_keys?: list<int>, text?: string|null}  $answer
+     * `$unlessUnchangedFrom` is the fingerprint of the saved answer as the posting page last knew it. When the answer
+     * equals it, the page did not change the question, so nothing is written: a tab left open on an older state must
+     * not put back answers changed since in another tab or on another device.
+     *
+     * @param  array{option_keys?: list<int>, text?: string|null, response?: array<mixed>|null}  $answer
      */
-    public function saveAnswer(int $customerId, int $attemptId, int $versionQuestionId, array $answer): void
+    public function saveAnswer(int $customerId, int $attemptId, int $versionQuestionId, array $answer, ?string $unlessUnchangedFrom = null): string
     {
-        DB::transaction(function () use ($customerId, $attemptId, $versionQuestionId, $answer): void {
+        return DB::transaction(function () use ($customerId, $attemptId, $versionQuestionId, $answer, $unlessUnchangedFrom): string {
             $attempt = $this->lockOpen($customerId, $attemptId);
             $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
                 ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
             abort_if(! $question, 404);
 
-            $values = ['answer_type' => $this->answerType($question->question_type), 'answered_at' => now(), 'updated_at' => now()];
-            if (in_array($question->question_type, AssessmentQuestionService::CHOICE_TYPES, true)) {
-                $valid = collect(json_decode((string) $question->options_snapshot, true) ?: [])->pluck('key')->map(fn ($k) => (int) $k);
-                $keys = collect($answer['option_keys'] ?? [])->map(fn ($k) => (int) $k)->filter(fn (int $k) => $valid->contains($k))->unique()->sort()->values();
-                if ($question->question_type !== 'multiple_choice') {
-                    $keys = $keys->take(1);
-                }
-                $values['selected_option_keys'] = json_encode($keys->all());
-            } else {
-                $values['answer_text'] = isset($answer['text']) ? trim((string) $answer['text']) : null;
+            $type = QuestionTypes::get($question->question_type);
+            $values = ['answer_type' => $type->answerType($question), 'answered_at' => now(), 'updated_at' => now()]
+                + $type->answerValues($question, $answer);
+
+            $fingerprint = self::fingerprint($question, (object) $values);
+            if ($unlessUnchangedFrom !== null && hash_equals($unlessUnchangedFrom, $fingerprint)) {
+                return $fingerprint;
+            }
+            // A question checked in practice is locked (ADR-0036 D10.5): its answer is kept as it was checked.
+            $stored = $this->storedAnswer($customerId, $attemptId, $versionQuestionId);
+            if ($stored?->checked_at !== null) {
+                return self::fingerprint($question, $stored);
+            }
+            $this->upsertAnswer($customerId, $attempt, $question, $values);
+
+            return $fingerprint;
+        });
+    }
+
+    /**
+     * "Kiểm tra" of a practice attempt (ADR-0036 D10.5): saves the answer the page holds, grades it at once as submit()
+     * would and locks it. Only a practice version, only a question graded by the system, only once and only with an
+     * answer. Returns the answer row as stored.
+     *
+     * @param  array{option_keys?: list<int>, text?: string|null, response?: array<mixed>|null}  $answer
+     */
+    public function check(int $customerId, int $attemptId, int $versionQuestionId, array $answer): object
+    {
+        return DB::transaction(function () use ($customerId, $attemptId, $versionQuestionId, $answer): object {
+            $attempt = $this->lockOpen($customerId, $attemptId);
+            $mode = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)
+                ->where('id', $attempt->quiz_version_id)->value('assessment_type');
+            $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
+                ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
+            abort_if(! $question || $mode !== 'practice' || (bool) $question->requires_manual_grading, 404);
+            $question = $this->paperQuestions($customerId, $attempt)->firstWhere('id', (int) $question->id);
+            if ($this->storedAnswer($customerId, $attemptId, $versionQuestionId)?->checked_at !== null) {
+                throw ValidationException::withMessages(['question' => __('lf.LF_assessment_learner_check_error_checked')]);
             }
 
+            $type = QuestionTypes::get($question->question_type);
+            $values = ['answer_type' => $type->answerType($question), 'answered_at' => now(), 'updated_at' => now()]
+                + $type->answerValues($question, $answer);
+            if (! $type->answered((object) ($values + ['answer_text' => null, 'selected_option_keys' => null, 'response_data' => null]), fn () => false)) {
+                throw ValidationException::withMessages(['question' => __('lf.LF_assessment_learner_check_error_blank')]);
+            }
             $this->upsertAnswer($customerId, $attempt, $question, $values);
+            $this->upsertAnswer($customerId, $attempt, $question, $this->autoGrade($question, $this->storedAnswer($customerId, $attemptId, $versionQuestionId), now())
+                + ['checked_at' => now()]);
+
+            return $this->storedAnswer($customerId, $attemptId, $versionQuestionId);
         });
+    }
+
+    /**
+     * One more play of an audio of the paper (ADR-0036 D10.1): counted per file and attempt under a row lock, so two tabs
+     * get no more than the limit between them. Only the audio prompts of the version count; without a limit nothing is
+     * written. Returns the plays left after this one, or null when there is no limit.
+     */
+    public function play(int $customerId, int $attemptId, int $mediaFileId): ?int
+    {
+        return DB::transaction(function () use ($customerId, $attemptId, $mediaFileId): ?int {
+            $attempt = $this->lockOpen($customerId, $attemptId);
+            $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $attempt->quiz_version_id)->first();
+            abort_unless(in_array($mediaFileId, $this->audioIds($customerId, $version), true), 404);
+            if ($version->listen_limit === null) {
+                return null;
+            }
+
+            $limit = (int) $version->listen_limit;
+            $match = ['customer_id' => $customerId, 'attempt_id' => $attemptId, 'media_file_id' => $mediaFileId];
+            $played = (int) DB::table(self::PLAYS_TABLE)->where($match)->lockForUpdate()->value('play_count');
+            if ($played >= $limit) {
+                throw ValidationException::withMessages(['media' => __('lf.LF_assessment_learner_listen_none')]);
+            }
+            $now = now();
+            if ($played === 0) {
+                DB::table(self::PLAYS_TABLE)->insert($match + ['play_count' => 1, 'last_played_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+            } else {
+                DB::table(self::PLAYS_TABLE)->where($match)->update(['play_count' => $played + 1, 'last_played_at' => $now, 'updated_at' => $now]);
+            }
+
+            return $limit - $played - 1;
+        });
+    }
+
+    /** @return array<int, int> media id => plays left, for every audio prompt of the attempt's paper */
+    public function listensLeft(int $customerId, int $attemptId, int $limit): array
+    {
+        $attempt = DB::table(self::TABLE)->where('customer_id', $customerId)->where('id', $attemptId)->first();
+        $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $attempt->quiz_version_id)->first();
+        $played = DB::table(self::PLAYS_TABLE)->where('customer_id', $customerId)->where('attempt_id', $attemptId)->pluck('play_count', 'media_file_id');
+
+        return collect($this->audioIds($customerId, $version))
+            ->mapWithKeys(fn (int $id) => [$id => max(0, $limit - (int) ($played[$id] ?? 0))])->all();
+    }
+
+    /** @return list<int> the audio prompts of a version: its questions' and its passages' (video and images do not count) */
+    private function audioIds(int $customerId, object $version): array
+    {
+        $audio = fn (array $media) => collect($media)->where('media_role', 'prompt_audio')->pluck('media_file_id');
+
+        return $this->versionQuestions($customerId, (int) $version->id)
+            ->flatMap(fn (object $question) => $audio(json_decode((string) $question->question_snapshot, true)['media'] ?? []))
+            ->merge(collect(json_decode((string) $version->passages_snapshot, true) ?: [])->flatMap(fn (array $passage) => $audio($passage['media'] ?? [])))
+            ->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    private function storedAnswer(int $customerId, int $attemptId, int $versionQuestionId): ?object
+    {
+        return DB::table(self::ANSWERS_TABLE)->where('customer_id', $customerId)->where('attempt_id', $attemptId)
+            ->where('quiz_version_question_id', $versionQuestionId)->first();
+    }
+
+    /**
+     * The grade of an answer of a question graded by the system: its share of the points (ADR-0036 D9), right only when
+     * every part is, and the chosen options as they were.
+     *
+     * @return array<string, mixed>
+     */
+    private function autoGrade(object $question, ?object $answer, mixed $now): array
+    {
+        $type = QuestionTypes::get($question->question_type);
+        $ratio = $this->ratio($question, $answer);
+        $values = ['updated_at' => $now, 'grading_status' => 'not_required', 'is_correct' => $ratio >= 1.0, 'score' => Scoring::score($ratio, $question->points)];
+        if ($answer && $type->answersWithOptions($question)) {
+            $chosen = collect(json_decode((string) $answer->selected_option_keys, true) ?: []);
+            $values['selected_options_snapshot'] = json_encode(collect(json_decode((string) $question->options_snapshot, true) ?: [])
+                ->filter(fn (array $option) => $chosen->contains($option['key']))->values()->all(), JSON_UNESCAPED_UNICODE);
+        }
+
+        return $values;
+    }
+
+    /**
+     * A short fingerprint of an answer's content (the chosen options, the text or the response), the same for an answer as stored
+     * and as saveAnswer() would store it. The take page carries it to tell what it changed (saveAnswer()).
+     */
+    public static function fingerprint(object $versionQuestion, ?object $answer): string
+    {
+        return substr(hash('sha256', QuestionTypes::get($versionQuestion->question_type)->answerContent($answer, $versionQuestion)), 0, 16);
     }
 
     /**
@@ -182,6 +335,55 @@ final class AssessmentAttemptService
     public function assertOpen(int $customerId, int $attemptId): void
     {
         DB::transaction(fn () => $this->lockOpen($customerId, $attemptId));
+    }
+
+    /**
+     * Thời gian chuẩn bị (ADR-0036 Amendment 1.3, D10.9): the student pressed "Bắt đầu" on a speaking question with time
+     * to prepare. The first press is kept (server time), so a reload does not prepare again. Returns the seconds left.
+     */
+    public function startPreparing(int $customerId, int $attemptId, int $versionQuestionId): int
+    {
+        return DB::transaction(function () use ($customerId, $attemptId, $versionQuestionId): int {
+            $attempt = $this->lockOpen($customerId, $attemptId);
+            $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
+                ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
+            $seconds = $question ? self::prepareSeconds($question) : null;
+            abort_if($seconds === null, 404);
+
+            $answer = $this->storedAnswer($customerId, $attemptId, $versionQuestionId);
+            $started = $answer?->prepare_started_at;
+            if ($started === null) {
+                $started = now();
+                $this->upsertAnswer($customerId, $attempt, $question, ['answer_type' => 'audio', 'prepare_started_at' => $started, 'updated_at' => $started]);
+            }
+
+            return self::prepareLeft($seconds, $started);
+        });
+    }
+
+    /** The seconds a frozen speaking question gives to prepare (D10.9), or null. */
+    public static function prepareSeconds(object $versionQuestion): ?int
+    {
+        if ($versionQuestion->question_type !== 'speaking') {
+            return null;
+        }
+        $seconds = (json_decode((string) $versionQuestion->question_snapshot, true) ?: [])['prepare_seconds'] ?? null;
+
+        return $seconds === null ? null : (int) $seconds;
+    }
+
+    /** What is left of the time to prepare that began at `$startedAt`, by the server clock; never below 0. */
+    public static function prepareLeft(int $seconds, mixed $startedAt): int
+    {
+        $began = $startedAt instanceof DateTimeInterface ? $startedAt->getTimestamp() : strtotime((string) $startedAt);
+
+        return max(0, $seconds - max(0, now()->getTimestamp() - $began));
+    }
+
+    private function recordsOnce(int $customerId, object $attempt): bool
+    {
+        return (bool) DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)
+            ->where('id', $attempt->quiz_version_id)->value('record_once');
     }
 
     /**
@@ -196,16 +398,24 @@ final class AssessmentAttemptService
                 ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
             abort_if(! $question || $question->question_type !== 'speaking', 404);
 
+            $answerId = (int) DB::table(self::ANSWERS_TABLE)->where('customer_id', $customerId)
+                ->where('attempt_id', $attemptId)->where('quiz_version_question_id', $versionQuestionId)->value('id');
+            $old = $answerId === 0 ? null : DB::table(self::FILES_TABLE)->where('customer_id', $customerId)->where('answer_id', $answerId)
+                ->where('file_role', 'speaking_recording')->first();
+            if ($old && (int) $old->media_file_id === $mediaFileId) {
+                return null;
+            }
+            // Chỉ ghi âm một lần (ADR-0036 Amendment 1.3, D10.8): the first saved recording is the answer. Under the
+            // attempt lock, so two tabs cannot save two.
+            if ($old && $this->recordsOnce($customerId, $attempt)) {
+                throw ValidationException::withMessages(['recording' => __('lf.LF_assessment_learner_record_once_taken')]);
+            }
+
             $this->upsertAnswer($customerId, $attempt, $question, ['answer_type' => 'audio', 'answered_at' => now(), 'updated_at' => now()]);
             $answerId = (int) DB::table(self::ANSWERS_TABLE)->where('customer_id', $customerId)
                 ->where('attempt_id', $attemptId)->where('quiz_version_question_id', $versionQuestionId)->value('id');
-            $old = DB::table(self::FILES_TABLE)->where('customer_id', $customerId)->where('answer_id', $answerId)
-                ->where('file_role', 'speaking_recording')->first();
 
             if ($old) {
-                if ((int) $old->media_file_id === $mediaFileId) {
-                    return null;
-                }
                 DB::table(self::FILES_TABLE)->where('id', $old->id)->delete();
                 $media->detachUsage((int) $old->media_file_id, 'assessment_answer', $answerId, 'recording');
             }
@@ -316,7 +526,7 @@ final class AssessmentAttemptService
     /** Cho nộp tệp, as frozen in the version (a snapshot without the key means no). */
     public static function allowsFiles(object $versionQuestion): bool
     {
-        return $versionQuestion->question_type === 'essay'
+        return QuestionTypes::get($versionQuestion->question_type)->allowsFileAnswer()
             && (bool) (json_decode((string) $versionQuestion->question_snapshot, true)['allow_file_answer'] ?? false);
     }
 
@@ -342,12 +552,16 @@ final class AssessmentAttemptService
     {
         return DB::transaction(function () use ($customerId, $attemptId, $reason): object {
             $attempt = $this->lockOpen($customerId, $attemptId, false);
+            // A Bài thi tổ hợp ends with its last stage (AssessmentCompositeAttemptService), never as a paper.
+            if (DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)->where('customer_id', $customerId)->where('attempt_id', $attemptId)->exists()) {
+                throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_attempt_error_closed')]);
+            }
             if ($reason === 'student') {
                 $this->assertEnrollmentKept($customerId, $attempt);
             }
             $now = now();
-            $questions = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
-                ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->orderBy('sort_order')->get();
+            // As the student saw them (D10.6), so the chosen options are recorded with the labels on their paper.
+            $questions = $this->paperQuestions($customerId, $attempt);
             $answers = DB::table(self::ANSWERS_TABLE)->where('customer_id', $customerId)->where('attempt_id', $attemptId)
                 ->get()->keyBy('quiz_version_question_id');
 
@@ -359,16 +573,17 @@ final class AssessmentAttemptService
             $pending = false;
 
             foreach ($questions as $question) {
+                $type = QuestionTypes::get($question->question_type);
                 $answer = $answers->get($question->id);
                 $manual = (bool) $question->requires_manual_grading;
                 $values = ['updated_at' => $now];
+                // Checked in practice (ADR-0036 D10.5): graded then, and kept.
+                if ($answer?->checked_at !== null) {
+                    continue;
+                }
 
                 if ($manual) {
-                    $hasFile = $answer && $withFile->contains((int) $answer->id);
-                    $empty = $question->question_type === 'speaking'
-                        ? ! $hasFile
-                        : trim((string) $answer?->answer_text) === '' && ! $hasFile;
-                    if ($empty) {
+                    if (! $type->answered($answer, fn () => $answer && $withFile->contains((int) $answer->id))) {
                         $blank[] = $question->id;
                         $values += ['grading_status' => 'graded', 'score' => 0, 'is_correct' => null];
                     } else {
@@ -376,16 +591,10 @@ final class AssessmentAttemptService
                         $values += ['grading_status' => 'pending', 'score' => null, 'is_correct' => null];
                     }
                 } else {
-                    $correct = $this->isCorrect($question, $answer);
-                    $values += ['grading_status' => 'not_required', 'is_correct' => $correct, 'score' => $correct ? $question->points : 0];
-                    if ($answer && in_array($question->question_type, AssessmentQuestionService::CHOICE_TYPES, true)) {
-                        $chosen = collect(json_decode((string) $answer->selected_option_keys, true) ?: []);
-                        $values['selected_options_snapshot'] = json_encode(collect(json_decode((string) $question->options_snapshot, true) ?: [])
-                            ->filter(fn (array $option) => $chosen->contains($option['key']))->values()->all(), JSON_UNESCAPED_UNICODE);
-                    }
+                    $values = $this->autoGrade($question, $answer, $now);
                 }
 
-                $this->upsertAnswer($customerId, $attempt, $question, $values + ['answer_type' => $this->answerType($question->question_type)]);
+                $this->upsertAnswer($customerId, $attempt, $question, $values + ['answer_type' => $type->answerType($question)]);
             }
 
             $this->gradeBlank($customerId, $attemptId, $blank, $now);
@@ -402,6 +611,8 @@ final class AssessmentAttemptService
                 'time_spent_seconds' => max(0, $submittedAt->getTimestamp() - strtotime((string) $attempt->started_at)),
                 'updated_at' => $now,
             ]);
+            // A leave still open ends with the attempt (ADR-0036 D10.7.3).
+            app(AssessmentAttemptLeaveService::class)->closeOpen($customerId, $attemptId, $submittedAt);
             $this->recalculate($customerId, $attemptId);
             if ($attempt->quiz_registration_id) {
                 $this->markExhausted($customerId, (int) $attempt->quiz_registration_id);
@@ -423,21 +634,76 @@ final class AssessmentAttemptService
         $cutoff = now()->subSeconds((int) config('assessment.deadline_grace_seconds', 30));
         $closed = 0;
 
-        DB::table(self::TABLE)->where('status', 'in_progress')->whereNotNull('deadline_at')->where('deadline_at', '<', $cutoff)
-            ->when($customerId !== null, fn ($query) => $query->where('customer_id', $customerId))
-            ->orderBy('id')->limit($limit)->get(['id', 'customer_id'])
+        // A Bài thi tổ hợp and the attempts of its stages move with its stages (AssessmentCompositeAttemptService::closeOverdue).
+        DB::table(self::TABLE.' as a')->where('a.status', 'in_progress')->whereNotNull('a.deadline_at')->where('a.deadline_at', '<', $cutoff)
+            ->whereNull('a.attempt_stage_id')
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from(AssessmentCompositeAttemptService::STAGES_TABLE.' as cs')
+                ->whereColumn('cs.attempt_id', 'a.id')->whereColumn('cs.customer_id', 'a.customer_id'))
+            ->when($customerId !== null, fn ($query) => $query->where('a.customer_id', $customerId))
+            ->orderBy('a.id')->limit($limit)->get(['a.id', 'a.customer_id'])
             ->each(function (object $attempt) use (&$closed): void {
-                try {
-                    $this->submit((int) $attempt->customer_id, (int) $attempt->id, 'timeout');
-                    $closed++;
-                } catch (ValidationException) {
-                    // Closed by the student or a page load in the meantime.
-                } catch (Throwable $e) {
-                    report($e);
-                }
+                $closed += (int) $this->closeQuietly((int) $attempt->customer_id, (int) $attempt->id, 'timeout');
+            });
+
+        // Left behind by a cancelled Enrollment (Amendment 2026-11-27): data from before, or a close that failed.
+        $this->openOfCancelledEnrollments($customerId)->limit($limit)->get(['a.id', 'a.customer_id'])
+            ->each(function (object $attempt): void {
+                $this->closeQuietly((int) $attempt->customer_id, (int) $attempt->id, 'enrollment_cancelled');
             });
 
         return $closed;
+    }
+
+    /**
+     * Ends the open attempts of Enrollments just cancelled (core_assessment_attempts Amendment 2026-11-27): they take no
+     * answer and cannot be handed in (ADR-0032 D2), so an untimed one would stay "in progress" for ever. Graded from what
+     * was saved, like any submission. Call after the cancellation has committed.
+     *
+     * @param  list<int>  $enrollmentIds
+     */
+    public function closeForCancelledEnrollments(int $customerId, array $enrollmentIds): void
+    {
+        if ($enrollmentIds === []) {
+            return;
+        }
+        $this->openOfCancelledEnrollments($customerId)->whereIn('a.enrollment_id', $enrollmentIds)->get(['a.id'])
+            ->each(fn (object $attempt) => $this->closeQuietly($customerId, (int) $attempt->id, 'enrollment_cancelled'));
+    }
+
+    private function openOfCancelledEnrollments(?int $customerId)
+    {
+        return DB::table(self::TABLE.' as a')->join('core_course_enrollments as e', function ($join): void {
+            $join->on('e.id', '=', 'a.enrollment_id')->on('e.customer_id', '=', 'a.customer_id');
+        })
+            ->where('e.status', 'cancelled')
+            // A Bài thi tổ hợp waiting for its chặng Nói hẹn giờ is still open too (ADR-0038 D5.4).
+            ->where(fn ($query) => $query->where('a.status', 'in_progress')
+                ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentCompositeAttemptService::STAGES_TABLE.' as ist')
+                    ->whereColumn('ist.attempt_id', 'a.id')->whereColumn('ist.customer_id', 'a.customer_id')
+                    ->whereNotNull('ist.interview_due_at')->where('ist.status', '<>', 'submitted')))
+            ->when($customerId !== null, fn ($query) => $query->where('a.customer_id', $customerId))
+            ->orderBy('a.id');
+    }
+
+    /** One attempt closed; one closed meanwhile is skipped, any other failure is reported and does not stop the rest. */
+    private function closeQuietly(int $customerId, int $attemptId, string $reason): bool
+    {
+        try {
+            // A Bài thi tổ hợp ends through its stages (ADR-0032 Amendment 1.3); only a cancelled Enrollment closes it here.
+            if ($reason === 'enrollment_cancelled' && DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)
+                ->where('customer_id', $customerId)->where('attempt_id', $attemptId)->exists()) {
+                return app(AssessmentCompositeAttemptService::class)->closeCancelled($customerId, $attemptId);
+            }
+            $this->submit($customerId, $attemptId, $reason);
+
+            return true;
+        } catch (ValidationException) {
+            // Closed by the student or a page load in the meantime.
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return false;
     }
 
     /** score, score_percentage and passed from the current answer scores. Call inside a transaction. */
@@ -458,13 +724,19 @@ final class AssessmentAttemptService
             'updated_at' => now(),
         ]);
         $this->courseProgress($attempt);
+        // An attempt of a stage of a Bài thi tổ hợp counts in its stage and composite (ADR-0036 D5.5), once committed so
+        // the composite is locked before its child, as everywhere else.
+        if ($attempt->attempt_stage_id) {
+            DB::afterCommit(fn () => app(AssessmentCompositeAttemptService::class)
+                ->childChanged($customerId, (int) $attempt->attempt_stage_id));
+        }
     }
 
     /**
      * A course attempt moves the learner's Activity Progress (ADR-0032 D3) once its own transaction has committed, so
      * the Course Progress locks are never taken while the attempt row is held.
      */
-    private function courseProgress(object $attempt): void
+    public function courseProgress(object $attempt): void
     {
         if (! $attempt->enrollment_id || ! $attempt->version_activity_id) {
             return;
@@ -473,22 +745,28 @@ final class AssessmentAttemptService
             ->quizChanged((int) $attempt->customer_id, (int) $attempt->enrollment_id, (int) $attempt->version_activity_id));
     }
 
-    /** Snapshot-based automatic grading of one objective answer (no partial credit). */
-    public function isCorrect(object $question, ?object $answer): bool
+    /**
+     * Snapshot-based automatic grading of one objective answer: the share of its points it earns (ADR-0036 D9), by the
+     * key in force (D9.6): a question corrected to "Cho điểm tất cả" gives every answer, blank ones too, all of them.
+     */
+    public function ratio(object $question, ?object $answer): float
     {
-        $correct = json_decode((string) $question->correct_answer_snapshot, true) ?: [];
+        return AssessmentKeyCorrectionService::fullCredit($question)
+            ? 1.0
+            : QuestionTypes::get($question->question_type)->ratio($question, $answer);
+    }
 
-        if ($question->question_type === 'short_answer') {
-            $normalize = fn (?string $text) => mb_strtolower(preg_replace('/\s+/u', ' ', trim((string) $text)));
-            $given = $normalize($answer?->answer_text);
+    /**
+     * The score an answer to a system-graded question earns by the key in force, for grading it again after the key
+     * was corrected (D9.6.5).
+     *
+     * @return array{score: float, is_correct: bool}
+     */
+    public function keyGrade(object $question, ?object $answer): array
+    {
+        $ratio = $this->ratio($question, $answer);
 
-            return $given !== '' && collect($correct['accepted'] ?? [])->contains(fn ($accepted) => $normalize((string) $accepted) === $given);
-        }
-
-        $chosen = collect(json_decode((string) ($answer?->selected_option_keys ?? '[]'), true) ?: [])->map(fn ($k) => (int) $k)->sort()->values()->all();
-        $expected = collect($correct['option_keys'] ?? [])->map(fn ($k) => (int) $k)->sort()->values()->all();
-
-        return $chosen !== [] && $chosen === $expected;
+        return ['score' => Scoring::score($ratio, $question->points), 'is_correct' => $ratio >= 1.0];
     }
 
     /**
@@ -534,12 +812,17 @@ final class AssessmentAttemptService
         }
         if ($checkDeadline) {
             $this->assertEnrollmentKept($customerId, $attempt);
+            // The speaking quiz of a chặng Nói hẹn giờ is the examiner's to score, never answered by the student (ADR-0038 D4.4).
+            if ($attempt->attempt_stage_id && DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)->where('id', $attempt->attempt_stage_id)
+                ->whereNotNull('interview_due_at')->exists()) {
+                throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_attempt_error_closed')]);
+            }
         }
 
         return $attempt;
     }
 
-    /** A course attempt takes no answer once its Enrollment is cancelled; only the timeout still closes it (ADR-0032 D2). */
+    /** A course attempt takes no answer once its Enrollment is cancelled (ADR-0032 D2); the cancellation ends it (closeForCancelledEnrollments). */
     private function assertEnrollmentKept(int $customerId, object $attempt): void
     {
         if ($attempt->enrollment_id && DB::table('core_course_enrollments')->where('customer_id', $customerId)
@@ -568,30 +851,52 @@ final class AssessmentAttemptService
         ]);
     }
 
+    /** The registration has used every attempt and none is open: exhausted (a composite attempt ends outside submit()). */
+    public function exhaustIfUsedUp(int $customerId, int $registrationId): void
+    {
+        $this->markExhausted($customerId, $registrationId);
+    }
+
     private function markExhausted(int $customerId, int $registrationId): void
     {
         $registration = DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)->where('id', $registrationId)->lockForUpdate()->first();
-        $quiz = DB::table(AssessmentQuizService::TABLE)->where('id', $registration->quiz_id)->first();
-        $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('id', $quiz->current_version_id)->first();
+        // A Lượt giao counts against the version it froze (ADR-0036 D4.4), any other registration the current one.
+        $versionId = $registration->assignment_id
+            ? DB::table(AssessmentAssignmentService::TABLE)->where('id', $registration->assignment_id)->value('quiz_version_id')
+            : DB::table(AssessmentQuizService::TABLE)->where('id', $registration->quiz_id)->value('current_version_id');
+        $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('id', $versionId)->first();
 
-        if ($registration->status === 'active' && $version && (int) $registration->attempts_used >= (int) $version->max_attempts) {
+        if ($registration->status === 'active' && $version && ! AssessmentQuizService::attemptsLeft($version->max_attempts, (int) $registration->attempts_used)) {
             DB::table(AssessmentRegistrationService::TABLE)->where('id', $registrationId)->update(['status' => 'exhausted', 'updated_at' => now()]);
         }
     }
 
-    private function answerType(string $questionType): string
+    /** A new attempt's order of questions and choices (ADR-0036 D10.6), or null when its version shuffles nothing. */
+    public function drawPaperOrder(int $customerId, object $version): ?string
     {
-        return match ($questionType) {
-            'single_choice', 'multiple_choice', 'true_false' => 'option',
-            'speaking' => 'audio',
-            default => 'text',
-        };
+        if (! ($version->shuffle_questions ?? false) && ! ($version->shuffle_options ?? false)) {
+            return null;
+        }
+
+        return AssessmentPaperOrder::draw($version, $this->versionQuestions($customerId, (int) $version->id));
+    }
+
+    /**
+     * The version's questions as this attempt shows them (ADR-0036 D10.6): its own order of questions and choices,
+     * `sort_order` the number on its paper. For the take, result and grading pages; grading reads option keys only.
+     *
+     * @return Collection<int, object>
+     */
+    public function paperQuestions(int $customerId, object $attempt): Collection
+    {
+        return AssessmentPaperOrder::apply($this->versionQuestions($customerId, (int) $attempt->quiz_version_id), $attempt->paper_order ?? null);
     }
 
     /** @return Collection<int, object> */
     public function versionQuestions(int $customerId, int $versionId): Collection
     {
-        return DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
-            ->where('customer_id', $customerId)->where('quiz_version_id', $versionId)->orderBy('sort_order')->get();
+        // With the answer key in force (ADR-0036 Amendment 1.8, D9.6): grading and every page that shows the key read it here.
+        return AssessmentKeyCorrectionService::effective($customerId, DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
+            ->where('customer_id', $customerId)->where('quiz_version_id', $versionId)->orderBy('sort_order')->get());
     }
 }

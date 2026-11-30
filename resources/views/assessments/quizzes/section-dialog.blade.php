@@ -36,6 +36,39 @@
                 <textarea id="assessment-quiz-section-description" name="description" rows="3" maxlength="5000"
                           placeholder="{{ __('lf.LF_assessment_quiz_section_description_placeholder') }}">{{ $section?->description }}</textarea>
             </div>
+            {{-- Chỉ tiêu (ADR-0036 D11): what a template planned for the section; a guide, never a block. --}}
+            <div class="ui-field ui-field--full">
+                <p class="ui-field__label">{{ __('lf.LF_assessment_quiz_quota') }}</p>
+                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_quota_help') }}</p>
+            </div>
+            <div class="ui-field">
+                <label class="ui-field__label" for="assessment-quiz-section-quota-count">{{ __('lf.LF_assessment_quiz_quota_count') }}</label>
+                <input id="assessment-quiz-section-quota-count" type="number" name="quota_question_count" min="1" max="500" step="1" inputmode="numeric"
+                       value="{{ $section?->quota_question_count }}" placeholder="{{ __('lf.LF_assessment_question_not_set') }}">
+            </div>
+            <div class="ui-field">
+                <label class="ui-field__label" for="assessment-quiz-section-quota-type">{{ __('lf.LF_assessment_quiz_quota_type') }}</label>
+                <select id="assessment-quiz-section-quota-type" name="quota_question_type" data-ui-kit-select {!! $selectLabels !!}>
+                    <option value="">{{ __('lf.LF_assessment_quiz_quota_any_type') }}</option>
+                    @foreach (\App\Services\Assessment\QuestionTypes\QuestionTypes::keys() as $type)
+                        <option value="{{ $type }}" @selected($section?->quota_question_type === $type)>{{ __('lf.LF_assessment_question_type_'.$type) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="ui-field">
+                <label class="ui-field__label" for="assessment-quiz-section-quota-points">{{ __('lf.LF_assessment_quiz_quota_points_label') }}</label>
+                <input id="assessment-quiz-section-quota-points" type="number" name="quota_points" min="0" max="999999" step="0.01" inputmode="decimal"
+                       value="{{ $section?->quota_points !== null && $section ? rtrim(rtrim((string) $section->quota_points, '0'), '.') : '' }}" placeholder="{{ __('lf.LF_assessment_question_not_set') }}">
+            </div>
+            <div class="ui-field">
+                <label class="ui-field__label" for="assessment-quiz-section-quota-scoring">{{ __('lf.LF_assessment_quiz_quota_scoring') }}</label>
+                <select id="assessment-quiz-section-quota-scoring" name="quota_scoring_method" data-ui-kit-select {!! $selectLabels !!}>
+                    <option value="">{{ __('lf.LF_assessment_quiz_quota_any_scoring') }}</option>
+                    @foreach (\App\Services\Assessment\QuestionTypes\Scoring::METHODS as $method)
+                        <option value="{{ $method }}" @selected($section?->quota_scoring_method === $method)>{{ __('lf.LF_assessment_question_scoring_'.$method) }}</option>
+                    @endforeach
+                </select>
+            </div>
         </div>
     </div>
     <footer class="ui-modal__footer">

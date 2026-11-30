@@ -3,7 +3,9 @@
 namespace App\Services\Assessment;
 
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,7 +17,11 @@ use Illuminate\Validation\ValidationException;
  */
 final class AssessmentLearnerService
 {
-    public function __construct(private readonly AssessmentAttemptService $attempts) {}
+    public function __construct(
+        private readonly AssessmentAttemptService $attempts,
+        private readonly AssessmentAssignmentService $assignments,
+        private readonly AssessmentCompositeAttemptService $composites,
+    ) {}
 
     /** Quizzes open for registration, introduced by their current version. */
     public function catalog(int $customerId, string $keyword = '', ?int $categoryId = null): Builder
@@ -32,9 +38,17 @@ final class AssessmentLearnerService
             ->where('z.registration_open', true)
             ->when($keyword !== '', fn ($query) => $query->where('v.title', 'like', '%'.$keyword.'%'))
             ->when($categoryId, fn ($query, $id) => $query->where('z.category_id', $id))
-            ->select('z.id', 'v.title', 'v.description', 'v.assessment_type', 'v.duration_minutes', 'v.max_attempts',
+            ->select('z.id', 'z.quiz_kind', 'v.title', 'v.description', 'v.assessment_type', 'v.duration_minutes', 'v.max_attempts',
                 'v.question_count', 'v.total_points', 'v.pass_score_percentage', 'c.name as category_name')
+            ->selectSub($this->stageCount(), 'stage_count')
             ->orderBy('v.title');
+    }
+
+    /** The stages of the version `v` (Bài thi tổ hợp, ADR-0036 D5); 0 for a single quiz. */
+    private function stageCount(): \Closure
+    {
+        return fn ($query) => $query->from(AssessmentCompositeService::VERSION_STAGES_TABLE.' as vs')->selectRaw('count(*)')
+            ->whereColumn('vs.quiz_version_id', 'v.id')->whereColumn('vs.customer_id', 'v.customer_id');
     }
 
     /** Categories that have at least one open quiz, for the catalog filter. */
@@ -49,17 +63,37 @@ final class AssessmentLearnerService
             ->get(['c.id', 'c.name']);
     }
 
-    /** @return Collection<int, object> the student's active registrations keyed by quiz id */
+    /**
+     * The student's active registrations outside a Lượt giao (self-registered, or granted before ADR-0036 D4), keyed by
+     * quiz id: what the catalogue's register button stands for.
+     *
+     * @return Collection<int, object>
+     */
     public function activeRegistrations(int $customerId, int $studentId): Collection
     {
         return DB::table(AssessmentRegistrationService::TABLE)
-            ->where('customer_id', $customerId)->where('student_id', $studentId)->where('status', 'active')
+            ->where('customer_id', $customerId)->where('student_id', $studentId)->where('status', 'active')->whereNull('assignment_id')
             ->get(['id', 'quiz_id'])->keyBy('quiz_id');
     }
 
     /**
+     * The quizzes the student registered for themselves and can no longer take that way (used up or cancelled): a quiz
+     * is registered for once (ADR-0036 Amendment 1.7, D4.9), so the catalogue offers no register button for them.
+     *
+     * @return Collection<int, int> quiz ids
+     */
+    public function spentRegistrations(int $customerId, int $studentId): Collection
+    {
+        return DB::table(AssessmentRegistrationService::TABLE)
+            ->where('customer_id', $customerId)->where('student_id', $studentId)->where('source', 'self_registered')
+            ->where('status', '!=', 'active')->distinct()->pluck('quiz_id')->map(fn ($id) => (int) $id);
+    }
+
+    /**
      * Free self-registration to a quiz that is published and open (D7). Returns the registration; an existing active
-     * one is returned as is, so registering twice is harmless.
+     * one is returned as is, so registering twice is harmless. A student registers for a quiz once (ADR-0036
+     * Amendment 1.7, D4.9): when that registration is used up or cancelled, more attempts come from a teacher giving
+     * the quiz (a Lượt giao), so the number of attempts is a real limit.
      */
     public function register(int $customerId, User $student, int $quizId): int
     {
@@ -72,10 +106,16 @@ final class AssessmentLearnerService
                 throw ValidationException::withMessages(['quiz' => __('lf.LF_assessment_learner_error_closed')]);
             }
 
+            // A Lượt giao of the same quiz is a registration of its own (ADR-0036 D4): it does not count here.
             $active = DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)
-                ->where('quiz_id', $quizId)->where('student_id', $student->id)->where('status', 'active')->value('id');
+                ->where('quiz_id', $quizId)->where('student_id', $student->id)->where('status', 'active')
+                ->whereNull('assignment_id')->value('id');
             if ($active) {
                 return (int) $active;
+            }
+            if (DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
+                ->where('student_id', $student->id)->where('source', 'self_registered')->exists()) {
+                throw ValidationException::withMessages(['quiz' => __('lf.LF_assessment_learner_error_registered_once')]);
             }
 
             $now = now();
@@ -95,24 +135,34 @@ final class AssessmentLearnerService
     }
 
     /**
-     * "Đề thi của tôi": every registration of the student with its quiz (as currently published) and its attempts,
-     * active ones first.
+     * "Đề thi của tôi": every registration of the student with its quiz (as currently published, or for a Lượt giao the
+     * version it froze) and its attempts, active ones first. A class assignment the student has not received yet is
+     * given first (ADR-0036 D4.1). `assignment_issue` says why an assigned one cannot start now (not open, closed,
+     * left the class), or null.
      *
      * @return Collection<int, object>
      */
     public function myRegistrations(int $customerId, int $studentId): Collection
     {
+        $this->assignments->syncStudent($customerId, $studentId);
+
         $registrations = DB::table(AssessmentRegistrationService::TABLE.' as r')
             ->join(AssessmentQuizService::TABLE.' as z', function ($join): void {
                 $join->on('z.id', '=', 'r.quiz_id')->on('z.customer_id', '=', 'r.customer_id');
             })
+            ->leftJoin(AssessmentAssignmentService::TABLE.' as qa', function ($join): void {
+                $join->on('qa.id', '=', 'r.assignment_id')->on('qa.customer_id', '=', 'r.customer_id');
+            })
             ->leftJoin(AssessmentQuizService::VERSIONS_TABLE.' as v', function ($join): void {
-                $join->on('v.id', '=', 'z.current_version_id')->on('v.customer_id', '=', 'z.customer_id');
+                $join->on('v.id', '=', DB::raw('COALESCE(qa.quiz_version_id, z.current_version_id)'))->on('v.customer_id', '=', 'z.customer_id');
             })
             ->where('r.customer_id', $customerId)
             ->where('r.student_id', $studentId)
-            ->select('r.*', 'z.status as quiz_status', 'z.registration_open', 'v.title', 'v.assessment_type',
-                'v.duration_minutes', 'v.max_attempts', 'v.question_count', 'v.total_points')
+            ->selectSub($this->stageCount(), 'stage_count')
+            ->addSelect('r.*', 'z.status as quiz_status', 'z.registration_open', 'z.quiz_kind', 'v.title', 'v.assessment_type',
+                'v.duration_minutes', 'v.max_attempts', 'v.question_count', 'v.total_points',
+                'qa.status as assignment_status', 'qa.target_type as assignment_target', 'qa.cohort_id as assignment_cohort_id',
+                'qa.opens_at as assignment_opens_at', 'qa.due_at as assignment_due_at', 'qa.lock_after_due as assignment_lock')
             ->orderByRaw("CASE r.status WHEN 'active' THEN 0 WHEN 'exhausted' THEN 1 ELSE 2 END")
             ->orderByDesc('r.registered_at')
             ->orderByDesc('r.id')
@@ -126,8 +176,19 @@ final class AssessmentLearnerService
             ->each(fn (object $attempt) => $attempt->visible = $this->visibility($attempt, $attempt))
             ->groupBy('quiz_registration_id');
 
-        return $registrations->each(function (object $registration) use ($attempts): void {
+        return $registrations->each(function (object $registration) use ($attempts, $customerId, $studentId): void {
             $registration->attempts = $attempts->get($registration->id, collect())->values();
+            $registration->assignment_issue = null;
+            if ($registration->assignment_id && $registration->status === 'active' && $registration->assessment_type) {
+                $registration->assignment_issue = $this->assignments->startIssue($customerId, (object) [
+                    'status' => $registration->assignment_status, 'opens_at' => $registration->assignment_opens_at,
+                    'due_at' => $registration->assignment_due_at, 'lock_after_due' => (bool) $registration->assignment_lock,
+                    'target_type' => $registration->assignment_target, 'cohort_id' => $registration->assignment_cohort_id,
+                ], $registration->assessment_type, $studentId);
+            }
+            foreach ($registration->attempts as $attempt) {
+                $attempt->late = AssessmentAssignmentService::isLate($registration->assessment_type, $registration->assignment_due_at, $attempt->submitted_at);
+            }
         });
     }
 
@@ -146,17 +207,44 @@ final class AssessmentLearnerService
         $attempt = DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)
             ->where('user_id', $studentId)->where('id', $attemptId)->first();
         abort_if(! $attempt, 404);
+        // A Bài thi tổ hợp, or an attempt of one of its stages, moves with its stages (ADR-0036 D5.3).
+        $compositeId = $this->compositeOf($customerId, $attempt);
+        if ($compositeId !== null) {
+            $this->composites->sync($customerId, $compositeId);
+
+            return DB::table(AssessmentAttemptService::TABLE)->where('id', $attemptId)->first();
+        }
 
         return $this->isOverdue($attempt) ? $this->timeOut($customerId, $attempt) : $attempt;
+    }
+
+    /** The composite attempt this one is or belongs to, or null for a plain attempt. */
+    private function compositeOf(int $customerId, object $attempt): ?int
+    {
+        if ($attempt->attempt_stage_id) {
+            return (int) DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)->where('customer_id', $customerId)
+                ->where('id', $attempt->attempt_stage_id)->value('attempt_id');
+        }
+
+        return DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)->where('customer_id', $customerId)
+            ->where('attempt_id', $attempt->id)->exists() ? (int) $attempt->id : null;
     }
 
     /** Ends every open attempt of the student whose time is up, so lists never show a stale "in progress". */
     public function closeOverdue(int $customerId, int $studentId): void
     {
-        DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)->where('user_id', $studentId)
-            ->where('status', 'in_progress')->whereNotNull('deadline_at')->get()
-            ->filter(fn (object $attempt) => $this->isOverdue($attempt))
-            ->each(fn (object $attempt) => $this->timeOut($customerId, $attempt));
+        $open = DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)->where('user_id', $studentId)
+            ->where('status', 'in_progress')->whereNotNull('deadline_at')->get();
+        foreach ($open as $attempt) {
+            $compositeId = $this->compositeOf($customerId, $attempt);
+            if ($compositeId === null) {
+                if ($this->isOverdue($attempt)) {
+                    $this->timeOut($customerId, $attempt);
+                }
+            } elseif ($compositeId === (int) $attempt->id) {
+                $this->composites->sync($customerId, $compositeId);
+            }
+        }
     }
 
     /** Closes an overdue attempt; a concurrent request that closed it first is not an error. */
@@ -180,17 +268,49 @@ final class AssessmentLearnerService
      * What the student may see of a finished attempt (D12): `score` (their total), `answers` (correct answers,
      * explanations and per-question scores) and `feedback` (teacher comments).
      *
-     * @return array{score: bool, answers: bool, feedback: bool}
+     * `$answersAt` (answersReleaseAt()) holds the answers and the feedback of an exam being given until its assignment
+     * has closed for everyone (ADR-0036 Amendment 1.7, D4.8): the score follows the mode, and `answers_at` tells the
+     * page when the rest comes. The lists that show a score only do not pass it.
+     *
+     * @return array{score: bool, answers: bool, feedback: bool, answers_at: CarbonInterface|null}
      */
-    public function visibility(object $attempt, object $version): array
+    public function visibility(object $attempt, object $version, ?CarbonInterface $answersAt = null): array
     {
         $graded = $attempt->status === 'graded';
-
-        return match ($version->show_result_mode) {
+        $visible = match ($version->show_result_mode) {
             'immediately' => ['score' => true, 'answers' => true, 'feedback' => true],
             'after_grading' => ['score' => $graded, 'answers' => $graded, 'feedback' => $graded],
             'score_only' => ['score' => $graded, 'answers' => false, 'feedback' => $graded],
             default => ['score' => false, 'answers' => false, 'feedback' => false],
         };
+        // Held only while something would be shown: "Chỉ hiện điểm" and "Không hiện" promise no answers at all.
+        $held = $answersAt !== null && now()->lt($answersAt) && $version->show_result_mode !== 'hidden';
+
+        return $held
+            ? ['score' => $visible['score'], 'answers' => false, 'feedback' => false, 'answers_at' => in_array($version->show_result_mode, ['immediately', 'after_grading'], true) ? $answersAt : null]
+            : $visible + ['answers_at' => null];
+    }
+
+    /**
+     * D4.8: the answers of an exam given through a Lượt giao with a closing time wait until nobody can still be
+     * sitting it: the closing time plus the exam's duration and the grace of a late submit (an attempt started in the
+     * last minute runs its full time, D4.3). Null when nothing holds the answers: an exercise or a practice quiz, an
+     * exam the student registered for, a quiz of a course, or an assignment made without a closing time before D4.8.
+     * Worked out from the assignment each time, so a changed closing time moves it.
+     */
+    public function answersReleaseAt(int $customerId, object $attempt, object $version): ?CarbonInterface
+    {
+        if ($version->assessment_type !== 'exam' || ($attempt->quiz_registration_id ?? null) === null) {
+            return null;
+        }
+        $dueAt = DB::table(AssessmentRegistrationService::TABLE.' as r')
+            ->join(AssessmentAssignmentService::TABLE.' as qa', function ($join): void {
+                $join->on('qa.id', '=', 'r.assignment_id')->on('qa.customer_id', '=', 'r.customer_id');
+            })
+            ->where('r.customer_id', $customerId)->where('r.id', $attempt->quiz_registration_id)->value('qa.due_at');
+
+        return $dueAt === null ? null : Carbon::parse($dueAt)
+            ->addMinutes((int) ($version->duration_minutes ?? 0))
+            ->addSeconds((int) config('assessment.deadline_grace_seconds', 30));
     }
 }

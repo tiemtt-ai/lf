@@ -1,12 +1,12 @@
 # LF-Core-Assessment.md
 
-Version: 1.6
+Version: 1.18
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-10
+Last Updated: 2026-11-30
 
 Document Path: core/LF-Core-Assessment.md
 
@@ -46,8 +46,8 @@ Có:
 * Danh mục, câu hỏi, ngữ liệu nhập bằng form.
 * Đề / bài tập ghép thủ công, hoặc "Ghép tự động" khi soạn (ADR-0025 D6a);
   xuất bản phiên bản.
-* Ghi danh: học viên tự đăng ký miễn phí đề *Mở đăng ký*, hoặc admin / giáo
-  viên cấp.
+* Ghi danh: học viên tự đăng ký miễn phí đề *Mở đăng ký*, hoặc nhận qua một
+  Lượt giao (ADR-0036 D4, từ đợt 4 thay "cấp" của ADR-0025 D7).
 * "Đề thi của tôi", làm bài, tự chấm, giáo viên chấm điểm và nhận xét, kết quả.
 * Bổ sung theo yêu cầu Owner 2026-11-06 (không đổi schema):
   * Nhập câu hỏi từ Excel (.xlsx) hoặc CSV trên trang Câu hỏi: mỗi dòng một
@@ -59,11 +59,30 @@ Có:
     (cùng phạm vi danh sách: admin cả tenant, giáo viên câu của mình), đúng các
     cột của file mẫu nên nhập lại được; tối đa 5.000 câu. Nút theo UI Kit:
     Nhập Excel (`file-input`), Xuất Excel (`file-output`).
+  * Excel từ đợt 2 (ADR-0036 D8, D9): thêm cột Mức độ nhận thức và Cách tính
+    điểm (trống = Đúng hết). Đúng / Sai nhiều ý: các ý ở cột lựa chọn, đáp án
+    `Đ,S,…`. Đáp án số: dạng câu "Đáp án số", đáp án `2,5 | 3 ± 0,05`. Điền chỗ
+    trống: mỗi ô một dòng trong ô đáp án, `[1] Hà Nội | Ha Noi` (ô gõ) hoặc
+    `[2] mèo | *chó` (ô chọn, `*` đánh dấu đúng; câu nháp chưa đánh dấu ghi
+    `[2]* mèo | chó`). Nối cặp và Sắp xếp chỉ soạn
+    bằng form: nhập thì báo lỗi dòng, xuất thì bỏ qua và trang Câu hỏi ghi số câu
+    bị bỏ qua.
+  * Excel theo bộ khung (ADR-0036 D6, 2026-11-27): file mẫu theo "Đang soạn
+    cho" bỏ cột phân loại bộ khung không dùng (THPT bỏ Kỹ năng, Độ khó); Xuất
+    Excel cũng vậy nhưng giữ cột nào còn câu có giá trị. Dòng tiêu đề gồm toàn
+    tên cột của LF (tiếng Việt hoặc Anh, không phân biệt hoa thường, bỏ phần
+    "(…)") thì đọc theo tên, nên file thiếu cột vẫn nhập được; tiêu đề khác thì
+    đọc theo vị trí như trước. Câu nhập theo bộ khung của danh mục chọn trong
+    popup, không chọn thì theo "Đang soạn cho"; Đúng / Sai để trống Cách tính
+    điểm ở THPT nhận Thang THPT khi đủ 4 ý, còn lại Đúng hết. Ô danh mục của
+    popup nhập chỉ đưa danh mục của bộ khung đang soạn.
   * Tab Thống kê trong Kết quả & Chấm bài: theo một đề, gộp mọi phiên bản và
     ghi danh; chỉ tính bài đã nộp mà người xem được thấy (cùng phạm vi danh sách
     bài làm). Tổng quan (số bài, điểm trung bình, thấp nhất – cao nhất, tỉ lệ
     đạt) và từng câu nguồn: tỉ lệ làm đúng (câu tự chấm) hoặc điểm trung bình
     của bài đã chấm (tự luận, nói); Dễ từ 85%, Khó từ 30% trở xuống. Chỉ đọc.
+    Câu Chia đều (ADR-0036 D9) tính tỉ lệ theo phần điểm đạt được
+    (điểm ÷ điểm tối đa), không theo số bài đúng hết.
 * Tiêu chí chấm (rubric) theo [ADR-0026](../adr/ADR-0026-Assessment-Rubric.md)
   (Owner duyệt 2026-11-06): bộ tiêu chí dùng lại gắn vào câu tự luận / nói,
   chụp vào phiên bản đề khi xuất bản, giáo viên chấm từng tiêu chí, điểm quy đổi
@@ -79,19 +98,36 @@ Có:
   trong đề), trả bản xem trước (`questions.auto-preview`, không lưu gì) và nói ô
   nào thiếu. Xác nhận đi qua `questions.add`, thêm theo thứ tự bản xem trước
   với điểm mặc định. Tối đa 200 câu một lần. Không có bảng mới.
+  Từ 2026-11-27 (ADR-0036 D6, D11.2) bảng theo bộ khung của đề (bộ khung của
+  danh mục đề, không danh mục thì "Đang soạn cho"; `Frameworks::autoAxes`):
+  Ngoại ngữ và Tổng quát giữ kỹ năng × độ khó; Tiểu học một hàng theo độ khó,
+  THCS và THPT một hàng theo mức độ nhận thức, bảng một hàng có thêm cột "Chưa
+  ghi …" cho câu để trống trường đó. Phần có chỉ tiêu dạng câu chỉ bốc câu dạng
+  đó, popup ghi rõ; đổi phần thì xoá bản xem trước.
 * Popup "Thêm câu hỏi" mở với 500 câu lẻ và 300 ngữ liệu mới nhất. Khi danh
   sách bị cắt, popup ghi rõ và ô lọc (từ 2 ký tự) hỏi thêm máy chủ
   (`questions.pick?q=`, khớp đề bài / tên ngữ liệu / danh mục, tối đa 100 dòng
   mỗi loại, cùng phạm vi người soạn), dòng tìm được nối vào danh sách, giữ các
-  ô đã chọn (2026-11-22).
+  ô đã chọn (2026-11-22). Ngữ liệu không còn câu con `published` nào chưa có
+  trong đề bị loại trước khi cắt, nên không chiếm chỗ của ngữ liệu khác; thêm
+  ngữ liệu chỉ nhận ngữ liệu `published`, kể cả yêu cầu không đi qua popup
+  (2026-11-27).
 * Dòng "Bản nháp có thay đổi chưa xuất bản" trên trang đề cũng hiện khi một câu,
   ngữ liệu hoặc tiêu chí chấm đã có trong đề được sửa ở ngân hàng sau lần xuất
   bản hiện hành (`AssessmentQuizDraftService::bankChangedSince`): phiên bản giữ
-  snapshot nên bản sửa chỉ tới học viên khi xuất bản lại (2026-11-22).
+  snapshot nên bản sửa chỉ tới học viên khi xuất bản lại (2026-11-22). Không
+  tính là thay đổi (2026-11-27): lưu cài đặt mà không đổi gì phiên bản chụp (tên,
+  mô tả, loại, thời gian, số lượt, điểm đạt, cách hiện kết quả; danh mục không
+  chụp), đổi thứ tự câu con trong ngữ liệu (đề giữ thứ tự riêng), lưu trữ hay
+  khôi phục tiêu chí chấm (tiêu chí chụp như nhau ở mọi trạng thái; chỉ khi nội
+  dung tiêu chí khác bản đã chụp mới tính).
 
-Không có (làm sau hoặc bỏ): đề mà mỗi lượt làm một bộ câu khác, gói đề, gắn vào Course Template, giao
-theo lớp, thanh toán / bán đề, chia sẻ giữa giáo viên, xếp loại,
-mọi tính năng AI, đề tổ hợp HSA.
+Không có (làm sau hoặc bỏ): đề mà mỗi lượt làm một bộ câu khác, gói đề, thanh
+toán / bán đề, chia sẻ giữa giáo viên, xếp loại, mọi tính năng AI.
+
+Đã có sau giai đoạn 1 (các mục riêng bên dưới): giao theo lớp qua Lượt giao
+(ADR-0036 D4), gắn đề vào khoá học qua hoạt động Quiz (ADR-0032), Bài thi tổ hợp
+kiểu HSA (ADR-0036 D5).
 
 ---
 
@@ -106,7 +142,8 @@ Bản nháp đề (phần, câu, điểm, cài đặt)
 ↓ Xuất bản
 Phiên bản đề (bất biến, snapshot)
 ↓
-Ghi danh (tự đăng ký / được cấp) ── nguồn quyền
+Lượt giao (lớp / học viên chọn tay, giờ mở, hạn) → Ghi danh `assigned`
+Ghi danh (tự đăng ký / được cấp trước đợt 4 / được giao) ── nguồn quyền
 ↓
 Lần làm bài (khoá phiên bản) → Câu trả lời → Chấm
 ↓
@@ -176,6 +213,12 @@ quả), phần, thứ tự, điểm, nội dung câu, ngữ liệu, Media refere
 đáp án đúng. Phiên bản không bao giờ thay đổi. Sửa câu hỏi hay bản nháp sau đó
 chỉ có hiệu lực khi xuất bản lại.
 
+Xuất bản bị chặn khi đề chưa có câu, câu hay ngữ liệu chưa `published`, câu
+của một ngữ liệu không liền nhau trong một phần, câu chọn đáp án thiếu đáp án
+đúng hợp lệ, một ảnh / âm thanh của câu hay ngữ liệu chưa `ready` (đang kiểm
+virus, lỗi hoặc đã xoá: trang làm bài chỉ gắn tệp `ready`), hoặc đề có điểm đạt
+mà tổng điểm bằng 0 (2026-11-27).
+
 Nguồn soạn thảo đã vào một phiên bản chỉ được lưu trữ, không xoá cứng.
 
 ---
@@ -190,12 +233,171 @@ Sections
 Quiz Questions (câu lẻ hoặc câu con của ngữ liệu, liền nhau)
 ```
 
-Đề và bài tập là cùng một thực thể; `assessment_type` (`exercise`, `exam`) chỉ
-là nhãn. Khác biệt nằm ở cài đặt: giới hạn thời gian (NULL = không giới hạn), số
-lượt, điểm đạt, `show_result_mode`.
+Đề và bài tập là cùng một thực thể. Từ đợt 3 (ADR-0036 D3, 2026-11-27)
+`assessment_type` là **chế độ** có cài đặt đi kèm; chọn chế độ trong form điền
+sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sửa được:
 
-Dạng câu: `single_choice`, `multiple_choice`, `true_false`, `short_answer`,
-`essay`, `speaking`. Kỹ năng: `reading`, `listening`, `writing`, `speaking`,
+| Chế độ | Thời gian | Số lượt | Hiện kết quả | Số lần nghe | Khoá |
+|---|---|---|---|---|---|
+| Bài tập (`exercise`) | Không giới hạn | 3 | Ngay | Không giới hạn | |
+| Đề thi (`exam`) | 60 phút | 1 | Sau khi chấm | 2 | Bắt buộc có thời gian (lưu và xuất bản) |
+| Luyện tập (`practice`) | Không giới hạn | Không giới hạn | Ngay | Không giới hạn | Không tính vào Kết quả học tập; không chọn được làm Quiz của khoá học |
+
+* `max_attempts` để trống là không giới hạn lượt (mọi chế độ).
+* **Hiện kết quả** (`show_result_mode`): "Sau khi chấm xong" hiện điểm, đáp án,
+  nhận xét khi lượt làm ở trạng thái `graded`; đề chỉ có câu tự chấm được chấm
+  ngay khi nộp.
+* **Giờ công bố đáp án** (ADR-0036 Amendment 1.7, D4.8): Đề thi được giao qua
+  Lượt giao có Giờ đóng (gồm Bài thi tổ hợp và lượt làm con) giữ đáp án, giải
+  thích, lời thoại, điểm từng câu và nhận xét tới Giờ đóng + thời lượng làm bài
+  + ân hạn (`AssessmentLearnerService::answersReleaseAt()`); trước đó học viên
+  chỉ thấy tổng điểm và Đạt / Chưa đạt theo cách hiện kết quả, trang kết quả ghi
+  "Đáp án và nhận xét hiện từ …". Tính từ lượt giao mỗi lần đọc: sửa Giờ đóng
+  thì đổi theo. Không áp dụng cho Bài tập, Luyện tập, Đề thi tự đăng ký, Quiz
+  trong khoá học và lượt giao cũ không có Giờ đóng.
+* Luyện tập có nút **Kiểm tra** ở từng câu tự chấm: lưu câu trả lời đang có,
+  chấm ngay như lúc nộp và khoá câu (`answers.checked_at`); nộp bài giữ điểm
+  đã kiểm tra. Câu chấm tay không có nút này.
+* **Số lần nghe** (`listen_limit`, 1–10) áp cho mọi audio đề bài của câu và
+  ngữ liệu, chụp vào phiên bản; server đếm từng lần phát
+  (`core_assessment_attempt_media_plays`, khoá dòng lượt làm), trang làm bài
+  chặn tua khi có giới hạn.
+* **Lời thoại** (`transcript`) của câu hoặc ngữ liệu có audio: chỉ chụp khi có
+  audio, học viên thấy cùng lúc với đáp án.
+* **Giới hạn độ dài tự luận** (từ hoặc ký tự, tối thiểu / tối đa,
+  `AnswerLength`): trang làm bài đếm khi gõ, trang chấm hiện số đếm và tô màu khi
+  lệch; chỉ cảnh báo, không chặn nộp. **Ghi âm tối đa** (10–1800 giây) cho câu
+  Nói: hết giờ trang làm bài tự dừng và lưu.
+* **Trộn thứ tự** (ADR-0036 Amendment 1.2, D10.6, đợt 3A): hai cài đặt của đề,
+  `shuffle_questions` và `shuffle_options`, chụp vào phiên bản; Đề thi điền sẵn
+  bật cả hai, Bài tập và Luyện tập tắt; Bài thi tổ hợp không có (đề thành phần
+  dùng cài đặt của phiên bản đã chốt). Lúc tạo lượt làm, `AssessmentPaperOrder`
+  chốt thứ tự vào `attempts.paper_order`: câu đổi chỗ trong phần của nó, nhóm câu
+  cùng ngữ liệu đi liền và giữ thứ tự; lựa chọn của Trắc nghiệm một / nhiều đáp
+  án đổi chỗ, nhãn gán lại theo vị trí. Câu đặt **Giữ nguyên thứ tự lựa chọn**
+  (`questions.keep_option_order`, chụp vào `question_snapshot`) không bị trộn.
+  Trang làm bài, trang kết quả và trang chấm đọc cùng thứ tự
+  (`AssessmentAttemptService::paperQuestions()`), số câu theo thứ tự đó; xem
+  trước, Thống kê theo thứ tự phiên bản. Chấm dùng `key` nên không đổi. Đề và
+  lượt làm có trước đợt 3A không trộn.
+* **Rời trang khi thi** (D10.7, chỉ Đề thi, kể cả lượt làm con của Bài thi tổ hợp
+  và Quiz của khoá học): trang làm bài báo server khi bị ẩn hoặc mất tiêu điểm
+  sang cửa sổ khác (không tính khung nhúng, ô chọn tệp, nộp bài, về trang bài thi
+  tổ hợp) và khi hiện lại; mở lại trang cũng kết thúc lần rời đang mở. Server ghi
+  giờ vào `core_assessment_attempt_leaves`, bỏ lần dưới 2 giây, một lần mở mỗi
+  lượt làm, tối đa 100; lượt làm kết thúc thì lần đang mở kết thúc theo. Học viên
+  thấy hộp nhắc lần thứ mấy; giáo viên thấy số lần, tổng thời gian và từng lần ở
+  trang chấm (trang bài thi tổ hợp cộng các chặng). Không tự nộp, không chặn.
+  Trình duyệt tự động không ẩn tab thật: lần thử trên trình duyệt 2026-11-27 giả
+  lập sự kiện ẩn / hiện.
+* **Chỉ ghi âm một lần** (ADR-0036 Amendment 1.3, D10.8, đợt 3B): cài đặt của đề
+  `record_once`, chụp vào phiên bản; Đề thi điền sẵn bật, Bài tập và Luyện tập
+  tắt; ô hiện khi bộ khung có công cụ ghi âm (Ngoại ngữ, Tổng quát) hoặc đề đã
+  bật; Bài thi tổ hợp không có. Khi bật, câu Nói không có Ghi lại, không chọn tệp;
+  `saveRecording()` từ chối bản thứ hai dưới khoá lượt làm (gửi lại đúng tệp cũ
+  thì bỏ qua) và tệp vừa tải lên bị xoá. Lưu hỏng thì trang giữ bản ghi và cho
+  "Gửi lại bản ghi".
+* **Thời gian chuẩn bị** (D10.9): `questions.prepare_seconds` (5–600, chỉ câu
+  Nói), chụp vào `question_snapshot`. Câu có thời gian chuẩn bị hiện "Bắt đầu":
+  trang xin quyền micro, server ghi `answers.prepare_started_at` một lần
+  (`startPreparing()`), trang đếm ngược phần còn lại theo giờ server rồi tự ghi
+  âm; "Nói ngay" ghi sớm. Tải lại trang thì đếm tiếp, hết rồi thì hiện Ghi âm.
+  Dòng câu trả lời chưa có tệp vẫn là câu bỏ trống. Lần thử trên trình duyệt
+  2026-11-28 dùng micro giả lập (luồng âm thanh tạo bằng Web Audio).
+
+**Mẫu đề** (ADR-0036 D11, `QuizTemplates` trong code, không có bảng). "Tạo đề"
+mở danh sách mẫu của bộ khung đang soạn (Tổng quát thấy mọi mẫu), đứng đầu là Đề
+trống; chọn mẫu thì form đề mở với tên, chế độ, thời gian của mẫu, lưu thì tạo
+các phần kèm **chỉ tiêu** (`quota_*`: số câu, dạng câu, điểm mỗi câu, cách tính
+điểm). Đề không nhớ mẫu. Chỉ tiêu là gợi ý: câu thêm vào phần có chỉ tiêu điểm
+lấy điểm của chỉ tiêu; trang đề hiện "Chỉ tiêu: n / m câu" và đánh dấu câu lệch
+dạng; xuất bản lệch chỉ tiêu chỉ cảnh báo.
+
+| Mẫu | Bộ khung | Chế độ, thời gian | Các phần (số câu × dạng, điểm mỗi câu) |
+|---|---|---|---|
+| Đề trống | Mọi bộ khung | Bài tập | Phần 1 |
+| TOPIK I | Ngoại ngữ | Đề thi, 100 phút | Nghe 30 × Trắc nghiệm; Đọc 40 × Trắc nghiệm (điểm từng câu khác nhau nên không đặt điểm) |
+| Kiểm tra kỹ năng | Ngoại ngữ | Bài tập | Nghe, Nói, Đọc, Viết (không chỉ tiêu) |
+| Phiếu bài tập | Tiểu học | Bài tập | Phần 1 |
+| Kiểm tra 15 phút | THCS, THPT | Đề thi, 15 phút | Phần 1 |
+| Kiểm tra giữa kỳ / cuối kỳ | THCS, THPT | Đề thi, 45 phút | Trắc nghiệm; Tự luận (không chỉ tiêu) |
+| Tốt nghiệp THPT – Toán | THPT | Đề thi, 90 phút | 12 × Trắc nghiệm 0,25; 4 × Đúng / Sai 1 (Thang THPT); 6 × Trả lời ngắn 0,5 |
+| Tốt nghiệp THPT – Vật lí, Hóa học, Sinh học, Địa lí | THPT | Đề thi, 50 phút | 18 × Trắc nghiệm 0,25; 4 × Đúng / Sai 1 (Thang THPT); 6 × Trả lời ngắn 0,25 |
+| Tốt nghiệp THPT – Lịch sử, Giáo dục kinh tế và pháp luật, Tin học, Công nghệ | THPT | Đề thi, 50 phút | 24 × Trắc nghiệm 0,25; 4 × Đúng / Sai 1 (Thang THPT) |
+| Tốt nghiệp THPT – Tiếng Anh | THPT | Đề thi, 50 phút | 40 × Trắc nghiệm 0,25 |
+| Tốt nghiệp THPT – Ngữ văn | THPT | Đề thi, 120 phút | Đọc hiểu 5 × Tự luận 0,8 (tổng 4 điểm; người soạn sửa điểm từng câu theo đề, giữ tổng 4); Viết đoạn văn 1 × Tự luận 2; Viết bài văn 1 × Tự luận 4 |
+
+Mẫu Tốt nghiệp THPT theo Quyết định 764/QĐ-BGDĐT (cấu trúc từ năm 2025); mẫu nào
+điền đủ chỉ tiêu cũng ra tổng 10 điểm (test `AssessmentModesFrameworksTest`). Đánh
+giá năng lực kiểu HSA dùng Bài thi tổ hợp (đợt 5).
+
+**Nhân bản đề** (D11.4): nút "Nhân bản" ở danh sách đề và trang đề, chọn **Kèm
+câu hỏi** (cùng câu trong ngân hàng) hoặc **Chỉ khung** (cài đặt, phần, chỉ
+tiêu). Bản sao là bản nháp của người nhân bản, tên "Bản sao của …", chưa mở
+đăng ký; không chép phiên bản, ghi danh, người chấm. Câu đã lưu trữ, thuộc ngữ
+liệu đã lưu trữ, hay người nhân bản không còn với tới bị bỏ và được báo số câu.
+
+**Bộ khung** (ADR-0036 D6, `Frameworks` trong code): gắn vào danh mục gốc
+(`categories.framework`), danh mục con dùng của gốc; câu, ngữ liệu, đề không
+danh mục thuộc Tổng quát và hiện ở mọi lựa chọn. Bộ khung đang bật là bộ khung
+của các danh mục gốc `active` (không có thì chỉ Tổng quát).
+
+| | Ngoại ngữ | Tiểu học | THCS | THPT | Tổng quát |
+|---|---|---|---|---|---|
+| Dạng câu đưa ra trước | Trắc nghiệm một đáp án, Điền chỗ trống, Nói, Tự luận | Nối cặp, Sắp xếp, Điền chỗ trống, Trắc nghiệm một đáp án | Trắc nghiệm một đáp án, Điền chỗ trống, Tự luận | Trắc nghiệm một đáp án, Đúng / Sai, Trả lời ngắn, Tự luận | Tất cả |
+| Trường phân loại hiện | Kỹ năng, Độ khó | Độ khó | Mức độ nhận thức | Mức độ nhận thức | Tất cả |
+| Ô Số lần nghe trong form đề | Có | Không | Không | Không | Có |
+| Cách tính điểm mặc định của câu mới | Theo dạng | Theo dạng | Theo dạng | Đúng / Sai dùng Thang THPT | Theo dạng |
+
+* Đầu trang Câu hỏi, Ngữ liệu, Đề / Bài tập có ô **Đang soạn cho** khi tenant
+  bật từ hai bộ khung: danh sách (và Xuất Excel câu hỏi) chỉ hiện phần của bộ
+  khung đó cùng phần không danh mục; ô danh mục trong form chỉ đưa danh mục của
+  bộ khung. Lựa chọn nhớ theo người dùng (`core_assessment_user_preferences`);
+  bộ khung đã tắt thì mở bộ khung đầu tiên đang bật.
+* Form câu hỏi, ngữ liệu, đề mở theo bộ khung của danh mục bản ghi, không có
+  danh mục thì theo "Đang soạn cho". Dạng câu ngoài nhóm nằm sau nút "Hiện tất
+  cả dạng"; trường phân loại bị ẩn vẫn gửi giá trị nên dữ liệu giữ nguyên.
+* **Lần đầu vào module**: `customer_admin` của tenant chưa có danh mục nào thấy
+  "Trung tâm dạy gì?", chọn bộ khung thì mỗi bộ khung có một danh mục gốc mang
+  tên nó; Bỏ qua thì không tạo gì. Câu trả lời ghi vào dòng tuỳ chọn của người
+  đó nên màn này không hiện lại. Giáo viên không thấy màn này.
+* Form Danh mục: ô Bộ khung chỉ hiện và bắt buộc khi là danh mục gốc; chuyển
+  danh mục con lên gốc thì gợi ý bộ khung của gốc cũ, chuyển gốc thành con thì
+  bỏ bộ khung.
+* Tổng quát hiện mọi trường phân loại và mọi mẫu đề (bảng D6 của ADR ghi "Độ
+  khó" và "Đề trống"); ô Số lần nghe theo công cụ của bộ khung chứ không theo đề
+  có audio. Owner xác nhận giữ cả hai ngày 2026-11-27: dữ liệu có trước đợt 3 đều
+  là Tổng quát và đang dùng Kỹ năng cho Ghép tự động; lúc tạo đề chưa biết đề có
+  audio.
+  Excel câu hỏi và trục Ghép tự động theo bộ khung từ 2026-11-27 (xem Nhập /
+  Xuất Excel và Ghép tự động ở trên).
+* Lõi làm bài, chấm, thống kê, phiên bản đề không đọc bộ khung.
+
+Dạng câu (ADR-0036 D8, đợt 2 xong 2026-11-27): `single_choice`,
+`multiple_choice`, `true_false` (1–6 ý, mỗi ý Đúng / Sai; câu một ý để trống chữ
+thì đề bài là ý cần nhận định), `short_answer` (kiểu chữ, hoặc kiểu số: gõ `0,5`
+hay `0.5`, tối đa 12 chữ số phần nguyên và 6 chữ số thập phân, có sai số cho
+phép), `fill_blank` (ô `[[1]]`, `[[2]]`… trong đề bài, nút "Chèn ô trống"; mỗi ô
+là ô gõ hoặc ô chọn; tối đa 20 ô), `matching` (2–10 cặp, tối đa 5 vế phải gây
+nhiễu, vế phải xáo một lần khi xuất bản), `ordering` (2–10 mục, xáo một lần khi
+xuất bản sao cho khác thứ tự đúng), `essay`, `speaking`. Câu trả lời của Đúng /
+Sai, Điền chỗ trống, Nối cặp, Sắp xếp lưu ở `response_data` (`answer_type`
+`structured`); phiên bản Đúng / Sai chụp trước đợt 2 vẫn làm và chấm như cũ.
+Sắp xếp và Nối cặp chấm theo chữ của mục (2026-11-30): hai mục cùng chữ ("the /
+cat / saw / the / dog"; hai vế phải cùng là "động vật") là một với học viên nên
+đặt mục nào vào chỗ của mục kia cũng đúng. Câu Đáp án số hiện dòng cách gõ dưới
+ô trả lời ở trang làm bài ("1.200" được đọc là 1,2, không phải một nghìn hai
+trăm); dấu trừ `−` (U+2212) được đọc như `-`.
+Trang kết quả hiện từng phần (đã chọn / đáp án, theo quyền xem đáp án) và nhãn
+"Đúng một phần". Mức độ nhận thức (`cognitive_level`, tuỳ chọn): Nhận biết,
+Thông hiểu, Vận dụng, Vận dụng cao; có bộ lọc ở trang Câu hỏi. Luật của từng dạng nằm một chỗ (ADR-0036 D1 quy tắc 2,
+2026-11-27): mỗi dạng là một lớp trong `app/Services/Assessment/QuestionTypes/`,
+đăng ký ở `QuestionTypes`. Lớp đó quyết định lựa chọn lưu từ form, điều kiện để
+câu dùng được, snapshot lựa chọn và đáp án khi xuất bản, cách lưu, chấm và coi
+là đã trả lời một câu trả lời, ô đáp án Excel, partial vùng trả lời ở trang làm
+bài (`tenant/assessments/answers/`). Service, controller và form hỏi lớp dạng
+câu (`answersWithOptions`, `gradedByHand`, `allowsFileAnswer`…) thay vì liệt kê
+mã dạng. Thêm dạng mới là thêm một lớp và một partial. Kỹ năng: `reading`, `listening`, `writing`, `speaking`,
 `other`. Độ khó: `easy`, `medium`, `hard`.
 
 ---
@@ -213,10 +415,191 @@ Answer Files (ghi âm)
 ```
 
 * Mỗi lần làm bài có đúng một nguồn quyền. Giai đoạn 1 là ghi danh vào đề.
-* Mỗi học viên có tối đa một ghi danh đang hiệu lực cho mỗi đề. Mỗi ghi danh có
-  đủ `max_attempts` lượt; hết lượt thì đăng ký lại hoặc được cấp lại.
+* Mỗi học viên có tối đa một ghi danh đang hiệu lực không qua lượt giao cho mỗi
+  đề, và tối đa một ghi danh đang hiệu lực cho mỗi lượt giao. Mỗi ghi danh có đủ
+  `max_attempts` lượt.
+* **Tự đăng ký một lần** (ADR-0036 Amendment 1.7, D4.9): học viên tự đăng ký một
+  đề một lần, ở mọi chế độ; ghi danh tự đăng ký đã hết lượt hoặc bị huỷ thì không
+  đăng ký lại được, thẻ đề và danh mục đề ghi "Đã hết lượt. Cần làm lại thì báo
+  giáo viên." Lượt mới đến từ một Lượt giao học viên chọn tay.
+* **Đề thi không vừa Mở đăng ký vừa được giao** (D4.10): Đề thi đang Mở đăng ký
+  thì không giao được; Đề thi có lượt giao đang hiệu lực (chưa huỷ, chưa qua Giờ
+  đóng) thì không mở đăng ký được. Bài tập, Luyện tập không bị ràng buộc; cần cả
+  hai thì nhân bản đề.
+
+## Bài thi tổ hợp (ADR-0036 D5, đợt 5)
+
+* Là một đề `quiz_kind = composite`, luôn ở chế độ Đề thi; tạo bằng nút **Tạo
+  bài thi tổ hợp** ở danh sách đề (bộ lọc loại có "Bài thi tổ hợp"). Dùng chung
+  ghi danh, mở đăng ký, Lượt giao, số lượt và cách hiện kết quả của đề. Không có
+  phần, câu hỏi, mẫu đề, nhân bản. Gắn được vào khoá học như đề đơn (ADR-0032
+  Amendment 1.3, đợt 3D-2): Activity Quiz chọn được bài thi tổ hợp, xuất bản khoá
+  chốt phiên bản; số lượt, ngưỡng đạt, tiến độ và Kết quả học tập lấy từ lượt làm
+  tổ hợp; lượt làm con không tính lượt; huỷ ghi danh đóng các chặng chưa xong.
+* Trang đề có tab **Thông tin** | **Chặng** | **Xuất bản**. Tối đa 10 chặng, đổi
+  thứ tự bằng nút lên / xuống. Mỗi chặng có tên, thời gian (phút) và cách chọn đề:
+  **Cố định** (đúng một đề) hoặc **Tự chọn** (2–10 đề, học viên chọn K, 1 ≤ K <
+  số đề; bắt buộc điểm quy đổi). Điểm quy đổi để trống thì tính điểm gốc.
+* **Giờ nghỉ** (ADR-0036 Amendment 1.5, D5.9, đợt 3D-1): mỗi chặng có "Nghỉ sau
+  chặng" 0–60 phút (0 là không nghỉ); chặng cuối không có giờ nghỉ (màn soạn
+  không hiện, xuất bản chép 0). Thời gian của bài thi = tổng giờ chặng + tổng
+  giờ nghỉ.
+* Đề thành phần: đề đơn đã xuất bản, không ở chế độ Luyện tập, chưa có trong
+  bài thi; giáo viên chỉ dùng đề mình tạo. Thời lượng và số lượt của đề thành
+  phần không dùng; số lần nghe theo đề thành phần.
+* Xuất bản chốt các chặng và phiên bản hiện hành của từng đề thành phần
+  (`quiz_version_stages`, `quiz_version_stage_items`). Thời gian = tổng các
+  chặng; tổng điểm = tổng điểm tối đa các chặng. Xuất bản lại đề thành phần không
+  đổi bài thi đã xuất bản; trang bài thi báo có thay đổi chưa xuất bản.
+* Làm bài: lượt làm của bài thi có một dòng `attempt_stages` cho mỗi chặng. Chặng
+  1 bắt đầu cùng lượt làm; nộp chặng (nút **Nộp chặng**, hoặc nộp hết đề của
+  chặng) thì chặng sau bắt đầu ngay, hoặc sau giờ nghỉ nếu chặng có đặt; giờ thừa
+  không cộng dồn. Hết giờ (cộng ân
+  hạn) thì chặng kết thúc ở hạn của nó và chặng sau bắt đầu từ đó, kể cả khi học
+  viên vắng mặt: server tính lại khi mở trang và `assessment:close-overdue`.
+  Trang bài thi tổ hợp tự tải lại sau hạn + ân hạn, nên học viên chờ ở trang này
+  (không ở trang làm đề) thấy chặng sau đã chạy khoảng thời gian ân hạn.
+* Trong giờ nghỉ, chặng sau còn `pending`; trang bài thi hiện đồng hồ nghỉ và nút
+  **Vào chặng sau** (có xác nhận) để vào sớm, bỏ phần nghỉ còn lại. Hết giờ nghỉ
+  thì chặng sau tự bắt đầu đúng giờ hết nghỉ, kể cả khi học viên vắng; trang tự
+  tải lại lúc hết nghỉ, `assessment:close-overdue` quét cả bài thi đang nghỉ.
+* Chặng cố định tạo lượt làm con của đề ngay khi bắt đầu; chặng tự chọn tạo K
+  lượt làm con khi học viên chọn (một lần, không đổi). Lượt làm con không có
+  ghi danh, hạn bằng hạn của chặng. Không chọn đề thì chặng được 0 điểm.
+* Điểm chặng = điểm đạt ÷ điểm tối đa × điểm quy đổi (hoặc điểm gốc), có khi mọi
+  lượt làm con của chặng đã chấm xong. Điểm bài thi = tổng điểm chặng; bài thi
+  `graded` khi mọi lượt làm con đã chấm. Chấm lại lượt làm con tính lại bài thi.
+* Kết quả & Chấm bài: tab Tất cả liệt kê bài thi, không liệt kê lượt làm con; Chờ
+  chấm liệt kê lượt làm con (kèm "Trong bài thi tổ hợp … · Chặng n"), không liệt
+  kê bài thi. Thống kê của đề thành phần không tính lượt làm con. Thống kê của
+  bài thi tổ hợp (D5.10, đợt 3D-1) thay bảng từng câu bằng **Phân bố điểm** (10
+  khoảng 10%) và **Từng chặng** (điểm tối đa, trung bình, thấp nhất – cao nhất
+  theo điểm tính vào tổng, số bài bỏ chặng; chặng tự chọn kèm số người chọn và
+  điểm trung bình % của từng đề); chỉ tính bài đã chấm xong. Giáo viên tạo
+  bài thi đọc được lượt làm con của nó. Kết quả của lượt làm con hiện theo cách
+  hiện kết quả của bài thi, sau khi bài thi kết thúc.
+* Database: [core_assessment_quiz_stages](../database/assessment/core_assessment_quiz_stages.md),
+  [core_assessment_quiz_stage_items](../database/assessment/core_assessment_quiz_stage_items.md),
+  [core_assessment_quiz_version_stages](../database/assessment/core_assessment_quiz_version_stages.md),
+  [core_assessment_quiz_version_stage_items](../database/assessment/core_assessment_quiz_version_stage_items.md),
+  [core_assessment_attempt_stages](../database/assessment/core_assessment_attempt_stages.md).
+
+### Chặng Nói hẹn giờ ([ADR-0038](../adr/ADR-0038-Assessment-Speaking-Interview-Stage.md), đợt 3D-3)
+
+* Loại chặng thứ ba **Nói hẹn giờ**: đúng một đề chỉ có câu Nói, tối đa một chặng
+  mỗi bài thi, luôn đứng cuối (không đổi thứ tự), không có giờ nghỉ; "Thời lượng
+  mỗi buổi" tối đa 120 phút và "Hạn thi Nói" 1–60 ngày (mặc định 14). Thời gian
+  của bài thi chỉ tính các chặng làm liền.
+* Sau khi xuất bản, trang đề có tab **Ca hỏi thi**: **Mở ca** một ca hoặc nhiều ca
+  liền nhau trong ngày (từ giờ – đến giờ, tối đa 40 ca), giám khảo là giáo viên
+  hoặc quản trị đang hoạt động, 1–50 chỗ, tại trung tâm (địa điểm) hoặc trực tuyến
+  (link https), ghi chú. Một giám khảo không có hai ca trùng giờ. Ca đã có người
+  đặt chỉ đổi giám khảo, nơi thi, link, ghi chú (thí sinh được báo); **Huỷ ca**
+  huỷ các lịch đặt và báo thí sinh; ca chưa từng có lịch thì xoá được.
+* Thí sinh đặt lịch từ lúc bắt đầu bài thi, trên trang bài thi và trang kết quả:
+  chọn ca còn chỗ, bắt đầu sau lúc hiện tại + 2 giờ và trước hạn thi Nói (= lúc
+  bắt đầu bài thi + số ngày hạn). Đặt, đổi, huỷ được đến trước giờ ca 2 giờ; link
+  phòng họp hiện từ 15 phút trước giờ ca. Xong các chặng làm liền thì bài thi ở
+  "Chờ thi Nói" (`submitted`, chờ chấm).
+* Quản trị và giáo viên tạo bài thi đặt hộ, đổi, huỷ lịch ở trang kết quả bài thi
+  (Kết quả & Chấm bài), kể cả sau mốc 2 giờ; quản trị **Hẹn lại** chặng đã đóng vì
+  vắng hoặc quá hạn (hạn mới = lúc hẹn lại + số ngày hạn).
+* Menu **Lịch hỏi thi** (`/{admin|teacher}/assessments/interviews`): tab Hôm nay |
+  Sắp tới | Đã qua chưa ghi; quản trị lọc theo bài thi, giám khảo, ngày; giáo viên
+  thấy menu khi soạn đề được hoặc là giám khảo của một ca. Từ giờ ca, giám khảo mở
+  thí sinh: **Bắt đầu hỏi** tạo lượt làm con của đề Nói (học viên không làm được
+  đề này, cũng không nộp được nó hay kết thúc chặng: `submitChild()` từ chối và
+  "Nộp chặng" chỉ tính chặng làm liền, 2026-11-30), nhập điểm từng câu hoặc theo tiêu chí chấm, nhận xét, **Hoàn tất** thì
+  lượt làm con chấm xong và chặng đóng (`examiner`); **Vắng** (chỉ trước khi hỏi)
+  cho chặng 0 điểm. Chấm lại ở Kết quả & Chấm bài; giám khảo xem và chấm lại được
+  lượt làm con mình hỏi.
+* Quá hạn thi Nói mà không có lịch đang đặt: `assessment:close-overdue` đóng chặng
+  (`timeout`, 0 điểm); có lịch thì chờ giám khảo ghi. Huỷ Enrollment đóng chặng và
+  huỷ lịch. Thông báo ở chuông học viên: nhắc 24 giờ trước ca
+  (`assessment:notify-interviews` mỗi phút; đặt trong vòng 24 giờ thì không nhắc),
+  lịch bị huỷ, lịch thay đổi.
+* Database: [core_assessment_interview_slots](../database/assessment/core_assessment_interview_slots.md),
+  [core_assessment_interview_bookings](../database/assessment/core_assessment_interview_bookings.md);
+  cột `stage_mode`, `interview_due_days`, `interview_due_at` (Amendment ADR-0038 của
+  ba bảng chặng).
+
+## Lượt giao (ADR-0036 D4, đợt 4)
+
+* Trang Ghi danh có hai tab **Ghi danh** | **Lượt giao**
+  (`/{admin|teacher}/assessments/assignments`). Nút **Giao bài** ở toolbar hai
+  tab và ở trang đề (thay "Cấp cho học viên") mở popup: đề đã xuất bản (kèm chế
+  độ), giao cho **Một lớp** hoặc **Học viên chọn tay**, Giờ mở (trống là ngay),
+  Hạn nộp (Bài tập) hoặc Giờ đóng (Đề thi, bắt buộc từ 2026-11-30, D4.8; lượt
+  giao cũ không có Giờ đóng giữ nguyên), "Khoá khi hết hạn" (chỉ Bài tập), ghi
+  chú. Luyện tập không có hạn.
+* **Lặp lại hằng tuần** (ADR-0036 Amendment 1.4, D4.7, đợt 3C-1): khi giao cho
+  lớp, bật "Lặp lại hằng tuần" thay Giờ mở / Hạn bằng các thứ trong tuần, giờ
+  mở, hạn sau giờ mở (số ngày, số giờ; trống là không hạn), từ ngày, đến ngày
+  (tối đa một năm). Lưu tạo một chuỗi (`core_assessment_assignment_series`),
+  chưa giao gì. Tác vụ `assessment:run-assignment-series` (mỗi phút) tạo lượt
+  giao của từng lần đúng giờ mở, bằng quy tắc giao thường, phiên bản hiện hành
+  lúc đó, với tư cách người tạo chuỗi. Lần bị lỡ được tạo bù nếu chưa quá hạn
+  (không hạn: trong 24 giờ). Lần không tạo được thì chuỗi tự dừng kèm lý do (đề
+  không còn dùng được, lớp không hoạt động, người tạo hết quyền, giờ không hợp
+  chế độ). Mục **Giao lặp lại** dưới bảng Lượt giao hiện lịch, lần mở tới, trạng
+  thái và nút **Dừng** (người tạo hoặc admin); "người tạo hết quyền" gồm cả giáo
+  viên bị thu quyền `assessment.authoring` (kiểm theo nhóm quyền lúc tác vụ chạy,
+  2026-11-30); lượt giao thuộc chuỗi có nhãn
+  "Lặp hằng tuần". Chuỗi không sửa; từng lượt giao sửa, huỷ riêng.
+* **Nhắc học viên** ([ADR-0037](../adr/ADR-0037-Notifications.md), đợt 3C-2):
+  tác vụ `assessment:notify-assignments` (mỗi phút) gửi thông báo "Bài đã mở"
+  tới mọi học viên làm được bài lúc giờ mở, và "Sắp hết hạn" 24 giờ trước hạn
+  tới người chưa nộp (bỏ khi hạn cách giờ mở không quá 24 giờ). Thông báo bị lỡ
+  chỉ gửi bù khi chưa quá hạn (không hạn: trong 24 giờ); lượt giao có trước đợt
+  này không gửi gì. Sửa giờ mở sang tương lai hoặc sửa hạn thì gửi lại theo mốc
+  mới. Trang chi tiết lượt giao có nút **Nhắc học viên** gửi người chưa nộp, tối
+  đa một lần mỗi 12 giờ, tắt khi lượt giao đã huỷ, chưa mở, đã đóng hoặc không
+  còn ai. Học viên xem ở chuông trên header site học viên; bấm thông báo mở thẻ
+  bài ở trang Bài kiểm tra của tôi.
+* Lượt giao chốt phiên bản hiện hành của đề lúc giao; lượt làm, số lượt và điểm
+  theo phiên bản đó. Xuất bản lại không đổi lượt giao, không chuyển ghi danh của
+  lượt giao sang `exhausted`.
+* Giao cho lớp: thành viên `active` nhận ghi danh ngay; người vào lớp sau nhận
+  khi mở "Đề thi của tôi" hoặc trang Học tập của tôi, nếu lượt giao còn hiệu lực
+  và chưa qua hạn. Người rời lớp giữ bài đã làm nhưng không bắt đầu lượt mới.
+  Trang lượt giao liệt kê cả người chưa mở trang ("Chưa mở trang") và ghi dưới
+  tên học viên số lượt đã làm đề đó ngoài lượt giao này (D4.11).
+* Đề thi: chỉ bắt đầu trong [giờ mở, giờ đóng); đã bắt đầu thì làm đủ thời gian.
+  Bài tập: quá hạn vẫn làm, bài nộp sau hạn có nhãn **Nộp muộn** (ở "Đề thi của
+  tôi", Kết quả & Chấm bài, trang bài làm, trang lượt giao); khoá khi hết hạn
+  thì sau hạn không bắt đầu được và bài đang làm tự nộp ở hạn (`timeout`). Đổi
+  hạn của lượt giao khoá cập nhật hạn của bài đang làm.
+* Học viên thấy hạn / giờ đóng trên thẻ đề và lý do chưa làm được (chưa mở, đã
+  đóng, lượt giao bị huỷ, đã rời lớp).
+* Sửa lượt giao: giờ mở, hạn, khoá, ghi chú. Thêm học viên: chỉ lượt giao chọn
+  tay; ai đang có ghi danh `active` của lượt giao được bỏ qua, người đã bị gỡ
+  (`cancelled`) hoặc đã hết lượt (`exhausted`) được thêm lại bằng một ghi danh
+  mới với đủ số lượt
+  ([core_assessment_quiz_registrations](../database/assessment/core_assessment_quiz_registrations.md)
+  Amendment D4). Huỷ lượt giao huỷ mọi ghi danh đang hiệu lực của nó; bài đã nộp
+  giữ nguyên, lượt đang làm dở vẫn làm tiếp và nộp được (chưa có quy tắc dừng
+  lượt đang làm khi huỷ).
+* Ai giao được: admin mọi đề, mọi lớp `active`, mọi học viên đang hoạt động.
+  Giáo viên chỉ đề mình tạo, lớp `active` mình dạy với vai trò giáo viên chính
+  hoặc giáo viên (không gồm trợ giảng), và học viên của các lớp đó. Giáo viên
+  thấy lượt giao của đề mình tạo.
+* Ghi danh `granted` có trước đợt 4 giữ nguyên; ứng dụng không tạo `granted`
+  mới. Database: [core_assessment_quiz_assignments](../database/assessment/core_assessment_quiz_assignments.md).
 * Bắt đầu, đếm lượt, giờ làm bài và nộp đều do server quyết trong transaction.
 * Câu trả lời lưu theo từng câu trong lúc làm; mở lại thì làm tiếp.
+* Nút Nộp gửi cả form (không cần JavaScript). Mỗi câu mang dấu của câu trả lời
+  mà trang đó biết đã lưu (`answers[id][saved]`, tự lưu cập nhật dấu); câu nào
+  form gửi vẫn đúng dấu đó thì server không ghi lại, nên tab hay thiết bị mở từ
+  trước không xoá câu đã trả lời ở nơi khác (2026-11-27).
+* Lần làm trong khóa học mà Enrollment bị hủy (một dòng hay hàng loạt) kết thúc
+  ngay sau khi hủy, chấm từ câu đã lưu, `submit_reason = enrollment_cancelled`;
+  `assessment:close-overdue` đóng nốt lần còn sót. Không cộng tiến độ khóa học
+  ([core_assessment_attempts](../database/assessment/core_assessment_attempts.md)
+  Amendment 2026-11-27).
+* Đáp án ngắn so khớp sau khi chuẩn hoá dấu tiếng Việt về một dạng (NFC), gộp
+  mọi khoảng trắng (cả khoảng trắng không ngắt và khoảng trắng toàn giác của bộ
+  gõ) thành một dấu cách, bỏ khoảng trắng hai đầu, không phân biệt hoa thường;
+  ký tự khác giữ nguyên (`x²` khác `x2`) (2026-11-27).
 * Câu trả lời thuộc đúng phiên bản của lần làm bài và giữ nhãn / nội dung lựa
   chọn đã chọn.
 * Đáp án đúng và giải thích không gửi cho học viên trước khi lần làm bài kết
@@ -236,8 +619,39 @@ Câu essay / speaking → Chờ chấm → Giáo viên chấm điểm + nhận x
 Tổng điểm, đạt / không đạt
 ```
 
-* Trắc nghiệm nhiều đáp án đúng khi chọn đúng y tập đáp án; không có điểm từng
-  phần ở giai đoạn 1.
+* Cách tính điểm theo từng câu (ADR-0036 D9, 2026-11-27), chụp vào phiên bản
+  (`scoring_method`): **Đúng hết** (`all_or_nothing`), **Chia đều**
+  (`per_part`: tỉ lệ = số phần đúng ÷ số phần), **Thang THPT**
+  (`thpt_true_false`, chỉ Đúng / Sai đúng 4 ý: 1–2–3–4 ý đúng được 10%, 25%,
+  50%, 100%). Trắc nghiệm nhiều đáp án Chia đều: `max(0, đúng/C − sai/W)` (C số
+  đáp án đúng, W số lựa chọn sai). Sắp xếp Chia đều: số mục đứng đúng vị trí.
+  Điểm câu = tỉ lệ × điểm của câu, làm tròn 2 chữ số; `is_correct` khi tỉ lệ =
+  1. Form chọn sẵn Chia đều cho dạng nhiều phần; Excel thiếu cột thì Đúng hết;
+  câu một phần (Một đáp án, Đáp án ngắn, Tự luận, Nói) luôn Đúng hết. Phiên bản
+  cũ chưa có cột vẫn chấm Đúng hết như trước.
+* Sửa điểm câu tự chấm dạng gõ (Đáp án ngắn, Điền chỗ trống; ADR-0036 D9): ở
+  trang chấm, người được chấm bài đó (cùng quyền chấm câu tự luận) sửa điểm và
+  ghi nhận xét. Lần sửa đầu thêm một bản ghi `system_auto` giữ điểm máy chấm
+  (không hiện hành), rồi bản ghi của giáo viên; bài không quay lại Chờ chấm,
+  không giữ bài. Câu chọn đáp án (Một / Nhiều đáp án, Đúng / Sai, Nối cặp, Sắp
+  xếp) không sửa tay được từng bài; đáp án sai thì dùng Sửa đáp án (dưới đây).
+* **Sửa đáp án sau khi đã thi** (ADR-0036 Amendment 1.8, D9.6): quản trị và người
+  tạo đề bấm "Sửa đáp án" trên một câu tự chấm ở tab Thống kê hoặc trang bài
+  làm, ghi lý do, chọn **Đổi đáp án đúng** (Một / Nhiều đáp án, Đúng / Sai: chọn
+  lại trong các lựa chọn đã chụp; Đáp án ngắn, Điền chỗ trống: thêm đáp án chấp
+  nhận, ô chọn thì chọn lại) hoặc **Cho điểm tất cả** (mọi dạng tự chấm, gồm Nối
+  cặp, Sắp xếp và Đúng / Sai chụp trước đợt 2). Phiên bản đề không đổi: bản sửa
+  lưu ở `core_assessment_version_question_corrections`, đáp án hiệu lực là bản
+  sửa hiện hành (`AssessmentKeyCorrectionService::effective()`, mọi chỗ chấm và
+  hiện đáp án đọc qua `versionQuestions()`). Lưu xong mọi lượt đã nộp của phiên
+  bản đó được chấm lại: câu trả lời đổi điểm có thêm bản ghi chấm
+  `key_correction` (lần đầu kèm một dòng `system_auto` giữ điểm cũ), tổng điểm,
+  đạt / không đạt, điểm chặng và tiến độ khoá học tính lại; điểm giáo viên đã sửa
+  tay được giữ. Chấm lại chạy trong yêu cầu tối đa 20 giây, phần còn lại do tác
+  vụ `assessment:apply-key-corrections` (mỗi phút). Lượt nộp sau đó chấm theo đáp
+  án hiệu lực. Học viên thấy điểm mới, đáp án đã sửa, dòng "Đáp án câu này đã
+  được sửa ngày …" (không thấy lý do) và nhận thông báo ở chuông. Câu trong ngân
+  hàng không tự đổi. Quay về đáp án gốc bằng một bản sửa mang đáp án gốc.
 * Mỗi lần chấm hoặc chấm lại là một bản ghi; một bản ghi hiện hành mỗi câu; tổng
   điểm tính lại từ điểm hiện hành của các câu.
 * Điểm chấm tay trong `0..điểm tối đa của câu`, kiểm ở server.
@@ -261,7 +675,11 @@ Tổng điểm, đạt / không đạt
 * Mỗi bài tối đa một người giữ. Khi đã có người giữ, người chấm tầng 1–2 khác
   chỉ xem; admin và người tạo đề vẫn chấm được. "Trả lại": người giữ, admin,
   người tạo đề. Bài chấm xong thì lần giao chuyển `completed`; người đó vẫn xem
-  và chấm lại được bài đó.
+  và chấm lại được bài đó. Admin hoặc người tạo đề cho điểm cuối thì lần giao
+  chuyển `released` (2026-11-27).
+* Người giữ không còn chấm được (ngừng hoạt động, mất quyền `assessment.grading`)
+  được hệ thống trả bài trước khi người khác xem danh sách, mở bài, nhận chấm
+  hay lưu điểm, nên không chặn giáo viên khác (2026-11-27).
 * Danh sách bài làm có cột Người chấm và bộ lọc theo người chấm; giáo viên ở tab
   Chờ chấm mặc định thấy "Của tôi và chưa ai nhận". Danh sách đề có cột Người
   chấm (số giáo viên, "Chưa có"). Popup Giao chấm xếp giáo viên đang giữ ít bài
@@ -278,14 +696,15 @@ câu có rubric: điểm câu = tổng điểm tiêu chí ÷ tổng rubric × đ
 | Vai trò | Quyền |
 |---|---|
 | `customer_admin` | Quản lý danh mục; xem, sửa mọi câu hỏi, ngữ liệu, tiêu chí chấm, đề, ghi danh, kết quả của tenant; chấm mọi bài |
-| `teacher` | Xem, sửa câu hỏi, ngữ liệu, tiêu chí chấm, đề do mình tạo (không đổi người tạo); dùng thêm tiêu chí chấm do admin tạo; chọn danh mục; cấp đề của mình cho học viên; chấm bài thuộc đề mình tạo hoặc ghi danh mình cấp, bài của đề mình được giao chấm, bài mình giữ; giao chấm đề mình tạo; nhận chấm |
-| `student` | Xem danh sách đề *Mở đăng ký*, tự đăng ký, làm bài, xem "Đề thi của tôi" và kết quả của chính mình |
+| `teacher` | Xem, sửa câu hỏi, ngữ liệu, tiêu chí chấm, đề do mình tạo (không đổi người tạo); dùng thêm tiêu chí chấm do admin tạo; chọn danh mục; giao đề của mình cho lớp mình dạy và học viên của lớp đó (Lượt giao); chấm bài thuộc đề mình tạo hoặc ghi danh mình cấp, bài của đề mình được giao chấm, bài mình giữ; giao chấm đề mình tạo; nhận chấm; là giám khảo của ca hỏi thi được phân (hỏi, chấm, ghi vắng). Soạn và giao cần quyền `assessment.authoring`, chấm cần `assessment.grading` (ADR-0033); giáo viên chỉ có quyền soạn mở bài làm của đề mình thì chỉ xem. Phạm vi theo người tạo đề: giáo viên của lớp không xem được bài của đề do người khác tạo và giao cho lớp mình |
+| `student` | Xem danh sách đề *Mở đăng ký*, tự đăng ký; nhận bài được giao (Lượt giao) và Quiz trong khoá học; làm bài, đặt lịch chặng Nói hẹn giờ, xem "Đề thi của tôi" và kết quả của chính mình |
 | Khách | Xem danh sách đề *Mở đăng ký* (chỉ thông tin giới thiệu) |
 
 Khu quản trị: mục **Kiểm tra** trên left menu ở `/admin/assessments` và
 `/teacher/assessments`, gồm Danh mục, Câu hỏi, Ngữ liệu, Tiêu chí chấm, Đề / Bài
-tập, Ghi danh, Kết quả & Chấm bài. Học viên dùng mục **Assessments** trên website tenant; không
-có portal học viên riêng.
+tập, Ghi danh (tab Ghi danh | Lượt giao), Kết quả & Chấm bài, Lịch hỏi thi. Học
+viên dùng mục **Assessments** trên website tenant; không có portal học viên
+riêng.
 
 "Đề thi của tôi" là **tab** trong trang Assessments (`/assessments/my`), không
 phải mục menu: menu học viên giữ nguyên 8 mục theo Guardrails. Hai tab "Tất cả
@@ -308,6 +727,28 @@ hoặc chọn từ Thư viện Media (bộ chọn chung của ADR-0021: admin ch
 tenant, giáo viên chỉ file của mình hoặc được chia sẻ). Server kiểm file chọn
 (cùng tenant, đúng loại, `ready`, quyền dùng) trước khi lưu; chọn file khác thì
 chỉ gỡ usage, không xoá file của thư viện.
+
+Từ ADR-0036 D7 (2026-11-27) một câu có tối đa 5 ảnh dưới đề bài (mỗi file một
+lần) và mỗi lựa chọn có thể kèm một ảnh (`media_file_id` của lựa chọn); lựa chọn
+chỉ có ảnh cũng hợp lệ. Câu giữ một usage `image` cho mỗi file nó hiện, chỉ gỡ
+khi không còn ô ảnh hay lựa chọn nào dùng file đó. Xuất bản chờ ảnh lựa chọn
+`ready` như ảnh đề bài và chụp ảnh vào `options_snapshot`.
+
+Đề bài, lựa chọn, giải thích, đáp án mẫu và nội dung ngữ liệu soạn trong form là
+văn bản có đánh dấu (`content_format = markup`): đậm, nghiêng, gạch chân, chỉ số
+trên / dưới, công thức LaTeX và hoá học, có thanh công cụ và Xem trước. Lưu dạng
+chữ, không lưu HTML; khi hiện mới đổi sang HTML (`AssessmentMarkup`), công thức
+vẽ bằng KaTeX + mhchem ở trình duyệt. Từ đợt 3E (ADR-0036 Amendment 1.6,
+2026-11-28): nút ∑, phân số, căn mở popup gõ công thức trực quan (MathLive, tải
+khi mở lần đầu; `\ce` và công thức popup không đọc được mở ở chế độ LaTeX; KaTeX
+không vẽ được thì không chèn); nút Bảng (đề bài, giải thích, đáp án mẫu, nội
+dung ngữ liệu) và Ảnh (đề bài, nội dung ngữ liệu) chèn hoặc sửa khối tại con trỏ.
+Ảnh đã đặt bằng `[[image:n]]` hiện giữa chữ và không hiện lại bên dưới; ảnh chưa
+đặt hiện dưới đề bài (câu Điền chỗ trống: dưới đề có ô điền). Ảnh đã đặt mà Media
+còn đang xử lý hiện ô chờ "Ảnh n · đang xử lý". Lưu bị chặn khi chữ trỏ tới ảnh
+chưa có. Ngữ liệu có tối đa 5 ảnh. Nội dung cũ và nhập Excel là `plain`, hiện
+y như gõ; mở nội dung `plain` trong form thì các dấu đặc biệt được thêm `\` để
+lưu lại vẫn hiện như cũ. Cú pháp: [core_assessment_question_contents.md](../database/assessment/core_assessment_question_contents.md).
 
 File tải lên được Media kiểm sau khi câu hỏi / ngữ liệu đã lưu. Khi **tạo mới**
 mà Media từ chối file, câu hỏi / ngữ liệu vừa tạo bị xoá lại và form báo lỗi:
@@ -337,24 +778,28 @@ Trang kết quả của học viên và trang chấm chỉ hiện chú thích m�
 
 ---
 
-# Course Integration (làm sau)
+# Course Integration
 
-Gắn đề hoặc gói đề vào Course Template chưa làm. Hoạt động `quiz` và
-`assessment_quiz_id` ở Course giữ nguyên; template có hoạt động quiz vẫn bị chặn
-xuất bản theo [LF-Core-Course](LF-Core-Course.md).
+Đề gắn vào khoá học qua hoạt động `quiz` của Course Template theo
+[ADR-0032](../adr/ADR-0032-Course-Quiz-Activity.md) (đã triển khai). Gói đề chưa
+có.
 
-Từ 2026-11-10 (Owner): Hoạt động `quiz` chọn đề qua popup lọc / chọn, chỉ đề
-`published` của tenant; giáo viên chỉ thấy đề mình tạo, admin thấy mọi đề. Đây chỉ là
-bước chọn đề; khoá học chưa đóng băng phiên bản đề và chưa mở xuất bản.
-
-Khi làm, kiến trúc đích của ADR-0003 áp dụng cho lần làm bài có nguồn quyền là
-khoá học:
-
-* Version Activity bất biến đóng băng phiên bản đề (hoặc gói) được dùng.
-* Lần làm bài tham chiếu `enrollment_id` và `version_activity_id`; Enrollment
-  phải active.
-* Course đọc bằng chứng đánh giá và tự quyết Activity Progress / Completion;
-  Certificate tự quyết eligibility.
+* **Chọn đề** (Owner 2026-11-10): popup lọc / chọn, chỉ đề `published` của
+  tenant; giáo viên chỉ thấy đề mình tạo, admin thấy mọi đề. Đề Luyện tập không
+  chọn được (ADR-0036 D3); Bài thi tổ hợp đã xuất bản chọn được như đề đơn
+  (ADR-0032 Amendment 1.3).
+* **Xuất bản khoá** (ADR-0032 D1) chốt phiên bản hiện hành của đề vào Version
+  Activity. Xuất bản bị chặn khi đề không dùng được (nháp, lưu trữ, chưa có phiên
+  bản, Luyện tập), khi hoạt động Quiz là bài học thử, hoặc khi quy tắc hoàn
+  thành là "đạt" mà đề đặt cách hiện kết quả "Không hiện"
+  (`CourseTemplatePublishGraphValidator`). Đề xuất bản lại không đổi khoá đã
+  xuất bản.
+* **Nguồn quyền là Enrollment** (ADR-0032 D2): lượt làm trong khoá có
+  `enrollment_id` và `version_activity_id`, không dùng ghi danh, không hiện ở "Đề
+  thi của tôi"; số lượt theo `max_attempts` của phiên bản đã chốt.
+* **Hoàn thành hoạt động** (ADR-0032 D3) do Course quyết từ bằng chứng đánh giá:
+  lấy lượt `graded` có điểm phần trăm cao nhất, "đạt" so với ngưỡng của hoạt
+  động, không dùng điểm đạt của đề. Certificate tự quyết eligibility.
 
 Thanh toán / bán đề (sau này) dùng chung luồng đơn hàng và thanh toán với khoá
 học; Assessment không có cổng thanh toán riêng.
@@ -396,7 +841,9 @@ Bảng giai đoạn 1 và bảng hoãn: xem
 4. Học viên chỉ làm bài trên phiên bản đề đã xuất bản, không bao giờ trên bản
    nháp.
 5. Phiên bản đề và câu đã đóng băng không bao giờ thay đổi.
-6. Mỗi lần làm bài có đúng một nguồn quyền (giai đoạn 1: ghi danh).
+6. Mỗi lần làm bài có đúng một nguồn quyền: ghi danh vào đề (tự đăng ký hoặc
+   Lượt giao), Enrollment của khoá học (ADR-0032 D2), hoặc chặng của một lượt làm
+   Bài thi tổ hợp (lượt làm con, ADR-0036 D5).
 7. Câu trả lời thuộc lần làm bài và câu của đúng phiên bản.
 8. Chấm, giờ làm bài, số lượt do server quyết; không tin dữ liệu chấm từ client.
 9. Đáp án đúng không gửi cho học viên trước khi lần làm bài kết thúc.
@@ -411,13 +858,13 @@ Bảng giai đoạn 1 và bảng hoãn: xem
 
 # Implementation Status
 
-Cập nhật 2026-11-07.
+Cập nhật 2026-11-30.
 
 | Phần | Trạng thái |
 |---|---|
 | Danh mục, câu hỏi (mọi dạng), ngữ liệu, media câu hỏi | Đã làm |
 | Đề / bài tập: nháp, ghép câu, phần, xuất bản phiên bản | Đã làm |
-| Ghi danh: admin / giáo viên cấp, học viên tự đăng ký | Đã làm |
+| Ghi danh: học viên tự đăng ký; admin / giáo viên cấp (đến đợt 4, sau đó qua Lượt giao) | Đã làm |
 | Học viên: danh sách đề, "Đề thi của tôi", làm bài có đồng hồ, tự lưu, ghi âm Speaking, nộp, kết quả theo `show_result_mode` | Đã làm |
 | Tự chấm câu khách quan; giáo viên chấm essay / speaking, chấm lại | Đã làm |
 | Media Library: tên và liên kết cho bản ghi âm, phiên bản đề | Đã làm |
@@ -430,6 +877,25 @@ Cập nhật 2026-11-07.
 | Phân công chấm (ADR-0027 D1–D4, Amendment 1.1–1.2): giao chấm theo đề ở danh sách Đề / Bài tập (nhiều đề một lần), Nhận chấm, tự nhận khi lưu điểm, Trả lại, cột và bộ lọc Người chấm | Đã làm |
 | Nộp tệp cho câu tự luận (ADR-0027 D5): "Cho nộp tệp" trong form và Excel, tải / xoá tệp khi làm bài, xem tệp khi chấm và ở kết quả | Đã làm |
 | Ghép tự động khi soạn (ADR-0025 D6a): bảng kỹ năng × độ khó, bản xem trước, báo ô thiếu | Đã làm |
+| Ghép tự động và Excel câu hỏi theo bộ khung (ADR-0036 D6, D11.2): trục bảng, chỉ tiêu dạng câu của phần, cột file mẫu / xuất, đọc theo tên cột, Thang THPT mặc định khi nhập | Đã làm 2026-11-27 (không đổi schema; test `AssessmentQuizAutoTest`, `AssessmentQuestionImportTest`) |
+| Gom luật sáu dạng câu về `QuestionTypes` (ADR-0036 D1.2), không đổi hành vi | Đã làm 2026-11-27 |
+| Nội dung có định dạng và công thức, 5 ảnh dưới đề bài, ảnh trong lựa chọn (ADR-0036 D7) | Đã làm 2026-11-27 (migration `2026_11_27_000200_add_assessment_formatted_content_and_images`) |
+| Đợt 2 (ADR-0036 D8, D9): Đúng / Sai nhiều ý, Đáp án số, Điền chỗ trống, Nối cặp, Sắp xếp, điểm từng phần, mức độ nhận thức, sửa điểm câu tự chấm | Đã làm 2026-11-27 (database docs Amendment D8–D9; migration `2026_11_27_000300_add_assessment_question_types_and_partial_scoring`; test `AssessmentPartialScoringTest`) |
+| Đợt 3 (ADR-0036 D3, D6, D10, D11): bộ khung, ba chế độ Bài tập / Đề thi / Luyện tập, mẫu đề, nhân bản đề, số lần nghe, lời thoại, giới hạn tự luận và ghi âm, kiểm tra từng câu khi Luyện tập | Đã làm 2026-11-27 (database docs Amendment D3–D11; migration `2026_11_27_000400_add_assessment_modes_frameworks_and_templates`, kiểm trên MariaDB 11.4; test `AssessmentModesFrameworksTest`) |
+| Đợt 4 (ADR-0036 D4): Lượt giao cho lớp / học viên chọn tay, giờ mở, hạn nộp / giờ đóng, khoá khi hết hạn, ghi danh tạo muộn, Nộp muộn, tab Ghi danh \| Lượt giao; thay "Cấp cho học viên" | Đã làm 2026-11-27 (database docs `core_assessment_quiz_assignments`, Amendment D4; migration `2026_11_27_000500_create_assessment_quiz_assignments`, kiểm trên MariaDB 11.4; test `AssessmentAssignmentTest`) |
+| Đợt 5 (ADR-0036 D5): Bài thi tổ hợp — chặng cố định / tự chọn, điểm quy đổi, xuất bản chốt phiên bản đề thành phần, đồng hồ theo chặng tự chuyển chặng, chấm lượt làm con, Kết quả và Thống kê tách lượt làm con | Đã làm 2026-11-27 (database docs 5 bảng chặng, Amendment D5; migration `2026_11_27_000600_create_assessment_composite_exams`, kiểm trên MariaDB 11.4; test `AssessmentCompositeExamTest`) |
+| Đợt 3A (ADR-0036 Amendment 1.2, D10.6–D10.7): trộn thứ tự câu trong từng phần và lựa chọn trắc nghiệm, chốt theo lượt làm; ghi lại và nhắc khi rời trang lúc làm Đề thi | Đã làm 2026-11-27 (database docs Amendment D10.6–D10.7, bảng mới `core_assessment_attempt_leaves`; migration `2026_11_27_000700_add_assessment_shuffle_and_leaves`, kiểm trên MariaDB 11.4; test `AssessmentShuffleAndLeavesTest`; thử trên trình duyệt) |
+| Đợt 3B (ADR-0036 Amendment 1.3, D10.8–D10.9): chỉ ghi âm một lần; thời gian chuẩn bị trước khi nói | Đã làm 2026-11-28 (database docs Amendment D10.8–D10.9; migration `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`, kiểm trên MariaDB 11.4; test `AssessmentSpeakingOnceAndPrepareTest`; thử trên trình duyệt với micro giả lập) |
+| Đợt 3C-1 (ADR-0036 Amendment 1.4, D4.7): giao lặp lại theo tuần | Đã làm 2026-11-28 (`core_assessment_assignment_series`, Amendment D4.7 của `core_assessment_quiz_assignments`; migration `2026_11_28_000200_create_assessment_assignment_series`, kiểm trên MariaDB 11.4; tác vụ `assessment:run-assignment-series`; test `AssessmentAssignmentSeriesTest`; thử trên trình duyệt). Nhắc nhở (3C-2) chờ ADR-0037 |
+| Đợt 3C-2 ([ADR-0037](../adr/ADR-0037-Notifications.md)): nhắc Lượt giao qua thông báo trong web, chuông ở site học viên | Đã làm 2026-11-28 (`notification_inbox`, Amendment ADR-0037 D4 của `core_assessment_quiz_assignments`; migration `2026_11_28_000300_create_notification_inbox_and_assignment_notify`, kiểm trên MariaDB 11.4; tác vụ `assessment:notify-assignments`, `notifications:prune`; test `AssessmentAssignmentNotificationTest`) |
+| Đợt 3D-1 (ADR-0036 Amendment 1.5, D5.9–D5.10): giờ nghỉ giữa chặng, thống kê Bài thi tổ hợp | Đã làm 2026-11-28 (`break_minutes` ở `core_assessment_quiz_stages`, `core_assessment_quiz_version_stages`; migration `2026_11_28_000400_add_assessment_stage_break_minutes`, kiểm trên MariaDB 11.4; test trong `AssessmentCompositeExamTest`) |
+| Đợt 3D-2 ([ADR-0032 Amendment 1.3](../adr/ADR-0032-Course-Quiz-Activity.md)): gắn Bài thi tổ hợp vào khoá học | Đã làm 2026-11-28 (không đổi schema; test trong `AssessmentCompositeExamTest`; thử trên trình duyệt) |
+| Đợt 3D-3 ([ADR-0038](../adr/ADR-0038-Assessment-Speaking-Interview-Stage.md)): chặng Nói hẹn giờ — ca hỏi thi, thí sinh đặt lịch, giám khảo hỏi và chấm, vắng, quá hạn, hẹn lại, nhắc lịch | Đã làm 2026-11-28 (`core_assessment_interview_slots`, `core_assessment_interview_bookings`, Amendment ADR-0038 của ba bảng chặng; migration `2026_11_28_000500_create_assessment_interview_stage`, kiểm trên MariaDB 11.4; tác vụ `assessment:notify-interviews`; test `AssessmentInterviewStageTest`) |
+| Đợt 3E (ADR-0036 Amendment 1.6): trình gõ công thức trực quan, bảng, ảnh xen giữa chữ, ngữ liệu 5 ảnh | Đã làm 2026-11-28 (không đổi schema; snapshot `media` thêm `sort_order`; thư viện MathLive; test trong `AssessmentFormattedContentTest`; thử trên trình duyệt) |
+| Gắn đề và Bài thi tổ hợp vào khoá học ([ADR-0032](../adr/ADR-0032-Course-Quiz-Activity.md), Amendment 1.3) | Đã làm |
+| ADR-0036 Amendment 1.7 (D4.8–D4.11): giờ công bố đáp án của Đề thi được giao, Giờ đóng bắt buộc, tự đăng ký một lần, Đề thi không vừa Mở đăng ký vừa được giao, ghi chú đã làm trước đó | Đã làm 2026-11-30 (không đổi schema; test `AssessmentAssignmentTest`, `AssessmentLearnerTest`) |
+| ADR-0036 Amendment 1.8 (D9.6): sửa đáp án của phiên bản và chấm lại | Đã làm 2026-11-30 (`core_assessment_version_question_corrections`, Amendment D9.6 của `core_assessment_gradings`; migration `2026_11_30_000100_create_assessment_version_question_corrections`, kiểm trên MariaDB 11.4; tác vụ `assessment:apply-key-corrections`; test `AssessmentKeyCorrectionTest`) |
+| Sửa sau rà soát 2026-11-30: Sắp xếp / Nối cặp chấm theo chữ của mục; dòng cách gõ Đáp án số; mẫu Tốt nghiệp THPT – Ngữ văn đủ 10 điểm; chuỗi giao lặp dừng khi người tạo mất quyền soạn; học viên không nộp được chặng Nói hẹn giờ; trang bài làm cho giáo viên không có quyền chấm | Đã làm (không đổi schema; test trong `AssessmentPartialScoringTest`, `AssessmentModesFrameworksTest`, `AssessmentAssignmentSeriesTest`, `AssessmentInterviewStageTest`, `AssessmentResultGradingTest`) |
 | Mọi mục "Không có" ở Phạm vi giai đoạn 1 | Chưa làm |
 
 Kiểm chứng: [LF-Assessment-Learner-Regression-Audit](../quality/LF-Assessment-Learner-Regression-Audit.md).
@@ -438,9 +904,9 @@ Kiểm chứng: [LF-Assessment-Learner-Regression-Audit](../quality/LF-Assessmen
 
 # Final Statement
 
-Assessment đo lường kết quả học tập và sinh bằng chứng đánh giá. Giai đoạn 1 là
-module Kiểm tra độc lập: soạn câu hỏi, ghép đề thủ công hoặc tự động, xuất bản phiên bản,
-ghi danh, làm bài, chấm. Phiên bản đề giữ lịch sử bất biến; Media giữ file;
+Assessment đo lường kết quả học tập và sinh bằng chứng đánh giá. Module Kiểm tra
+gồm: soạn câu hỏi, ghép đề thủ công hoặc tự động, xuất bản phiên bản, ghi danh
+và giao bài, làm bài, chấm; đề dùng độc lập hoặc gắn vào khoá học. Phiên bản đề giữ lịch sử bất biến; Media giữ file;
 Course và Certificate tự quyết trạng thái của mình khi được tích hợp.
 
 Mọi thay đổi kiến trúc tiếp theo phải qua ADR mới hoặc amendment được Owner chấp

@@ -7,7 +7,7 @@
 
 @section('vite')
     @parent
-    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js', 'resources/js/admin-ui-kit-row-actions.js'])
+    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js', 'resources/js/assessment-markup.js', 'resources/js/admin-ui-kit-row-actions.js'])
 @endsection
 
 @section('content')
@@ -35,7 +35,9 @@
     @endif
 
     <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_passages')" :text="__('lf.LF_assessment_passages_help')"
-                    :tip="__('lf.LF_assessment_passages_tip')" />
+                    :tip="__('lf.LF_assessment_passages_tip')">
+        <x-assessment-framework-bar :framework="$framework" />
+    </x-ui-list-head>
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters">
@@ -61,7 +63,8 @@
                     </select>
                 </div>
 
-                <div class="ui-field mk-search">
+                {{-- Kỹ năng shows where the framework classifies by it (ADR-0036 D6); a filter already set stays. --}}
+                <div class="ui-field mk-search" @if (! in_array('skill_type', \App\Services\Assessment\Frameworks::fields($framework), true) && ! $filters['skill_type']) hidden @endif>
                     <label class="ui-field__label ui-sr-only" for="assessment-passage-skill">{{ __('lf.LF_assessment_question_skill') }}</label>
                     <select id="assessment-passage-skill" name="skill_type" data-ui-kit-select {!! $selectLabels !!}>
                         <option value="">{{ __('lf.LF_assessment_passage_all_skills') }}</option>

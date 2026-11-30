@@ -125,6 +125,8 @@
                         @php
                             $held = $attempt->holder_id !== null && $attempt->holder_status === 'active';
                             $mine = $held && (int) $attempt->holder_id === (int) auth()->id();
+                            // A Bài thi tổ hợp is graded through the quizzes of its stages (ADR-0036 D5).
+                            $isComposite = $attempt->quiz_kind === 'composite';
                         @endphp
                         <tr>
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $attempts->firstItem() + $loop->index }}</td>
@@ -135,12 +137,20 @@
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_registration_quiz') }}">
                                 {{ $attempt->quiz_title }}
                                 <p class="ui-caption">{{ __('lf.LF_assessment_quiz_version_number', ['number' => $attempt->version_no]) }} · {{ __('lf.LF_assessment_result_attempt_no', ['number' => $attempt->attempt_no]) }}</p>
-                                @if ($attempt->enrollment_id)
+                                @if ($attempt->composite_title)
+                                    <p class="ui-caption" data-result-composite>{{ __('lf.LF_assessment_composite_result_in', ['exam' => $attempt->composite_title, 'number' => $attempt->composite_stage_no]) }}</p>
+                                @elseif ($isComposite)
+                                    <p class="ui-caption">{{ __('lf.LF_assessment_composite') }}</p>
+                                @endif
+                                @if ($attempt->enrollment_id || $attempt->composite_enrollment_id)
                                     <p class="ui-caption" data-result-course>{{ __('lf.LF_assessment_result_course_source', ['course' => $attempt->course_title ?? '—']) }}</p>
                                 @endif
                             </td>
                             <td class="mk-text-cell ui-asm-nowrap" data-label="{{ __('lf.LF_assessment_result_submitted_at') }}">
                                 {{ $attempt->submitted_at ? \Illuminate\Support\Carbon::parse($attempt->submitted_at)->format('d/m/Y H:i') : '—' }}
+                                @if (\App\Services\Assessment\AssessmentAssignmentService::isLate($attempt->assessment_type, $attempt->assignment_due_at, $attempt->submitted_at))
+                                    <p class="ui-caption ui-asm-late">{{ __('lf.LF_assessment_assignment_late') }}</p>
+                                @endif
                             </td>
                             <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_result_score') }}">
                                 @if ($attempt->score !== null)
@@ -170,14 +180,14 @@
                                     @if ($held && $attempt->grading_status === 'pending')
                                         <p class="ui-caption">{{ __('lf.LF_assessment_grader_holding') }}</p>
                                     @endif
-                                @elseif ($attempt->status !== 'in_progress' && $attempt->grading_status === 'pending')
+                                @elseif (! $isComposite && $attempt->status !== 'in_progress' && $attempt->grading_status === 'pending')
                                     <span class="ui-caption">{{ __('lf.LF_assessment_grader_unassigned') }}</span>
                                 @else
                                     <span class="ui-caption">—</span>
                                 @endif
                             </td>
                             <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
-                                @if (! $isAdmin && $mayGrade && ! $held && $attempt->grading_status === 'pending' && $attempt->status !== 'in_progress')
+                                @if (! $isComposite && ! $isAdmin && $mayGrade && ! $held && $attempt->grading_status === 'pending' && $attempt->status !== 'in_progress')
                                     <form method="POST" action="{{ route($routePrefix.'.claim', $attempt->id) }}" class="ui-inline-form">
                                         @csrf
                                         <button type="submit" class="ux-row-edit cursor-interaction"
@@ -187,7 +197,7 @@
                                         </button>
                                     </form>
                                 @endif
-                                @if ($attempt->grading_status === 'pending' && $attempt->status !== 'in_progress')
+                                @if (! $isComposite && $attempt->grading_status === 'pending' && $attempt->status !== 'in_progress')
                                     <a class="ux-row-edit cursor-interaction" href="{{ route($routePrefix.'.show', $attempt->id) }}"
                                        aria-label="{{ __('lf.LF_assessment_result_grade') }}: {{ $attempt->student_name }}"
                                        data-tooltip="{{ __('lf.LF_assessment_result_grade') }}">

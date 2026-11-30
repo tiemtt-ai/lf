@@ -1,14 +1,30 @@
 # Table: core_assessment_quiz_registrations
 
-Version: 1.1
+Version: 1.2
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-11
+Last Updated: 2026-11-30
 
 Document Path: database/assessment/core_assessment_quiz_registrations.md
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3 (đợt 3, Approved — Owner 2026-11-27):** phiên bản có thể không giới
+> hạn số lượt; không đổi schema. Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
+>
+> **Thay đổi đề xuất — ADR-0036 D4 (đợt 4, Approved — Owner 2026-11-27):** nguồn `assigned` và cột
+> `assignment_id` tham chiếu [lượt giao](core_assessment_quiz_assignments.md);
+> khoá "một ghi danh `active`" tính riêng cho từng lượt giao. Xem mục Amendment
+> D4 bên dưới.
+>
+> **Liên quan — ADR-0036 D5 (đợt 5, Approved — Owner 2026-11-27):** ghi danh vào
+> Bài thi tổ hợp như một đề; `attempts_used` chỉ đếm lượt làm tổ hợp, không đếm
+> lượt làm con của đề thành phần. Không đổi schema.
+
+> **[ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.7, D4.9–D4.10 (Owner duyệt 2026-11-30, đã làm 2026-11-30):**
+> tự đăng ký một đề một lần; Đề thi không vừa Mở đăng ký vừa được giao. Không
+> đổi schema. Xem mục Amendment 2026-11-30 bên dưới.
 
 ## Purpose
 
@@ -97,10 +113,98 @@ FOREIGN KEY (granted_by) REFERENCES users(id);
 FOREIGN KEY (cancelled_by) REFERENCES users(id);
 ```
 
+## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — số lượt không giới hạn
+
+Không đổi cột. Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3 (đợt 3), `max_attempts` của phiên bản có thể NULL
+(mặc định của Luyện tập):
+
+* Bắt đầu lượt làm khi phiên bản hiện hành có `max_attempts` NULL thì bỏ bước
+  kiểm `attempts_used < max_attempts`; vẫn khoá dòng ghi danh và tăng
+  `attempts_used` trong cùng transaction.
+* Ghi danh không chuyển `exhausted` khi phiên bản hiện hành không giới hạn. Xuất
+  bản lại từ không giới hạn sang có số lượt thì áp quy tắc kiểm lại hiện có.
+* Luyện tập cũng đi qua ghi danh (tự đăng ký đề *Mở đăng ký* hoặc được cấp); D3
+  "học viên tự làm" nghĩa là không cần Lượt giao (đợt 4), không bỏ ghi danh.
+
+## Amendment 2026-11-27 (D4, Approved — Owner 2026-11-27) — ghi danh của lượt giao
+
+Đã làm 2026-11-27: migration `2026_11_27_000500_create_assessment_quiz_assignments`,
+kiểm trên MariaDB 11.4; test `AssessmentAssignmentTest`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D4 (đợt 4) và
+bảng mới [core_assessment_quiz_assignments](core_assessment_quiz_assignments.md):
+
+* Thêm nguồn `assigned`: ghi danh của một học viên trong một lượt giao.
+  `assignment_id` có giá trị khi và chỉ khi `source = assigned`; `granted_by`
+  NULL (người giao ở lượt giao). Học viên, lượt giao, đề cùng tenant;
+  `quiz_id` bằng `quiz_id` của lượt giao (kiểm ở ứng dụng).
+* `granted` giữ cho dòng cũ; từ đợt 4 "Cấp cho học viên" tạo lượt giao chọn tay,
+  ứng dụng không tạo `granted` mới. Không backfill.
+* **Một ghi danh `active` cho mỗi đề, tính riêng theo lượt giao:** tối đa một
+  ghi danh `active` không qua lượt giao (tự đăng ký hoặc `granted` cũ) và tối đa
+  một ghi danh `active` cho mỗi lượt giao. Giao một học viên đã có ghi danh
+  `active` của chính lượt giao đó thì bỏ qua người đó.
+* **Phiên bản và số lượt.** Ghi danh `assigned` dùng phiên bản chốt của lượt
+  giao (`quiz_version_id`), không dùng `current_version_id` của đề: lượt làm
+  khoá phiên bản đó, `max_attempts` đọc từ phiên bản đó. Xuất bản phiên bản mới
+  chỉ kiểm lại `exhausted` cho ghi danh không qua lượt giao.
+* **Bắt đầu lượt làm** của ghi danh `assigned` kiểm thêm, sau khi khoá dòng ghi
+  danh: lượt giao `active`; `now >= opens_at`; Đề thi thì `now < due_at` (khi có
+  `due_at`); Bài tập khoá khi hết hạn thì `now < due_at`; lượt giao theo lớp thì
+  học viên còn là thành viên `active` của lớp.
+* Huỷ lượt giao huỷ mọi ghi danh `active` của nó (luật huỷ hiện có).
+* Ghi danh tạo muộn cho học viên vào lớp sau khi giao: xem Business Rules của
+  lượt giao.
+
+Cột mới, ràng buộc và chỉ mục:
+
+| Field | Type | Meaning |
+|---|---|---|
+| assignment_id | BIGINT UNSIGNED NULL | Lượt giao khi `source = assigned`. |
+| assignment_key | BIGINT UNSIGNED STORED GENERATED | `COALESCE(assignment_id, 0)`; chỉ để làm khoá duy nhất. |
+
+```sql
+-- thay chk_asm_reg_source
+CHECK chk_asm_reg_source (source IN ('self_registered','granted','assigned'));
+CHECK chk_asm_reg_assigned ((source = 'assigned') = (assignment_id IS NOT NULL));
+
+-- thay uk_asm_reg_active (customer_id, quiz_id, student_id, active_flag)
+UNIQUE uk_asm_reg_active (customer_id, quiz_id, student_id, assignment_key, active_flag);
+INDEX idx_asm_reg_assignment (customer_id, assignment_id, status);
+
+FOREIGN KEY fk_asm_reg_assignment (assignment_id, customer_id)
+    REFERENCES core_assessment_quiz_assignments(id, customer_id);
+```
+
+`assignment_key` dùng 0 thay NULL vì NULL không xung đột trong khoá duy nhất,
+sẽ để lọt hai ghi danh `active` không qua lượt giao. Rollback chỉ chạy được khi
+chưa có dòng `assigned`.
+
+## Amendment 2026-11-30 (D4.9–D4.10, Approved — Owner 2026-11-30, Đã làm 2026-11-30) — tự đăng ký một lần
+
+Không đổi cột, khoá hay CHECK. Quy tắc ứng dụng, thay câu "hết lượt thì đăng ký
+lại" của ADR-0025 D8:
+
+* **Tự đăng ký một lần (D4.9).** Mỗi học viên có tối đa một ghi danh
+  `source = self_registered` cho mỗi đề, ở mọi trạng thái. Đã có một ghi danh
+  như vậy (`exhausted` hoặc `cancelled`) thì `AssessmentLearnerService::register()`
+  từ chối; ghi danh `active` không qua lượt giao vẫn được trả lại như trước.
+  Khoá duy nhất `uk_asm_reg_active` không đổi: quy tắc này kiểm ở ứng dụng, dưới
+  khoá dòng đề.
+* **Lượt mới** đến từ một lượt giao (`source = assigned`): mỗi lượt giao là một
+  ghi danh mới với đủ `max_attempts` của phiên bản nó chốt.
+* **Đề thi (D4.10).** Đề có phiên bản hiện hành ở chế độ `exam`: đang
+  `registration_open` thì không tạo lượt giao; có lượt giao `active` chưa qua
+  `due_at` (hoặc `due_at` NULL) thì không bật `registration_open`. Dòng có từ
+  trước ở cả hai trạng thái giữ nguyên.
+* Ghi danh có trước ngày này giữ nguyên, kể cả học viên có nhiều ghi danh
+  `self_registered` của một đề.
+
 ## Sample Data
 
 `id=2700, customer_id=1, quiz_id=2000, student_id=100, source=self_registered, granted_by=NULL, status=active, attempts_used=1`
 `id=2701, customer_id=1, quiz_id=2000, student_id=101, source=granted, granted_by=20, status=exhausted, attempts_used=2`
+`id=2702, customer_id=1, quiz_id=2000, student_id=101, source=assigned, assignment_id=3100, granted_by=NULL, status=active, attempts_used=0` (D4)
 
 ## Design Notes
 

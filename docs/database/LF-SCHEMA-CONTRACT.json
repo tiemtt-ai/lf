@@ -4501,6 +4501,15 @@
           "generated": null
         },
         {
+          "name": "response_data",
+          "type": "json",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "score",
           "type": "decimal",
           "nullable": true,
@@ -4547,6 +4556,24 @@
         },
         {
           "name": "answered_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "checked_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "prepare_started_at",
           "type": "timestamp",
           "nullable": true,
           "default": "NULL",
@@ -4703,7 +4730,7 @@
           "expression": "json_valid(`selected_options_snapshot`)"
         },
         {
-          "expression": "`answer_type` in ('option','text','audio')"
+          "expression": "json_valid(`response_data`)"
         },
         {
           "expression": "`grading_status` in ('not_required','pending','graded')"
@@ -4713,6 +4740,943 @@
         },
         {
           "expression": "`score` is null or `score` >= 0 and `score` <= `max_score`"
+        },
+        {
+          "expression": "`answer_type` in ('option','text','audio','structured')"
+        },
+        {
+          "expression": "`response_data` is null or `answer_type` = 'structured'"
+        },
+        {
+          "expression": "`checked_at` is null or `answered_at` is not null and `score` is not null and `grading_status` = 'not_required'"
+        },
+        {
+          "expression": "`prepare_started_at` is null or `answer_type` = 'audio'"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_assignment_series",
+      "documentation": "database/assessment/core_assessment_assignment_series.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quiz_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "cohort_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "weekdays",
+          "type": "tinyint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "open_time",
+          "type": "time",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "due_after_minutes",
+          "type": "int",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "lock_after_due",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "next_opens_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "status",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'active'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "stop_reason",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "note",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "stopped_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "stopped_by",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "cohort_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "created_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "quiz_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "stopped_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "cohort_id",
+            "status"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "status",
+            "next_opens_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "quiz_id",
+            "status"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "cohort_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_course_cohorts",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "created_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "quiz_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quizzes",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "stopped_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`weekdays` between 1 and 127"
+        },
+        {
+          "expression": "`due_after_minutes` is null or `due_after_minutes` between 15 and 43200"
+        },
+        {
+          "expression": "`lock_after_due` = 0 or `due_after_minutes` is not null"
+        },
+        {
+          "expression": "`ends_on` >= `starts_on` and to_days(`ends_on`) - to_days(`starts_on`) <= 366"
+        },
+        {
+          "expression": "`status` in ('active','stopped','finished')"
+        },
+        {
+          "expression": "`status` = 'active' = (`next_opens_at` is not null)"
+        },
+        {
+          "expression": "`status` = 'stopped' = (`stopped_at` is not null and `stop_reason` is not null)"
+        },
+        {
+          "expression": "`stop_reason` is null or `stop_reason` in ('manual','quiz_unavailable','cohort_inactive','no_permission','invalid_window')"
+        },
+        {
+          "expression": "`stopped_by` is null or `stop_reason` = 'manual'"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_attempt_leaves",
+      "documentation": "database/assessment/core_assessment_attempt_leaves.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "attempt_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "left_at",
+          "type": "timestamp",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "returned_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "open_flag",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": {
+            "type": "stored",
+            "expression": "case when `returned_at` is null then 1 end"
+          }
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "attempt_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "attempt_id",
+            "left_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "attempt_id",
+            "open_flag"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "attempt_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_attempts",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`returned_at` is null or `returned_at` >= `left_at`"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_attempt_media_plays",
+      "documentation": "database/assessment/core_assessment_attempt_media_plays.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "attempt_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "media_file_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "play_count",
+          "type": "smallint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "last_played_at",
+          "type": "timestamp",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "attempt_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "media_file_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "attempt_id",
+            "media_file_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "attempt_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_attempts",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "media_file_id"
+          ],
+          "foreign_table": "media_files",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`play_count` >= 1"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_attempt_stages",
+      "documentation": "database/assessment/core_assessment_attempt_stages.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "attempt_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "version_stage_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "stage_no",
+          "type": "smallint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "status",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'pending'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "deadline_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "interview_due_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "submit_reason",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "raw_score",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "raw_max_score",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "score",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "max_score",
+          "type": "decimal",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "attempt_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "version_stage_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "status",
+            "deadline_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "status",
+            "interview_due_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "version_stage_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "attempt_id",
+            "stage_no"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "attempt_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_attempts",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "version_stage_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quiz_version_stages",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`stage_no` >= 1"
+        },
+        {
+          "expression": "`status` in ('pending','in_progress','submitted')"
+        },
+        {
+          "expression": "`status` = 'pending' = (`started_at` is null)"
+        },
+        {
+          "expression": "`started_at` is null = (`deadline_at` is null)"
+        },
+        {
+          "expression": "`status` = 'submitted' = (`submitted_at` is not null)"
+        },
+        {
+          "expression": "`max_score` >= 0 and (`score` is null or `score` >= 0) and (`raw_score` is null or `raw_score` >= 0) and (`raw_max_score` is null or `raw_max_score` >= 0)"
+        },
+        {
+          "expression": "`submit_reason` is null or `submit_reason` in ('student','timeout','enrollment_cancelled','examiner','absent')"
         }
       ],
       "triggers": [],
@@ -4761,6 +5725,15 @@
         },
         {
           "name": "quiz_registration_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "attempt_stage_id",
           "type": "bigint",
           "nullable": true,
           "default": "NULL",
@@ -4931,6 +5904,15 @@
           "generated": null
         },
         {
+          "name": "paper_order",
+          "type": "json",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "metadata",
           "type": "json",
           "nullable": true,
@@ -4976,6 +5958,29 @@
       "indexes": [
         {
           "columns": [
+            "attempt_stage_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "enrollment_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "product_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
             "quiz_id",
             "customer_id"
           ],
@@ -4992,6 +5997,13 @@
         },
         {
           "columns": [
+            "template_version_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
             "user_id"
           ],
           "unique": false,
@@ -5000,6 +6012,14 @@
         {
           "columns": [
             "quiz_version_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "version_activity_id",
             "customer_id"
           ],
           "unique": false,
@@ -5051,6 +6071,35 @@
         {
           "columns": [
             "customer_id",
+            "attempt_stage_id",
+            "quiz_version_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "enrollment_id",
+            "version_activity_id",
+            "attempt_no"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "enrollment_id",
+            "version_activity_id",
+            "in_progress_flag"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
             "quiz_registration_id",
             "in_progress_flag"
           ],
@@ -5073,64 +6122,51 @@
           ],
           "unique": true,
           "type": "btree"
-        },
-        {
-          "columns": [
-            "enrollment_id",
-            "customer_id"
-          ],
-          "unique": false,
-          "type": "btree"
-        },
-        {
-          "columns": [
-            "product_id"
-          ],
-          "unique": false,
-          "type": "btree"
-        },
-        {
-          "columns": [
-            "template_version_id"
-          ],
-          "unique": false,
-          "type": "btree"
-        },
-        {
-          "columns": [
-            "version_activity_id",
-            "customer_id"
-          ],
-          "unique": false,
-          "type": "btree"
-        },
-        {
-          "columns": [
-            "customer_id",
-            "enrollment_id",
-            "version_activity_id",
-            "attempt_no"
-          ],
-          "unique": true,
-          "type": "btree"
-        },
-        {
-          "columns": [
-            "customer_id",
-            "enrollment_id",
-            "version_activity_id",
-            "in_progress_flag"
-          ],
-          "unique": true,
-          "type": "btree"
         }
       ],
       "foreign_keys": [
         {
           "columns": [
+            "attempt_stage_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_attempt_stages",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
             "customer_id"
           ],
           "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "enrollment_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_course_enrollments",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "product_id"
+          ],
+          "foreign_table": "core_course_products",
           "foreign_columns": [
             "id"
           ],
@@ -5165,6 +6201,17 @@
         },
         {
           "columns": [
+            "template_version_id"
+          ],
+          "foreign_table": "core_course_template_versions",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
             "user_id"
           ],
           "foreign_table": "users",
@@ -5189,41 +6236,6 @@
         },
         {
           "columns": [
-            "enrollment_id",
-            "customer_id"
-          ],
-          "foreign_table": "core_course_enrollments",
-          "foreign_columns": [
-            "id",
-            "customer_id"
-          ],
-          "on_update": "restrict",
-          "on_delete": "restrict"
-        },
-        {
-          "columns": [
-            "product_id"
-          ],
-          "foreign_table": "core_course_products",
-          "foreign_columns": [
-            "id"
-          ],
-          "on_update": "restrict",
-          "on_delete": "restrict"
-        },
-        {
-          "columns": [
-            "template_version_id"
-          ],
-          "foreign_table": "core_course_template_versions",
-          "foreign_columns": [
-            "id"
-          ],
-          "on_update": "restrict",
-          "on_delete": "restrict"
-        },
-        {
-          "columns": [
             "version_activity_id",
             "customer_id"
           ],
@@ -5241,16 +6253,13 @@
           "expression": "json_valid(`metadata`)"
         },
         {
-          "expression": "(`quiz_registration_id` is not null) + (`enrollment_id` is not null) = 1"
+          "expression": "json_valid(`paper_order`)"
         },
         {
           "expression": "`status` in ('in_progress','submitted','graded')"
         },
         {
           "expression": "`grading_status` in ('not_required','pending','completed')"
-        },
-        {
-          "expression": "`submit_reason` is null or `submit_reason` in ('student','timeout')"
         },
         {
           "expression": "`status` = 'in_progress' = (`submitted_at` is null)"
@@ -5266,6 +6275,12 @@
         },
         {
           "expression": "`quiz_registration_id` is null or `product_id` is null and `template_version_id` is null and `version_activity_id` is null"
+        },
+        {
+          "expression": "`submit_reason` is null or `submit_reason` in ('student','timeout','enrollment_cancelled')"
+        },
+        {
+          "expression": "(`quiz_registration_id` is not null) + (`enrollment_id` is not null) + (`attempt_stage_id` is not null) = 1"
         }
       ],
       "triggers": [],
@@ -5300,6 +6315,15 @@
           "nullable": true,
           "default": "NULL",
           "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "framework",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
           "auto_increment": false,
           "generated": null
         },
@@ -5419,6 +6443,15 @@
           ],
           "unique": true,
           "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "framework",
+            "status"
+          ],
+          "unique": false,
+          "type": "btree"
         }
       ],
       "foreign_keys": [
@@ -5453,6 +6486,12 @@
         },
         {
           "expression": "`status` in ('active','archived')"
+        },
+        {
+          "expression": "`framework` is null or `framework` in ('language','primary','lower_secondary','upper_secondary','general')"
+        },
+        {
+          "expression": "`parent_id` is null = (`framework` is not null)"
         }
       ],
       "triggers": [],
@@ -5968,6 +7007,15 @@
           "generated": null
         },
         {
+          "name": "correction_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "grading_type",
           "type": "varchar",
           "nullable": false,
@@ -6074,6 +7122,14 @@
         },
         {
           "columns": [
+            "correction_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
             "grader_user_id"
           ],
           "unique": false,
@@ -6083,6 +7139,14 @@
           "columns": [
             "customer_id",
             "attempt_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "correction_id"
           ],
           "unique": false,
           "type": "btree"
@@ -6134,6 +7198,19 @@
         },
         {
           "columns": [
+            "correction_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_version_question_corrections",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
             "customer_id"
           ],
           "foreign_table": "saas_customers",
@@ -6160,13 +7237,653 @@
           "expression": "json_valid(`rubric_result`)"
         },
         {
-          "expression": "`grading_type` in ('teacher','system_auto')"
-        },
-        {
-          "expression": "`grading_type` = 'teacher' = (`grader_user_id` is not null)"
-        },
-        {
           "expression": "`score` >= 0"
+        },
+        {
+          "expression": "`grading_type` in ('teacher','system_auto','key_correction')"
+        },
+        {
+          "expression": "`grading_type` = 'system_auto' = (`grader_user_id` is null)"
+        },
+        {
+          "expression": "`grading_type` = 'key_correction' = (`correction_id` is not null)"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_interview_bookings",
+      "documentation": "database/assessment/core_assessment_interview_bookings.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "slot_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "attempt_stage_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "student_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "status",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'booked'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "active_flag",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": {
+            "type": "stored",
+            "expression": "case when `status` = 'booked' then 1 else NULL end"
+          }
+        },
+        {
+          "name": "booked_at",
+          "type": "timestamp",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "booked_by",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "cancel_reason",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "recorded_by",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "reminded_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "booked_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "recorded_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "slot_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "attempt_stage_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "student_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "status",
+            "reminded_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "slot_id",
+            "status"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "student_id",
+            "status"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "attempt_stage_id",
+            "active_flag"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "booked_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "recorded_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "slot_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_interview_slots",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "attempt_stage_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_attempt_stages",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "student_id"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`status` in ('booked','cancelled','done','absent')"
+        },
+        {
+          "expression": "`status` = 'cancelled' = (`cancelled_at` is not null)"
+        },
+        {
+          "expression": "`cancel_reason` is null or `cancel_reason` in ('student','staff','slot_cancelled','enrollment_cancelled')"
+        },
+        {
+          "expression": "`status` in ('done','absent') = (`recorded_at` is not null)"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_interview_slots",
+      "documentation": "database/assessment/core_assessment_interview_slots.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quiz_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "examiner_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamp",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamp",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "capacity",
+          "type": "smallint",
+          "nullable": false,
+          "default": "1",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "place_type",
+          "type": "varchar",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "place",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "meeting_url",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "note",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "status",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'open'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "cancelled_by",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "cancelled_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "created_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "examiner_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "quiz_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "examiner_id",
+            "starts_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "quiz_id",
+            "status",
+            "starts_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "status",
+            "starts_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "cancelled_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "created_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "examiner_id"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "quiz_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quizzes",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`ends_at` > `starts_at`"
+        },
+        {
+          "expression": "`capacity` between 1 and 50"
+        },
+        {
+          "expression": "`place_type` in ('center','online')"
+        },
+        {
+          "expression": "`place_type` = 'center' and `place` is not null or `place_type` = 'online' and `meeting_url` is not null"
+        },
+        {
+          "expression": "`status` in ('open','cancelled')"
+        },
+        {
+          "expression": "`status` = 'cancelled' = (`cancelled_at` is not null)"
         }
       ],
       "triggers": [],
@@ -6236,6 +7953,24 @@
           "type": "longtext",
           "nullable": true,
           "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "transcript",
+          "type": "longtext",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "content_format",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'plain'",
           "unsigned": false,
           "auto_increment": false,
           "generated": null
@@ -6422,6 +8157,9 @@
         },
         {
           "expression": "`difficulty_level` is null or `difficulty_level` in ('easy','medium','hard')"
+        },
+        {
+          "expression": "`content_format` in ('plain','markup')"
         }
       ],
       "triggers": [],
@@ -6499,6 +8237,15 @@
           "generated": null
         },
         {
+          "name": "transcript",
+          "type": "longtext",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "explanation",
           "type": "longtext",
           "nullable": true,
@@ -6512,6 +8259,15 @@
           "type": "longtext",
           "nullable": true,
           "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "content_format",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'plain'",
           "unsigned": false,
           "auto_increment": false,
           "generated": null
@@ -6595,6 +8351,9 @@
       "checks": [
         {
           "expression": "json_valid(`metadata`)"
+        },
+        {
+          "expression": "`content_format` in ('plain','markup')"
         }
       ],
       "triggers": [],
@@ -6751,6 +8510,26 @@
           ],
           "unique": true,
           "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "question_id",
+            "media_role",
+            "sort_order"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "passage_id",
+            "media_role",
+            "sort_order"
+          ],
+          "unique": true,
+          "type": "btree"
         }
       ],
       "foreign_keys": [
@@ -6864,6 +8643,24 @@
           "generated": null
         },
         {
+          "name": "option_role",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'choice'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "group_no",
+          "type": "smallint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "option_text",
           "type": "text",
           "nullable": false,
@@ -6878,6 +8675,15 @@
           "nullable": true,
           "default": "NULL",
           "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "media_file_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
           "auto_increment": false,
           "generated": null
         },
@@ -6957,6 +8763,14 @@
           ],
           "unique": true,
           "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "media_file_id"
+          ],
+          "unique": false,
+          "type": "btree"
         }
       ],
       "foreign_keys": [
@@ -6983,11 +8797,39 @@
           ],
           "on_update": "restrict",
           "on_delete": "cascade"
+        },
+        {
+          "columns": [
+            "media_file_id",
+            "customer_id"
+          ],
+          "foreign_table": "media_files",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
         }
       ],
       "checks": [
         {
           "expression": "json_valid(`metadata`)"
+        },
+        {
+          "expression": "`option_role` in ('choice','statement','accepted','accepted_number','blank_accepted','blank_choice','match_left','match_right','order_item')"
+        },
+        {
+          "expression": "`group_no` is null or `option_role` in ('blank_accepted','blank_choice','match_left','match_right')"
+        },
+        {
+          "expression": "`group_no` is not null or `option_role` not in ('blank_accepted','blank_choice','match_left')"
+        },
+        {
+          "expression": "`group_no` is null or `group_no` >= 1"
+        },
+        {
+          "expression": "`media_file_id` is null or `option_role` = 'choice'"
         }
       ],
       "triggers": [],
@@ -7101,10 +8943,37 @@
           "generated": null
         },
         {
+          "name": "cognitive_level",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "default_points",
           "type": "decimal",
           "nullable": false,
           "default": "1.00",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "scoring_method",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'all_or_nothing'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "numeric_tolerance",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
           "unsigned": false,
           "auto_increment": false,
           "generated": null
@@ -7124,6 +8993,60 @@
           "nullable": false,
           "default": "0",
           "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "answer_length_unit",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "answer_min_length",
+          "type": "int",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "answer_max_length",
+          "type": "int",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "recording_max_seconds",
+          "type": "smallint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "keep_option_order",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "prepare_seconds",
+          "type": "smallint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
           "auto_increment": false,
           "generated": null
         },
@@ -7210,6 +9133,14 @@
           "columns": [
             "customer_id",
             "category_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "cognitive_level"
           ],
           "unique": false,
           "type": "btree"
@@ -7352,9 +9283,6 @@
           "expression": "json_valid(`metadata`)"
         },
         {
-          "expression": "`question_type` in ('single_choice','multiple_choice','true_false','short_answer','essay','speaking')"
-        },
-        {
           "expression": "`skill_type` is null or `skill_type` in ('reading','listening','writing','speaking','other')"
         },
         {
@@ -7374,6 +9302,468 @@
         },
         {
           "expression": "`allow_file_answer` = 0 or `question_type` = 'essay'"
+        },
+        {
+          "expression": "`question_type` in ('single_choice','multiple_choice','true_false','short_answer','fill_blank','matching','ordering','essay','speaking')"
+        },
+        {
+          "expression": "`scoring_method` in ('all_or_nothing','per_part','thpt_true_false')"
+        },
+        {
+          "expression": "`scoring_method` = 'all_or_nothing' or `question_type` in ('multiple_choice','true_false','fill_blank','matching','ordering')"
+        },
+        {
+          "expression": "`scoring_method` <> 'thpt_true_false' or `question_type` = 'true_false'"
+        },
+        {
+          "expression": "`cognitive_level` is null or `cognitive_level` in ('recognition','comprehension','application','advanced_application')"
+        },
+        {
+          "expression": "`numeric_tolerance` is null or `numeric_tolerance` >= 0 and `question_type` = 'short_answer'"
+        },
+        {
+          "expression": "`answer_length_unit` is null or `answer_length_unit` in ('words','characters')"
+        },
+        {
+          "expression": "`answer_length_unit` is null = (`answer_min_length` is null and `answer_max_length` is null)"
+        },
+        {
+          "expression": "`answer_length_unit` is null or `question_type` = 'essay'"
+        },
+        {
+          "expression": "`answer_min_length` is null or `answer_max_length` is null or `answer_min_length` <= `answer_max_length`"
+        },
+        {
+          "expression": "`answer_max_length` is null or `answer_max_length` >= 1"
+        },
+        {
+          "expression": "`recording_max_seconds` is null or `recording_max_seconds` between 10 and 1800 and `question_type` = 'speaking'"
+        },
+        {
+          "expression": "`keep_option_order` in (0,1)"
+        },
+        {
+          "expression": "`keep_option_order` = 0 or `question_type` in ('single_choice','multiple_choice')"
+        },
+        {
+          "expression": "`prepare_seconds` is null or `prepare_seconds` between 5 and 600 and `question_type` = 'speaking'"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_quiz_assignments",
+      "documentation": "database/assessment/core_assessment_quiz_assignments.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quiz_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quiz_version_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "target_type",
+          "type": "varchar",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "cohort_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "opens_at",
+          "type": "timestamp",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "due_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "lock_after_due",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "status",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'active'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "assigned_by",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "cancelled_by",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "note",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "series_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "series_date",
+          "type": "date",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "open_notified_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "due_notified_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "assigned_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "cancelled_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "cohort_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "quiz_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "series_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "quiz_version_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "assigned_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "cohort_id",
+            "status"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "status",
+            "due_notified_at",
+            "due_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "status",
+            "open_notified_at",
+            "opens_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "quiz_id",
+            "status"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "series_id",
+            "series_date"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "assigned_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "cancelled_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "cohort_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_course_cohorts",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "quiz_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quizzes",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "series_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_assignment_series",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "quiz_version_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quiz_versions",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`target_type` in ('cohort','students')"
+        },
+        {
+          "expression": "`target_type` = 'cohort' = (`cohort_id` is not null)"
+        },
+        {
+          "expression": "`due_at` is null or `due_at` > `opens_at`"
+        },
+        {
+          "expression": "`lock_after_due` = 0 or `due_at` is not null"
+        },
+        {
+          "expression": "`status` in ('active','cancelled')"
+        },
+        {
+          "expression": "`status` = 'cancelled' = (`cancelled_at` is not null)"
+        },
+        {
+          "expression": "`series_id` is null = (`series_date` is null)"
+        },
+        {
+          "expression": "`series_id` is null or `target_type` = 'cohort'"
+        },
+        {
+          "expression": "`due_notified_at` is null or `due_at` is not null"
         }
       ],
       "triggers": [],
@@ -7641,6 +10031,15 @@
           "generated": null
         },
         {
+          "name": "assignment_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "status",
           "type": "varchar",
           "nullable": false,
@@ -7723,12 +10122,32 @@
             "type": "stored",
             "expression": "case when `status` = 'active' then 1 end"
           }
+        },
+        {
+          "name": "assignment_key",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": {
+            "type": "stored",
+            "expression": "coalesce(`assignment_id`,0)"
+          }
         }
       ],
       "primary_key": [
         "id"
       ],
       "indexes": [
+        {
+          "columns": [
+            "assignment_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
         {
           "columns": [
             "cancelled_by"
@@ -7761,6 +10180,15 @@
         {
           "columns": [
             "customer_id",
+            "assignment_id",
+            "status"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
             "granted_by"
           ],
           "unique": false,
@@ -7789,6 +10217,7 @@
             "customer_id",
             "quiz_id",
             "student_id",
+            "assignment_key",
             "active_flag"
           ],
           "unique": true,
@@ -7804,6 +10233,19 @@
         }
       ],
       "foreign_keys": [
+        {
+          "columns": [
+            "assignment_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quiz_assignments",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
         {
           "columns": [
             "cancelled_by"
@@ -7864,9 +10306,6 @@
       ],
       "checks": [
         {
-          "expression": "`source` in ('self_registered','granted')"
-        },
-        {
           "expression": "`source` = 'granted' = (`granted_by` is not null)"
         },
         {
@@ -7874,6 +10313,12 @@
         },
         {
           "expression": "`status` = 'cancelled' = (`cancelled_at` is not null)"
+        },
+        {
+          "expression": "`source` in ('self_registered','granted','assigned')"
+        },
+        {
+          "expression": "`source` = 'assigned' = (`assignment_id` is not null)"
         }
       ],
       "triggers": [],
@@ -7944,6 +10389,42 @@
           "nullable": false,
           "default": "1",
           "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quota_question_count",
+          "type": "smallint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quota_question_type",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quota_points",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quota_scoring_method",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
           "auto_increment": false,
           "generated": null
         },
@@ -8037,6 +10518,406 @@
         },
         {
           "expression": "`skill_type` is null or `skill_type` in ('reading','listening','writing','speaking','other')"
+        },
+        {
+          "expression": "`quota_question_count` is null or `quota_question_count` between 1 and 500"
+        },
+        {
+          "expression": "`quota_question_type` is null or `quota_question_type` in ('single_choice','multiple_choice','true_false','short_answer','fill_blank','matching','ordering','essay','speaking')"
+        },
+        {
+          "expression": "`quota_points` is null or `quota_points` >= 0"
+        },
+        {
+          "expression": "`quota_scoring_method` is null or `quota_scoring_method` in ('all_or_nothing','per_part','thpt_true_false')"
+        },
+        {
+          "expression": "`quota_question_count` is not null or `quota_question_type` is null and `quota_points` is null and `quota_scoring_method` is null"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_quiz_stage_items",
+      "documentation": "database/assessment/core_assessment_quiz_stage_items.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "stage_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "component_quiz_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "sort_order",
+          "type": "smallint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "component_quiz_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "stage_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "component_quiz_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "stage_id",
+            "sort_order"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "stage_id",
+            "component_quiz_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "component_quiz_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quizzes",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "stage_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quiz_stages",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "cascade"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`sort_order` >= 1"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_quiz_stages",
+      "documentation": "database/assessment/core_assessment_quiz_stages.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quiz_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "title",
+          "type": "varchar",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "sort_order",
+          "type": "smallint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "duration_minutes",
+          "type": "smallint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "break_minutes",
+          "type": "smallint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "stage_mode",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'timed'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "interview_due_days",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "choose_count",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "converted_points",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "quiz_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "quiz_id",
+            "sort_order"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "quiz_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quizzes",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "cascade"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`sort_order` >= 1"
+        },
+        {
+          "expression": "`duration_minutes` between 1 and 600"
+        },
+        {
+          "expression": "`choose_count` is null or `choose_count` between 1 and 9"
+        },
+        {
+          "expression": "`converted_points` is null or `converted_points` > 0"
+        },
+        {
+          "expression": "`choose_count` is null or `converted_points` is not null"
+        },
+        {
+          "expression": "`break_minutes` between 0 and 60"
+        },
+        {
+          "expression": "`stage_mode` in ('timed','interview')"
+        },
+        {
+          "expression": "`stage_mode` = 'interview' = (`interview_due_days` is not null)"
+        },
+        {
+          "expression": "`interview_due_days` is null or `interview_due_days` between 1 and 60"
+        },
+        {
+          "expression": "`stage_mode` = 'timed' or `choose_count` is null and `break_minutes` = 0 and `duration_minutes` <= 120"
         }
       ],
       "triggers": [],
@@ -8133,6 +11014,15 @@
           "type": "decimal",
           "nullable": false,
           "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "scoring_method",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'all_or_nothing'",
           "unsigned": false,
           "auto_increment": false,
           "generated": null
@@ -8338,7 +11228,7 @@
           "expression": "json_valid(`correct_answer_snapshot`)"
         },
         {
-          "expression": "`question_type` in ('single_choice','multiple_choice','true_false','short_answer','essay','speaking')"
+          "expression": "`question_type` in ('single_choice','multiple_choice','true_false','short_answer','fill_blank','matching','ordering','essay','speaking')"
         },
         {
           "expression": "`points` >= 0"
@@ -8348,6 +11238,433 @@
         },
         {
           "expression": "`rubric_snapshot` is null or `requires_manual_grading` = 1"
+        },
+        {
+          "expression": "`scoring_method` in ('all_or_nothing','per_part','thpt_true_false')"
+        },
+        {
+          "expression": "`scoring_method` = 'all_or_nothing' or `question_type` in ('multiple_choice','true_false','fill_blank','matching','ordering')"
+        },
+        {
+          "expression": "`scoring_method` <> 'thpt_true_false' or `question_type` = 'true_false'"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_quiz_version_stage_items",
+      "documentation": "database/assessment/core_assessment_quiz_version_stage_items.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "version_stage_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "component_quiz_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "component_version_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "sort_order",
+          "type": "smallint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "component_quiz_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "version_stage_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "component_version_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "component_quiz_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "version_stage_id",
+            "component_version_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "component_quiz_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quizzes",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "version_stage_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quiz_version_stages",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "component_version_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quiz_versions",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`sort_order` >= 1"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_quiz_version_stages",
+      "documentation": "database/assessment/core_assessment_quiz_version_stages.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quiz_version_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "stage_no",
+          "type": "smallint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "title",
+          "type": "varchar",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "duration_minutes",
+          "type": "smallint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "break_minutes",
+          "type": "smallint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "stage_mode",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'timed'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "interview_due_days",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "choose_count",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "converted_points",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "max_points",
+          "type": "decimal",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "quiz_version_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "quiz_version_id",
+            "stage_no"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "quiz_version_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quiz_versions",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`stage_no` >= 1"
+        },
+        {
+          "expression": "`duration_minutes` between 1 and 600"
+        },
+        {
+          "expression": "`choose_count` is null or `choose_count` between 1 and 9"
+        },
+        {
+          "expression": "`converted_points` is null or `converted_points` > 0"
+        },
+        {
+          "expression": "`choose_count` is null or `converted_points` is not null"
+        },
+        {
+          "expression": "`max_points` >= 0"
+        },
+        {
+          "expression": "`break_minutes` between 0 and 60"
+        },
+        {
+          "expression": "`stage_mode` in ('timed','interview')"
+        },
+        {
+          "expression": "`stage_mode` = 'interview' = (`interview_due_days` is not null)"
+        },
+        {
+          "expression": "`interview_due_days` is null or `interview_due_days` between 1 and 60"
+        },
+        {
+          "expression": "`stage_mode` = 'timed' or `choose_count` is null and `break_minutes` = 0 and `duration_minutes` <= 120"
         }
       ],
       "triggers": [],
@@ -8433,9 +11750,45 @@
         {
           "name": "max_attempts",
           "type": "int",
-          "nullable": false,
-          "default": null,
+          "nullable": true,
+          "default": "NULL",
           "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "listen_limit",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "shuffle_questions",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "shuffle_options",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "record_once",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
           "auto_increment": false,
           "generated": null
         },
@@ -8615,13 +11968,7 @@
           "expression": "`version_no` >= 1"
         },
         {
-          "expression": "`assessment_type` in ('exercise','exam')"
-        },
-        {
           "expression": "`duration_minutes` is null or `duration_minutes` >= 1"
-        },
-        {
-          "expression": "`max_attempts` >= 1"
         },
         {
           "expression": "`pass_score_percentage` is null or `pass_score_percentage` >= 0 and `pass_score_percentage` <= 100"
@@ -8631,6 +11978,24 @@
         },
         {
           "expression": "`total_points` >= 0"
+        },
+        {
+          "expression": "`assessment_type` in ('exercise','exam','practice')"
+        },
+        {
+          "expression": "`max_attempts` is null or `max_attempts` >= 1"
+        },
+        {
+          "expression": "`listen_limit` is null or `listen_limit` between 1 and 10"
+        },
+        {
+          "expression": "`shuffle_questions` in (0,1)"
+        },
+        {
+          "expression": "`shuffle_options` in (0,1)"
+        },
+        {
+          "expression": "`record_once` in (0,1)"
         }
       ],
       "triggers": [],
@@ -8714,6 +12079,15 @@
           "generated": null
         },
         {
+          "name": "quiz_kind",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'single'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "duration_minutes",
           "type": "int",
           "nullable": true,
@@ -8725,9 +12099,45 @@
         {
           "name": "max_attempts",
           "type": "int",
-          "nullable": false,
+          "nullable": true,
           "default": "1",
           "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "listen_limit",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "shuffle_questions",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "shuffle_options",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "record_once",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
           "auto_increment": false,
           "generated": null
         },
@@ -8850,6 +12260,15 @@
         {
           "columns": [
             "customer_id",
+            "quiz_kind",
+            "status"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
             "category_id"
           ],
           "unique": false,
@@ -8955,13 +12374,7 @@
           "expression": "json_valid(`metadata`)"
         },
         {
-          "expression": "`assessment_type` in ('exercise','exam')"
-        },
-        {
           "expression": "`duration_minutes` is null or `duration_minutes` >= 1"
-        },
-        {
-          "expression": "`max_attempts` >= 1"
         },
         {
           "expression": "`pass_score_percentage` is null or `pass_score_percentage` >= 0 and `pass_score_percentage` <= 100"
@@ -8977,6 +12390,30 @@
         },
         {
           "expression": "`registration_open` = 0 or `current_version_id` is not null and `status` <> 'archived'"
+        },
+        {
+          "expression": "`assessment_type` in ('exercise','exam','practice')"
+        },
+        {
+          "expression": "`max_attempts` is null or `max_attempts` >= 1"
+        },
+        {
+          "expression": "`listen_limit` is null or `listen_limit` between 1 and 10"
+        },
+        {
+          "expression": "`quiz_kind` in ('single','composite')"
+        },
+        {
+          "expression": "`quiz_kind` = 'single' or `assessment_type` = 'exam' and `duration_minutes` is null and `listen_limit` is null"
+        },
+        {
+          "expression": "`shuffle_questions` in (0,1)"
+        },
+        {
+          "expression": "`shuffle_options` in (0,1)"
+        },
+        {
+          "expression": "`record_once` in (0,1)"
         }
       ],
       "triggers": [],
@@ -9334,6 +12771,382 @@
       "indexes": [],
       "foreign_keys": [],
       "checks": [],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_user_preferences",
+      "documentation": "database/assessment/core_assessment_user_preferences.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "user_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "current_framework",
+          "type": "varchar",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "user_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "user_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "user_id"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "cascade"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "`current_framework` in ('language','primary','lower_secondary','upper_secondary','general')"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_version_question_corrections",
+      "documentation": "database/assessment/core_assessment_version_question_corrections.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quiz_version_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quiz_version_question_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "correction_type",
+          "type": "varchar",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "correct_answer",
+          "type": "json",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "reason",
+          "type": "varchar",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "is_current",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "1",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "current_flag",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": {
+            "type": "stored",
+            "expression": "case when `is_current` = 1 then 1 end"
+          }
+        },
+        {
+          "name": "applied_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "changed_count",
+          "type": "int",
+          "nullable": false,
+          "default": "0",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "kept_count",
+          "type": "int",
+          "nullable": false,
+          "default": "0",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "created_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "quiz_version_question_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "quiz_version_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "quiz_version_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "quiz_version_question_id",
+            "current_flag"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "created_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "quiz_version_question_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quiz_version_questions",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "quiz_version_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quiz_versions",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "json_valid(`correct_answer`)"
+        },
+        {
+          "expression": "`correction_type` in ('full_credit','answer_key')"
+        },
+        {
+          "expression": "`correction_type` = 'answer_key' = (`correct_answer` is not null)"
+        },
+        {
+          "expression": "char_length(`reason`) >= 5"
+        }
+      ],
       "triggers": [],
       "views": []
     },
@@ -34221,6 +38034,233 @@
         },
         {
           "expression": "char_length(trim(`text`)) > 0"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "notification_inbox",
+      "documentation": "database/notification/notification_inbox.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "user_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "type",
+          "type": "varchar",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "subject_type",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "subject_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "actor_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "data",
+          "type": "json",
+          "nullable": false,
+          "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "dedupe_key",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "read_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": false,
+          "default": "current_timestamp()",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "actor_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "user_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "created_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "user_id",
+            "read_at",
+            "id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "subject_type",
+            "subject_id",
+            "type",
+            "created_at"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "user_id",
+            "dedupe_key"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "actor_id"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "set null"
+        },
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "user_id",
+            "customer_id"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "cascade"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "json_valid(`data`)"
+        },
+        {
+          "expression": "`type` regexp '^[a-z][a-z_]*\\\\.[a-z][a-z_]*$'"
+        },
+        {
+          "expression": "`subject_type` is null = (`subject_id` is null)"
+        },
+        {
+          "expression": "json_valid(`data`) and json_type(`data`) = 'OBJECT'"
+        },
+        {
+          "expression": "`dedupe_key` is null or char_length(`dedupe_key`) > 0"
         }
       ],
       "triggers": [],

@@ -4,6 +4,7 @@ namespace Tests\Feature\Assessment;
 
 use App\Models\User;
 use App\Services\Assessment\AssessmentAttemptService;
+use App\Services\TeacherPermissions;
 use App\Support\SimpleXlsx;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,7 +20,7 @@ use Tests\TestCase;
  */
 class AssessmentResultGradingTest extends TestCase
 {
-    use RefreshDatabase;
+    use AssignsQuizzes, RefreshDatabase;
 
     private const ADMIN = 'https://tenant-a.localhost/admin/assessments';
 
@@ -240,6 +241,25 @@ class AssessmentResultGradingTest extends TestCase
         $page->assertSee('class="course-template-tabs ui-result-tabs"', false)->assertSee('ui-tab-count', false)->assertDontSee('ui-result-tab__count', false);
     }
 
+    public function test_a_teacher_without_the_grading_permission_reads_an_attempt_nobody_holds(): void
+    {
+        [$quiz] = $this->quizWithAllTypes($this->teacher);
+        $attempt = $this->submittedAttempt($this->grant($quiz, $this->teacher));
+
+        // Writes tests, does not grade (ADR-0033 D3).
+        $groups = app(TeacherPermissions::class);
+        $groups->defaultGroup($this->customerId);
+        $group = DB::table(TeacherPermissions::GROUPS_TABLE)->insertGetId(['customer_id' => $this->customerId, 'name' => 'Chỉ soạn', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table(TeacherPermissions::GRANTS_TABLE)->insert(['customer_id' => $this->customerId, 'permission_group_id' => $group, 'permission_key' => 'assessment.authoring', 'created_at' => now()]);
+        DB::table('users')->where('id', $this->teacher->id)->update(['teacher_permission_group_id' => $group]);
+        $teacher = $this->teacher->fresh();
+
+        $this->assertNull(DB::table('core_assessment_grading_assignments')->where('attempt_id', $attempt->id)->value('id'));
+        $this->actingAs($teacher)->get(self::TEACHER.'/results/'.$attempt->id)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_grader_view_only_no_permission'))
+            ->assertDontSee('name="score"', false);
+    }
+
     // ---- fixtures ----
 
     /** @return array{0: int, 1: array<string, int>} a published quiz with one question of each type (10 points) */
@@ -247,7 +267,7 @@ class AssessmentResultGradingTest extends TestCase
     {
         $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
         $this->actingAs($user)->postJson($base.'/quizzes', [
-            'title' => 'Đề đủ dạng '.uniqid(), 'assessment_type' => 'exam', 'max_attempts' => (string) $attempts,
+            'title' => 'Đề đủ dạng '.uniqid(), 'assessment_type' => 'exam', 'duration_minutes' => '60', 'max_attempts' => (string) $attempts,
             'pass_score_percentage' => '60', 'show_result_mode' => 'after_grading',
         ], self::AJAX)->assertCreated();
         $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
@@ -275,8 +295,7 @@ class AssessmentResultGradingTest extends TestCase
 
     private function grant(int $quizId, User $user): int
     {
-        $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;
-        $this->actingAs($user)->postJson($base.'/registrations', ['quiz_id' => $quizId, 'student_ids' => [$this->student->id]], self::AJAX)->assertCreated();
+        $this->assignQuiz($user, $quizId, [$this->student])->assertCreated();
 
         return (int) DB::table('core_assessment_quiz_registrations')->max('id');
     }

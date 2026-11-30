@@ -2,14 +2,19 @@
 
 @section('title', $version->title.' | '.($tenant?->name ?? __('lf.LF_common_brand_student_name')))
 
-{{-- A course quiz belongs to "Khóa học của tôi", not to the "Bài đánh giá" menu (ADR-0032 D4). --}}
-@if ($course)
+{{-- A course quiz belongs to "Khóa học của tôi", not to the "Bài đánh giá" menu (ADR-0032 D4); so does a stage of a
+     course exam (Amendment 1.3). --}}
+@if ($course || ($composite && $composite->attempt->enrollment_id))
     @section('student_course_context', '1')
 @endif
 
 @section('content')
 @if ($course)
     <a class="lf-exam-back" href="{{ $course['back'] }}">← {{ $course['back_label'] }}</a>
+@elseif ($composite)
+    {{-- A quiz of a stage of a Bài thi tổ hợp (ADR-0036 D5): its clock is the stage's. --}}
+    {{-- Back to the exam's own page is not leaving it (ADR-0036 D10.7.2). --}}
+    <a class="lf-exam-back" href="{{ route('student.assessments.attempts.show', $composite->attempt->id) }}" data-exam-own-link>← {{ $composite->version->title }}</a>
 @endif
 @php
     $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
@@ -19,8 +24,28 @@
 @endphp
 <div class="lf-exam-take" data-exam-attempt
      data-save-url="{{ route('student.assessments.attempts.save', $attempt->id) }}"
+     data-check-url="{{ route('student.assessments.attempts.check', $attempt->id) }}"
+     data-play-url="{{ route('student.assessments.attempts.play', [$attempt->id, '__MEDIA__']) }}"
+     @if ($watchLeaves)
+         data-leave-url="{{ route('student.assessments.attempts.leave', $attempt->id) }}"
+         data-back-url="{{ route('student.assessments.attempts.back', $attempt->id) }}"
+         data-leave-count="{{ $leaveCount ?? '' }}"
+         data-label-leave-message="{{ __('lf.LF_assessment_learner_leave_message') }}"
+     @endif
+     data-label-check-failed="{{ __('lf.LF_assessment_learner_check_failed') }}"
+     data-label-listen-left="{{ __('lf.LF_assessment_learner_listen_left_js') }}"
+     data-label-listen-none="{{ __('lf.LF_assessment_learner_listen_none') }}"
+     data-label-length-words="{{ __('lf.LF_assessment_learner_length_words') }}"
+     data-label-length-characters="{{ __('lf.LF_assessment_learner_length_characters') }}"
+     data-label-length-short="{{ __('lf.LF_assessment_learner_length_short') }}"
+     data-label-length-long="{{ __('lf.LF_assessment_learner_length_long') }}"
+     data-label-record-left="{{ __('lf.LF_assessment_learner_record_left') }}"
      data-media-url="{{ route('student.assessments.attempts.media', $attempt->id) }}"
      data-record-url="{{ route('student.assessments.attempts.record', [$attempt->id, '__QUESTION__']) }}"
+     data-prepare-url="{{ route('student.assessments.attempts.prepare', [$attempt->id, '__QUESTION__']) }}"
+     data-label-prepare-left="{{ __('lf.LF_assessment_learner_prepare_left') }}"
+     data-label-preparing="{{ __('lf.LF_assessment_learner_preparing') }}"
+     data-label-record-retry="{{ __('lf.LF_assessment_learner_record_retry') }}"
      data-files-url="{{ route('student.assessments.attempts.files.store', [$attempt->id, '__QUESTION__']) }}"
      data-label-files-remove="{{ __('lf.LF_assessment_learner_files_remove') }}"
      data-label-files-remove-label="{{ __('lf.LF_assessment_learner_files_remove_label') }}"
@@ -47,7 +72,13 @@
 
     <header class="lf-exam-take__head">
         <div>
-            <p class="student-eyebrow">{{ __('lf.LF_assessment_quiz_type_'.$version->assessment_type) }} · {{ __('lf.LF_assessment_result_attempt_no', ['number' => $attempt->attempt_no]) }}</p>
+            <p class="student-eyebrow">
+                @if ($composite)
+                    {{ __('lf.LF_assessment_composite_stage_number', ['number' => $composite->stage->stage_no]) }}: {{ $composite->stage->title }} · {{ $composite->version->title }}
+                @else
+                    {{ __('lf.LF_assessment_quiz_type_'.$version->assessment_type) }} · {{ __('lf.LF_assessment_result_attempt_no', ['number' => $attempt->attempt_no]) }}
+                @endif
+            </p>
             <h1>{{ $version->title }}</h1>
             <p class="student-section-copy">
                 {{ __('lf.LF_assessment_learner_fact_questions', ['count' => $questions->count()]) }} ·
@@ -74,75 +105,53 @@
                     $name = 'answers['.$question->id.']';
                 @endphp
 
-                <fieldset id="q-{{ $question->id }}" class="student-card lf-exam-question" data-question="{{ $question->id }}" data-type="{{ $question->type }}"
+                <fieldset id="q-{{ $question->id }}" class="student-card lf-exam-question" data-question="{{ $question->id }}" data-type="{{ $question->type }}" data-answer="{{ $question->answer_type }}"
                           data-answered="{{ $question->answered ? '1' : '0' }}">
                     <legend class="lf-exam-question__head">
                         <span class="lf-exam-question__number">{{ __('lf.LF_assessment_quiz_question_number', ['number' => $question->number]) }}</span>
                         <span class="lf-exam-question__meta">{{ __('lf.LF_assessment_question_type_'.$question->type) }} · {{ __('lf.LF_assessment_learner_fact_points', ['points' => $trim($question->points)]) }}</span>
                     </legend>
-                    <p class="lf-exam-text lf-exam-question__prompt">{{ $question->prompt }}</p>
-                    @foreach ($question->media as $media)
-                        @include('tenant.assessments.partials.media', ['media' => $media, 'url' => $mediaUrls[$media['media_file_id']] ?? null])
-                    @endforeach
+                    {{-- Điền chỗ trống draws its prompt itself, with the blanks in it. --}}
+                    {{-- Images the prompt places are drawn in it; the others below it (ADR-0036 D7.11), so below the answer
+                         fields when those draw the prompt. --}}
+                    @php
+                        $figures = \App\Services\Assessment\AssessmentMarkup::figures($question->media, $mediaUrls);
+                        $unplaced = \App\Services\Assessment\AssessmentMarkup::unplaced($question->media, $question->prompt, $question->format);
+                        $unplacedBelow = $question->draws_prompt && ! $question->checked;
+                    @endphp
+                    @unless ($question->draws_prompt)
+                        <div class="lf-exam-text lf-exam-question__prompt">{{ \App\Services\Assessment\AssessmentMarkup::html($question->prompt, $question->format, null, $figures) }}</div>
+                    @endunless
+                    @unless ($unplacedBelow)
+                        @foreach ($unplaced as $media)
+                            @include('tenant.assessments.partials.media', ['media' => $media, 'url' => $mediaUrls[$media['media_file_id']] ?? null])
+                        @endforeach
+                    @endunless
 
-                    @if ($question->type !== 'speaking')
-                        <input type="hidden" name="{{ $name }}[present]" value="1">
-                    @endif
-
-                    @if (in_array($question->type, ['single_choice', 'true_false', 'multiple_choice'], true))
-                        @if ($question->type === 'multiple_choice')
-                            <p class="student-section-copy">{{ __('lf.LF_assessment_learner_choose_many') }}</p>
-                        @endif
-                        <div class="lf-exam-options">
-                            @foreach ($question->options as $option)
-                                <label class="lf-exam-option">
-                                    <input type="{{ $question->type === 'multiple_choice' ? 'checkbox' : 'radio' }}" name="{{ $name }}[option_keys][]"
-                                           value="{{ $option['key'] }}" @checked($chosen->contains($option['key']))>
-                                    <span class="lf-exam-option__label">{{ $option['label'] }}</span>
-                                    <span class="lf-exam-option__text">{{ $option['text'] }}</span>
-                                </label>
-                            @endforeach
-                        </div>
-                    @elseif ($question->type === 'short_answer')
-                        <label class="sr-only" for="answer-{{ $question->id }}">{{ __('lf.LF_assessment_learner_your_answer') }}</label>
-                        <input id="answer-{{ $question->id }}" class="student-form-control" type="text" name="{{ $name }}[text]" maxlength="500"
-                               value="{{ $answer?->answer_text }}" placeholder="{{ __('lf.LF_assessment_learner_your_answer') }}" autocomplete="off">
-                    @elseif ($question->type === 'essay')
-                        <label class="sr-only" for="answer-{{ $question->id }}">{{ __('lf.LF_assessment_learner_your_answer') }}</label>
-                        <textarea id="answer-{{ $question->id }}" class="student-form-control lf-exam-essay" name="{{ $name }}[text]" rows="7" maxlength="20000"
-                                  placeholder="{{ __('lf.LF_assessment_learner_essay_placeholder') }}">{{ $answer?->answer_text }}</textarea>
-                        @if ($question->allows_files)
-                            {{-- Bài Viết nộp bằng tệp (ADR-0027 D5): each file is uploaded as soon as it is picked. --}}
-                            <div class="lf-exam-files" data-files data-files-max="{{ $maxAttachments }}"
-                                 data-files-initial='@json($attachments->get($question->id, collect())->values())'>
-                                <div class="lf-exam-files__head">
-                                    <span class="lf-exam-files__title">{{ __('lf.LF_assessment_learner_files_title') }}</span>
-                                    <span class="lf-exam-files__count" data-files-count></span>
-                                </div>
-                                <p class="student-section-copy" id="files-help-{{ $question->id }}">{{ __('lf.LF_assessment_learner_files_help', ['max' => $maxAttachments]) }}</p>
-                                <ul class="lf-exam-files__list" data-files-list></ul>
-                                <label class="student-button is-outline is-small lf-exam-files__pick" data-files-pick>
-                                    {{ __('lf.LF_assessment_learner_files_pick') }}
-                                    <input type="file" class="sr-only" accept="{{ $attachmentAccept }}" multiple data-files-input
-                                           aria-describedby="files-help-{{ $question->id }}">
-                                </label>
-                                <p class="student-section-copy lf-exam-files__status" data-files-status role="status"></p>
-                            </div>
-                        @endif
+                    @if ($question->checked)
+                        @include('tenant.assessments.partials.checked')
                     @else
-                        <div class="lf-exam-recorder" data-recorder>
-                            <div class="lf-exam-recorder__controls">
-                                <button type="button" class="student-button is-small" data-record-start>{{ $question->answered ? __('lf.LF_assessment_learner_record_again') : __('lf.LF_assessment_learner_record') }}</button>
-                                <button type="button" class="student-button is-outline is-small" data-record-stop hidden>{{ __('lf.LF_assessment_learner_record_stop') }}</button>
-                                <span class="lf-exam-recorder__time" data-record-time aria-live="off" hidden>0:00</span>
-                            </div>
-                            <audio class="lf-exam-media" controls data-record-preview hidden></audio>
-                            <p class="student-section-copy" data-record-status role="status">{{ $question->answered ? __('lf.LF_assessment_learner_recorded') : __('lf.LF_assessment_learner_record_help') }}</p>
-                            <label class="lf-exam-recorder__file">
-                                {{ __('lf.LF_assessment_learner_record_file') }}
-                                <input type="file" accept="audio/*" data-record-file>
-                            </label>
+                        <div data-answer-fields>
+                            @if ($question->answer_type !== 'audio')
+                                <input type="hidden" name="{{ $name }}[present]" value="1">
+                                {{-- The answer as this page knows it saved; autosave updates it. Submit leaves alone what it still matches. --}}
+                                <input type="hidden" name="{{ $name }}[saved]" value="{{ $question->fingerprint }}" data-answer-saved>
+                            @endif
+
+                            @include($question->answer_view)
                         </div>
+                        @if ($unplacedBelow)
+                            @foreach ($unplaced as $media)
+                                @include('tenant.assessments.partials.media', ['media' => $media, 'url' => $mediaUrls[$media['media_file_id']] ?? null])
+                            @endforeach
+                        @endif
+                        @if ($question->checkable)
+                            {{-- Luyện tập (ADR-0036 D10.5): the answer is graded at once and then locked. --}}
+                            <div class="lf-exam-check">
+                                <button type="button" class="student-button is-outline is-small" data-check @disabled(! $question->answered)>{{ __('lf.LF_assessment_learner_check') }}</button>
+                                <span class="student-section-copy" data-check-status role="status"></span>
+                            </div>
+                        @endif
                     @endif
                 </fieldset>
             @endforeach
@@ -179,5 +188,15 @@
             <button type="button" class="student-button" data-exam-confirm-accept>{{ __('lf.LF_assessment_learner_submit') }}</button>
         </div>
     </dialog>
+    @if ($watchLeaves)
+        {{-- Rời trang (ADR-0036 D10.7.4): shown when the student is back; recorded, never submitted. --}}
+        <dialog class="lf-exam-dialog" data-exam-leave aria-labelledby="exam-leave-title">
+            <h2 id="exam-leave-title">{{ __('lf.LF_assessment_learner_leave_title') }}</h2>
+            <p data-exam-leave-message></p>
+            <div class="lf-exam-dialog__actions">
+                <button type="button" class="student-button" data-exam-leave-close>{{ __('lf.LF_assessment_learner_keep_working') }}</button>
+            </div>
+        </dialog>
+    @endif
 </div>
 @endsection

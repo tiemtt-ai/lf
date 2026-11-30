@@ -1,6 +1,11 @@
 <?php
 
+use App\Http\Controllers\Assessment\AssessmentAssignmentController;
 use App\Http\Controllers\Assessment\AssessmentCategoryController;
+use App\Http\Controllers\Assessment\AssessmentCompositeController;
+use App\Http\Controllers\Assessment\AssessmentFrameworkController;
+use App\Http\Controllers\Assessment\AssessmentInterviewController;
+use App\Http\Controllers\Assessment\AssessmentKeyCorrectionController;
 use App\Http\Controllers\Assessment\AssessmentPassageController;
 use App\Http\Controllers\Assessment\AssessmentQuestionController;
 use App\Http\Controllers\Assessment\AssessmentQuestionImportController;
@@ -38,10 +43,14 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::get('/categories/{id}/edit', [AssessmentCategoryController::class, 'edit'])->whereNumber('id')->name('categories.edit');
         Route::put('/categories/{id}', [AssessmentCategoryController::class, 'update'])->whereNumber('id')->name('categories.update');
         Route::post('/categories/{id}/toggle-status', [AssessmentCategoryController::class, 'toggleStatus'])->whereNumber('id')->name('categories.toggle-status');
+        // Trung tâm dạy gì? (ADR-0036 D6.7): the admin's first visit creates one root category per framework.
+        Route::post('/framework/setup', [AssessmentFrameworkController::class, 'setup'])->name('framework.setup');
     }
 
     // Soạn và giao đề (ADR-0033 D3 `assessment.authoring`): questions, passages, rubrics, quizzes and registrations.
     Route::middleware('teacher.may:assessment.authoring')->group(function (): void {
+        // Đang soạn cho (ADR-0036 D6.1): the author's framework, remembered on every device.
+        Route::post('/framework', [AssessmentFrameworkController::class, 'choose'])->name('framework.choose');
         // Admins manage every question of the tenant, teachers their own (the service scopes each query).
         Route::get('/questions', [AssessmentQuestionController::class, 'index'])->name('questions.index');
         Route::get('/questions/create', [AssessmentQuestionController::class, 'create'])->name('questions.create');
@@ -54,6 +63,8 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::get('/questions/export', [AssessmentQuestionImportController::class, 'export'])->name('questions.export');
         Route::get('/questions/{id}/edit', [AssessmentQuestionController::class, 'edit'])->whereNumber('id')->name('questions.edit');
         Route::put('/questions/{id}', [AssessmentQuestionController::class, 'update'])->whereNumber('id')->name('questions.update');
+        // Xem trước văn bản có đánh dấu (ADR-0036 D7) for the question and passage editors: the server renders it once.
+        Route::post('/markup-preview', [AssessmentQuestionController::class, 'preview'])->name('markup-preview');
 
         Route::get('/passages', [AssessmentPassageController::class, 'index'])->name('passages.index');
         Route::get('/passages/create', [AssessmentPassageController::class, 'create'])->name('passages.create');
@@ -83,6 +94,9 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::put('/quizzes/graders', [AssessmentQuizController::class, 'saveGraders'])->name('quizzes.graders.store');
         Route::get('/quizzes/{id}/edit', [AssessmentQuizController::class, 'edit'])->whereNumber('id')->name('quizzes.edit');
         Route::put('/quizzes/{id}', [AssessmentQuizController::class, 'update'])->whereNumber('id')->name('quizzes.update');
+        // Nhân bản đề (ADR-0036 D11.4): Kèm câu hỏi or Chỉ khung, from the list or the quiz page.
+        Route::get('/quizzes/{id}/duplicate', [AssessmentQuizController::class, 'duplicateDialog'])->whereNumber('id')->name('quizzes.duplicate.create');
+        Route::post('/quizzes/{id}/duplicate', [AssessmentQuizController::class, 'duplicate'])->whereNumber('id')->name('quizzes.duplicate.store');
 
         // The quiz page: sections, chosen questions (step 2) and publishing / lifecycle (step 3).
         Route::controller(AssessmentQuizBuilderController::class)->prefix('/quizzes/{id}')->whereNumber(['id', 'sectionId', 'itemId'])
@@ -109,11 +123,50 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
                 Route::post('/registration', 'registration')->name('registration');
             });
 
-        // Ghi danh: grant a published quiz to students, cancel; never deleted.
+        // Bài thi tổ hợp (ADR-0036 D5): the stages of a composite draft and the quizzes in each.
+        Route::controller(AssessmentCompositeController::class)->prefix('/quizzes/{id}')->whereNumber(['id', 'stageId', 'itemId'])
+            ->name('quizzes.')->group(function (): void {
+                Route::get('/stages/create', 'createStage')->name('stages.create');
+                Route::post('/stages', 'storeStage')->name('stages.store');
+                Route::get('/stages/{stageId}/edit', 'editStage')->name('stages.edit');
+                Route::put('/stages/{stageId}', 'updateStage')->name('stages.update');
+                Route::delete('/stages/{stageId}', 'destroyStage')->name('stages.destroy');
+                Route::post('/stages/{stageId}/move', 'moveStage')->name('stages.move');
+                Route::get('/stages/{stageId}/quizzes/pick', 'pickQuizzes')->name('stages.quizzes.pick');
+                Route::post('/stages/{stageId}/quizzes', 'addQuizzes')->name('stages.quizzes.add');
+                Route::delete('/stage-items/{itemId}', 'removeItem')->name('stage-items.destroy');
+            });
+        // Ca hỏi thi of a published chặng Nói hẹn giờ (ADR-0038 D2).
+        Route::controller(AssessmentInterviewController::class)->prefix('/quizzes/{id}/interview-slots')->whereNumber(['id', 'slotId'])
+            ->name('quizzes.interview-slots.')->group(function (): void {
+                Route::get('/create', 'createSlot')->name('create');
+                Route::post('/', 'storeSlot')->name('store');
+                Route::get('/{slotId}/edit', 'editSlot')->name('edit');
+                Route::put('/{slotId}', 'updateSlot')->name('update');
+                Route::post('/{slotId}/cancel', 'cancelSlot')->name('cancel');
+                Route::delete('/{slotId}', 'destroySlot')->name('destroy');
+            });
+
+        // Ghi danh: the list, cancel; never deleted. Giving a quiz to students is a Lượt giao (ADR-0036 D4).
         Route::get('/registrations', [AssessmentRegistrationController::class, 'index'])->name('registrations.index');
-        Route::get('/registrations/create', [AssessmentRegistrationController::class, 'create'])->name('registrations.create');
-        Route::post('/registrations', [AssessmentRegistrationController::class, 'store'])->name('registrations.store');
         Route::delete('/registrations', [AssessmentRegistrationController::class, 'bulkCancel'])->name('registrations.bulk-cancel');
+
+        // Lượt giao (ADR-0036 D4): a quiz version given to a class or picked students, with its times.
+        Route::controller(AssessmentAssignmentController::class)->prefix('assignments')->name('assignments.')->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+            Route::get('/{id}/edit', 'edit')->whereNumber('id')->name('edit');
+            Route::put('/{id}', 'update')->whereNumber('id')->name('update');
+            Route::get('/{id}/students', 'studentsDialog')->whereNumber('id')->name('students');
+            Route::post('/{id}/students', 'addStudents')->whereNumber('id')->name('students.store');
+            Route::post('/{id}/cancel', 'cancel')->whereNumber('id')->name('cancel');
+            // Nhắc học viên chưa nộp (ADR-0037 D4.3); at most once in 12 hours, checked by the service.
+            Route::post('/{id}/remind', 'remind')->whereNumber('id')->middleware('throttle:10,1,lf-asm-remind.')->name('remind');
+            // Giao lặp lại (ADR-0036 Amendment 1.4, D4.7): stopping a weekly series.
+            Route::post('/series/{id}/stop', 'stopSeries')->whereNumber('id')->name('series.stop');
+        });
 
     });
 
@@ -123,10 +176,31 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::get('/results', [AssessmentResultController::class, 'index'])->name('results.index');
         Route::get('/results/export', [AssessmentResultController::class, 'export'])->name('results.export');
         Route::get('/results/statistics', [AssessmentResultController::class, 'statistics'])->name('results.statistics');
+        // Sửa đáp án sau khi đã thi (ADR-0036 Amendment 1.8, D9.6): an admin, or the quiz's author (the service checks).
+        Route::get('/results/corrections/{versionQuestionId}', [AssessmentKeyCorrectionController::class, 'edit'])->whereNumber('versionQuestionId')->name('results.corrections.edit');
+        Route::post('/results/corrections/{versionQuestionId}', [AssessmentKeyCorrectionController::class, 'store'])->whereNumber('versionQuestionId')
+            ->middleware('throttle:20,1,lf-asm-correction.')->name('results.corrections.store');
         // Nhận chấm (teacher), Trả lại (holder, admin, quiz creator) (ADR-0027 D3, Amendment 1.2).
         Route::post('/results/{id}/release', [AssessmentResultController::class, 'release'])->whereNumber('id')->name('results.release');
         Route::get('/results/{id}', [AssessmentResultController::class, 'show'])->whereNumber('id')->name('results.show');
+        // Chặng Nói hẹn giờ of a student (ADR-0038 D3.6, D5.3): booked, cancelled or reopened by staff.
+        Route::controller(AssessmentInterviewController::class)->prefix('/results/{id}/interview')->whereNumber('id')
+            ->name('results.interview.')->group(function (): void {
+                Route::post('/', 'bookFor')->name('book');
+                Route::delete('/', 'cancelFor')->name('cancel');
+                Route::post('/reopen', 'reopen')->name('reopen');
+            });
     });
+
+    // Lịch hỏi thi (ADR-0038 D4): the examiner of a ca reaches it whatever their permission group (checked there).
+    Route::controller(AssessmentInterviewController::class)->prefix('/interviews')->whereNumber('bookingId')
+        ->name('interviews.')->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{bookingId}', 'show')->name('show');
+            Route::post('/{bookingId}/start', 'start')->name('start');
+            Route::post('/{bookingId}/complete', 'complete')->name('complete');
+            Route::post('/{bookingId}/absent', 'absent')->name('absent');
+        });
     Route::middleware('teacher.may:assessment.grading')->group(function (): void {
         Route::post('/results/{id}/claim', [AssessmentResultController::class, 'claim'])->whereNumber('id')->name('results.claim');
         Route::post('/results/{id}/answers/{answerId}/grade', [AssessmentResultController::class, 'grade'])

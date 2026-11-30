@@ -6,9 +6,15 @@ Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-06
+Last Updated: 2026-11-28
 
 Document Path: database/assessment/core_assessment_questions.md
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8–D10.9 (đợt 3B, Approved — Owner 2026-11-28; đã làm 2026-11-28):** thời gian chuẩn bị trước
+> khi nói của câu Nói (`prepare_seconds`). Xem mục Amendment D10.9 bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6–D10.7 (đợt 3A, Approved — Owner 2026-11-27):** câu trắc nghiệm có thể
+> giữ nguyên thứ tự lựa chọn khi đề trộn. Xem mục Amendment D10.6 bên dưới.
 
 > **Thay đổi đề xuất — [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D5 (Approved 2026-11-07, migration
 > `2026_11_07_000100`):** thêm cột
@@ -16,6 +22,15 @@ Document Path: database/assessment/core_assessment_questions.md
 > `CHECK (allow_file_answer = false OR question_type = 'essay')`. Đổi dạng câu
 > khỏi `essay` thì service đặt lại `false`. Nhập / Xuất Excel thêm cột "Cho nộp
 > tệp"; file thiếu cột coi là không.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9 (Approved — Owner 2026-11-27):** thêm ba dạng câu
+> `fill_blank`, `matching`, `ordering`; thêm cột `scoring_method` (cách tính
+> điểm), `cognitive_level` (mức độ nhận thức), `numeric_tolerance` (sai số của
+> đáp án số). Xem mục Amendment 2026-11-27 (D8–D9) bên dưới.
+
+> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D6, D10 (đợt 3, Approved — Owner 2026-11-27):** giới hạn độ dài câu
+> tự luận, thời gian ghi âm tối đa của câu nói; form và mặc định theo bộ khung.
+> Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
 
 ## Purpose
 
@@ -109,6 +124,177 @@ FOREIGN KEY (rubric_id, customer_id) REFERENCES core_assessment_rubrics(id, cust
 FOREIGN KEY (created_by) REFERENCES users(id);
 FOREIGN KEY (updated_by) REFERENCES users(id);
 ```
+
+## Amendment 2026-11-27 (D8–D9, Approved — Owner 2026-11-27) — dạng câu mới, điểm từng phần, mức độ nhận thức
+
+Đã triển khai 2026-11-27: migration
+`2026_11_27_000300_add_assessment_question_types_and_partial_scoring`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9 (đợt 2).
+
+### Dạng câu
+
+`question_type` thêm ba giá trị. Người soạn thấy chín dạng; Đúng / Sai nhiều ý
+và Đáp án số không phải giá trị mới mà là cách soạn mới của `true_false` và
+`short_answer`:
+
+| `question_type` | Tên trên giao diện | Thay đổi |
+|---|---|---|
+| `single_choice` | Trắc nghiệm một đáp án | Giữ |
+| `multiple_choice` | Trắc nghiệm nhiều đáp án | Thêm điểm từng phần |
+| `true_false` | Đúng / Sai | 1–6 ý, mỗi ý Đúng hoặc Sai (D8.1) |
+| `short_answer` | Đáp án ngắn | Kiểu chữ hoặc kiểu số (D8.2) |
+| `fill_blank` | Điền chỗ trống | Mới (D8.3) |
+| `matching` | Nối cặp | Mới (D8.4) |
+| `ordering` | Sắp xếp | Mới (D8.4) |
+| `essay`, `speaking` | Tự luận, Nói | Giữ |
+
+Cách lưu đáp án của từng dạng: xem
+[core_assessment_question_options](core_assessment_question_options.md)
+Amendment D8–D9.
+
+### Cột mới
+
+| Field | Type | Meaning |
+|---|---|---|
+| scoring_method | VARCHAR(30) NOT NULL DEFAULT 'all_or_nothing' | Cách tính điểm (D9): `all_or_nothing` Đúng hết mới có điểm, `per_part` Chia đều theo số ý đúng, `thpt_true_false` Thang THPT. |
+| cognitive_level | VARCHAR(20) NULL | Mức độ nhận thức (D8.6): `recognition` nhận biết, `comprehension` thông hiểu, `application` vận dụng, `advanced_application` vận dụng cao. |
+| numeric_tolerance | DECIMAL(12,4) NULL | Sai số cho phép của Đáp án số; NULL = phải bằng đúng. |
+
+```sql
+-- thay CHECK question_type cũ
+CHECK (question_type IN ('single_choice','multiple_choice','true_false','short_answer',
+                         'fill_blank','matching','ordering','essay','speaking'));
+CHECK (scoring_method IN ('all_or_nothing','per_part','thpt_true_false'));
+CHECK (scoring_method = 'all_or_nothing'
+       OR question_type IN ('multiple_choice','true_false','fill_blank','matching','ordering'));
+CHECK (scoring_method <> 'thpt_true_false' OR question_type = 'true_false');
+CHECK (cognitive_level IS NULL OR cognitive_level IN
+       ('recognition','comprehension','application','advanced_application'));
+CHECK (numeric_tolerance IS NULL OR (numeric_tolerance >= 0 AND question_type = 'short_answer'));
+
+INDEX idx_asm_q_cognitive (customer_id, cognitive_level);
+```
+
+### Quy tắc
+
+* **Câu đã có giữ `all_or_nothing`** (giá trị mặc định khi thêm cột); không câu
+  nào tự đổi cách tính điểm.
+* **Câu mới soạn bằng form:** dạng nhiều ý mặc định `per_part`. Mặc định theo bộ
+  khung (THPT dùng thang THPT cho Đúng / Sai 4 ý) có ở đợt 3; trước đó mọi câu
+  mới dùng mặc định của bộ khung Tổng quát là chia đều (D9).
+* `thpt_true_false` chỉ hợp lệ khi câu có đúng 4 ý; kiểm khi chuyển `published`
+  và khi xuất bản đề. Câu nháp được lưu với số ý khác.
+* `single_choice`, `short_answer`, `essay`, `speaking` luôn `all_or_nothing`;
+  đổi sang các dạng này thì service đặt lại.
+* `numeric_tolerance` chỉ có nghĩa khi đáp án của câu là số; đổi sang kiểu chữ
+  hoặc dạng khác thì service đặt lại NULL.
+* `cognitive_level` là trường phân loại cố định như kỹ năng và độ khó (D1.4):
+  có bộ lọc ở danh sách câu hỏi, cột "Mức độ nhận thức" trong Nhập / Xuất Excel.
+  Bộ khung quyết định trường nào hiện (D6) ở đợt 3; đợt 2 hiện cả ba trường.
+* Nhập Excel: cột "Cách tính điểm" (Đúng hết / Chia đều / Thang THPT) tuỳ chọn;
+  file thiếu cột hoặc ô trống thì `all_or_nothing`, để file cũ nhập ra đúng như
+  trước.
+
+## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — giới hạn khi làm bài, bộ khung
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D6, D10.3, D10.4 (đợt 3).
+
+### Cột mới
+
+| Field | Type | Meaning |
+|---|---|---|
+| answer_length_unit | VARCHAR(20) NULL | Đơn vị giới hạn độ dài câu tự luận: `words` số từ, `characters` số ký tự. NULL = không giới hạn. |
+| answer_min_length | INT UNSIGNED NULL | Tối thiểu; NULL = không đặt. |
+| answer_max_length | INT UNSIGNED NULL | Tối đa; NULL = không đặt. |
+| recording_max_seconds | SMALLINT UNSIGNED NULL | Thời gian ghi âm tối đa của câu nói; NULL = không giới hạn. |
+
+```sql
+CHECK (answer_length_unit IS NULL OR answer_length_unit IN ('words','characters'));
+CHECK ((answer_length_unit IS NULL) = (answer_min_length IS NULL AND answer_max_length IS NULL));
+CHECK (answer_length_unit IS NULL OR question_type = 'essay');
+CHECK (answer_min_length IS NULL OR answer_max_length IS NULL OR answer_min_length <= answer_max_length);
+CHECK (answer_max_length IS NULL OR answer_max_length >= 1);
+CHECK (recording_max_seconds IS NULL OR (recording_max_seconds BETWEEN 10 AND 1800 AND question_type = 'speaking'));
+```
+
+### Tự luận (D10.3)
+
+* Người soạn chọn Số từ hoặc Số ký tự, rồi đặt tối thiểu, tối đa hoặc cả hai.
+* **Số từ** là số chuỗi tách nhau bởi khoảng trắng (tiếng Việt đếm theo tiếng,
+  như cách người Việt quen đếm "số chữ"). **Số ký tự** đếm cả khoảng trắng, bỏ
+  khoảng trắng đầu cuối. Trình duyệt và server dùng cùng một cách đếm.
+* Trang làm bài hiện bộ đếm và cảnh báo khi thiếu hoặc vượt; **không chặn lưu hay
+  nộp**. Người chấm thấy số từ / ký tự và giới hạn cạnh bài làm.
+* Đổi dạng câu khỏi `essay` thì service đặt lại NULL cả ba cột.
+
+### Nói (D10.4)
+
+* Trang làm bài hiện thời gian còn lại khi ghi âm; hết giờ tự dừng và lưu bản ghi.
+  Học viên vẫn ghi lại được trước khi nộp; mỗi lần ghi có cùng giới hạn.
+* Trình duyệt dừng ghi khi hết giờ. Server hiện không đọc thời lượng tệp lúc nhận
+  (không có bước phân tích audio đồng bộ), nên đây không phải giới hạn tuyệt
+  đối, giống số lần nghe; giới hạn dung lượng tệp hiện có vẫn áp dụng.
+* Đổi dạng câu khỏi `speaking` thì service đặt lại NULL.
+
+### Theo bộ khung (D6)
+
+Không đổi cột. Bộ khung đang soạn (xem
+[core_assessment_categories](core_assessment_categories.md) Amendment D3–D11)
+quyết định ở form:
+
+* Dạng câu đưa ra trước trong ô Dạng câu, kèm lối "Hiện tất cả dạng".
+* Trường phân loại hiện trong form, bộ lọc và Excel: Ngoại ngữ kỹ năng + độ khó;
+  Tiểu học, Tổng quát độ khó; THCS, THPT mức độ nhận thức. Trường bị ẩn giữ
+  nguyên giá trị đã có; nhập Excel vẫn đọc mọi cột.
+* Cách tính điểm mặc định của câu mới: THPT dùng `thpt_true_false` cho Đúng / Sai
+  (form đặt 4 ý sẵn); các bộ khung khác như đợt 2.
+* Danh mục chọn được trong form là danh mục thuộc bộ khung đang soạn, cộng lựa
+  chọn không danh mục.
+
+## Amendment 2026-11-27 (D10.6, Approved — Owner 2026-11-27) — giữ nguyên thứ tự lựa chọn
+
+Đã làm 2026-11-27: migration `2026_11_27_000700_add_assessment_shuffle_and_leaves`,
+kiểm trên MariaDB 11.4; test `AssessmentShuffleAndLeavesTest`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6.3 (đợt 3A).
+
+| Field | Type | Meaning |
+|---|---|---|
+| keep_option_order | TINYINT(1) NOT NULL DEFAULT 0 | Không trộn lựa chọn của câu này, kể cả khi đề bật "Trộn thứ tự lựa chọn". |
+
+```sql
+CHECK (keep_option_order IN (0,1));
+CHECK (keep_option_order = 0 OR question_type IN ('single_choice','multiple_choice'));
+```
+
+* Dùng cho câu có lựa chọn kiểu "Tất cả các đáp án trên" hoặc giải thích nhắc
+  tên lựa chọn ("đáp án A"). Ô hiện trong form câu trắc nghiệm, mặc định tắt.
+* Đổi sang dạng câu khác thì service ghi 0.
+* Chụp vào `question_snapshot.keep_option_order` khi xuất bản
+  ([core_assessment_quiz_versions](core_assessment_quiz_versions.md) Amendment
+  D10.6). Nhập / Xuất Excel đợt này không có cột này: câu nhập vào nhận 0.
+
+## Amendment 2026-11-28 (D10.9, Approved — Owner 2026-11-28) — thời gian chuẩn bị trước khi nói
+
+Đã làm 2026-11-28: migration `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`,
+kiểm trên MariaDB 11.4; test `AssessmentSpeakingOnceAndPrepareTest`.
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.9 (đợt 3B).
+
+| Field | Type | Meaning |
+|---|---|---|
+| prepare_seconds | SMALLINT UNSIGNED NULL | Số giây chuẩn bị trước khi ghi âm; NULL = không có. |
+
+```sql
+CHECK (prepare_seconds IS NULL OR (prepare_seconds BETWEEN 5 AND 600 AND question_type = 'speaking'));
+```
+
+* Ô "Thời gian chuẩn bị (giây)" hiện trong form câu Nói, cạnh "Thời gian ghi âm
+  tối đa". Để trống là không có.
+* Đổi dạng câu khỏi `speaking` thì service đặt lại NULL.
+* Chụp vào `question_snapshot.prepare_seconds` khi xuất bản. Nhập / Xuất Excel
+  đợt này không có cột này: câu nhập mới nhận NULL, câu đã có giữ giá trị.
 
 ## Sample Data
 

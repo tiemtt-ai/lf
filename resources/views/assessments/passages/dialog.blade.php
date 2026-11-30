@@ -1,14 +1,18 @@
 @php
     $isEdit = $passage !== null;
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_selection')).'"';
+    // Up to five images (ADR-0036 Amendment 1.6); "Thêm ảnh" shows the next slot.
+    $imageSlots = collect(\App\Services\Assessment\AssessmentPromptMediaService::roles('passage'))
+        ->filter(fn (string $slot) => str_starts_with($slot, 'prompt_image'))->values();
+    $shownImages = max(1, $imageSlots->filter(fn (string $slot) => ($promptMedia[$slot] ?? null) !== null)->keys()->map(fn ($i) => $i + 1)->max() ?? 1);
     $slots = [
-        'prompt_image' => ['image', 'image/*', ['JPG', 'PNG', 'GIF', 'WEBP']],
         'prompt_audio' => ['audio', '.mp3,.wav,.m4a,.aac,.ogg', ['MP3', 'WAV', 'M4A', 'AAC', 'OGG']],
         'prompt_video' => ['video', '.mp4,.webm,.mov', ['MP4', 'WEBM', 'MOV']],
     ];
 @endphp
 <form class="ui-modal__form" method="POST" enctype="multipart/form-data" novalidate data-modal-columns="3"
-      action="{{ $isEdit ? route($routePrefix.'.update', $passage->id) : route($routePrefix.'.store') }}">
+      action="{{ $isEdit ? route($routePrefix.'.update', $passage->id) : route($routePrefix.'.store') }}"
+      x-data="{ hasAudio: @js(($promptMedia['prompt_audio'] ?? null) !== null), imageSlots: @js($shownImages) }">
     @csrf
     @if ($isEdit)
         @method('PUT')
@@ -39,7 +43,8 @@
                     @endforeach
                 </select>
             </div>
-            <div class="ui-field">
+            {{-- Hidden outside the frameworks that classify by skill, still sent so the value stays (ADR-0036 D6.6). --}}
+            <div class="ui-field" @if (! in_array('skill_type', \App\Services\Assessment\Frameworks::fields($framework), true)) hidden @endif>
                 <label class="ui-field__label" for="assessment-passage-form-skill">{{ __('lf.LF_assessment_question_skill') }}</label>
                 <select id="assessment-passage-form-skill" name="skill_type" data-ui-kit-select {!! $selectLabels !!}>
                     <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
@@ -66,13 +71,42 @@
                 </select>
             </div>
             <div class="ui-field ui-field--full">
-                <label class="ui-field__label" for="assessment-passage-form-content">{{ __('lf.LF_assessment_passage_content') }}</label>
-                <textarea id="assessment-passage-form-content" name="content" rows="8" maxlength="50000"
-                          placeholder="{{ __('lf.LF_assessment_passage_content_placeholder') }}">{{ $passage?->content }}</textarea>
+                <label class="ui-field__label" for="assessment-passage-form-content" x-text="hasAudio ? @js(__('lf.LF_assessment_passage_content_shown')) : @js(__('lf.LF_assessment_passage_content'))">{{ __('lf.LF_assessment_passage_content') }}</label>
+                <x-assessment-markup-toolbar :preview-url="route(\Illuminate\Support\Str::beforeLast($routePrefix, '.').'.markup-preview')" />
+                <textarea id="assessment-passage-form-content" name="content" rows="8" maxlength="50000" data-markup-field data-markup-blocks="table image"
+                          placeholder="{{ __('lf.LF_assessment_passage_content_placeholder') }}">{{ $contentText }}</textarea>
             </div>
 
+            <div class="ui-field ui-field--full">
+                <p class="ui-field__label" id="assessment-passage-image-label">{{ __('lf.LF_assessment_passage_prompt_images') }}</p>
+                <div class="ui-question-images">
+                    @foreach ($imageSlots as $i => $slot)
+                        <div x-show="imageSlots >= {{ $i + 1 }}" @if ($i > 0 && $i >= $shownImages) x-cloak @endif>
+                            <x-ui-media-slot :id="$slot.'_file'" :name="$slot.'_file'" accept="image/*" kind="image"
+                                labelledby="assessment-passage-image-label"
+                                :presentation="$promptMedia[$slot]['presentation'] ?? null"
+                                :display-name="$promptMedia[$slot]['name'] ?? null"
+                                :preview-url="$promptMedia[$slot]['url'] ?? null"
+                                :remove-name="'remove_'.$slot"
+                                :library-name="$slot.'_library_id'" :library-caption="__('lf.LF_assessment_markup_image_alt', ['number' => $i + 1])">
+                                @if ($i === 0)
+                                    <x-upload-hint ui-kit :formats="['JPG', 'PNG', 'GIF', 'WEBP']" />
+                                @endif
+                            </x-ui-media-slot>
+                        </div>
+                    @endforeach
+                </div>
+                <div x-show="imageSlots < {{ $imageSlots->count() }}">
+                    <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="imageSlots++">
+                        <x-backend-icon name="plus" class="ui-icon" />
+                        {{ __('lf.LF_assessment_question_prompt_image_add') }}
+                    </button>
+                </div>
+            </div>
             @foreach ($slots as $role => [$kind, $accept, $formats])
-                <div class="ui-field">
+                <div class="ui-field"
+                     @if ($role === 'prompt_audio') x-init="const slot = $el.querySelector('[data-ui-media-slot]'); hasAudio = slot.dataset.state === 'filled';
+                         new MutationObserver(() => { hasAudio = slot.dataset.state === 'filled'; }).observe(slot, { attributes: true, attributeFilter: ['data-state'] })" @endif>
                     <p class="ui-field__label" id="assessment-passage-{{ $role }}-label">{{ __('lf.LF_assessment_passage_'.$role) }}</p>
                     <x-ui-media-slot :id="$role.'_file'" :name="$role.'_file'" :accept="$accept" :kind="$kind"
                         :labelledby="'assessment-passage-'.$role.'-label'"
@@ -85,6 +119,13 @@
                     </x-ui-media-slot>
                 </div>
             @endforeach
+            {{-- Lời thoại (ADR-0036 D10.2): with an audio only; learners see it with the answers, after submitting. --}}
+            <div class="ui-field ui-field--full" x-show="hasAudio" @if (($promptMedia['prompt_audio'] ?? null) === null) x-cloak @endif>
+                <label class="ui-field__label" for="assessment-passage-form-transcript">{{ __('lf.LF_assessment_question_transcript') }}</label>
+                <textarea id="assessment-passage-form-transcript" name="transcript" rows="5" maxlength="50000" data-markup-field
+                          placeholder="{{ __('lf.LF_assessment_question_transcript_placeholder') }}">{{ $transcriptText }}</textarea>
+                <p class="ui-caption">{{ __('lf.LF_assessment_passage_transcript_help') }}</p>
+            </div>
         </div>
     </div>
     <x-media-library-picker />

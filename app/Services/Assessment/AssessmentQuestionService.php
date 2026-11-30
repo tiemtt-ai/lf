@@ -3,6 +3,7 @@
 namespace App\Services\Assessment;
 
 use App\Models\User;
+use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,17 +20,14 @@ final class AssessmentQuestionService
 {
     public const TABLE = 'core_assessment_questions';
 
-    public const TYPES = ['single_choice', 'multiple_choice', 'true_false', 'short_answer', 'essay', 'speaking'];
-
     public const SKILLS = ['reading', 'listening', 'writing', 'speaking', 'other'];
 
     public const LEVELS = ['easy', 'medium', 'hard'];
 
+    /** Mức độ nhận thức (ADR-0036 D8.6). */
+    public const COGNITIVE_LEVELS = ['recognition', 'comprehension', 'application', 'advanced_application'];
+
     public const STATUSES = ['draft', 'published', 'archived'];
-
-    public const CHOICE_TYPES = ['single_choice', 'multiple_choice', 'true_false'];
-
-    public const GRADER_TYPES = ['essay', 'speaking'];
 
     public const CONTENT_LOCALE = 'vi';
 
@@ -40,24 +38,53 @@ final class AssessmentQuestionService
     ) {}
 
     /**
+     * `content_format` is markup when saved from the editor (ADR-0036 D7) and plain for an Excel import. A choice may
+     * carry an image (`media_file_id`, checked by the caller); its media usage follows the options.
+     *
      * @param  array{question_type: string, category_id: int|null, skill_type: string|null, difficulty_level: string|null,
      *     default_points: string, status: string, prompt: string, explanation: string|null, reference_answer: string|null,
-     *     options: list<array{text: string, correct: bool}>, accepted_answers: list<string>, true_false_answer: string|null,
-     *     rubric_id?: int|null, allow_file_answer?: bool}  $data
+     *     options: list<array{text: string, correct: bool, media_file_id?: int|null}>, accepted_answers: list<string>,
+     *     true_false_answer: string|null, rubric_id?: int|null, allow_file_answer?: bool, content_format?: string,
+     *     scoring_method?: string|null, cognitive_level?: string|null, transcript?: string|null,
+     *     answer_length?: array{unit: string, min: int|null, max: int|null}|null, recording_max_seconds?: int|null, prepare_seconds?: int|null,
+     *     keep_option_order?: bool}  $data
+     *     plus each type's own answer fields (QuestionType::optionsFrom()); a missing scoring method is all or nothing, as
+     *     Excel files without the column. A missing transcript or limit (Excel) keeps what the question has.
      */
     public function save(int $customerId, User $user, ?int $questionId, array $data): int
     {
         return DB::transaction(function () use ($customerId, $user, $questionId, $data): int {
             $existing = $questionId === null ? null : $this->findForUpdate($customerId, $user, $questionId);
+            $type = QuestionTypes::get($data['question_type']);
             $this->assertCategory($customerId, $data['category_id'], $existing?->category_id);
-            // Only essay / speaking are graded with a rubric (ADR-0026 D3); other types drop it.
-            $rubricId = in_array($data['question_type'], self::GRADER_TYPES, true) ? ($data['rubric_id'] ?? null) : null;
+            // Only hand-graded types are graded with a rubric (ADR-0026 D3); other types drop it.
+            $rubricId = $type->gradedByHand() ? ($data['rubric_id'] ?? null) : null;
             $this->rubrics->assertChoosable($customerId, $user, $rubricId, $existing?->rubric_id);
-            $options = $this->optionsFor($data);
+            $options = $type->optionsFrom($data);
+            $scoring = $type->scoringMethod($data['scoring_method'] ?? null);
+            $format = $data['content_format'] ?? AssessmentMarkup::MARKUP;
+            $context = ['prompt' => $data['prompt'], 'content_format' => $format, 'scoring_method' => $scoring,
+                'numeric_tolerance' => $data['numeric_tolerance'] ?? null];
 
+            $this->assertPublishable($type->draftProblem($options, $context));
             if ($data['status'] === 'published') {
-                $this->assertPublishable($data['question_type'], $options);
+                $this->assertPublishable($type->answerProblem($options, $context));
             }
+
+            // Giới hạn khi làm bài (ADR-0036 D10.3, D10.4): of an essay and of a speaking question only.
+            $length = array_key_exists('answer_length', $data) ? $data['answer_length'] : ($existing ? AnswerLength::fromQuestion($existing) : null);
+            $length = $data['question_type'] === 'essay' ? $length : null;
+            if ($length !== null && $length['min'] !== null && $length['max'] !== null && $length['min'] > $length['max']) {
+                throw ValidationException::withMessages(['answer_max_length' => __('lf.LF_assessment_question_length_error_order')]);
+            }
+            $recording = array_key_exists('recording_max_seconds', $data) ? $data['recording_max_seconds'] : ($existing?->recording_max_seconds ?? null);
+            $recording = $data['question_type'] === 'speaking' && $recording !== null ? (int) $recording : null;
+            // Thời gian chuẩn bị (Amendment 1.3, D10.9): of a speaking question only; Excel keeps what the question has.
+            $prepare = array_key_exists('prepare_seconds', $data) ? $data['prepare_seconds'] : ($existing?->prepare_seconds ?? null);
+            $prepare = $data['question_type'] === 'speaking' && $prepare !== null ? (int) $prepare : null;
+            // Giữ nguyên thứ tự lựa chọn (D10.6.3): of a choice question only; Excel keeps what the question has.
+            $keepOrder = array_key_exists('keep_option_order', $data) ? (bool) $data['keep_option_order'] : (bool) ($existing?->keep_option_order ?? false);
+            $keepOrder = $keepOrder && in_array($data['question_type'], ['single_choice', 'multiple_choice'], true);
 
             $now = now();
             $values = [
@@ -66,9 +93,18 @@ final class AssessmentQuestionService
                 'skill_type' => $data['skill_type'],
                 'difficulty_level' => $data['difficulty_level'],
                 'default_points' => $data['default_points'],
+                'cognitive_level' => in_array($data['cognitive_level'] ?? null, self::COGNITIVE_LEVELS, true) ? $data['cognitive_level'] : null,
+                'scoring_method' => $scoring,
+                ...$type->questionValues($data),
                 'rubric_id' => $rubricId,
-                // Cho nộp tệp is an essay setting (ADR-0027 D5); any other type clears it.
-                'allow_file_answer' => $data['question_type'] === 'essay' && ($data['allow_file_answer'] ?? false),
+                // Cho nộp tệp is a setting of the types that take files (ADR-0027 D5); any other type clears it.
+                'allow_file_answer' => $type->allowsFileAnswer() && ($data['allow_file_answer'] ?? false),
+                'answer_length_unit' => $length === null ? null : $length['unit'],
+                'answer_min_length' => $length['min'] ?? null,
+                'answer_max_length' => $length['max'] ?? null,
+                'recording_max_seconds' => $recording,
+                'prepare_seconds' => $prepare,
+                'keep_option_order' => $keepOrder,
                 'status' => $data['status'],
                 'updated_by' => $user->id,
                 'updated_at' => $now,
@@ -100,9 +136,14 @@ final class AssessmentQuestionService
             $content = [
                 'prompt' => $data['prompt'],
                 'explanation' => $data['explanation'],
-                'reference_answer' => in_array($data['question_type'], self::GRADER_TYPES, true) ? $data['reference_answer'] : null,
+                'reference_answer' => $type->gradedByHand() ? $data['reference_answer'] : null,
+                'content_format' => $format,
                 'updated_at' => $now,
             ];
+            // Lời thoại (ADR-0036 D10.2): kept when the caller does not carry it (Excel has no column for it).
+            if (array_key_exists('transcript', $data)) {
+                $content['transcript'] = $data['transcript'];
+            }
             if (DB::table('core_assessment_question_contents')->where($contentKey)->exists()) {
                 DB::table('core_assessment_question_contents')->where($contentKey)->update($content);
             } else {
@@ -110,6 +151,7 @@ final class AssessmentQuestionService
             }
 
             // Options carry no outside references (attempts read the version snapshot), so they are rewritten whole.
+            $before = $this->optionImages($customerId, $questionId);
             DB::table('core_assessment_question_options')->where('customer_id', $customerId)->where('question_id', $questionId)->delete();
             foreach ($options as $index => $option) {
                 DB::table('core_assessment_question_options')->insert([
@@ -117,12 +159,17 @@ final class AssessmentQuestionService
                     'question_id' => $questionId,
                     'locale' => $locale,
                     'option_text' => $option['text'],
+                    'option_role' => $option['role'],
+                    'group_no' => $option['group'] ?? null,
+                    // Only a choice shows an image (ADR-0036 D7).
+                    'media_file_id' => $option['role'] === 'choice' ? ($option['media_file_id'] ?? null) : null,
                     'is_correct' => $option['correct'],
                     'sort_order' => $index + 1,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
             }
+            $this->syncOptionImageUsage($customerId, $questionId, $before);
 
             return $questionId;
         });
@@ -234,50 +281,48 @@ final class AssessmentQuestionService
     }
 
     /**
-     * Options to store for the type: choices for choice types, fixed Đúng/Sai for true_false, accepted answers
-     * (all correct) for short_answer, nothing for essay / speaking.
-     *
-     * @return list<array{text: string, correct: bool}>
+     * Sets the image of one choice (by position) after the question is saved: an uploaded file is stored only once the
+     * question exists, as prompt media is (storage cannot roll back).
      */
-    private function optionsFor(array $data): array
+    public function setOptionImage(int $customerId, int $questionId, int $sortOrder, int $mediaFileId): void
     {
-        return match ($data['question_type']) {
-            'single_choice', 'multiple_choice' => array_values($data['options']),
-            'true_false' => [
-                ['text' => __('lf.LF_assessment_question_true', [], $this->locale()), 'correct' => $data['true_false_answer'] === 'true'],
-                ['text' => __('lf.LF_assessment_question_false', [], $this->locale()), 'correct' => $data['true_false_answer'] === 'false'],
-            ],
-            'short_answer' => array_map(fn (string $text) => ['text' => $text, 'correct' => true], array_values($data['accepted_answers'])),
-            default => [],
-        };
+        DB::transaction(function () use ($customerId, $questionId, $sortOrder, $mediaFileId): void {
+            $before = $this->optionImages($customerId, $questionId);
+            DB::table('core_assessment_question_options')->where('customer_id', $customerId)->where('question_id', $questionId)
+                ->where('option_role', 'choice')->where('sort_order', $sortOrder)->update(['media_file_id' => $mediaFileId, 'updated_at' => now()]);
+            $this->syncOptionImageUsage($customerId, $questionId, $before);
+        });
     }
 
-    /** @param  list<array{text: string, correct: bool}>  $options */
-    private function assertPublishable(string $type, array $options): void
+    /** @return list<int> media ids the question's choices show */
+    private function optionImages(int $customerId, int $questionId): array
     {
-        $error = self::answerProblem($type, $options);
-
-        if ($error !== null) {
-            throw ValidationException::withMessages(['options' => __('lf.LF_assessment_question_error_publish_'.$error)]);
-        }
+        return DB::table('core_assessment_question_options')->where('customer_id', $customerId)->where('question_id', $questionId)
+            ->whereNotNull('media_file_id')->pluck('media_file_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     /**
-     * What keeps a question of this type from being used, or null: the answer rules a published question and a
-     * published quiz version both rely on.
+     * The question holds an `image` usage for each picture it shows (D7). Choice images that came are attached; those
+     * that went are released unless a prompt image of the question still shows the same file.
      *
-     * @param  list<array{text: string, correct: bool}>  $options
+     * @param  list<int>  $before
      */
-    public static function answerProblem(string $type, array $options): ?string
+    private function syncOptionImageUsage(int $customerId, int $questionId, array $before): void
     {
-        $correct = count(array_filter($options, fn (array $option) => $option['correct']));
+        $after = $this->optionImages($customerId, $questionId);
+        foreach (array_diff($after, $before) as $mediaId) {
+            $this->media->attachMediaUsage($mediaId, 'question', $questionId, 'image');
+        }
+        foreach (array_diff($before, $after) as $mediaId) {
+            $this->media->releaseMediaUsage($customerId, 'question', $questionId, $mediaId, 'image');
+        }
+    }
 
-        return match ($type) {
-            'single_choice' => count($options) < 2 || $correct !== 1 ? 'single' : null,
-            'multiple_choice' => count($options) < 2 || $correct < 1 ? 'multiple' : null,
-            'true_false' => $correct !== 1 ? 'true_false' : null,
-            'short_answer' => count($options) < 1 ? 'short_answer' : null,
-            default => null,
-        };
+    /** @param  string|null  $error  QuestionType::draftProblem() or answerProblem() */
+    private function assertPublishable(?string $error): void
+    {
+        if ($error !== null) {
+            throw ValidationException::withMessages(['options' => __('lf.LF_assessment_question_error_publish_'.$error)]);
+        }
     }
 }

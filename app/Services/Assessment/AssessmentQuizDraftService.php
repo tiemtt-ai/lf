@@ -3,6 +3,7 @@
 namespace App\Services\Assessment;
 
 use App\Models\User;
+use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -17,10 +18,20 @@ use Illuminate\Validation\ValidationException;
  */
 final class AssessmentQuizDraftService
 {
-    /** Ghép tự động (ADR-0025 D6a): the table rows and columns, in the order the preview lists them. */
-    public const AUTO_SKILLS = ['reading', 'listening', 'writing', 'speaking', 'other'];
+    /**
+     * Ghép tự động (ADR-0025 D6a): the values of each field a table axis may use (Frameworks::autoAxes()), in the order
+     * the table and the preview list them.
+     */
+    public const AUTO_VALUES = [
+        'skill_type' => AssessmentQuestionService::SKILLS,
+        'difficulty_level' => AssessmentQuestionService::LEVELS,
+        'cognitive_level' => AssessmentQuestionService::COGNITIVE_LEVELS,
+    ];
 
-    public const AUTO_LEVELS = ['easy', 'medium', 'hard'];
+    /** The one row of a table without a row field, and the column of questions that leave the column field empty. */
+    public const AUTO_ALL = 'all';
+
+    public const AUTO_UNSET = 'none';
 
     public const AUTO_MAX = 200;
 
@@ -41,7 +52,7 @@ final class AssessmentQuizDraftService
     /** Chosen questions in section order then question order, with what the page shows of each. */
     public function items(int $customerId, int $quizId, string $locale): Collection
     {
-        return DB::table(AssessmentQuizService::QUESTIONS_TABLE.' as qq')
+        return AssessmentMarkup::plainPrompts(DB::table(AssessmentQuizService::QUESTIONS_TABLE.' as qq')
             ->join(AssessmentQuizService::SECTIONS_TABLE.' as s', function ($join): void {
                 $join->on('s.id', '=', 'qq.quiz_section_id')->on('s.customer_id', '=', 'qq.customer_id');
             })
@@ -59,9 +70,58 @@ final class AssessmentQuizDraftService
             ->orderBy('s.sort_order')
             ->orderBy('qq.sort_order')
             ->get([
-                'qq.*', 'q.question_type', 'q.status as question_status', 'q.passage_id', 'c.prompt',
+                'qq.*', 'q.question_type', 'q.scoring_method', 'q.status as question_status', 'q.passage_id', 'c.prompt', 'c.content_format',
                 'p.title as passage_title', 'p.status as passage_status',
-            ]);
+            ]));
+    }
+
+    /**
+     * Each section with a quota (ADR-0036 D11.2) gets `quota`: how many questions it has against the planned count, and
+     * the positions of questions that differ from the planned type, points or scoring method. A hint only: nothing is
+     * refused because of it.
+     *
+     * @param  Collection<int, object>  $sections
+     * @param  Collection<int|string, Collection<int, object>>  $itemsBySection
+     * @return Collection<int, object>
+     */
+    public function withQuotaProgress(Collection $sections, Collection $itemsBySection): Collection
+    {
+        return $sections->each(function (object $section) use ($itemsBySection): void {
+            if ($section->quota_question_count === null) {
+                $section->quota = null;
+
+                return;
+            }
+            $items = $itemsBySection->get($section->id, collect());
+            $section->quota = (object) [
+                'count' => $items->count(),
+                'wanted' => (int) $section->quota_question_count,
+                'off' => $items->filter(fn (object $item): bool => $this->offQuota($section, $item))->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            ];
+        });
+    }
+
+    /** The question is not of the planned type, points or scoring method of its section. */
+    public function offQuota(object $section, object $item): bool
+    {
+        return ($section->quota_question_type !== null && $item->question_type !== $section->quota_question_type)
+            || ($section->quota_points !== null && (float) $item->points !== (float) $section->quota_points)
+            || ($section->quota_scoring_method !== null && ($item->scoring_method ?? 'all_or_nothing') !== $section->quota_scoring_method);
+    }
+
+    /** Some question or passage of the draft plays an audio prompt, so the listen limit means something. */
+    public function hasAudio(int $customerId, int $quizId): bool
+    {
+        $chosen = DB::table(AssessmentQuizService::QUESTIONS_TABLE.' as i')
+            ->join(AssessmentQuestionService::TABLE.' as q', function ($join): void {
+                $join->on('q.id', '=', 'i.question_id')->on('q.customer_id', '=', 'i.customer_id');
+            })
+            ->where('i.customer_id', $customerId)->where('i.quiz_id', $quizId);
+
+        return DB::table(AssessmentPromptMediaService::TABLE)->where('customer_id', $customerId)->where('media_role', 'prompt_audio')
+            ->where(fn ($query) => $query->whereIn('question_id', (clone $chosen)->select('q.id'))
+                ->orWhereIn('passage_id', (clone $chosen)->whereNotNull('q.passage_id')->select('q.passage_id')))
+            ->exists();
     }
 
     /** @param  array{title: string, description: string|null, skill_type: string|null}  $data */
@@ -139,8 +199,15 @@ final class AssessmentQuizDraftService
             $this->lockQuiz($customerId, $user, $quizId);
             $this->section($customerId, $quizId, $sectionId);
 
-            $passages = $passageIds === [] ? collect() : $this->passages->scoped($customerId, $user)->whereIn('id', $passageIds)->pluck('id');
-            abort_if($passages->count() !== count($passageIds), 404);
+            $passageRows = $passageIds === [] ? collect() : $this->passages->scoped($customerId, $user)->whereIn('id', $passageIds)->get(['id', 'status']);
+            abort_if($passageRows->count() !== count($passageIds), 404);
+            // As in the picker: only a published passage, whatever the request carries.
+            if ($passageRows->contains(fn (object $passage) => $passage->status !== 'published')) {
+                throw ValidationException::withMessages(['passage_ids' => __('lf.LF_assessment_quiz_add_error_not_ready')]);
+            }
+            $passages = $passageRows->pluck('id');
+            // A section of a template gives its points to what is added (ADR-0036 D11); the author may change them.
+            $quotaPoints = $this->section($customerId, $quizId, $sectionId)->quota_points;
             $picked = $questionIds === [] ? collect() : $this->questions->scoped($customerId, $user, 'q')->whereIn('q.id', $questionIds)
                 ->get(['q.id', 'q.status', 'q.default_points'])
                 // In the order given (the picker list, or the Ghép tự động preview).
@@ -175,7 +242,7 @@ final class AssessmentQuizDraftService
                 'quiz_section_id' => $sectionId,
                 'question_id' => (int) $question->id,
                 'sort_order' => $next + $i + 1,
-                'points' => $question->default_points,
+                'points' => $quotaPoints ?? $question->default_points,
                 'created_at' => $now,
                 'updated_at' => $now,
             ])->all());
@@ -249,7 +316,7 @@ final class AssessmentQuizDraftService
     {
         $like = '%'.addcslashes($search, '%_\\').'%';
 
-        return $this->questions->scoped($customerId, $user, 'q')
+        return AssessmentMarkup::plainPrompts($this->questions->scoped($customerId, $user, 'q')
             ->leftJoin('core_assessment_question_contents as c', function ($join) use ($locale): void {
                 $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')->where('c.locale', '=', $locale);
             })
@@ -262,20 +329,40 @@ final class AssessmentQuizDraftService
             ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match->where('c.prompt', 'like', $like)->orWhere('cat.name', 'like', $like)))
             ->orderByDesc('q.created_at')->orderByDesc('q.id')
             ->limit($limit)
-            ->get(['q.id', 'q.question_type', 'q.default_points', 'c.prompt', 'cat.name as category_name']);
+            ->get(['q.id', 'q.question_type', 'q.default_points', 'c.prompt', 'c.content_format', 'cat.name as category_name']));
     }
 
     /**
-     * Ghép tự động (ADR-0025 D6a): picks at random, for each skill × level cell, up to the wanted number of the questions
-     * the picker would list (single, published, in this user's reach, not yet in the quiz), optionally within a
-     * category and its children. Nothing is saved: the preview is confirmed through addQuestions.
+     * The cells of the Ghép tự động table for the axes of a framework. A single-row table (one field) also offers the
+     * questions left empty on that field: mức độ nhận thức and độ khó are optional, and the rows made before a centre
+     * chose THCS or THPT have none.
      *
-     * @param  array<string, array<string, int>>  $counts  skill => level => wanted
-     * @return array{questions: Collection<int, object>, cells: list<array{skill: string, level: string, wanted: int, found: int}>}
+     * @param  array{rows: string|null, columns: string}  $axes
+     * @return array{rows: list<string>, columns: list<string>}
      */
-    public function autoPick(int $customerId, User $user, int $quizId, ?int $categoryId, bool $withChildren, array $counts, string $locale): array
+    public static function autoCells(array $axes): array
+    {
+        $columns = self::AUTO_VALUES[$axes['columns']];
+
+        return $axes['rows'] === null
+            ? ['rows' => [self::AUTO_ALL], 'columns' => [...$columns, self::AUTO_UNSET]]
+            : ['rows' => self::AUTO_VALUES[$axes['rows']], 'columns' => $columns];
+    }
+
+    /**
+     * Ghép tự động (ADR-0025 D6a, ADR-0036 D6 and D11.2): picks at random, for each cell of the framework's table, up to
+     * the wanted number of the questions the picker would list (single, published, in this user's reach, not yet in
+     * the quiz), optionally within a category and its children. A section with a quota type only takes that type.
+     * Nothing is saved: the preview is confirmed through addQuestions.
+     *
+     * @param  array{rows: string|null, columns: string}  $axes
+     * @param  array<string, array<string, int>>  $counts  row => column => wanted
+     * @return array{questions: Collection<int, object>, cells: list<array{row: string, column: string, wanted: int, found: int}>}
+     */
+    public function autoPick(int $customerId, User $user, int $quizId, ?int $sectionId, ?int $categoryId, bool $withChildren, array $axes, array $counts, string $locale): array
     {
         $this->quizzes->find($customerId, $user, $quizId);
+        $questionType = $sectionId === null ? null : $this->section($customerId, $quizId, $sectionId)->quota_question_type;
         $categoryIds = null;
         if ($categoryId !== null) {
             $this->categories->find($customerId, $categoryId);
@@ -284,23 +371,24 @@ final class AssessmentQuizDraftService
 
         $ids = [];
         $cells = [];
-        foreach (self::AUTO_SKILLS as $skill) {
-            foreach (self::AUTO_LEVELS as $level) {
-                $wanted = (int) ($counts[$skill][$level] ?? 0);
+        $table = self::autoCells($axes);
+        foreach ($table['rows'] as $row) {
+            foreach ($table['columns'] as $column) {
+                $wanted = (int) ($counts[$row][$column] ?? 0);
                 if ($wanted <= 0) {
                     continue;
                 }
-                $found = $this->questions->scoped($customerId, $user, 'q')
+                $query = $this->questions->scoped($customerId, $user, 'q')
                     ->where('q.status', 'published')
                     ->whereNull('q.passage_id')
-                    ->where('q.skill_type', $skill)
-                    ->where('q.difficulty_level', $level)
+                    ->when($questionType !== null, fn ($query) => $query->where('q.question_type', $questionType))
                     ->when($categoryIds !== null, fn ($query) => $query->whereIn('q.category_id', $categoryIds))
-                    ->whereNotIn('q.id', $this->chosenQuestionIds($customerId, $quizId))
-                    ->inRandomOrder()->limit($wanted)
-                    ->pluck('q.id')->map(fn ($id) => (int) $id)->all();
+                    ->whereNotIn('q.id', $this->chosenQuestionIds($customerId, $quizId));
+                $this->autoAxis($query, $axes['rows'], $row);
+                $this->autoAxis($query, $axes['columns'], $column);
+                $found = $query->inRandomOrder()->limit($wanted)->pluck('q.id')->map(fn ($id) => (int) $id)->all();
                 array_push($ids, ...$found);
-                $cells[] = ['skill' => $skill, 'level' => $level, 'wanted' => $wanted, 'found' => count($found)];
+                $cells[] = ['row' => $row, 'column' => $column, 'wanted' => $wanted, 'found' => count($found)];
             }
         }
 
@@ -312,8 +400,9 @@ final class AssessmentQuizDraftService
                 $join->on('cat.id', '=', 'q.category_id')->on('cat.customer_id', '=', 'q.customer_id');
             })
             ->where('q.customer_id', $customerId)->whereIn('q.id', $ids)
-            ->get(['q.id', 'q.question_type', 'q.skill_type', 'q.difficulty_level', 'q.default_points', 'c.prompt', 'cat.name as category_name'])
+            ->get(['q.id', 'q.question_type', 'q.skill_type', 'q.difficulty_level', 'q.cognitive_level', 'q.default_points', 'c.prompt', 'c.content_format', 'cat.name as category_name'])
             ->keyBy('id');
+        AssessmentMarkup::plainPrompts($rows);
 
         return [
             'questions' => collect($ids)->map(fn (int $id) => $rows->get($id))->filter()->values(),
@@ -321,27 +410,35 @@ final class AssessmentQuizDraftService
         ];
     }
 
+    private function autoAxis(Builder $query, ?string $field, string $value): void
+    {
+        if ($field !== null) {
+            $value === self::AUTO_UNSET ? $query->whereNull('q.'.$field) : $query->where('q.'.$field, $value);
+        }
+    }
+
     /** Published passages this user may add that still have a ready child outside the quiz; `$search` matches title or category. */
     public function availablePassages(int $customerId, User $user, int $quizId, int $limit = 300, string $search = ''): Collection
     {
         $chosen = $this->chosenQuestionIds($customerId, $quizId);
         $like = '%'.addcslashes($search, '%_\\').'%';
+        $readyChildren = fn ($query) => $query->from(AssessmentQuestionService::TABLE.' as child')
+            ->whereColumn('child.passage_id', 'p.id')->where('child.customer_id', $customerId)
+            ->where('child.status', 'published')->whereNotIn('child.id', $chosen);
 
+        // Passages with nothing left to add are left out before the limit, so they never take the places of others.
         return $this->passages->scoped($customerId, $user, 'p')
             ->leftJoin(AssessmentCategoryService::TABLE.' as cat', function ($join): void {
                 $join->on('cat.id', '=', 'p.category_id')->on('cat.customer_id', '=', 'p.customer_id');
             })
             ->where('p.status', 'published')
+            ->whereExists(fn ($query) => $readyChildren($query)->selectRaw('1'))
             ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match->where('p.title', 'like', $like)->orWhere('cat.name', 'like', $like)))
             ->select('p.id', 'p.title', 'p.skill_type', 'cat.name as category_name')
-            ->selectSub(fn ($query) => $query->from(AssessmentQuestionService::TABLE.' as child')->selectRaw('count(*)')
-                ->whereColumn('child.passage_id', 'p.id')->where('child.customer_id', $customerId)
-                ->where('child.status', 'published')->whereNotIn('child.id', $chosen), 'ready_count')
+            ->selectSub(fn ($query) => $readyChildren($query)->selectRaw('count(*)'), 'ready_count')
             ->orderByDesc('p.created_at')->orderByDesc('p.id')
             ->limit($limit)
-            ->get()
-            ->filter(fn (object $passage) => (int) $passage->ready_count > 0)
-            ->values();
+            ->get();
     }
 
     public function item(int $customerId, int $quizId, int $itemId): object
@@ -364,7 +461,11 @@ final class AssessmentQuizDraftService
 
     private function lockQuiz(int $customerId, User $user, int $quizId): object
     {
-        return $this->quizzes->find($customerId, $user, $quizId, true);
+        $quiz = $this->quizzes->find($customerId, $user, $quizId, true);
+        // A composite has stages, not sections and questions (ADR-0036 D5).
+        abort_if($quiz->quiz_kind === 'composite', 404);
+
+        return $quiz;
     }
 
     private function touch(int $customerId, int $quizId): void
@@ -379,20 +480,38 @@ final class AssessmentQuizDraftService
      */
     public function bankChangedSince(int $customerId, int $quizId, string $since): bool
     {
-        return DB::table(AssessmentQuizService::QUESTIONS_TABLE.' as i')
+        $chosen = fn () => DB::table(AssessmentQuizService::QUESTIONS_TABLE.' as i')
             ->join(AssessmentQuestionService::TABLE.' as q', function ($join): void {
                 $join->on('q.id', '=', 'i.question_id')->on('q.customer_id', '=', 'i.customer_id');
             })
+            ->where('i.customer_id', $customerId)->where('i.quiz_id', $quizId);
+
+        $edited = $chosen()
             ->leftJoin(AssessmentPassageService::TABLE.' as p', function ($join): void {
                 $join->on('p.id', '=', 'q.passage_id')->on('p.customer_id', '=', 'q.customer_id');
             })
-            ->leftJoin(AssessmentRubricService::TABLE.' as r', function ($join): void {
-                $join->on('r.id', '=', 'q.rubric_id')->on('r.customer_id', '=', 'q.customer_id');
-            })
-            ->where('i.customer_id', $customerId)->where('i.quiz_id', $quizId)
-            ->where(fn ($changed) => $changed->where('q.updated_at', '>', $since)
-                ->orWhere('p.updated_at', '>', $since)->orWhere('r.updated_at', '>', $since))
+            ->where(fn ($changed) => $changed->where('q.updated_at', '>', $since)->orWhere('p.updated_at', '>', $since))
             ->exists();
+        if ($edited) {
+            return true;
+        }
+
+        // A rubric is frozen with its question whether active or archived (ADR-0026 D4), so archiving or restoring it
+        // changes nothing to publish: compare what would be frozen now with what the current version holds.
+        $rubrics = $chosen()->join(AssessmentRubricService::TABLE.' as r', function ($join): void {
+            $join->on('r.id', '=', 'q.rubric_id')->on('r.customer_id', '=', 'q.customer_id');
+        })->whereIn('q.question_type', QuestionTypes::gradedByHand())->where('r.updated_at', '>', $since)
+            ->get(['q.id as question_id', 'r.id as rubric_id']);
+        if ($rubrics->isEmpty()) {
+            return false;
+        }
+        $versionId = DB::table(AssessmentQuizService::TABLE)->where('customer_id', $customerId)->where('id', $quizId)->value('current_version_id');
+        $frozen = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)
+            ->where('quiz_version_id', $versionId)->whereIn('question_id', $rubrics->pluck('question_id'))->pluck('rubric_snapshot', 'question_id');
+        $rubricService = app(AssessmentRubricService::class);
+
+        return $rubrics->contains(fn (object $row): bool => json_decode((string) $frozen->get($row->question_id), true)
+            !== json_decode((string) json_encode($rubricService->snapshot($customerId, (int) $row->rubric_id)), true));
     }
 
     private function chosenQuestionIds(int $customerId, int $quizId): Builder

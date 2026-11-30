@@ -31,7 +31,7 @@ class AssessmentNavigationTest extends TestCase
         ]);
     }
 
-    public function test_admin_sidebar_has_assessment_group_with_seven_items_in_order(): void
+    public function test_admin_sidebar_has_assessment_group_with_eight_items_in_order(): void
     {
         $admin = $this->createUser($this->createTenant(), 'customer_admin');
 
@@ -39,8 +39,9 @@ class AssessmentNavigationTest extends TestCase
         $sidebar = $this->sidebar($html);
 
         $this->assertStringContainsString('aria-label="'.e(__('lf.LF_navigation_group_assessment')).'"', $sidebar);
+        // Lịch hỏi thi (ADR-0038 D4) closes the group.
         $this->assertSame(
-            self::ADMIN_SECTIONS,
+            [...self::ADMIN_SECTIONS, 'interviews'],
             $this->childSections($sidebar, 'admin'),
         );
         // A standalone product: the last group of the sidebar, after learning frameworks (Owner 2026-11-06).
@@ -54,7 +55,7 @@ class AssessmentNavigationTest extends TestCase
 
         $html = $this->actingAs($teacher)->get('https://tenant-a.localhost/teacher')->assertOk()->getContent();
 
-        $this->assertSame(self::TEACHER_SECTIONS, $this->childSections($this->sidebar($html), 'teacher'));
+        $this->assertSame([...self::TEACHER_SECTIONS, 'interviews'], $this->childSections($this->sidebar($html), 'teacher'));
         $this->actingAs($teacher)->get('https://tenant-a.localhost/teacher/assessments/categories')->assertNotFound();
     }
 
@@ -82,6 +83,9 @@ class AssessmentNavigationTest extends TestCase
                     $html,
                 );
             }
+            $html = $this->actingAs($user)->get("https://tenant-a.localhost/{$area}/assessments/interviews")->assertOk()
+                ->assertSee('data-assessment-section="interviews"', false)->getContent();
+            $this->assertMatchesRegularExpression('/class="admin-nav__child" href="[^"]+\/'.$area.'\/assessments\/interviews"[^>]*aria-current="page"/', $html);
         }
     }
 

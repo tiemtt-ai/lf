@@ -18,6 +18,7 @@ use App\Http\Controllers\MediaFileController;
 use App\Http\Controllers\MediaFileDeliveryController;
 use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\RoleProfileController;
+use App\Http\Controllers\StudentNotificationController;
 use App\Http\Controllers\TeacherCohortAttendanceController;
 use App\Http\Controllers\TeacherCohortJudgmentController;
 use App\Http\Controllers\TeacherPermissionGroupController;
@@ -395,13 +396,35 @@ Route::middleware([
             Route::post('/registrations/{registrationId}/start', 'start')->name('start');
             Route::get('/attempts/{id}', 'show')->name('attempts.show');
             Route::post('/attempts/{id}/answers', 'save')->name('attempts.save');
+            Route::post('/attempts/{id}/check', 'check')->name('attempts.check');
+            Route::post('/attempts/{id}/plays/{mediaId}', 'play')->middleware('throttle:60,1,lf-asm-play.')->name('attempts.play');
             Route::post('/attempts/{id}/recordings/{questionId}', 'record')->name('attempts.record');
+            Route::post('/attempts/{id}/recordings/{questionId}/prepare', 'prepare')->middleware('throttle:60,1,lf-asm-prepare.')->name('attempts.prepare');
             Route::get('/attempts/{id}/media', 'media')->middleware('throttle:30,1,lf-asm-media.')->name('attempts.media');
             Route::get('/attempts/{id}/files/{questionId}', 'files')->name('attempts.files.index');
             Route::post('/attempts/{id}/files/{questionId}', 'attach')->name('attempts.files.store');
             Route::delete('/attempts/{id}/files/{questionId}/{mediaId}', 'detach')->name('attempts.files.destroy');
             Route::post('/attempts/{id}/submit', 'submit')->name('attempts.submit');
+            // Rời trang khi thi (ADR-0036 D10.7): the take page of an exam left and shown again.
+            Route::post('/attempts/{id}/leaves', 'leave')->middleware('throttle:60,1,lf-asm-leave.')->name('attempts.leave');
+            Route::post('/attempts/{id}/leaves/back', 'back')->middleware('throttle:60,1,lf-asm-leave.')->name('attempts.back');
+            // Bài thi tổ hợp (ADR-0036 D5): choosing the quizzes of an elective stage, ending the running stage.
+            Route::post('/attempts/{id}/stages/{stageId}/choose', 'chooseStage')->whereNumber('stageId')->name('attempts.stages.choose');
+            Route::post('/attempts/{id}/stages/{stageId}/submit', 'submitStage')->whereNumber('stageId')->name('attempts.stages.submit');
+            Route::post('/attempts/{id}/stages/{stageId}/enter', 'enterStage')->whereNumber('stageId')->name('attempts.stages.enter');
             Route::get('/attempts/{id}/result', 'result')->name('attempts.result');
+            // Chặng Nói hẹn giờ (ADR-0038 D3): choosing, changing and cancelling the ca.
+            Route::post('/attempts/{id}/interview', 'bookInterview')->middleware('throttle:20,1,lf-asm-interview.')->name('attempts.interview.book');
+            Route::delete('/attempts/{id}/interview', 'cancelInterview')->middleware('throttle:20,1,lf-asm-interview.')->name('attempts.interview.cancel');
+        });
+
+    // Chuông thông báo (ADR-0037 D3): JSON for the bell of the site header.
+    Route::controller(StudentNotificationController::class)->prefix('/notifications')->name('student.notifications.')
+        ->group(function () {
+            Route::get('/', 'index')->middleware('throttle:60,1,lf-ntf-list.')->name('index');
+            Route::get('/count', 'count')->middleware('throttle:30,1,lf-ntf-count.')->name('count');
+            Route::post('/read-all', 'readAll')->name('read-all');
+            Route::post('/{id}/open', 'open')->whereNumber('id')->name('open');
         });
 
     Route::get('/profile', [RoleProfileController::class, 'editStudent'])

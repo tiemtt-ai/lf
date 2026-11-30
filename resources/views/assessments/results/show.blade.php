@@ -11,7 +11,7 @@
 
 @section('vite')
     @parent
-    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js'])
+    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js', 'resources/js/assessment-markup.js'])
 @endsection
 
 @section('content')
@@ -38,6 +38,16 @@
     @endif
 
     <x-ui-list-head :title="$attempt->student_name.' · '.$version->title" :text="__('lf.LF_assessment_result_detail_help')" />
+    @if ($composite)
+        {{-- A quiz of a stage of a Bài thi tổ hợp (ADR-0036 D5): graded as any attempt; the exam adds it up. --}}
+        <p class="ui-quiz-notice ui-result-composite" role="status" data-result-composite>
+            <x-backend-icon name="info" class="ui-icon" />
+            <span>
+                {{ __('lf.LF_assessment_composite_result_in', ['exam' => $composite->version->title, 'number' => $composite->stage->stage_no]) }}
+                · <a href="{{ route($routePrefix.'.show', $composite->attempt->id) }}">{{ __('lf.LF_assessment_composite_result_open') }}</a>
+            </span>
+        </p>
+    @endif
 
     <section class="mk-section ui-result-summary-section" aria-labelledby="assessment-result-summary-title">
         <div class="ui-summary-head">
@@ -74,7 +84,8 @@
         @unless ($canGrade)
             <div class="ui-quiz-notice" role="status">
                 <x-backend-icon name="lock" class="ui-icon" />
-                {{ __('lf.LF_assessment_grader_view_only', ['name' => $activeHolder->name]) }}
+                {{-- Held by someone else, or a teacher without `assessment.grading` reading an attempt nobody holds (ADR-0033 D3). --}}
+                {{ $activeHolder ? __('lf.LF_assessment_grader_view_only', ['name' => $activeHolder->name]) : __('lf.LF_assessment_grader_view_only_no_permission') }}
             </div>
         @endunless
         <dl class="ui-summary ui-quiz-summary ui-result-summary">
@@ -127,6 +138,9 @@
                 <dt>{{ __('lf.LF_assessment_result_submitted_at') }}</dt>
                 <dd>
                     {{ $date($attempt->submitted_at) }}
+                    @if ($late)
+                        <span class="ui-caption ui-asm-late">{{ __('lf.LF_assessment_assignment_late') }}</span>
+                    @endif
                     @if ($attempt->submit_reason)
                         <span class="ui-caption ui-framework-description">
                             {{ __('lf.LF_assessment_result_reason_'.$attempt->submit_reason) }}
@@ -135,6 +149,9 @@
                     @endif
                 </dd>
             </div>
+            @if ($version->assessment_type === 'exam')
+                @include('assessments.results.partials.leaves', ['leaves' => $leaves])
+            @endif
         </dl>
     </section>
 
@@ -158,6 +175,11 @@
                 $chosen = collect(json_decode((string) ($answer?->selected_option_keys ?? '[]'), true) ?: [])->map(fn ($k) => (int) $k);
                 $correctKeys = collect($correct['option_keys'] ?? [])->map(fn ($k) => (int) $k);
                 $manual = (bool) $question->requires_manual_grading;
+                $type = \App\Services\Assessment\QuestionTypes\QuestionTypes::get($question->question_type);
+                // Answered part by part (ADR-0036 D8), and whether a teacher may change the system's score (D8.5).
+                $review = $type->review($question, $answer, true);
+                $overridable = ! $manual && $type->allowsScoreOverride();
+                $partial = ! $manual && $answer && $answer->score !== null && (float) $answer->score > 0 && ! $answer->is_correct;
                 $rubric = json_decode((string) $question->rubric_snapshot, true);
                 $currentGrading = $answer ? $history->get($answer->id)?->firstWhere('is_current', true) : null;
                 $rubricScores = collect(json_decode((string) ($currentGrading?->rubric_result ?? '[]'), true) ?: [])->pluck('score', 'key');
@@ -176,11 +198,11 @@
                 @if ($passage)
                     <div class="ui-result-passage">
                         <p class="ui-result-passage__title">{{ $passage['title'] }}</p>
-                        @foreach ($passage['media'] ?? [] as $media)
+                        @foreach (\App\Services\Assessment\AssessmentMarkup::unplaced($passage['media'] ?? [], $passage['content'] ?? null, $passage['content_format'] ?? 'plain') as $media)
                             @include('assessments.results.partials.media', ['media' => $media, 'url' => $mediaUrls[$media['media_file_id']] ?? null])
                         @endforeach
                         @if (filled($passage['content'] ?? null))
-                            <p class="ui-passage-content">{{ $passage['content'] }}</p>
+                            <div class="ui-passage-content">{{ \App\Services\Assessment\AssessmentMarkup::html($passage['content'], $passage['content_format'] ?? 'plain', null, \App\Services\Assessment\AssessmentMarkup::figures($passage['media'] ?? [], $mediaUrls)) }}</div>
                         @endif
                     </div>
                 @endif
@@ -196,8 +218,8 @@
                     <span @class([
                         'ui-status',
                         'ui-status--active' => ! $manual && $answer?->is_correct,
-                        'ui-status--danger' => ! $manual && $answer && ! $answer->is_correct && $answer->grading_status !== 'pending',
-                        'ui-status--inactive' => $answer?->grading_status === 'pending',
+                        'ui-status--danger' => ! $manual && $answer && ! $answer->is_correct && ! $partial && $answer->grading_status !== 'pending',
+                        'ui-status--inactive' => $answer?->grading_status === 'pending' || $partial,
                         'ui-status--completed' => $manual && $answer?->grading_status === 'graded',
                     ])>
                         @if ($answer?->grading_status === 'pending')
@@ -210,18 +232,53 @@
                     </span>
                 </header>
 
-                <p class="ui-passage-content ui-result-question__prompt">{{ $snapshot['prompt'] ?? '' }}</p>
-                @foreach ($snapshot['media'] ?? [] as $media)
+                {{-- Sửa đáp án (ADR-0036 Amendment 1.8, D9.6): the correction in force, and the button for an admin or the quiz's author. --}}
+                @if ($question->key_correction ?? null)
+                    <p class="ui-caption" data-key-correction="{{ $question->key_correction->correction_type }}">
+                        <x-backend-icon name="info" class="ui-icon" />
+                        {{ __('lf.LF_assessment_correction_note_'.$question->key_correction->correction_type, ['date' => $date($question->key_correction->created_at), 'reason' => $question->key_correction->reason]) }}
+                    </p>
+                @endif
+                @if ($mayCorrect && ! $manual && $attempt->status !== 'in_progress')
+                    <p>
+                        <button type="button" class="ui-link-button cursor-interaction" data-ui-dialog-form-open aria-haspopup="dialog"
+                                data-url="{{ route($routePrefix.'.corrections.edit', $question->id) }}">{{ __('lf.LF_assessment_correction_title') }}</button>
+                    </p>
+                @endif
+
+                <div class="ui-passage-content ui-result-question__prompt">{{ \App\Services\Assessment\AssessmentMarkup::prompt($snapshot['prompt'] ?? '', $snapshot['content_format'] ?? 'plain', $question->question_type, \App\Services\Assessment\AssessmentMarkup::figures($snapshot['media'] ?? [], $mediaUrls)) }}</div>
+                @foreach (\App\Services\Assessment\AssessmentMarkup::unplaced($snapshot['media'] ?? [], $snapshot['prompt'] ?? '', $snapshot['content_format'] ?? 'plain') as $media)
                     @include('assessments.results.partials.media', ['media' => $media, 'url' => $mediaUrls[$media['media_file_id']] ?? null])
                 @endforeach
 
-                @if ($options->isNotEmpty())
+                @if ($partial)
+                    <p class="ui-caption">{{ __('lf.LF_assessment_result_partial') }}</p>
+                @endif
+                @if ($review !== null)
+                    <ul class="ui-result-options">
+                        @foreach ($review as $part)
+                            <li @class(['ui-result-option', 'is-right' => $part['right'], 'is-wrong' => ! $part['right']])>
+                                <span class="ui-result-option__label">{{ $part['label'] }}</span>
+                                <span>
+                                    @if (filled($part['text']))
+                                        {{ \App\Services\Assessment\AssessmentMarkup::line($part['text'], $snapshot['content_format'] ?? 'plain') }}<br>
+                                    @endif
+                                    <span class="ui-caption">{{ __('lf.LF_assessment_result_part_given') }}: {{ $part['given'] ?? __('lf.LF_assessment_result_part_blank') }}
+                                        · {{ __('lf.LF_assessment_result_part_expected') }}: {{ $part['expected'] }}</span>
+                                </span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @elseif ($options->isNotEmpty())
                     <ul class="ui-result-options">
                         @foreach ($options as $option)
                             @php $isChosen = $chosen->contains((int) $option['key']); $isRight = $correctKeys->contains((int) $option['key']); @endphp
                             <li @class(['ui-result-option', 'is-chosen' => $isChosen, 'is-right' => $isRight, 'is-wrong' => $isChosen && ! $isRight])>
                                 <span class="ui-result-option__label">{{ $option['label'] }}</span>
-                                <span>{{ $option['text'] }}</span>
+                                <span>{{ \App\Services\Assessment\AssessmentMarkup::line($option['text'], $snapshot['content_format'] ?? 'plain') }}</span>
+                                @if (isset($option['media']['media_file_id']) && ($mediaUrls[$option['media']['media_file_id']] ?? null))
+                                    <img class="ui-result-option__image" src="{{ $mediaUrls[$option['media']['media_file_id']] }}" alt="{{ __('lf.LF_assessment_question_choice_image') }} {{ $option['label'] }}" loading="lazy">
+                                @endif
                                 <span class="ui-caption">
                                     @if ($isChosen) {{ __('lf.LF_assessment_result_chosen') }} @endif
                                     @if ($isRight) {{ __('lf.LF_assessment_result_correct_answer') }} @endif
@@ -237,6 +294,8 @@
                         <p class="ui-result-answer__label">{{ __('lf.LF_assessment_result_student_answer') }}</p>
                         @if ($answer && ($fileUrls[$answer->id] ?? null))
                             <audio class="ui-passage-media" controls preload="metadata" src="{{ $fileUrls[$answer->id] }}"></audio>
+                        @elseif (($composite ?? null)?->stage->interview_due_at !== null)
+                            <p class="ui-caption">{{ __('lf.LF_assessment_result_interviewed') }}</p>
                         @else
                             <p class="ui-caption">{{ __('lf.LF_assessment_result_no_recording') }}</p>
                         @endif
@@ -247,6 +306,17 @@
                         @php $answerFiles = $answer ? $attachments->get($answer->id, collect()) : collect(); @endphp
                         @if (filled($answer?->answer_text))
                             <p class="ui-passage-content">{{ $answer->answer_text }}</p>
+                            @if ($length = $snapshot['answer_length'] ?? null)
+                                {{-- Giới hạn độ dài (ADR-0036 D10.3): a warning beside the essay, never a refusal. --}}
+                                @php
+                                    $lengthCount = \App\Services\Assessment\AnswerLength::count($answer->answer_text, $length['unit']);
+                                    $lengthProblem = \App\Services\Assessment\AnswerLength::problem($answer->answer_text, $length);
+                                @endphp
+                                <p class="ui-caption ui-result-length {{ $lengthProblem ? 'is-off' : '' }}">
+                                    {{ __('lf.LF_assessment_learner_length_'.$length['unit'], ['count' => $lengthCount]) }}
+                                    · {{ \App\Services\Assessment\AnswerLength::describe($length) }}
+                                </p>
+                            @endif
                         @elseif ($answerFiles->isEmpty())
                             <p class="ui-caption">{{ __('lf.LF_assessment_result_no_answer') }}</p>
                         @endif
@@ -277,24 +347,24 @@
                         @endif
                     </div>
                     @if ($question->question_type === 'short_answer')
-                        <p class="ui-caption">{{ __('lf.LF_assessment_result_accepted', ['answers' => implode(' / ', $correct['accepted'] ?? [])]) }}</p>
+                        <p class="ui-caption">{{ __('lf.LF_assessment_result_accepted', ['answers' => \App\Services\Assessment\QuestionTypes\ShortAnswer::acceptedText($question)]) }}</p>
                     @endif
                 @endif
 
                 @if (filled($snapshot['reference_answer'] ?? null))
                     <details class="ui-details">
                         <summary>{{ __('lf.LF_assessment_question_reference_answer') }}</summary>
-                        <p class="ui-passage-content">{{ $snapshot['reference_answer'] }}</p>
+                        <div class="ui-passage-content">{{ \App\Services\Assessment\AssessmentMarkup::html($snapshot['reference_answer'], $snapshot['content_format'] ?? 'plain') }}</div>
                     </details>
                 @endif
                 @if (filled($snapshot['explanation'] ?? null))
                     <details class="ui-details">
                         <summary>{{ __('lf.LF_assessment_question_explanation') }}</summary>
-                        <p class="ui-passage-content">{{ $snapshot['explanation'] }}</p>
+                        <div class="ui-passage-content">{{ \App\Services\Assessment\AssessmentMarkup::html($snapshot['explanation'], $snapshot['content_format'] ?? 'plain') }}</div>
                     </details>
                 @endif
 
-                @if ($manual && $answer && $attempt->status !== 'in_progress' && $canGrade)
+                @if (($manual || $overridable) && $answer && $attempt->status !== 'in_progress' && $canGrade)
                     <form @class(['ui-result-grade', 'ui-result-grade--rubric' => is_array($rubric)]) method="POST" action="{{ route($routePrefix.'.grade', [$attempt->id, $answer->id]) }}"
                           @if (is_array($rubric))
                               x-data="{ scores: @js($rubricScores->map(fn ($v) => $trim($v))->all()), total: {{ (float) $rubric['total_points'] }}, points: {{ (float) $question->points }},
@@ -328,6 +398,9 @@
                             </p>
                         </fieldset>
                         @else
+                        @if ($overridable)
+                            <p class="ui-caption ui-field--full">{{ __('lf.LF_assessment_result_override_help') }}</p>
+                        @endif
                         <div class="ui-field">
                             <label class="ui-field__label" for="grade-score-{{ $answer->id }}"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_result_score_label', ['max' => $trim($question->points)]) }}</label>
                             <input id="grade-score-{{ $answer->id }}" type="number" name="score" min="0" max="{{ $trim($question->points) }}" step="0.01" inputmode="decimal" required
@@ -341,7 +414,7 @@
                         </div>
                         <button type="submit" class="ui-button ui-button--primary cursor-interaction">
                             <x-backend-icon name="check" class="ui-icon" />
-                            {{ $answer->grading_status === 'graded' ? __('lf.LF_assessment_result_regrade') : __('lf.LF_assessment_result_save_grade') }}
+                            {{ $overridable ? __('lf.LF_assessment_result_override') : ($answer->grading_status === 'graded' ? __('lf.LF_assessment_result_regrade') : __('lf.LF_assessment_result_save_grade')) }}
                         </button>
                     </form>
                     @if ($history->has($answer->id))
@@ -349,7 +422,7 @@
                             <summary>{{ __('lf.LF_assessment_result_history', ['count' => $history[$answer->id]->count()]) }}</summary>
                             @foreach ($history[$answer->id] as $entry)
                                 @php $entryScores = collect(json_decode((string) $entry->rubric_result, true) ?: [])->pluck('score', 'key'); @endphp
-                                <p>{{ $date($entry->graded_at) }} · {{ $entry->grading_type === 'system_auto' ? __('lf.LF_assessment_result_graded_blank') : $entry->grader_name }} · {{ $trim($entry->score) }}@if (is_array($rubric) && $entryScores->isNotEmpty()) ({{ collect($rubric['items'])->map(fn ($item) => $item['title'].' '.$trim($entryScores[$item['key']] ?? 0))->implode(', ') }})@endif @if ($entry->feedback) · {{ $entry->feedback }}@endif @if ($entry->is_current) ({{ __('lf.LF_assessment_quiz_version_current') }}) @endif</p>
+                                <p>{{ $date($entry->graded_at) }} · {{ $entry->grading_type === 'system_auto' ? __($manual ? 'lf.LF_assessment_result_graded_blank' : 'lf.LF_assessment_result_graded_auto') : $entry->grader_name }} · {{ $trim($entry->score) }}@if (is_array($rubric) && $entryScores->isNotEmpty()) ({{ collect($rubric['items'])->map(fn ($item) => $item['title'].' '.$trim($entryScores[$item['key']] ?? 0))->implode(', ') }})@endif @if ($entry->feedback) · {{ $entry->feedback }}@endif @if ($entry->is_current) ({{ __('lf.LF_assessment_quiz_version_current') }}) @endif</p>
                             @endforeach
                         </details>
                     @endif

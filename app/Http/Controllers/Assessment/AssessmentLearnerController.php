@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
+use App\Services\Assessment\AssessmentAttemptLeaveService;
 use App\Services\Assessment\AssessmentAttemptService as Attempts;
+use App\Services\Assessment\AssessmentCompositeAttemptService as Composites;
+use App\Services\Assessment\AssessmentInterviewService;
 use App\Services\Assessment\AssessmentLearnerService as Learner;
-use App\Services\Assessment\AssessmentQuestionService;
 use App\Services\Assessment\AssessmentQuizPublishService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
+use App\Services\Assessment\QuestionTypes\QuestionTypes;
+use App\Services\Assessment\QuestionTypes\ShortAnswer;
 use App\Services\CourseClassReview;
 use App\Services\LearnerCourseQuizService;
 use App\Services\LearnerMyLearningService;
@@ -19,6 +23,7 @@ use DateTimeInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -47,6 +52,9 @@ final class AssessmentLearnerController extends Controller
         private readonly MediaService $media,
         private readonly LearnerMyLearningService $learning,
         private readonly LearnerCourseQuizService $courseQuizzes,
+        private readonly Composites $composites,
+        private readonly AssessmentAttemptLeaveService $leaves,
+        private readonly AssessmentInterviewService $interviews,
     ) {}
 
     public function index(Request $request): View
@@ -68,6 +76,8 @@ final class AssessmentLearnerController extends Controller
             'categories' => $this->learner->catalogCategories($customerId),
             'filters' => $filters,
             'registered' => $student ? $this->learner->activeRegistrations($customerId, (int) $student->id) : collect(),
+            // Registered once and used up (ADR-0036 D4.9): no second registration, the teacher gives more attempts.
+            'spent' => $student ? $this->learner->spentRegistrations($customerId, (int) $student->id) : collect(),
         ]);
     }
 
@@ -96,7 +106,8 @@ final class AssessmentLearnerController extends Controller
         $studentId = (int) $request->user()->id;
         $this->learner->registration($customerId, $studentId, $registrationId);
         $this->learner->closeOverdue($customerId, $studentId);
-        $attempt = $this->attempts->start($customerId, $registrationId);
+        // A Bài thi tổ hợp starts its first stage with it (ADR-0036 D5); any other attempt starts as before.
+        $attempt = $this->composites->start($customerId, $registrationId);
 
         return redirect()->route('student.assessments.attempts.show', $attempt->id);
     }
@@ -105,8 +116,16 @@ final class AssessmentLearnerController extends Controller
     {
         $customerId = $this->customerId();
         $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
-        if ($attempt->status !== 'in_progress') {
-            return redirect()->route('student.assessments.attempts.result', $id);
+        if ($this->composites->isComposite($customerId, $attempt)) {
+            return $attempt->status === 'in_progress' ? $this->compositePage($customerId, $attempt) : redirect()->route('student.assessments.attempts.result', $id);
+        }
+        $composite = $this->composites->parentOf($customerId, $attempt);
+        if ($attempt->status !== 'in_progress' || $composite?->stage->interview_due_at !== null) {
+            // The speaking quiz of a chặng Nói hẹn giờ is asked by the examiner (ADR-0038 D4): the exam page shows the ca.
+            // The attempt of a stage that has ended: back to the exam, which goes on with the next stage.
+            return $composite
+                ? redirect()->route('student.assessments.attempts.show', $composite->attempt->id)
+                : redirect()->route('student.assessments.attempts.result', $id);
         }
         // A course attempt whose Enrollment was cancelled can neither be answered nor submitted (ADR-0032 D2), so the
         // page would bounce between the paper and the result on every save: send the learner to their courses instead.
@@ -124,15 +143,142 @@ final class AssessmentLearnerController extends Controller
             'tenant' => TenantContext::customer(),
             'attempt' => $attempt,
             'version' => $version,
-            ...$this->paper($customerId, $version, $answers, false, $this->mediaExpiry($attempt)),
+            ...$this->paper($customerId, $attempt, $version, $answers, false, $this->mediaExpiry($attempt)),
             'answers' => $answers,
             'attachments' => $this->attachmentsByQuestion($customerId, $answers),
             'maxAttachments' => Attempts::MAX_ATTACHMENTS,
             'attachmentAccept' => '.'.implode(',.', self::ATTACHMENT_EXTENSIONS),
             'remainingSeconds' => $attempt->deadline_at ? max(0, strtotime((string) $attempt->deadline_at) - now()->getTimestamp()) : null,
+            // Số lần nghe (ADR-0036 D10.1): what is left of each audio, counted by the server.
+            'listensLeft' => $version->listen_limit === null ? null : $this->attempts->listensLeft($customerId, $id, (int) $version->listen_limit),
             'uploadLimitBytes' => UploadLimit::effectiveKilobytes() * 1024,
             'course' => $this->courseContext($customerId, $attempt, $version),
+            'composite' => $composite,
+            // Rời trang (ADR-0036 D10.7): an exam's page reports leaving; opening it again ends a leave and reminds.
+            'watchLeaves' => AssessmentAttemptLeaveService::isWatched($version),
+            'leaveCount' => AssessmentAttemptLeaveService::isWatched($version) ? $this->leaves->back($customerId, $id) : null,
         ]);
+    }
+
+    /** The take page of an exam was hidden or lost focus (ADR-0036 D10.7). Sent with sendBeacon: nothing to answer. */
+    public function leave(Request $request, int $id): JsonResponse
+    {
+        $customerId = $this->customerId();
+        $this->learner->attempt($customerId, (int) $request->user()->id, $id);
+        $this->leaves->leave($customerId, $id);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** The take page is shown again: how many leaves the attempt has when this one counted, to remind the student. */
+    public function back(Request $request, int $id): JsonResponse
+    {
+        $customerId = $this->customerId();
+        $this->learner->attempt($customerId, (int) $request->user()->id, $id);
+
+        return response()->json(['count' => $this->leaves->back($customerId, $id)]);
+    }
+
+    /** Bài thi tổ hợp in progress (ADR-0036 D5): its stages, the running one's clock, its quizzes or the choice to make. */
+    private function compositePage(int $customerId, object $attempt): View
+    {
+        $stages = $this->composites->stages($customerId, $attempt);
+        $running = $stages->firstWhere('status', 'in_progress');
+        // Giờ nghỉ (ADR-0036 D5.9): no stage running, the next one waits for the break to end.
+        $break = $this->composites->breakOf($customerId, $attempt);
+        $breakStage = $break ? $stages->firstWhere('id', $break->stage->id) : null;
+
+        $version = $this->version($customerId, $attempt);
+
+        return view('tenant.assessments.composite', [
+            'tenant' => TenantContext::customer(),
+            'attempt' => $attempt,
+            'version' => $version,
+            // In a course: back to the lesson or the class (ADR-0032 Amendment 1.3).
+            'course' => $this->courseContext($customerId, $attempt, $version),
+            'stages' => $stages,
+            // Chặng Nói hẹn giờ (ADR-0038 D3): booked from the start of the exam.
+            'interview' => $this->interviews->forAttempt($customerId, $attempt),
+            'running' => $running,
+            'breakStage' => $breakStage,
+            'remainingSeconds' => match (true) {
+                $running !== null => max(0, strtotime((string) $running->deadline_at) - now()->getTimestamp()),
+                $break !== null => max(0, $break->ends_at->getTimestamp() - now()->getTimestamp()),
+                default => null,
+            },
+        ]);
+    }
+
+    /** Chọn đề of an elective stage (ADR-0036 D5.4). */
+    public function chooseStage(Request $request, int $id, int $stageId): RedirectResponse
+    {
+        $customerId = $this->customerId();
+        $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
+        abort_unless($this->composites->isComposite($customerId, $attempt), 404);
+        $validated = $request->validate([
+            'quiz_ids' => ['required', 'array', 'min:1', 'max:10'],
+            'quiz_ids.*' => ['integer', 'distinct'],
+        ]);
+        $this->composites->choose($customerId, $id, $stageId, array_map('intval', $validated['quiz_ids']));
+
+        return redirect()->route('student.assessments.attempts.show', $id)->with('success', __('lf.LF_assessment_composite_learner_chosen'));
+    }
+
+    /** Vào chặng sau (ADR-0036 D5.9): ends the break now; the next stage starts. */
+    public function enterStage(Request $request, int $id, int $stageId): RedirectResponse
+    {
+        $customerId = $this->customerId();
+        $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
+        abort_unless($this->composites->isComposite($customerId, $attempt), 404);
+        try {
+            $this->composites->enterNext($customerId, $id, $stageId);
+        } catch (ValidationException) {
+            // The break ended meanwhile (its time, or another tab): the page shows the stage running.
+            return redirect()->route('student.assessments.attempts.show', $id);
+        }
+
+        return redirect()->route('student.assessments.attempts.show', $id)->with('success', __('lf.LF_assessment_composite_learner_entered'));
+    }
+
+    /** Nộp chặng: ends the running stage now; the next one starts. */
+    public function submitStage(Request $request, int $id, int $stageId): RedirectResponse
+    {
+        $customerId = $this->customerId();
+        $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
+        abort_unless($this->composites->isComposite($customerId, $attempt), 404);
+        try {
+            $attempt = $this->composites->submitStage($customerId, $id, $stageId);
+        } catch (ValidationException) {
+            // Ended meanwhile (its time, or another tab): the page shows where the exam is now.
+        }
+
+        return $attempt->status === 'in_progress'
+            ? redirect()->route('student.assessments.attempts.show', $id)->with('success', __($this->composites->breakOf($customerId, $attempt)
+                ? 'lf.LF_assessment_composite_learner_stage_submitted_break' : 'lf.LF_assessment_composite_learner_stage_submitted'))
+            : redirect()->route('student.assessments.attempts.result', $id)->with('success', __('lf.LF_assessment_learner_submitted'));
+    }
+
+    /** Chọn ca / Đổi ca of the chặng Nói hẹn giờ (ADR-0038 D3). */
+    public function bookInterview(Request $request, int $id): RedirectResponse
+    {
+        $customerId = $this->customerId();
+        $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
+        abort_unless($this->composites->isComposite($customerId, $attempt), 404);
+        $validated = $request->validate(['slot_id' => ['required', 'integer', 'min:1']]);
+        $this->interviews->book($customerId, $request->user(), $attempt, (int) $validated['slot_id'], false);
+
+        return back()->with('success', __('lf.LF_assessment_interview_learner_booked'));
+    }
+
+    /** Huỷ lịch, until 2 hours before the ca (D3.3). */
+    public function cancelInterview(Request $request, int $id): RedirectResponse
+    {
+        $customerId = $this->customerId();
+        $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
+        abort_unless($this->composites->isComposite($customerId, $attempt), 404);
+        $this->interviews->cancel($customerId, $request->user(), $attempt, false);
+
+        return back()->with('success', __('lf.LF_assessment_interview_learner_cancelled'));
     }
 
     /** Autosave of one question (JSON). */
@@ -144,6 +290,9 @@ final class AssessmentLearnerController extends Controller
             'option_keys' => ['nullable', 'array', 'max:50'],
             'option_keys.*' => ['integer'],
             'text' => ['nullable', 'string', 'max:20000'],
+            // Answered part by part (ADR-0036 D8): statement, blank or left item → value; for Sắp xếp the keys in order.
+            'response' => ['nullable', 'array', 'max:50'],
+            'response.*' => ['nullable', 'max:500'],
         ]);
         $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
         if ($attempt->status !== 'in_progress') {
@@ -151,15 +300,90 @@ final class AssessmentLearnerController extends Controller
         }
 
         try {
-            $this->attempts->saveAnswer($customerId, $id, (int) $validated['question'], [
+            $fingerprint = $this->attempts->saveAnswer($customerId, $id, (int) $validated['question'], [
                 'option_keys' => $validated['option_keys'] ?? [],
                 'text' => $validated['text'] ?? null,
+                'response' => $validated['response'] ?? null,
             ]);
         } catch (ValidationException) {
             return $this->closed($id);
         }
 
-        return response()->json(['saved_at' => now()->format('H:i:s')]);
+        // The page keeps it as what it knows is saved, so submitting sends again only what it changed after (submit()).
+        return response()->json(['saved_at' => now()->format('H:i:s'), 'fingerprint' => $fingerprint]);
+    }
+
+    /**
+     * "Kiểm tra" of one question of a practice attempt (ADR-0036 D10.5): saves and grades it, then answers with the
+     * question's result (right or wrong, parts, answer and explanation) for the page to show in its place.
+     */
+    public function check(Request $request, int $id): JsonResponse
+    {
+        $customerId = $this->customerId();
+        $validated = $request->validate([
+            'question' => ['required', 'integer', 'min:1'],
+            'option_keys' => ['nullable', 'array', 'max:50'],
+            'option_keys.*' => ['integer'],
+            'text' => ['nullable', 'string', 'max:20000'],
+            'response' => ['nullable', 'array', 'max:50'],
+            'response.*' => ['nullable', 'max:500'],
+        ]);
+        $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
+        if ($attempt->status !== 'in_progress') {
+            return $this->closed($id);
+        }
+
+        try {
+            $this->attempts->check($customerId, $id, (int) $validated['question'], [
+                'option_keys' => $validated['option_keys'] ?? [],
+                'text' => $validated['text'] ?? null,
+                'response' => $validated['response'] ?? null,
+            ]);
+        } catch (ValidationException $exception) {
+            if (isset($exception->errors()['attempt'])) {
+                return $this->closed($id);
+            }
+
+            throw $exception;
+        }
+
+        $version = $this->version($customerId, $attempt);
+        $answers = DB::table(Attempts::ANSWERS_TABLE)->where('customer_id', $customerId)->where('attempt_id', $id)
+            ->get()->keyBy('quiz_version_question_id');
+        $paper = $this->paper($customerId, $attempt, $version, $answers, false, $this->mediaExpiry($attempt));
+        $question = $paper['questions']->firstWhere('id', (int) $validated['question']);
+
+        return response()->json([
+            'saved_at' => now()->format('H:i:s'),
+            'html' => view('tenant.assessments.partials.checked', [
+                'question' => $question, 'answer' => $answers->get($question->id), 'mediaUrls' => $paper['mediaUrls'],
+            ])->render(),
+        ]);
+    }
+
+    /**
+     * Asks to play an audio of the paper once more (ADR-0036 D10.1). The server counts each play from the start and
+     * refuses past the version's listen limit (422); a paper without a limit always answers yes.
+     */
+    public function play(Request $request, int $id, int $mediaId): JsonResponse
+    {
+        $customerId = $this->customerId();
+        $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
+        if ($attempt->status !== 'in_progress') {
+            return $this->closed($id);
+        }
+
+        try {
+            $left = $this->attempts->play($customerId, $id, $mediaId);
+        } catch (ValidationException $exception) {
+            if (isset($exception->errors()['attempt'])) {
+                return $this->closed($id);
+            }
+
+            throw $exception;
+        }
+
+        return response()->json(['left' => $left]);
     }
 
     /** Uploads (or replaces) the recording of a speaking question (multipart). */
@@ -196,8 +420,12 @@ final class AssessmentLearnerController extends Controller
 
         try {
             $replaced = $this->attempts->saveRecording($customerId, $id, $questionId, (int) $file->id, $this->media);
-        } catch (ValidationException) {
+        } catch (ValidationException $exception) {
             $this->media->deleteMediaIfUnused((int) $file->id, (int) $request->user()->id);
+            // Chỉ ghi âm một lần (ADR-0036 Amendment 1.3, D10.8): this question has its recording already.
+            if (isset($exception->errors()['recording'])) {
+                return response()->json(['message' => $exception->errors()['recording'][0], 'errors' => $exception->errors()], 422);
+            }
 
             return $this->closed($id);
         }
@@ -210,6 +438,22 @@ final class AssessmentLearnerController extends Controller
         }
 
         return response()->json(['saved_at' => now()->format('H:i:s')]);
+    }
+
+    /** Thời gian chuẩn bị (ADR-0036 Amendment 1.3, D10.9): "Bắt đầu" pressed; the seconds left to prepare, by the server. */
+    public function prepare(Request $request, int $id, int $questionId): JsonResponse
+    {
+        $customerId = $this->customerId();
+        $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
+        if ($attempt->status !== 'in_progress') {
+            return $this->closed($id);
+        }
+
+        try {
+            return response()->json(['left' => $this->attempts->startPreparing($customerId, $id, $questionId)]);
+        } catch (ValidationException) {
+            return $this->closed($id);
+        }
     }
 
     /**
@@ -341,7 +585,10 @@ final class AssessmentLearnerController extends Controller
             'answers.*.option_keys' => ['nullable', 'array', 'max:50'],
             'answers.*.option_keys.*' => ['integer'],
             'answers.*.text' => ['nullable', 'string', 'max:20000'],
+            'answers.*.response' => ['nullable', 'array', 'max:50'],
+            'answers.*.response.*' => ['nullable', 'max:500'],
             'answers.*.present' => ['nullable'],
+            'answers.*.saved' => ['nullable', 'string', 'max:64'],
         ]);
         $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
 
@@ -349,11 +596,14 @@ final class AssessmentLearnerController extends Controller
             try {
                 foreach ($validated['answers'] ?? [] as $questionId => $answer) {
                     // `present` marks a question the form shows, so clearing every checkbox clears the saved choice.
+                    // `saved` is the answer as this page last knew it saved: a question the page did not change since is
+                    // left alone, so an older tab or device does not undo answers given elsewhere.
                     if (isset($answer['present'])) {
                         $this->attempts->saveAnswer($customerId, $id, (int) $questionId, [
                             'option_keys' => $answer['option_keys'] ?? [],
                             'text' => $answer['text'] ?? null,
-                        ]);
+                            'response' => $answer['response'] ?? null,
+                        ], $answer['saved'] ?? null);
                     }
                 }
             } catch (ValidationException) {
@@ -362,10 +612,23 @@ final class AssessmentLearnerController extends Controller
 
             $late = $attempt->deadline_at !== null && now()->getTimestamp() >= strtotime((string) $attempt->deadline_at);
             try {
-                $this->attempts->submit($customerId, $id, $late ? 'timeout' : 'student');
+                if ($attempt->attempt_stage_id) {
+                    // A quiz of a stage (ADR-0036 D5): its stage ends once all its quizzes are in.
+                    $this->composites->submitChild($customerId, $id, $late ? 'timeout' : 'student');
+                } else {
+                    $this->attempts->submit($customerId, $id, $late ? 'timeout' : 'student');
+                }
             } catch (ValidationException) {
                 // Closed meanwhile (another tab or the timeout): show the result.
             }
+        }
+        if ($attempt->attempt_stage_id) {
+            $composite = $this->composites->parentOf($customerId, $attempt)->attempt;
+            $composite = DB::table(Attempts::TABLE)->where('id', $composite->id)->first();
+
+            return $composite->status === 'in_progress'
+                ? redirect()->route('student.assessments.attempts.show', $composite->id)->with('success', __('lf.LF_assessment_composite_learner_quiz_submitted'))
+                : redirect()->route('student.assessments.attempts.result', $composite->id)->with('success', __('lf.LF_assessment_learner_submitted'));
         }
 
         return redirect()->route('student.assessments.attempts.result', $id)->with('success', __('lf.LF_assessment_learner_submitted'));
@@ -380,7 +643,18 @@ final class AssessmentLearnerController extends Controller
         }
 
         $version = $this->version($customerId, $attempt);
-        $visible = $this->learner->visibility($attempt, $version);
+        if ($this->composites->isComposite($customerId, $attempt)) {
+            return $this->compositeResult($customerId, $attempt, $version);
+        }
+        // A quiz of a stage shows what the Bài thi tổ hợp shows, once the whole exam has ended (ADR-0036 D5).
+        $composite = $this->composites->parentOf($customerId, $attempt);
+        if ($composite && $composite->attempt->status === 'in_progress') {
+            return redirect()->route('student.assessments.attempts.show', $composite->attempt->id);
+        }
+        // An exam being given keeps its answers until its assignment has closed (ADR-0036 D4.8); a quiz of a stage
+        // follows the Bài thi tổ hợp it belongs to.
+        [$holder, $holderVersion] = $composite ? [$composite->attempt, $composite->version] : [$attempt, $version];
+        $visible = $this->learner->visibility($holder, $holderVersion, $this->learner->answersReleaseAt($customerId, $holder, $holderVersion));
         $answers = DB::table(Attempts::ANSWERS_TABLE)->where('customer_id', $customerId)->where('attempt_id', $id)
             ->get()->keyBy('quiz_version_question_id');
         $files = DB::table(Attempts::FILES_TABLE.' as f')->join('media_files as m', 'm.id', '=', 'f.media_file_id')
@@ -397,12 +671,13 @@ final class AssessmentLearnerController extends Controller
             'attempt' => $attempt,
             'version' => $version,
             'visible' => $visible,
-            ...$this->paper($customerId, $version, $answers, $visible['answers']),
+            ...$this->paper($customerId, $attempt, $version, $answers, $visible['answers'], review: true),
             'answers' => $answers,
             'fileUrls' => $files->map(fn (object $file) => $this->media->generateSignedUrl((int) $file->media_file_id)),
             'attachments' => $this->attachmentsByQuestion($customerId, $answers),
             'canRetry' => $registration && $this->canStartAgain($customerId, $registration),
             'course' => $course,
+            'composite' => $composite,
             // Điểm từng tiêu chí of the current grading (ADR-0026 D6), shown with the teacher's feedback.
             'rubricScores' => $visible['feedback'] ? DB::table(Attempts::GRADINGS_TABLE)->where('customer_id', $customerId)
                 ->where('attempt_id', $id)->where('is_current', true)->whereNotNull('rubric_result')->pluck('rubric_result', 'answer_id')
@@ -410,21 +685,59 @@ final class AssessmentLearnerController extends Controller
         ]);
     }
 
+    /** The result of a Bài thi tổ hợp: each stage's score and the quizzes taken in it, as its result mode allows. */
+    private function compositeResult(int $customerId, object $attempt, object $version): View
+    {
+        $registration = $attempt->quiz_registration_id
+            ? DB::table('core_assessment_quiz_registrations')->where('customer_id', $customerId)->where('id', $attempt->quiz_registration_id)->first()
+            : null;
+
+        $visible = $this->learner->visibility($attempt, $version, $this->learner->answersReleaseAt($customerId, $attempt, $version));
+
+        return view('tenant.assessments.composite-result', [
+            'tenant' => TenantContext::customer(),
+            'attempt' => $attempt,
+            'version' => $version,
+            'visible' => $visible,
+            // In a course: the Activity's Đạt / Chưa đạt, back to the lesson or the class, another attempt there (ADR-0032 Amendment 1.3).
+            'course' => $this->courseContext($customerId, $attempt, $version, $visible),
+            'stages' => $this->composites->stages($customerId, $attempt),
+            'interview' => $this->interviews->forAttempt($customerId, $attempt),
+            'canRetry' => $registration && $this->canStartAgain($customerId, $registration),
+            'registration' => $registration,
+        ]);
+    }
+
     /**
      * The questions as the student sees them: prompt, media and options; the correct answers and explanations only when
-     * `$reveal` (never reference answers). With sections, passages and signed media URLs.
+     * `$reveal` (never reference answers). With sections, passages and signed media URLs. `$review` (result page) adds
+     * the answer part by part for the types answered so (QuestionType::review()).
      *
      * @return array<string, mixed>
      */
-    private function paper(int $customerId, object $version, $answers, bool $reveal, ?DateTimeInterface $mediaExpiresAt = null): array
+    private function paper(int $customerId, object $attempt, object $version, $answers, bool $reveal, ?DateTimeInterface $mediaExpiresAt = null, bool $review = false): array
     {
-        $questions = $this->attempts->versionQuestions($customerId, (int) $version->id)->map(function (object $question) use ($answers, $reveal): object {
+        $practice = $version->assessment_type === 'practice';
+        // In this attempt's own order of questions and choices (ADR-0036 D10.6).
+        $questions = $this->attempts->paperQuestions($customerId, $attempt)->map(function (object $question) use ($answers, $reveal, $review, $practice): object {
             $snapshot = json_decode((string) $question->question_snapshot, true) ?: [];
+            $type = QuestionTypes::get($question->question_type);
+            // A list of choices, statements or items; Điền chỗ trống and Nối cặp freeze a structure instead.
+            $frozen = json_decode((string) $question->options_snapshot, true) ?: [];
+            $answer = $answers->get($question->id);
+            // A question checked in practice shows its answer at once (ADR-0036 D10.5); the others wait for the end.
+            $checked = $answer?->checked_at !== null;
+            $show = $reveal || $checked;
 
             return (object) [
                 'id' => (int) $question->id,
                 'number' => (int) $question->sort_order,
                 'type' => $question->question_type,
+                // How the answer is given (option, text, audio) and the take page partial that draws it.
+                'answer_type' => $type->answerType($question),
+                'answer_view' => $type->takeView($question),
+                'draws_prompt' => $type->drawsPrompt(),
+                'answer_hint' => $type->answerHint($question),
                 'section_key' => (int) $question->section_key,
                 'passage_id' => $question->passage_id,
                 'points' => $question->points,
@@ -432,12 +745,37 @@ final class AssessmentLearnerController extends Controller
                 'allows_files' => Attempts::allowsFiles($question),
                 'rubric' => json_decode((string) $question->rubric_snapshot, true),
                 'prompt' => (string) ($snapshot['prompt'] ?? ''),
+                // Plain or văn bản có đánh dấu (ADR-0036 D7); the prompt, choices and explanation share it.
+                'format' => $snapshot['content_format'] ?? 'plain',
                 'media' => $snapshot['media'] ?? [],
-                'explanation' => $reveal ? ($snapshot['explanation'] ?? null) : null,
-                'options' => collect(json_decode((string) $question->options_snapshot, true) ?: [])
-                    ->map(fn (array $option) => ['key' => (int) $option['key'], 'label' => $option['label'], 'text' => $option['text']])->all(),
-                'correct' => $reveal ? (json_decode((string) $question->correct_answer_snapshot, true) ?: []) : [],
-                'answered' => $this->answered($question, $answers->get($question->id)),
+                'explanation' => $show ? ($snapshot['explanation'] ?? null) : null,
+                // Lời thoại (ADR-0036 D10.2): like the explanation, only once the answer may be seen.
+                'transcript' => $show ? ($snapshot['transcript'] ?? null) : null,
+                // Giới hạn khi làm bài (D10.3, D10.4): the take page counts words / characters and stops a recording.
+                'answer_length' => $snapshot['answer_length'] ?? null,
+                'recording_max_seconds' => isset($snapshot['recording_max_seconds']) ? (int) $snapshot['recording_max_seconds'] : null,
+                // Thời gian chuẩn bị (Amendment 1.3, D10.9): its length, and what is left once begun (server time).
+                'prepare_seconds' => $prepare = Attempts::prepareSeconds($question),
+                'prepare_left' => $prepare !== null && $answer?->prepare_started_at !== null
+                    ? Attempts::prepareLeft($prepare, $answer->prepare_started_at) : null,
+                'checked' => $checked,
+                'checkable' => $practice && ! $question->requires_manual_grading,
+                'options' => array_is_list($frozen) ? collect($frozen)
+                    ->map(fn (array $option) => ['key' => (int) $option['key'], 'label' => $option['label'] ?? null, 'text' => $option['text'],
+                        'media' => $option['media'] ?? null])->all() : [],
+                'structure' => array_is_list($frozen) ? [] : $frozen,
+                'response' => json_decode((string) ($answer->response_data ?? ''), true) ?: [],
+                'correct' => $show ? (json_decode((string) $question->correct_answer_snapshot, true) ?: []) : [],
+                'accepted_text' => $show && $question->question_type === 'short_answer' ? ShortAnswer::acceptedText($question) : null,
+                'review' => $review || $checked ? $type->review($question, $answer, $show) : null,
+                // Sửa đáp án (ADR-0036 Amendment 1.8, D9.6.8): that the key was corrected, and when; never why.
+                'corrected' => ($question->key_correction ?? null) === null ? null : [
+                    'full_credit' => $question->key_correction->correction_type === 'full_credit',
+                    'date' => Carbon::parse($question->key_correction->created_at)->format('d/m/Y'),
+                ],
+                'reveal' => $show,
+                'answered' => $this->answered($question, $answer),
+                'fingerprint' => Attempts::fingerprint($question, $answer),
             ];
         });
 
@@ -457,7 +795,8 @@ final class AssessmentLearnerController extends Controller
     private function mediaUrls(int $customerId, object $version, ?DateTimeInterface $expiresAt): array
     {
         $ids = $this->attempts->versionQuestions($customerId, (int) $version->id)
-            ->flatMap(fn (object $question) => collect(json_decode((string) $question->question_snapshot, true)['media'] ?? [])->pluck('media_file_id'))
+            ->flatMap(fn (object $question) => collect(json_decode((string) $question->question_snapshot, true)['media'] ?? [])->pluck('media_file_id')
+                ->merge(collect(json_decode((string) $question->options_snapshot, true) ?: [])->pluck('media.media_file_id')->filter()))
             ->merge(collect(json_decode((string) $version->passages_snapshot, true) ?: [])
                 ->flatMap(fn (array $passage) => collect($passage['media'] ?? [])->pluck('media_file_id')))
             ->unique();
@@ -483,19 +822,9 @@ final class AssessmentLearnerController extends Controller
 
     private function answered(object $question, ?object $answer): bool
     {
-        if (! $answer) {
-            return false;
-        }
-        if (in_array($question->question_type, AssessmentQuestionService::CHOICE_TYPES, true)) {
-            return (json_decode((string) $answer->selected_option_keys, true) ?: []) !== [];
-        }
-        if ($question->question_type === 'speaking') {
-            return DB::table(Attempts::FILES_TABLE)->where('answer_id', $answer->id)->exists();
-        }
-
-        // An essay may be answered with files only (ADR-0027 D5).
-        return filled($answer->answer_text)
-            || ($question->question_type === 'essay' && DB::table(Attempts::FILES_TABLE)->where('answer_id', $answer->id)->exists());
+        // A recording, or an essay's files (ADR-0027 D5), answers too; looked up only when the type asks.
+        return QuestionTypes::get($question->question_type)
+            ->answered($answer, fn () => DB::table(Attempts::FILES_TABLE)->where('answer_id', $answer->id)->exists());
     }
 
     /** Essay files of the attempt for the page, keyed by version question id. */
@@ -583,7 +912,7 @@ final class AssessmentLearnerController extends Controller
         };
         $class = $this->learning->classReturnUrl($customerId, (int) $attempt->user_id, (int) $attempt->enrollment_id, $lessonId ? (int) $lessonId : null, $phase);
 
-        $retry = $active && $used < (int) $version->max_attempts;
+        $retry = $active && Quizzes::attemptsLeft($version->max_attempts, $used);
         if ($retry && $class !== null && $activity) {
             // A class learner is offered what the class page offers, and nothing once the class has ended (ADR-0022 Amendment 1.4).
             $card = $this->courseQuizzes->cards($customerId, (int) $attempt->user_id, (int) $attempt->enrollment_id, collect([$activity]))->first();
@@ -609,11 +938,11 @@ final class AssessmentLearnerController extends Controller
             return false;
         }
         $quiz = DB::table(Quizzes::TABLE)->where('customer_id', $customerId)->where('id', $registration->quiz_id)->first();
-        $maxAttempts = $quiz?->current_version_id && $quiz->status !== 'archived'
-            ? DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $quiz->current_version_id)->value('max_attempts')
+        $version = $quiz?->current_version_id && $quiz->status !== 'archived'
+            ? DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $quiz->current_version_id)->first(['max_attempts'])
             : null;
 
-        return $maxAttempts !== null && (int) $registration->attempts_used < (int) $maxAttempts;
+        return $version !== null && Quizzes::attemptsLeft($version->max_attempts, (int) $registration->attempts_used);
     }
 
     private function version(int $customerId, object $attempt): object
