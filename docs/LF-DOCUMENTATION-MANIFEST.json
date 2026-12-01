@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0",
-  "generated_or_updated_at": "2026-11-30",
+  "generated_or_updated_at": "2026-12-01",
   "root": "docs",
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 376,
+  "document_count": 377,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -10177,6 +10177,52 @@
         "governance/LF-Glossary.md",
         "governance/LF-Naming-Convention.md",
         "quality/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "guide/LF-Assessment-Business-Guide.md",
+      "title": "Tài liệu nghiệp vụ module Kiểm tra",
+      "area": "guide",
+      "document_type": "business_document",
+      "document_status": "Draft",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "domain",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "business-guide"
+      ],
+      "keywords": {
+        "vi": [
+          "tài liệu nghiệp vụ",
+          "module kiểm tra",
+          "đề thi và bài tập",
+          "lượt giao",
+          "bài thi tổ hợp",
+          "chấm bài",
+          "sửa đáp án"
+        ],
+        "en": [
+          "business guide",
+          "assessment module",
+          "quizzes and exercises",
+          "quiz assignment",
+          "composite exam",
+          "grading",
+          "answer key correction"
+        ]
+      },
+      "identifiers": [
+        "LF-Assessment-Business-Guide"
+      ],
+      "related_documents": [
+        "core/LF-Core-Assessment.md",
+        "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "adr/ADR-0038-Assessment-Speaking-Interview-Stage.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

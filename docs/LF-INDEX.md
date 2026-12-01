@@ -316,6 +316,28 @@ docs/business/
 
 ---
 
+## Business Guides
+
+Location:
+
+```text
+docs/guide/
+```
+
+Tài liệu nghiệp vụ theo module và hướng dẫn sử dụng, viết cho người vận hành,
+đào tạo, hỗ trợ và kiểm thử; chỉ mô tả phần đã có trên code. ADR và Domain docs
+vẫn là nguồn chính. Thư mục này thay `docs/userguide` (2026-12-01); tệp Word
+`LF-Huong-dan-luong-hoc-tap-2026-11-22.docx` (hướng dẫn luồng học tập) cũng nằm
+ở đây. Tài liệu nghiệp vụ Kiểm tra có bản Word
+`LF-Nghiep-vu-Kiem-tra-2026-12-01.docx`, dựng từ bản Markdown (nguồn dựng ở
+`storage/app/asm-guide-build/`, không đưa vào git).
+
+| Document | Purpose |
+| --- | --- |
+| [guide/LF-Assessment-Business-Guide.md](guide/LF-Assessment-Business-Guide.md) | Nghiệp vụ module Kiểm tra theo code đến 2026-12-01: vai trò, soạn câu hỏi và đề, Bài thi tổ hợp, tự đăng ký và Lượt giao, làm bài, chấm, sửa đáp án, kết quả, thông báo, giới hạn, phần chưa có |
+
+---
+
 ## Governance Documents
 
 Location:

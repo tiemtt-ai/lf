@@ -67,6 +67,7 @@ Không cần tải toàn bộ tài liệu cho mọi task. Sau khi hiểu Governa
 | `quality/` | QA, regression và implementation conformance |
 | `tech/` | Runtime, framework, infrastructure và frontend technology |
 | `business/` | Product, commercial, UX và navigation context |
+| `guide/` | Tài liệu nghiệp vụ theo module và hướng dẫn sử dụng, mô tả phần đã có trên code |
 
 Tài liệu phải nằm trong khu vực đúng với vai trò của nó. Không dùng một thư
 mục làm nơi lưu report tạm hoặc tài liệu không rõ ownership.
