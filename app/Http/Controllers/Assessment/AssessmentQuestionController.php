@@ -349,7 +349,11 @@ final class AssessmentQuestionController extends Controller
             'skill_type' => ['nullable', 'string', Rule::in(Questions::SKILLS)],
             'difficulty_level' => ['nullable', 'string', Rule::in(Questions::LEVELS)],
             'cognitive_level' => ['nullable', 'string', Rule::in(Questions::COGNITIVE_LEVELS)],
-            'scoring_method' => ['nullable', 'string', Rule::in(Scoring::METHODS)],
+            // The editor asks for Cách tính điểm when the type offers a choice (scoring_asked, rà UI 2026-12-03); Excel and
+            // older callers still get the type's first method.
+            'scoring_method' => ['nullable', 'string', Rule::in(Scoring::METHODS),
+                Rule::requiredIf(fn () => $request->boolean('scoring_asked')
+                    && count(QuestionTypes::scoringMethods()[(string) $request->input('question_type')] ?? []) > 1)],
             'default_points' => ['required', 'numeric', 'min:0', 'max:999999.99', 'decimal:0,2'],
             'status' => ['required', 'string', Rule::in(Questions::STATUSES)],
             'prompt' => ['required', 'string', 'max:20000'],
@@ -399,7 +403,7 @@ final class AssessmentQuestionController extends Controller
             // Amendment 1.3, D10.9: the seconds to prepare before speaking.
             'prepare_seconds' => ['nullable', 'integer', 'min:5', 'max:600'],
             ...$this->mediaRules(),
-        ], [], ['option_image_files.*' => __('lf.LF_assessment_question_choice_image')]);
+        ], ['scoring_method.required' => __('lf.LF_assessment_question_scoring_required')], ['option_image_files.*' => __('lf.LF_assessment_question_choice_image')]);
 
         $type = $validated['question_type'];
         // Empty rows are left out, so a half-filled draft saves; publishing then checks what is left. A choice may be

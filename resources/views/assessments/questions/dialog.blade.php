@@ -30,11 +30,18 @@
           },
           answers: @js($acceptedAnswers),
           answerKind: @js($answerKind),
-          {{-- Cách tính điểm (ADR-0036 D9): the saved or picked one, else the type's first choice. --}}
+          {{-- Cách tính điểm (ADR-0036 D9): the saved or picked one; a new question picks none (rà UI 2026-12-03). --}}
           methods: @js($scoringMethods),
           scoring: @js($question?->scoring_method),
           get scoringChoices() { return this.methods[this.type] ?? ['all_or_nothing']; },
-          get scoringValue() { return this.scoringChoices.includes(this.scoring) ? this.scoring : this.scoringChoices[0]; },
+          get scoringValue() { return this.scoringChoices.includes(this.scoring) ? this.scoring : null; },
+          scoringHint(method) {
+              return {
+                  all_or_nothing: @js(__('lf.LF_assessment_question_scoring_hint_all_or_nothing')),
+                  per_part: this.type === 'multiple_choice' ? @js(__('lf.LF_assessment_question_scoring_hint_per_part_multiple')) : @js(__('lf.LF_assessment_question_scoring_hint_per_part')),
+                  thpt_true_false: @js(__('lf.LF_assessment_question_scoring_hint_thpt_true_false')),
+              }[method] ?? '';
+          },
           {{-- What the type allows, from the question type registry: a rubric and reference answer, Cho nộp tệp. --}}
           {{-- Lời thoại shows while the question has an audio prompt (ADR-0036 D10.2). --}}
           hasAudio: @js($hasAudio),
@@ -59,6 +66,24 @@
               option.preview = file ? URL.createObjectURL(file) : null;
               // The saved image (media_id) still goes with the form: the server swaps it once the new one is stored.
               if (file) { option.image_url = null; option.image_state = null; }
+          },
+          {{-- Thư viện for a choice: the form's library picker answers with library-media; the choice keeps that Media's id. --}}
+          pickOptionLibrary(option, button, index) {
+              if (button._libraryWait) window.removeEventListener('library-media', button._libraryWait);
+              button._libraryWait = (event) => {
+                  if (event.detail?.target !== button) return;
+                  window.removeEventListener('library-media', button._libraryWait);
+                  button._libraryWait = null;
+                  const item = event.detail.chosen;
+                  if (! item) return;
+                  if (option.preview) URL.revokeObjectURL(option.preview);
+                  const input = button.closest('.ui-question-answers__row').querySelector('input[type=file]');
+                  if (input) input.value = '';
+                  option.preview = null; option.media_id = item.id; option.image_url = item.preview || null; option.image_state = null;
+              };
+              window.addEventListener('library-media', button._libraryWait);
+              button.dispatchEvent(new CustomEvent('open-media-library', { bubbles: true,
+                  detail: { type: 'image', chosenId: option.media_id ?? null, caption: @js(__('lf.LF_assessment_question_choice_label')) + ' ' + this.letter(index) } }));
           },
           clearOptionImage(option, button) {
               if (option.preview) URL.revokeObjectURL(option.preview);
@@ -169,23 +194,24 @@
                         @endforeach
                     </select>
                 </div>
-                {{-- Cách tính điểm: only for types that offer a choice; any other type is all or nothing. --}}
-                <fieldset class="ui-field ui-question-scoring" x-show="scoringChoices.length > 1" x-cloak>
-                    <legend class="ui-field__label">{{ __('lf.LF_assessment_question_scoring') }}</legend>
+                {{-- Cách tính điểm (rà UI 2026-12-03): only for types that offer a choice; any other type is all or nothing. A new
+                     question picks none: saving asks for one (scoring_asked tells the server the form showed it). Each choice
+                     explains itself in a tooltip beside it. --}}
+                <fieldset class="ui-field ui-question-scoring" data-ui-error-for="scoring_method" x-show="scoringChoices.length > 1" x-cloak
+                          data-ui-required-group="scoring_method" data-ui-required-message="{{ __('lf.LF_assessment_question_scoring_required') }}">
+                    <legend class="ui-field__label"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_scoring') }}</legend>
+                    <input type="hidden" name="scoring_asked" value="1" :disabled="scoringChoices.length <= 1">
                     <div class="ui-radio-group__options">
                         @foreach (\App\Services\Assessment\QuestionTypes\Scoring::METHODS as $method)
-                            <label class="ui-check" x-show="scoringChoices.includes(@js($method))">
+                            <label class="ui-check ui-question-scoring__option" x-show="scoringChoices.includes(@js($method))"
+                                   :data-tooltip="scoringHint(@js($method))">
                                 <input type="radio" name="scoring_method" value="{{ $method }}" :checked="scoringValue === @js($method)"
-                                       x-on:change="scoring = @js($method)" :disabled="scoringChoices.length <= 1 || ! scoringChoices.includes(@js($method))">
+                                       x-on:change="scoring = @js($method)" :disabled="scoringChoices.length <= 1 || ! scoringChoices.includes(@js($method))"
+                                       :aria-description="scoringHint(@js($method))">
                                 {{ __('lf.LF_assessment_question_scoring_'.$method) }}
                             </label>
                         @endforeach
                     </div>
-                    <p class="ui-caption" x-text="{
-                        all_or_nothing: @js(__('lf.LF_assessment_question_scoring_hint_all_or_nothing')),
-                        per_part: type === 'multiple_choice' ? @js(__('lf.LF_assessment_question_scoring_hint_per_part_multiple')) : @js(__('lf.LF_assessment_question_scoring_hint_per_part')),
-                        thpt_true_false: @js(__('lf.LF_assessment_question_scoring_hint_thpt_true_false')),
-                    }[scoringValue]"></p>
                 </fieldset>
             </div>
 
@@ -214,25 +240,24 @@
                         :library-name="$slot.'_library_id'" :library-caption="__('lf.LF_assessment_markup_image_alt', ['number' => $i + 1])" />
                 @endforeach
             </div>
+            {{-- Tệp nghe: Tải lên | Thư viện, as every file choice of the form (rà UI 2026-12-03). --}}
             <div class="ui-field ui-field--full ui-question-media">
-                <p class="ui-field__label" id="assessment-question-image-label">
-                    {{ __('lf.LF_assessment_question_prompt_files') }}
-                    <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_prompt_files_help') }}"
-                            aria-label="{{ __('lf.LF_assessment_question_prompt_files_help') }}">i</button>
+                <p class="ui-field__label" id="assessment-question-audio-label">
+                    {{ __('lf.LF_assessment_question_prompt_audio_tile') }}
+                    <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_prompt_audio_help') }}"
+                            aria-label="{{ __('lf.LF_assessment_question_prompt_audio_help') }}">i</button>
                 </p>
-                <div class="ui-question-media__row">
-                    <div class="ui-question-media__item" x-init="watchSlot($el, filled => hasAudio = filled)">
-                        <x-ui-media-slot id="prompt_audio_file" name="prompt_audio_file" accept=".mp3,.wav,.m4a,.aac,.ogg" kind="audio"
-                            labelledby="assessment-question-image-label"
-                            :presentation="$promptMedia['prompt_audio']['presentation'] ?? null"
-                            :display-name="$promptMedia['prompt_audio']['name'] ?? null"
-                            :preview-url="$promptMedia['prompt_audio']['url'] ?? null"
-                            remove-name="remove_prompt_audio"
-                            :upload-label="__('lf.LF_assessment_question_prompt_audio_tile')" empty-icon="audio" library-compact
-                            library-name="prompt_audio_library_id" :library-caption="__('lf.LF_assessment_question_prompt_audio')">
-                            <x-upload-hint ui-kit :formats="['MP3', 'WAV', 'M4A', 'AAC', 'OGG']" />
-                        </x-ui-media-slot>
-                    </div>
+                <div class="ui-question-media__item" x-init="watchSlot($el, filled => hasAudio = filled)">
+                    <x-ui-media-slot id="prompt_audio_file" name="prompt_audio_file" accept=".mp3,.wav,.m4a,.aac,.ogg" kind="audio"
+                        labelledby="assessment-question-audio-label"
+                        :presentation="$promptMedia['prompt_audio']['presentation'] ?? null"
+                        :display-name="$promptMedia['prompt_audio']['name'] ?? null"
+                        :preview-url="$promptMedia['prompt_audio']['url'] ?? null"
+                        remove-name="remove_prompt_audio"
+                        empty-icon="upload" library-split
+                        library-name="prompt_audio_library_id" :library-caption="__('lf.LF_assessment_question_prompt_audio')">
+                        <x-upload-hint ui-kit :formats="['MP3', 'WAV', 'M4A', 'AAC', 'OGG']" />
+                    </x-ui-media-slot>
                 </div>
             </div>
             <div class="ui-field ui-field--full" x-show="hasAudio" @if (($promptMedia['prompt_audio'] ?? null) === null) x-cloak @endif>
@@ -277,16 +302,24 @@
                                 <div class="ui-question-choice__field">
                                     <textarea rows="1" :id="'assessment-question-option-' + index" :name="'options[' + index + '][text]'" x-model="option.text"
                                               maxlength="2000" :disabled="! isChoice" data-markup-field
+                                              :aria-label="@js(__('lf.LF_assessment_question_choice_label')) + ' ' + letter(index)"
                                               :placeholder="@js(__('lf.LF_assessment_question_choice_placeholder', ['letter' => '__L__'])).replace('__L__', letter(index))"
                                               x-init="$nextTick(() => grow($el))"
                                               x-on:input="option.text = option.text.replace(/\s*\n\s*/g, ' '); grow($el)"
                                               x-on:keydown.enter.prevent></textarea>
-                                    <label class="ui-question-choice__image-pick cursor-interaction" x-show="! hasOptionImage(option)"
-                                           data-tooltip="{{ __('lf.LF_assessment_question_choice_image_add') }}">
-                                        <x-backend-icon name="image" class="ui-icon" />
-                                        <input type="file" accept="image/*" class="sr-only" :name="'option_image_files[' + index + ']'" :disabled="! isChoice"
-                                               x-on:change="pickOptionImage(option, $event)" :aria-label="@js(__('lf.LF_assessment_question_choice_image_add')) + ' ' + letter(index)">
-                                    </label>
+                                    {{-- Ảnh of the choice: Tải lên | Thư viện, the same pair as every file choice of the form. --}}
+                                    <div class="ui-question-choice__image-tools" x-show="! hasOptionImage(option)">
+                                        <label class="ui-question-choice__image-pick cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_choice_image_add') }}">
+                                            <x-backend-icon name="upload" class="ui-icon" />
+                                            <input type="file" accept="image/*" class="sr-only" :name="'option_image_files[' + index + ']'" :disabled="! isChoice"
+                                                   x-on:change="pickOptionImage(option, $event)" :aria-label="@js(__('lf.LF_assessment_question_choice_image_add')) + ' ' + letter(index)">
+                                        </label>
+                                        <button type="button" class="ui-question-choice__image-pick cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_choice_image_library') }}"
+                                                aria-haspopup="dialog" :disabled="! isChoice" x-on:click="pickOptionLibrary(option, $el, index)"
+                                                :aria-label="@js(__('lf.LF_assessment_question_choice_image_library')) + ' ' + letter(index)">
+                                            <x-backend-icon name="folder" class="ui-icon" />
+                                        </button>
+                                    </div>
                                 </div>
                                 <div class="ui-question-choice__image" x-show="hasOptionImage(option)" x-cloak>
                                     <template x-if="optionImage(option)">

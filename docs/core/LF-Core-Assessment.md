@@ -339,8 +339,10 @@ dòng "Bộ khung: …", không có tab Bộ khung:
 * Danh sách Câu hỏi, Ngữ liệu, Đề hiện mọi bản ghi người dùng được xem và mọi
   bộ lọc; ô danh mục ở danh sách và form đưa mọi danh mục `active`.
 * Form câu hỏi: đủ 9 dạng câu theo thứ tự đăng ký; đủ ba trường phân loại (Kỹ
-  năng, Độ khó, Mức độ nhận thức), để trống thì thôi; Cách tính điểm của câu mới
-  là lựa chọn đầu của dạng câu. Bố cục (rà UI Kit 2026-12-02): dòng đầu Dạng câu |
+  năng, Độ khó, Mức độ nhận thức), để trống thì thôi; Cách tính điểm (dạng câu có
+  từ hai cách) bắt buộc, câu mới chưa chọn sẵn, lưu mà chưa chọn thì báo "Chọn cách
+  tính điểm."; giải thích từng cách hiện ở tooltip khi rê chuột (rà UI 2026-12-03;
+  máy chủ chỉ bắt buộc khi form gửi `scoring_asked`, Excel vẫn mặc định Đúng hết). Bố cục (rà UI Kit 2026-12-02): dòng đầu Dạng câu |
   Danh mục | Trạng thái | Điểm; dòng hai là trường phân loại và Cách tính điểm;
   hướng dẫn thanh công cụ nằm sau nút ⓘ, một nút Công thức (Owner 2026-12-03)
   luôn hiện; ảnh của đề bài chỉ thêm bằng nút Ảnh trên thanh công cụ (Owner
@@ -348,8 +350,10 @@ dòng "Bộ khung: …", không có tab Bộ khung:
   hay cuối nội dung; 5 ô ảnh nằm ẩn trong form; khi lưu, ảnh không còn dòng
   `[[image:n]]` trong nội dung thì không gửi (ảnh mới) hoặc bị gỡ (ảnh đã lưu);
   câu cũ có ảnh nằm dưới nội dung mở ra với dòng `[[image:n]]` ở cuối nên hiện
-  như cũ. Tệp của đề bài chỉ còn ô Tệp nghe (ô nhỏ 76px, hình thư mục ở góc để
-  chọn từ Thư viện, giải thích sau nút ⓘ); các lựa chọn (rà UI 2026-12-03): tích
+  như cũ. Mọi chỗ chọn tệp dùng một cặp **Tải lên | Thư viện** (Owner
+  2026-12-03): Tệp nghe (và Video của ngữ liệu) là hai ô nhỏ 76px, popup Ảnh có hai
+  ô cùng icon, ảnh của lựa chọn có hai icon trong mép phải ô chữ; ô đã có tệp chỉ
+  còn một ô (xem / bỏ); các lựa chọn (rà UI 2026-12-03): tích
   ô bên trái (nút tròn với câu một đáp án) để đánh dấu đúng (chữ cái
   xanh lá, cả dòng nền xanh), mỗi lựa
   chọn là chữ, ảnh hoặc cả hai, nút ảnh nằm trong mép phải ô chữ và ảnh hiện
@@ -798,6 +802,12 @@ vẽ bằng KaTeX + mhchem ở trình duyệt. Từ đợt 3E (ADR-0036 Amendmen
 2026-11-28): nút Công thức mở popup soạn công thức trực quan (MathLive, tải khi
 mở lần đầu; KaTeX không vẽ được thì không chèn); nút Bảng (đề bài, giải thích, đáp án mẫu, nội
 dung ngữ liệu) và Ảnh (đề bài, nội dung ngữ liệu) chèn hoặc sửa khối tại con trỏ.
+Bảng và Ảnh luôn bấm được (rà UI 2026-12-03): con trỏ đang ở ô không nhận khối
+(ví dụ ô lựa chọn) thì khối vào ô nhận khối dùng gần nhất (vị trí con trỏ cũ),
+không có thì vào đề bài / nội dung ngữ liệu. Popup Ảnh, Bảng, Công thức có dòng nói chỗ sẽ
+chèn ("Chèn vào Câu hỏi, sau: “…”", đầu / cuối ô, hoặc "Sửa phần đang chọn");
+chèn xong đoạn vừa chèn được bôi chọn, phím gõ tiếp hay Backspace không ghi đè
+nó, nút công cụ bấm tiếp coi con trỏ ở sau nó.
 Popup Ảnh ("Chèn ảnh vào nội dung", Owner 2026-12-03) hiện chính các ảnh đang
 có trong mục Tệp bên dưới để bấm chọn, đánh dấu "Đã chèn" ở ảnh đã dùng; nút
 "Tải ảnh lên" trong popup đưa tệp vào ô ảnh trống kế tiếp và chọn luôn ảnh đó.

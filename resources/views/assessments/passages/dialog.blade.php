@@ -78,7 +78,7 @@
             </div>
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label" for="assessment-passage-form-content" x-text="hasAudio ? @js(__('lf.LF_assessment_passage_content_shown')) : @js(__('lf.LF_assessment_passage_content'))">{{ __('lf.LF_assessment_passage_content') }}</label>
-                <x-assessment-markup-toolbar :preview-url="route(\Illuminate\Support\Str::beforeLast($routePrefix, '.').'.markup-preview')" />
+                <x-assessment-markup-toolbar :preview-url="route(\Illuminate\Support\Str::beforeLast($routePrefix, '.').'.markup-preview')" compact />
                 <textarea id="assessment-passage-form-content" name="content" rows="8" maxlength="50000" data-markup-field data-markup-blocks="table image"
                           placeholder="{{ __('lf.LF_assessment_passage_content_placeholder') }}">{{ $contentText }}</textarea>
             </div>
@@ -96,22 +96,23 @@
                         :library-name="$slot.'_library_id'" :library-caption="__('lf.LF_assessment_markup_image_alt', ['number' => $i + 1])" />
                 @endforeach
             </div>
+            {{-- Tệp nghe and Video: Tải lên | Thư viện, as every file choice of the form (rà UI 2026-12-03). --}}
             <div class="ui-field ui-field--full ui-question-media">
-                <p class="ui-field__label" id="assessment-passage-image-label">
-                    {{ __('lf.LF_assessment_passage_prompt_files') }}
-                    <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_passage_prompt_files_help') }}"
-                            aria-label="{{ __('lf.LF_assessment_passage_prompt_files_help') }}">i</button>
-                </p>
-                <div class="ui-question-media__row">
+                <div class="ui-question-media__row ui-question-media__groups">
                     @foreach ($slots as $role => [$kind, $accept, $formats, $tile])
-                        <div class="ui-question-media__item" @if ($role === 'prompt_audio') x-init="watchSlot($el, filled => hasAudio = filled)" @endif>
+                        <div class="ui-question-media__group" @if ($role === 'prompt_audio') x-init="watchSlot($el, filled => hasAudio = filled)" @endif>
+                            <p class="ui-field__label" id="assessment-passage-{{ $role }}-label">
+                                {{ $tile }}
+                                <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_passage_'.$role.'_help') }}"
+                                        aria-label="{{ __('lf.LF_assessment_passage_'.$role.'_help') }}">i</button>
+                            </p>
                             <x-ui-media-slot :id="$role.'_file'" :name="$role.'_file'" :accept="$accept" :kind="$kind"
-                                labelledby="assessment-passage-image-label"
+                                :labelledby="'assessment-passage-'.$role.'-label'"
                                 :presentation="$promptMedia[$role]['presentation'] ?? null"
                                 :display-name="$promptMedia[$role]['name'] ?? null"
                                 :preview-url="$promptMedia[$role]['url'] ?? null"
                                 :remove-name="'remove_'.$role"
-                                :upload-label="$tile" :empty-icon="$kind" library-compact
+                                empty-icon="upload" library-split
                                 :library-name="$role.'_library_id'" :library-caption="__('lf.LF_assessment_passage_'.$role)">
                                 <x-upload-hint ui-kit :formats="$formats" />
                             </x-ui-media-slot>

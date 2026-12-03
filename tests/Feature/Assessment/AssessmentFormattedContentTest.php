@@ -472,6 +472,23 @@ class AssessmentFormattedContentTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_the_editor_asks_for_a_scoring_method_when_the_type_offers_a_choice(): void
+    {
+        // Cách tính điểm (rà UI 2026-12-03): a new question picks none; the editor (scoring_asked) cannot save without one.
+        $multiple = ['question_type' => 'multiple_choice', 'options' => [['text' => 'Một', 'correct' => 1], ['text' => 'Hai', 'correct' => 1], ['text' => 'Ba', 'correct' => 0]]];
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions', $this->payload($multiple + ['scoring_asked' => '1']), self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors(['scoring_method' => __('lf.LF_assessment_question_scoring_required')]);
+        $id = $this->question($multiple + ['scoring_asked' => '1', 'scoring_method' => 'all_or_nothing']);
+        $this->assertSame('all_or_nothing', DB::table('core_assessment_questions')->where('id', $id)->value('scoring_method'));
+        // A type with one way of scoring is not asked; a caller that does not show the choice (Excel, older forms) gets
+        // all or nothing, as before.
+        $this->question(['scoring_asked' => '1']);
+        $other = $this->question($multiple);
+        $this->assertSame('all_or_nothing', DB::table('core_assessment_questions')->where('id', $other)->value('scoring_method'));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/create', self::AJAX)->assertOk()
+            ->assertSee('get scoringValue() { return this.scoringChoices.includes(this.scoring) ? this.scoring : null; }', false);
+    }
+
     // ---- fixtures ----
 
     /** @param  array<string, mixed>  $extra */

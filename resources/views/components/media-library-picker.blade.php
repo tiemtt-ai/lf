@@ -47,6 +47,9 @@
                  this.open = false;
                  this.usageOpen = null;
                  const requester = this.requester;
+                 // Who asked hears that the library is closed (after library-media when something was chosen), e.g. the
+                 // Ảnh popup of the Kiểm tra forms opens again.
+                 window.dispatchEvent(new CustomEvent('library-media-closed', { detail: { target: requester } }));
                  this.$nextTick(() => (requester?.querySelector?.('[data-ui-media-library]')
                      ?? this.$root.closest('form')?.querySelector('[name=activity_' + this.type + '_file]')?.closest('.ui-field')?.querySelector('button'))?.focus());
              },
@@ -92,7 +95,9 @@
                 <span class="ui-context-chip" x-show="phase" x-text="phase"></span>
             </p>
         </div>
-        <button type="button" class="ui-modal__close cursor-interaction" data-ui-dialog-form-cancel aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
+        {{-- × closes the library only and goes back to the form under it, as ← and Hủy do (rà UI 2026-12-03): it used to
+             cancel the whole form. --}}
+        <button type="button" class="ui-modal__close cursor-interaction" x-on:click="back()" aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
     </header>
 
     <div class="ui-library-pick__toolbar">

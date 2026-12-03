@@ -9,8 +9,8 @@
 @php
     // Marks wrap the selection (số mũ and chỉ số dưới are written in Công thức, ADR-0036 rà UI 2026-12-03; text that
     // already holds ^{…} / _{…} still shows them); the other tools open a popup: Công thức the formula editor (H₂O on its palette writes
-    // chemistry), Bảng and Ảnh their own. Bảng and Ảnh work only in the fields that take blocks (data-markup-blocks on
-    // the field).
+    // chemistry), Bảng and Ảnh their own. Bảng and Ảnh go into a field that takes blocks
+    // (data-markup-blocks): the one in use, else the prompt / passage content (assessment-markup.js, rà UI 2026-12-03).
     $marks = [
         ['bold', '**', '**', 'chữ', 'B'],
         ['italic', '*', '*', 'chữ', 'I'],
@@ -25,7 +25,7 @@
         'formula_loading', 'formula_load_error', 'formula_help', 'formula_help_latex', 'insert', 'update', 'table_title', 'table_rows',
         'table_columns', 'table_header', 'table_help', 'table_limit', 'table_empty', 'image_title', 'image_number', 'image_none',
         'image_size', 'image_small', 'image_medium', 'image_wide', 'image_help', 'image_empty', 'image_upload', 'image_placed',
-        'image_processing', 'image_choose', 'image_library', 'image_full', 'blocks_only', 'image_only',
+        'image_processing', 'image_choose', 'image_library', 'image_full', 'where_field', 'where_edit', 'where_start', 'where_end', 'where_after',
     ])->mapWithKeys(fn (string $key) => [$key => $label($key)])->all() + [
         'cancel' => __('lf.LF_common_button_cancel'),
         'close' => __('lf.LF_common_button_close'),
@@ -62,4 +62,9 @@
         <p class="ui-caption ui-markup-toolbar__help-text">{{ __('lf.LF_assessment_markup_help') }}</p>
     @endunless
     <div class="ui-markup-toolbar__preview-box ui-passage-content" data-markup-preview hidden aria-live="polite"></div>
+    {{-- The icons of the Ảnh popup's Tải lên | Thư viện, the same pair as the form's file slots. --}}
+    <template data-markup-icons>
+        <span data-icon="upload"><x-backend-icon name="upload" class="ui-icon" /></span>
+        <span data-icon="folder"><x-backend-icon name="folder" class="ui-icon" /></span>
+    </template>
 </div>

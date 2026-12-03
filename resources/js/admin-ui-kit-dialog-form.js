@@ -173,7 +173,15 @@ export function initUiKitDialogForm(scope, deps = {}) {
         form?.querySelectorAll('[aria-invalid="true"]').forEach(unmark);
     };
     // One field's message goes away as soon as the user supplies a value (typing, or choosing in a select).
+    // A group of radios is one field: choosing any of them clears the group's message.
     const clearFieldError = control => {
+        if (form && control?.type === 'radio' && control.checked && control.name) {
+            const group = [...form.querySelectorAll('input[type="radio"]')].filter(radio => radio.name === control.name);
+            if (!group.some(radio => radio.getAttribute('aria-invalid') === 'true')) return;
+            control.closest('.ui-field')?.querySelectorAll('.ui-field__error[data-ui-dialog-form-error]').forEach(node => node.remove());
+            group.forEach(unmark);
+            return;
+        }
         if (!form || control?.getAttribute?.('aria-invalid') !== 'true') return;
         const select = control.id?.endsWith('-ui-kit') ? form.querySelector(`#${escapeId(control.id.slice(0, -7))}`) : null;
         const owner = select ?? control;
@@ -215,7 +223,8 @@ export function initUiKitDialogForm(scope, deps = {}) {
             if (!control || !field) { feedback(String(messages?.[0] ?? '')); continue; }
             const error = win.document.createElement('span');
             error.className = 'ui-field__error';
-            error.id = `${control.id}-error`;
+            // A control without an id (a radio of a group) names its message after the field.
+            error.id = `${control.id || String(name).replace(/[^\w-]/g, '-')}-error`;
             error.setAttribute('role', 'alert');
             error.setAttribute('data-ui-dialog-form-error', '');
             error.textContent = String(messages?.[0] ?? '');
@@ -223,7 +232,10 @@ export function initUiKitDialogForm(scope, deps = {}) {
             const slot = [...(field.querySelectorAll?.('[data-ui-error-slot]') ?? [])].find(node => node.parentElement?.getClientRects?.().length > 0);
             (slot ?? field).append(error);
             const visible = (control.id && form.querySelector(`#${win.CSS?.escape ? win.CSS.escape(control.id) : control.id}-ui-kit`)) || control;
-            for (const node of new Set([control, visible])) {
+            // Every radio of a group carries the message, so whichever is chosen clears it.
+            const group = control.type === 'radio' && control.name
+                ? [...form.querySelectorAll('input[type="radio"]')].filter(radio => radio.name === control.name) : [];
+            for (const node of new Set([control, visible, ...group])) {
                 node.setAttribute('aria-invalid', 'true');
                 node.setAttribute('aria-describedby', [...(node.getAttribute('aria-describedby') || '').split(' ').filter(Boolean), error.id].join(' '));
             }

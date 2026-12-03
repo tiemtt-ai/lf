@@ -16,7 +16,7 @@
     'libraryName' => null,
     'libraryCaption' => null,
     'emptyIcon' => 'plus',
-    'libraryCompact' => false,
+    'librarySplit' => false,
 ])
 
 {{--
@@ -26,8 +26,9 @@
     it on a successful save and a new file chosen in the same submit replaces it. With `libraryName`, "Choose from
     library" asks the form's <x-media-library-picker> (which must sit in the same form) for an existing Media; its id
     goes in that hidden field, and an upload chosen afterwards takes its place.
-    `emptyIcon` is the icon of the empty tile (default a plus); `libraryCompact` turns "Choose from library" into an
-    icon button on the tile's corner (small tiles that name themselves, e.g. the question form's Ảnh 1 / Tệp nghe).
+    `emptyIcon` is the icon of the empty tile (default a plus); `librarySplit` shows "Choose from library" as a second
+    tile beside the empty upload tile (Tải lên | Thư viện, as the Kiểm tra forms show every file choice).
+    It is hidden while the slot holds a file.
 --}}
 @php
     $isSaved = is_array($presentation) && ($presentation['state'] ?? 'empty') !== 'empty';
@@ -46,7 +47,7 @@
     $removeText = $removeLabel ?? __('lf.LF_media_slot_remove');
 @endphp
 
-<div class="ui-media-slot"
+<div @class(['ui-media-slot', 'ui-media-slot--split' => $librarySplit])
      role="group"
      @if ($labelledby) aria-labelledby="{{ $labelledby }}" @endif
      data-ui-media-slot
@@ -96,10 +97,10 @@
     @endif
     @if ($libraryName)
         <input type="hidden" name="{{ $libraryName }}" value="" data-ui-media-library-value>
-        @if ($libraryCompact)
-            <button type="button" class="ui-button ui-media-slot__library ui-media-slot__library--icon cursor-interaction" data-ui-media-library
-                    aria-haspopup="dialog" data-tooltip="{{ __('lf.LF_media_pick_button') }}">
-                <x-backend-icon name="folder" class="ui-icon" /><span class="ui-sr-only">{{ __('lf.LF_media_pick_button') }}</span>
+        @if ($librarySplit)
+            <button type="button" class="ui-media-slot__library ui-media-slot__library--tile cursor-interaction" data-ui-media-library
+                    aria-haspopup="dialog" aria-label="{{ __('lf.LF_media_pick_button') }}">
+                <x-backend-icon name="folder" class="ui-icon" /><span>{{ __('lf.LF_media_pick_short') }}</span>
             </button>
         @else
             <button type="button" class="ui-button ui-button--sm ui-media-slot__library cursor-interaction" data-ui-media-library aria-haspopup="dialog">

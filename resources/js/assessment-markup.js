@@ -65,9 +65,18 @@ const schedulePreview = (form) => {
     timers.set(form, window.setTimeout(() => renderPreview(form), 250));
 };
 
-const wrap = (field, before, after, sample) => {
+// The range a popup just put in and left selected (replaceRange): the next tool treats the caret as after it, so
+// nothing a tool does replaces it by accident.
+const autoSelection = new WeakMap();
+const caretOf = (field) => {
     const start = field.selectionStart ?? field.value.length;
     const end = field.selectionEnd ?? start;
+    const auto = autoSelection.get(field);
+    return auto && auto[0] === start && auto[1] === end ? { start: end, end } : { start, end };
+};
+
+const wrap = (field, before, after, sample) => {
+    const { start, end } = caretOf(field);
     const inner = field.value.slice(start, end) || sample;
     field.value = field.value.slice(0, start) + before + inner + after + field.value.slice(end);
     field.focus();
@@ -81,7 +90,7 @@ document.addEventListener('focusin', (event) => {
     const form = field?.closest('form');
     if (form && editorOf(form)) {
         lastField.set(form, field);
-        syncTools(form);
+        rememberBlockField(form, field);
         schedulePreview(form);
     }
 });
@@ -106,19 +115,21 @@ const labelsOf = (editor) => {
 const fill = (text, values) => Object.entries(values).reduce((out, [key, value]) => out.replaceAll(`:${key}`, String(value)), text ?? '');
 const blocksOf = (field) => (field?.dataset.markupBlocks ?? '').split(/\s+/).filter(Boolean);
 
-// Bảng and Ảnh only act on the fields that take blocks; elsewhere they say where they work.
-const syncTools = (form) => {
-    const editor = editorOf(form);
-    if (!editor) {
-        return;
-    }
-    const labels = labelsOf(editor);
-    const blocks = blocksOf(fieldOf(form));
-    editor.querySelectorAll('[data-markup-tool="table"], [data-markup-tool="image"]').forEach((button) => {
-        const usable = blocks.includes(button.dataset.markupTool);
-        button.setAttribute('aria-disabled', usable ? 'false' : 'true');
-        button.title = usable ? button.getAttribute('aria-label') : (button.dataset.markupTool === 'table' ? labels.blocks_only : labels.image_only);
-    });
+// Bảng and Ảnh are always there (rà UI 2026-12-03): they act on the field focused last when it takes their block, else on
+// the field that last took one (its caret kept), else on the form's first such field: the prompt or the passage content.
+const lastBlockField = new WeakMap();
+const blockFieldFor = (form, tool) => {
+    const takes = (field) => field && form.contains(field) && !field.disabled && blocksOf(field).includes(tool);
+    const last = fieldOf(form);
+    if (takes(last)) return last;
+    const remembered = lastBlockField.get(form)?.[tool];
+    if (takes(remembered)) return remembered;
+    return [...form.querySelectorAll(`[data-markup-field][data-markup-blocks~="${tool}"]`)].find((field) => !field.disabled) ?? null;
+};
+const rememberBlockField = (form, field) => {
+    const seen = lastBlockField.get(form) ?? {};
+    blocksOf(field).forEach((tool) => { seen[tool] = field; });
+    lastBlockField.set(form, seen);
 };
 
 const el = (tag, attributes = {}, ...children) => {
@@ -132,22 +143,72 @@ const el = (tag, attributes = {}, ...children) => {
     return node;
 };
 
+// What a popup put in is left selected (rà UI 2026-12-03), so the author sees where it went; the next key that would
+// type over or delete it only moves the caret to its end instead.
 const replaceRange = (field, from, to, text) => {
     field.value = field.value.slice(0, from) + text + field.value.slice(to);
     field.focus();
-    field.setSelectionRange(from + text.length, from + text.length);
+    const begin = from + (text.match(/^\n*/)?.[0].length ?? 0);
+    const finish = from + text.length - (text.match(/\n*$/)?.[0].length ?? 0);
+    field.setSelectionRange(begin, finish);
+    autoSelection.set(field, [begin, finish]);
     field.dispatchEvent(new Event('input', { bubbles: true }));
+    const guard = (event) => {
+        field.removeEventListener('keydown', guard);
+        field.removeEventListener('blur', drop);
+        if (field.selectionStart !== begin || field.selectionEnd !== finish || event.metaKey || event.ctrlKey || event.altKey) return;
+        const types = event.key.length === 1 || ['Enter', 'Backspace', 'Delete', 'Tab'].includes(event.key);
+        if (!types) return;
+        field.setSelectionRange(finish, finish);
+        if (event.key === 'Backspace' || event.key === 'Delete') event.preventDefault();
+    };
+    const drop = () => {
+        field.removeEventListener('keydown', guard);
+        field.removeEventListener('blur', drop);
+    };
+    field.addEventListener('keydown', guard);
+    field.addEventListener('blur', drop);
 };
 
 // A table or an image keeps a line of its own.
 const asBlock = (value, from, to, text) => (from > 0 && value[from - 1] !== '\n' ? '\n' : '') + text
     + (to < value.length && value[to] !== '\n' ? '\n' : '');
 
+// The field a popup writes into, by its label: its own name, its <label>, its aria-label, its placeholder.
+const fieldName = (field, labels) => {
+    if (field.dataset.markupName) return field.dataset.markupName;
+    const label = field.id ? field.closest('form')?.querySelector(`label[for="${field.id}"]`) : null;
+    if (label) {
+        const copy = label.cloneNode(true);
+        copy.querySelectorAll('.ui-field__required, button').forEach((node) => node.remove());
+        const text = copy.textContent.replace(/\s+/g, ' ').trim();
+        if (text) return text;
+    }
+    return field.getAttribute('aria-label') || field.getAttribute('placeholder') || labels.where_field;
+};
+// Where the popup will write (rà UI 2026-12-03): into which field, and after which words (or at its start / end), so a
+// wrong caret is seen before inserting. Editing what is at the caret says so.
+const whereLine = (field, labels, editing) => {
+    const name = el('strong', { text: fieldName(field, labels) });
+    const { start } = caretOf(field);
+    const before = field.value.slice(0, start);
+    let text;
+    if (editing) text = labels.where_edit;
+    else if (before.trim() === '') text = labels.where_start;
+    else if (field.value.slice(start).trim() === '') text = labels.where_end;
+    else {
+        const words = before.replace(/\s+/g, ' ').trim();
+        text = labels.where_after.replace(':text', words.length > 48 ? `…${words.slice(-48)}` : words);
+    }
+    const [head, tail] = text.split(':field');
+    return el('p', { class: 'ui-markup-popup__where' }, document.createTextNode(head ?? ''), name, document.createTextNode(tail ?? ''));
+};
+
 let popupSeq = 0;
-const openPopup = (form, field, title, labels, submitLabel) => {
+const openPopup = (form, field, title, labels, submitLabel, editing = false) => {
     const id = `lf-markup-popup-${++popupSeq}`;
     const error = el('span', { class: 'ui-caption ui-field__error', role: 'alert' });
-    const body = el('div', { class: 'ui-modal__body ui-markup-popup__body' });
+    const body = el('div', { class: 'ui-modal__body ui-markup-popup__body' }, whereLine(field, labels, editing));
     const submit = el('button', { type: 'button', class: 'ui-button ui-button--primary cursor-interaction', text: submitLabel });
     const cancel = el('button', { type: 'button', class: 'ui-button cursor-interaction', text: labels.cancel });
     const close = el('button', { type: 'button', class: 'ui-modal__close cursor-interaction', 'aria-label': labels.close, text: '×' });
@@ -233,12 +294,11 @@ const loadMathLive = () => {
 const openFormula = async (form, field) => {
     const labels = labelsOf(editorOf(form));
     const value = field.value;
-    const start = field.selectionStart ?? value.length;
-    const end = field.selectionEnd ?? start;
+    const { start, end } = caretOf(field);
     const found = formulaAt(value, start, end);
     const tex = found?.tex ?? value.slice(start, end).trim();
 
-    const { dialog, body, error, submit } = openPopup(form, field, labels.formula_title, labels, found ? labels.update : labels.insert);
+    const { dialog, body, error, submit } = openPopup(form, field, labels.formula_title, labels, found ? labels.update : labels.insert, Boolean(found));
     dialog.classList.add('ui-markup-popup--formula');
     const palette = el('div', { class: 'ui-markup-toolbar__buttons ui-markup-popup__palette', role: 'toolbar', 'aria-label': labels.formula_title });
     const status = el('p', { class: 'ui-caption', text: labels.formula_loading });
@@ -448,11 +508,10 @@ const writeTable = ({ header, rows }) => {
 const openTable = (form, field) => {
     const labels = labelsOf(editorOf(form));
     const value = field.value;
-    const start = field.selectionStart ?? value.length;
-    const end = field.selectionEnd ?? start;
+    const { start, end } = caretOf(field);
     const found = tableAt(value, start);
     const model = found ? readTable(found.lines) : { header: true, rows: Array.from({ length: 3 }, () => ['', '', '']) };
-    const { dialog, body, error, submit } = openPopup(form, field, labels.table_title, labels, found ? labels.update : labels.insert);
+    const { dialog, body, error, submit } = openPopup(form, field, labels.table_title, labels, found ? labels.update : labels.insert, Boolean(found));
     dialog.classList.add('ui-markup-popup--table');
 
     const number = (label, count, max) => {
@@ -581,8 +640,7 @@ const libraryWaits = new WeakMap();
 const openImage = (form, field, preselect = null) => {
     const labels = labelsOf(editorOf(form));
     const value = field.value;
-    const start = field.selectionStart ?? value.length;
-    const end = field.selectionEnd ?? start;
+    const { start, end } = caretOf(field);
     const lineFrom = value.lastIndexOf('\n', start - 1) + 1;
     const lineTo = value.indexOf('\n', start) < 0 ? value.length : value.indexOf('\n', start);
     const current = value.slice(lineFrom, lineTo).match(IMAGE_LINE);
@@ -590,7 +648,7 @@ const openImage = (form, field, preselect = null) => {
     const firstFree = () => imageSlotsOf(form).find((slot) => slot.filled && !placed.includes(slot.n))?.n ?? null;
     let chosen = preselect ?? (current ? Number(current[1]) : firstFree());
     const size = current?.[2] ?? 'medium';
-    const { dialog, body, error, submit } = openPopup(form, field, labels.image_title, labels, current ? labels.update : labels.insert);
+    const { dialog, body, error, submit } = openPopup(form, field, labels.image_title, labels, current ? labels.update : labels.insert, Boolean(current));
     dialog.classList.add('ui-markup-popup--image');
     const group = `${dialog.getAttribute('aria-labelledby')}-`;
 
@@ -621,11 +679,13 @@ const openImage = (form, field, preselect = null) => {
                 el('span', { class: 'ui-markup-popup__image-name', text: fill(labels.image_n, { number: slot.n }) }), note);
         }));
         if (!next) return;
-        const action = (text, icon) => el('button', { type: 'button', class: 'ui-markup-popup__image ui-markup-popup__image--upload cursor-interaction' },
-            el('span', { class: 'ui-markup-popup__image-frame', 'aria-hidden': 'true', text: icon }),
+        // Tải lên | Thư viện with the same icons as the form's file slots.
+        const icon = (name) => editorOf(form)?.querySelector('template[data-markup-icons]')?.content.querySelector(`[data-icon="${name}"]`)?.cloneNode(true);
+        const action = (text, name) => el('button', { type: 'button', class: 'ui-markup-popup__image ui-markup-popup__image--upload cursor-interaction' },
+            el('span', { class: 'ui-markup-popup__image-frame', 'aria-hidden': 'true' }, icon(name)),
             el('span', { class: 'ui-markup-popup__image-name', text }));
         // Tải ảnh lên: the file goes into the slot; once it holds it, it is the one picked here.
-        const upload = action(labels.image_upload, '+');
+        const upload = action(labels.image_upload, 'upload');
         upload.addEventListener('click', () => {
             next.input.addEventListener('change', () => {
                 if (next.slot.dataset.state === 'filled') chosen = next.n;
@@ -636,28 +696,36 @@ const openImage = (form, field, preselect = null) => {
             next.input.click();
         });
         cards.append(upload);
-        // Thư viện: the Library opens in the form (behind this popup), so the popup closes; once an image is taken, it
-        // opens again with that image picked, at the same caret.
+        // Thư viện: the Library opens in the form (behind this popup), so the popup closes; when the Library closes, the
+        // popup opens again at the same caret, with the image taken picked (or as it was when nothing was taken).
         const libraryButton = next.slot.querySelector('[data-ui-media-library]');
         if (libraryButton) {
-            const library = action(labels.image_library, '▤');
+            const library = action(labels.image_library, 'folder');
             library.addEventListener('click', () => {
-                const waiting = libraryWaits.get(form);
-                if (waiting) window.removeEventListener('library-media', waiting);
-                const onChosen = (event) => {
-                    if (event.detail?.target !== next.slot || !event.detail?.chosen) return;
+                libraryWaits.get(form)?.();
+                let taken = null;
+                const stop = () => {
                     window.removeEventListener('library-media', onChosen);
+                    window.removeEventListener('library-media-closed', onClosed);
                     libraryWaits.delete(form);
+                };
+                const onChosen = (event) => {
+                    if (event.detail?.target === next.slot && event.detail?.chosen) taken = next.n;
+                };
+                const onClosed = (event) => {
+                    if (event.detail?.target !== next.slot) return;
+                    stop();
                     // The slot takes the choice first (its own listener), then the popup reads it.
                     window.setTimeout(() => {
-                        if (!field.isConnected) return;
+                        if (!field.isConnected || !form.isConnected) return;
                         field.focus();
                         field.setSelectionRange(start, end);
-                        openImage(form, field, next.n);
+                        openImage(form, field, taken ?? chosen);
                     }, 0);
                 };
-                libraryWaits.set(form, onChosen);
+                libraryWaits.set(form, stop);
                 window.addEventListener('library-media', onChosen);
+                window.addEventListener('library-media-closed', onClosed);
                 dialog.close();
                 libraryButton.click();
             });
@@ -721,11 +789,11 @@ document.addEventListener('click', (event) => {
         return;
     }
     if (tool) {
-        const field = fieldOf(form);
-        if (!field || tool.getAttribute('aria-disabled') === 'true') {
+        const name = tool.dataset.markupTool;
+        const field = name === 'table' || name === 'image' ? blockFieldFor(form, name) : fieldOf(form);
+        if (!field) {
             return;
         }
-        const name = tool.dataset.markupTool;
         if (name === 'table') openTable(form, field);
         else if (name === 'image') openImage(form, field);
         else openFormula(form, field);
@@ -743,7 +811,6 @@ document.addEventListener('click', (event) => {
 drawMath(document);
 new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => {
     if (node.nodeType === Node.ELEMENT_NODE) {
-        node.querySelectorAll('[data-markup-editor]').forEach((editor) => syncTools(editor.closest('form')));
         if (node.matches('.lf-math[data-tex]')) {
             drawMath(node.parentElement ?? document);
         } else {
