@@ -376,6 +376,9 @@ final class AssessmentQuestionImportService
         };
     }
 
+    /** Names a value had before, still read from older files: Lũy tiến was Thang THPT (rà UI 2026-12-03). */
+    private const FORMER_NAMES = ['scoring' => [Scoring::THPT_TRUE_FALSE => ['Thang THPT', 'THPT scale']]];
+
     /**
      * A value given as its code (single_choice) or its label in Vietnamese or English, any case.
      *
@@ -388,7 +391,8 @@ final class AssessmentQuestionImportService
             return null;
         }
         foreach ($values as $value) {
-            $names = [$value, __('lf.LF_assessment_question_'.$group.'_'.$value, [], 'vi'), __('lf.LF_assessment_question_'.$group.'_'.$value, [], 'en')];
+            $names = [$value, __('lf.LF_assessment_question_'.$group.'_'.$value, [], 'vi'), __('lf.LF_assessment_question_'.$group.'_'.$value, [], 'en'),
+                ...(self::FORMER_NAMES[$group][$value] ?? [])];
             foreach ($names as $name) {
                 if (mb_strtolower($name) === $needle) {
                     return $value;

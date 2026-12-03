@@ -376,7 +376,7 @@ class AssessmentPartialScoringTest extends TestCase
     {
         $header = ['Dạng câu', 'Đề bài', 'A', 'B', 'C', 'D', 'E', 'F', 'Đáp án', 'Điểm', 'Kỹ năng', 'Độ khó', 'Giải thích', 'Đáp án mẫu', 'Cho nộp tệp', 'Mức độ nhận thức', 'Cách tính điểm'];
         $rows = [$header,
-            ['Đúng / Sai', 'Bốn ý', 'a', 'b', 'c', 'd', '', '', 'Đ,S,Đ,S', '1', '', '', '', '', '', 'Vận dụng', 'Thang THPT'],
+            ['Đúng / Sai', 'Bốn ý', 'a', 'b', 'c', 'd', '', '', 'Đ,S,Đ,S', '1', '', '', '', '', '', 'Vận dụng', 'Lũy tiến'],
             ['Đáp án số', '5 : 2', '', '', '', '', '', '', '2,5 ± 0,01', '1', '', '', '', '', '', '', ''],
             ['Điền chỗ trống', 'Thủ đô [[1]], con [[2]]', '', '', '', '', '', '', "[1] Hà Nội | Ha Noi\n[2] mèo | *chó", '1', '', '', '', '', '', '', 'Đúng hết'],
         ];
@@ -386,6 +386,12 @@ class AssessmentPartialScoringTest extends TestCase
             $questions->map(fn ($q) => [$q->question_type, $q->scoring_method, $q->cognitive_level])->all());
         $this->assertSame([['accepted_number', '2.5', 1]], $this->rows($questions[1]->id));
         $this->assertSame('0.0100', $this->dec($questions[1]->numeric_tolerance, 4));
+
+        // A file written before Lũy tiến was renamed still says Thang THPT.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/import', ['file' => $this->xlsx([$header, ['Đúng / Sai', 'Cũ', 'a', 'b', 'c', 'd', '', '', 'Đ,S,Đ,S', '1', '', '', '', '', '', '', 'Thang THPT']]), 'status' => 'draft'], self::AJAX)
+            ->assertCreated();
+        $this->assertSame('thpt_true_false', DB::table('core_assessment_questions')->where('id', '>', $questions->last()->id)->value('scoring_method'));
+        DB::table('core_assessment_questions')->where('id', '>', $questions->last()->id)->delete();
 
         // Nối cặp is written only in the form; a scoring method the type does not have is refused.
         $this->actingAs($this->admin)->post(self::ADMIN.'/questions/import', ['file' => $this->xlsx([$header, ['Nối cặp', 'x', '', '', '', '', '', '', '', '1']]), 'status' => 'draft'], self::AJAX)

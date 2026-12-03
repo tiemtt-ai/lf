@@ -257,9 +257,13 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
 | Luyện tập (`practice`) | Không giới hạn | Không giới hạn | Ngay | Không giới hạn | Không tính vào Kết quả học tập; không chọn được làm Quiz của khoá học |
 
 * `max_attempts` để trống là không giới hạn lượt (mọi chế độ).
-* **Hiện kết quả** (`show_result_mode`): "Sau khi chấm xong" hiện điểm, đáp án,
-  nhận xét khi lượt làm ở trạng thái `graded`; đề chỉ có câu tự chấm được chấm
-  ngay khi nộp.
+* **Hiện kết quả** (`show_result_mode`): "Sau khi chấm: điểm và đáp án" hiện
+  điểm, đáp án, nhận xét khi lượt làm ở trạng thái `graded`; "Sau khi chấm: chỉ
+  điểm" (`score_only`) hiện điểm và nhận xét, không hiện đáp án; đề chỉ có câu
+  tự chấm được chấm ngay khi nộp.
+* Form đề (rà UI 2026-12-03) chia ba nhóm Thông tin / Làm bài / Kết quả; mô tả
+  dưới Loại chỉ nói điều không đổi được (tính vào Kết quả học tập, Đề thi bắt
+  buộc có giờ), không nhắc cài đặt mặc định vì người soạn sửa được.
 * **Giờ công bố đáp án** (ADR-0036 Amendment 1.7, D4.8): Đề thi được giao qua
   Lượt giao có Giờ đóng (gồm Bài thi tổ hợp và lượt làm con) giữ đáp án, giải
   thích, lời thoại, điểm từng câu và nhận xét tới Giờ đóng + thời lượng làm bài
@@ -288,7 +292,9 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   dùng cài đặt của phiên bản đã chốt). Lúc tạo lượt làm, `AssessmentPaperOrder`
   chốt thứ tự vào `attempts.paper_order`: câu đổi chỗ trong phần của nó, nhóm câu
   cùng ngữ liệu đi liền và giữ thứ tự; lựa chọn của Trắc nghiệm một / nhiều đáp
-  án đổi chỗ, nhãn gán lại theo vị trí. Câu đặt **Giữ nguyên thứ tự lựa chọn**
+  án đổi chỗ, nhãn gán lại theo vị trí; danh sách của từng ô chọn trong Điền
+  chỗ trống cũng đổi chỗ, mỗi ô riêng (`options.<câu>.<số ô>`, rà UI
+  2026-12-03). Câu đặt **Giữ nguyên thứ tự lựa chọn**
   (`questions.keep_option_order`, chụp vào `question_snapshot`) không bị trộn.
   Trang làm bài, trang kết quả và trang chấm đọc cùng thứ tự
   (`AssessmentAttemptService::paperQuestions()`), số câu theo thứ tự đó; xem
@@ -376,7 +382,11 @@ Dạng câu (ADR-0036 D8, đợt 2 xong 2026-11-27): `single_choice`,
 thì đề bài là ý cần nhận định), `short_answer` (kiểu chữ, hoặc kiểu số: gõ `0,5`
 hay `0.5`, tối đa 12 chữ số phần nguyên và 6 chữ số thập phân, có sai số cho
 phép), `fill_blank` (ô `[[1]]`, `[[2]]`… trong đề bài, nút "Chèn ô trống"; mỗi ô
-là ô gõ hoặc ô chọn; tối đa 20 ô), `matching` (2–10 cặp, tối đa 5 vế phải gây
+là ô gõ hoặc ô chọn, trên form ghi "Học viên gõ" / "Học viên chọn"; tối đa 20 ô.
+Form: mỗi đáp án chấp nhận một dòng như Đáp án ngắn; gõ `[[n]]` mới vào đề thì
+thêm ô; xoá một ô thì bỏ `[[n]]` khỏi đề và đánh số lại các ô sau; Xem trước
+của đề bài vẽ mỗi ô như học viên thấy, ô gõ hoặc danh sách chọn, rà UI
+2026-12-03), `matching` (2–10 cặp, tối đa 5 vế phải gây
 nhiễu, vế phải xáo một lần khi xuất bản), `ordering` (2–10 mục, xáo một lần khi
 xuất bản sao cho khác thứ tự đúng), `essay`, `speaking`. Câu trả lời của Đúng /
 Sai, Điền chỗ trống, Nối cặp, Sắp xếp lưu ở `response_data` (`answer_type`
@@ -676,12 +686,14 @@ Tổng điểm, đạt / không đạt
 
 * Cách tính điểm theo từng câu (ADR-0036 D9, 2026-11-27), chụp vào phiên bản
   (`scoring_method`): **Đúng hết** (`all_or_nothing`), **Chia đều**
-  (`per_part`: tỉ lệ = số phần đúng ÷ số phần), **Thang THPT**
-  (`thpt_true_false`, chỉ Đúng / Sai đúng 4 ý: 1–2–3–4 ý đúng được 10%, 25%,
+  (`per_part`: tỉ lệ = số phần đúng ÷ số phần), **Lũy tiến** (trước gọi Thang THPT;
+  `thpt_true_false`, chỉ Đúng / Sai đúng 4 ý: 1–2–3–4 ý đúng được 10%, 25%,
   50%, 100%). Trắc nghiệm nhiều đáp án Chia đều: `max(0, đúng/C − sai/W)` (C số
   đáp án đúng, W số lựa chọn sai). Sắp xếp Chia đều: số mục đứng đúng vị trí.
   Điểm câu = tỉ lệ × điểm của câu, làm tròn 2 chữ số; `is_correct` khi tỉ lệ =
-  1. Form chọn sẵn Chia đều cho dạng nhiều phần; Excel thiếu cột thì Đúng hết;
+  1. Form không chọn sẵn: dạng có từ hai cách trở lên bắt chọn khi lưu (Đúng /
+  Sai chỉ 1 ý không hỏi, vì ba cách cho cùng điểm; Lũy tiến chỉ hiện khi đúng
+  4 ý); Excel thiếu cột thì Đúng hết;
   câu một phần (Một đáp án, Đáp án ngắn, Tự luận, Nói) luôn Đúng hết. Phiên bản
   cũ chưa có cột vẫn chấm Đúng hết như trước.
 * Sửa điểm câu tự chấm dạng gõ (Đáp án ngắn, Điền chỗ trống; ADR-0036 D9): ở

@@ -82,9 +82,10 @@ final class AssessmentQuestionService
             // Thời gian chuẩn bị (Amendment 1.3, D10.9): of a speaking question only; Excel keeps what the question has.
             $prepare = array_key_exists('prepare_seconds', $data) ? $data['prepare_seconds'] : ($existing?->prepare_seconds ?? null);
             $prepare = $data['question_type'] === 'speaking' && $prepare !== null ? (int) $prepare : null;
-            // Giữ nguyên thứ tự lựa chọn (D10.6.3): of a choice question only; Excel keeps what the question has.
+            // Giữ nguyên thứ tự lựa chọn (D10.6.3): of a type whose choices a quiz shuffles (with Điền chỗ trống's lists,
+            // rà UI 2026-12-03); Excel keeps what the question has.
             $keepOrder = array_key_exists('keep_option_order', $data) ? (bool) $data['keep_option_order'] : (bool) ($existing?->keep_option_order ?? false);
-            $keepOrder = $keepOrder && in_array($data['question_type'], ['single_choice', 'multiple_choice'], true);
+            $keepOrder = $keepOrder && in_array($data['question_type'], AssessmentPaperOrder::SHUFFLED_TYPES, true);
 
             $now = now();
             $values = [

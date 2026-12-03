@@ -39,7 +39,8 @@ const renderPreview = async (form) => {
     if (!box || box.hidden) {
         return;
     }
-    const text = fieldOf(form)?.value ?? '';
+    const field = fieldOf(form);
+    const text = field?.value ?? '';
     if (text.trim() === '') {
         box.textContent = editor.dataset.markupEmpty;
         return;
@@ -48,7 +49,7 @@ const renderPreview = async (form) => {
         const response = await fetch(editor.dataset.markupPreviewUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf(form), 'X-Requested-With': 'XMLHttpRequest' },
-            body: JSON.stringify({ text }),
+            body: JSON.stringify({ text, blanks: field?.hasAttribute('data-markup-blanks') ? blanksOf(form) : undefined }),
         });
         if (!response.ok) {
             throw new Error(String(response.status));
@@ -58,6 +59,20 @@ const renderPreview = async (form) => {
     } catch {
         box.textContent = editor.dataset.markupError;
     }
+};
+
+// Điền chỗ trống: the blank rows of the form, sent while the prompt is marked [data-markup-blanks] (the type is
+// chosen), so the prompt's preview draws each [[n]] as the student sees it: a field to type in or a list of its choices.
+const blanksOf = (form) => {
+    const numbers = [...form.querySelectorAll('input[name^="blanks["][name$="[no]"]:not(:disabled)')];
+    return numbers.map((input) => {
+        const prefix = input.name.slice(0, -'[no]'.length);
+        return {
+            no: Number(input.value),
+            kind: form.querySelector(`input[name="${prefix}[kind]"]:checked`)?.value ?? 'input',
+            choices: [...form.querySelectorAll(`input[name^="${prefix}[choices]"][name$="[text]"]`)].map((choice) => choice.value),
+        };
+    });
 };
 
 const schedulePreview = (form) => {
@@ -102,6 +117,21 @@ document.addEventListener('input', (event) => {
         schedulePreview(form);
     }
 });
+
+// A blank drawn in the preview is for trying only: Enter in it does not send the question form.
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target.matches?.('[data-markup-preview] .ui-markup-blank')) {
+        event.preventDefault();
+    }
+});
+
+// A blank's kind or choices changed: the prompt's preview follows.
+['input', 'change'].forEach((type) => document.addEventListener(type, (event) => {
+    const form = event.target.closest?.('form');
+    if (form && event.target.name?.startsWith('blanks[') && fieldOf(form)?.hasAttribute('data-markup-blanks')) {
+        schedulePreview(form);
+    }
+}));
 
 // ---- Popup tools ----
 

@@ -188,7 +188,7 @@ INDEX idx_asm_q_cognitive (customer_id, cognitive_level);
 * `cognitive_level` là trường phân loại cố định như kỹ năng và độ khó (D1.4):
   có bộ lọc ở danh sách câu hỏi, cột "Mức độ nhận thức" trong Nhập / Xuất Excel.
   Bộ khung quyết định trường nào hiện (D6) ở đợt 3; đợt 2 hiện cả ba trường.
-* Nhập Excel: cột "Cách tính điểm" (Đúng hết / Chia đều / Thang THPT) tuỳ chọn;
+* Nhập Excel: cột "Cách tính điểm" (Đúng hết / Chia đều / Lũy tiến; tên cũ Thang THPT vẫn đọc được) tuỳ chọn;
   file thiếu cột hoặc ô trống thì `all_or_nothing`, để file cũ nhập ra đúng như
   trước.
 

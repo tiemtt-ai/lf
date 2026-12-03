@@ -112,7 +112,7 @@ Bộ khung là dữ liệu hệ thống trong code (registry, như `QuestionType
 phải bảng: trung tâm chưa tự tạo bộ khung (D1 quy tắc 5). Registry quyết định
 bốn thứ của bảng D6: dạng câu đưa ra trước, trường phân loại hiện trong form,
 danh sách và Excel (cùng trục của "Ghép tự động"), công cụ soạn bật sẵn, mẫu đề
-gợi ý; và cách tính điểm mặc định của câu mới (THPT: Đúng / Sai dùng Thang THPT;
+gợi ý; và cách tính điểm mặc định của câu mới (THPT: Đúng / Sai dùng Lũy tiến, trước gọi Thang THPT;
 các bộ khung khác: Chia đều, như đợt 2).
 
 ### Quy tắc

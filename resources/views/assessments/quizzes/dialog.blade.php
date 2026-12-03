@@ -57,6 +57,8 @@
     </header>
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
+            {{-- Three groups (rà UI 2026-12-03): what the quiz is, how it is taken, what the learner sees after. --}}
+            <h4 class="ui-modal__section-title">{{ __('lf.LF_assessment_quiz_group_info') }}</h4>
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label" for="assessment-quiz-form-title"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_title') }}</label>
                 <input id="assessment-quiz-form-title" type="text" name="title" value="{{ $quiz?->title }}" required maxlength="255"
@@ -85,20 +87,18 @@
                     @endforeach
                 </select>
             </div>
-            <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-form-result"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_show_result') }}</label>
-                <select id="assessment-quiz-form-result" name="show_result_mode" data-ui-kit-select required {!! $selectLabels !!}>
-                    @foreach (\App\Services\Assessment\AssessmentQuizService::RESULT_MODES as $resultMode)
-                        <option value="{{ $resultMode }}" @selected($values['show_result_mode'] === $resultMode)>{{ __('lf.LF_assessment_quiz_result_'.$resultMode) }}</option>
-                    @endforeach
-                </select>
+            <div class="ui-field ui-field--full">
+                <label class="ui-field__label" for="assessment-quiz-form-description">{{ __('lf.LF_assessment_quiz_description') }}</label>
+                <textarea id="assessment-quiz-form-description" name="description" rows="4" maxlength="5000"
+                          placeholder="{{ __('lf.LF_assessment_quiz_description_placeholder') }}">{{ $quiz?->description }}</textarea>
             </div>
+            <h4 class="ui-modal__section-title">{{ __('lf.LF_assessment_quiz_group_attempt') }}</h4>
             @unless ($composite)
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-form-duration"><span class="ui-field__required" aria-hidden="true" x-show="mode === 'exam'" @if ($mode !== 'exam') x-cloak @endif>*</span>{{ __('lf.LF_assessment_quiz_duration') }}</label>
                 <input id="assessment-quiz-form-duration" type="number" name="duration_minutes" min="1" max="1440" step="1" inputmode="numeric"
                        value="{{ $values['duration_minutes'] }}" placeholder="{{ __('lf.LF_assessment_quiz_no_time_limit') }}" x-bind:required="mode === 'exam'">
-                <p class="ui-caption" x-text="mode === 'exam' ? @js(__('lf.LF_assessment_quiz_duration_help_exam')) : @js(__('lf.LF_assessment_quiz_duration_help'))">{{ __($mode === 'exam' ? 'lf.LF_assessment_quiz_duration_help_exam' : 'lf.LF_assessment_quiz_duration_help') }}</p>
+                <p class="ui-caption" x-show="mode === 'exam'" @if ($mode !== 'exam') x-cloak @endif>{{ __('lf.LF_assessment_quiz_duration_help_exam') }}</p>
             </div>
             @endunless
             <div class="ui-field">
@@ -107,13 +107,14 @@
                        value="{{ $values['max_attempts'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_attempts') }}">
                 <p class="ui-caption">{{ __('lf.LF_assessment_quiz_max_attempts_help') }}</p>
             </div>
-            <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-form-pass">{{ __('lf.LF_assessment_quiz_pass_score') }}</label>
-                <input id="assessment-quiz-form-pass" type="number" name="pass_score_percentage" min="0" max="100" step="0.01" inputmode="decimal"
-                       value="{{ $passScore }}" placeholder="{{ __('lf.LF_assessment_quiz_no_pass_score') }}">
-                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_pass_score_help') }}</p>
-            </div>
             @unless ($composite)
+            {{-- Số lần nghe sits by the other limits; Chỉ ghi âm một lần follows the shuffles: both are about the audio of the quiz. --}}
+            <div class="ui-field">
+                <label class="ui-field__label" for="assessment-quiz-form-listen">{{ __('lf.LF_assessment_quiz_listen_limit') }}</label>
+                <input id="assessment-quiz-form-listen" type="number" name="listen_limit" min="1" max="{{ \App\Services\Assessment\AssessmentQuizService::MAX_LISTEN_LIMIT }}" step="1" inputmode="numeric"
+                       value="{{ $values['listen_limit'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_listens') }}">
+                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_listen_limit_help') }}</p>
+            </div>
             {{-- Trộn thứ tự (ADR-0036 D10.6): each attempt gets its own order; an exam starts with both on. --}}
             <div class="ui-field ui-field--full">
                 <label class="ui-switch-row" for="assessment-quiz-form-shuffle-questions">
@@ -139,13 +140,6 @@
                     </span>
                 </label>
             </div>
-            {{-- Số lần nghe sits by Chỉ ghi âm một lần: both are about the audio of the quiz. --}}
-            <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-form-listen">{{ __('lf.LF_assessment_quiz_listen_limit') }}</label>
-                <input id="assessment-quiz-form-listen" type="number" name="listen_limit" min="1" max="{{ \App\Services\Assessment\AssessmentQuizService::MAX_LISTEN_LIMIT }}" step="1" inputmode="numeric"
-                       value="{{ $values['listen_limit'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_listens') }}">
-                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_listen_limit_help') }}</p>
-            </div>
             <div class="ui-field ui-field--full">
                 <label class="ui-switch-row" for="assessment-quiz-form-record-once">
                     <span class="ui-switch-row__text">
@@ -159,10 +153,19 @@
                 </label>
             </div>
             @endunless
-            <div class="ui-field ui-field--full">
-                <label class="ui-field__label" for="assessment-quiz-form-description">{{ __('lf.LF_assessment_quiz_description') }}</label>
-                <textarea id="assessment-quiz-form-description" name="description" rows="4" maxlength="5000"
-                          placeholder="{{ __('lf.LF_assessment_quiz_description_placeholder') }}">{{ $quiz?->description }}</textarea>
+            <h4 class="ui-modal__section-title">{{ __('lf.LF_assessment_quiz_group_result') }}</h4>
+            <div class="ui-field">
+                <label class="ui-field__label" for="assessment-quiz-form-result"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_show_result') }}</label>
+                <select id="assessment-quiz-form-result" name="show_result_mode" data-ui-kit-select required {!! $selectLabels !!}>
+                    @foreach (\App\Services\Assessment\AssessmentQuizService::RESULT_MODES as $resultMode)
+                        <option value="{{ $resultMode }}" @selected($values['show_result_mode'] === $resultMode)>{{ __('lf.LF_assessment_quiz_result_'.$resultMode) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="ui-field">
+                <label class="ui-field__label" for="assessment-quiz-form-pass">{{ __('lf.LF_assessment_quiz_pass_score') }}</label>
+                <input id="assessment-quiz-form-pass" type="number" name="pass_score_percentage" min="0" max="100" step="0.01" inputmode="decimal"
+                       value="{{ $passScore }}" placeholder="{{ __('lf.LF_assessment_quiz_no_pass_score') }}">
             </div>
         </div>
     </div>

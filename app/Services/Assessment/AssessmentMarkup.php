@@ -76,10 +76,34 @@ final class AssessmentMarkup
             : e($text));
     }
 
-    /** The editor's preview: images are numbered boxes, since new uploads have no URL until saved. */
-    public static function preview(?string $text): HtmlString
+    /**
+     * The editor's preview: images are numbered boxes, since new uploads have no URL until saved. With `$blanks` (the
+     * Điền chỗ trống rows of the form, by number: kind and choice texts) each [[n]] is drawn as the student sees it, a
+     * field to type in or a list to pick from (rà UI 2026-12-03); a number without a row reads "(n) ____".
+     *
+     * @param  array<int, array{kind: string, choices: list<string>}>|null  $blanks
+     */
+    public static function preview(?string $text, ?array $blanks = null): HtmlString
     {
-        return new HtmlString(self::render((string) $text, null, true));
+        $draw = $blanks === null ? null : function (int $no) use ($blanks): string {
+            $blank = $blanks[$no] ?? null;
+            if ($blank === null) {
+                return '<span class="lf-blank-ref">'.e(self::blankText($no)).'</span>';
+            }
+            $label = e(__('lf.LF_assessment_question_blank_label', ['no' => $no]));
+            if ($blank['kind'] === 'select') {
+                $options = '<option value="">'.e('('.$no.')').'</option>';
+                foreach ($blank['choices'] as $choice) {
+                    $options .= '<option>'.e(self::plain($choice, self::MARKUP)).'</option>';
+                }
+
+                return '<select class="ui-markup-blank ui-markup-blank--select" aria-label="'.$label.'">'.$options.'</select>';
+            }
+
+            return '<input type="text" class="ui-markup-blank" aria-label="'.$label.'" placeholder="('.$no.')" autocomplete="off">';
+        };
+
+        return new HtmlString(self::render((string) $text, $draw, true));
     }
 
     /** A question's prompt where it is read, not answered: Điền chỗ trống shows its blanks as `(n) ____`. */

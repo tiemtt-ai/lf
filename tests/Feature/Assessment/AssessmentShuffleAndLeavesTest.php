@@ -116,6 +116,32 @@ class AssessmentShuffleAndLeavesTest extends TestCase
         $this->assertSame([1, 2, 3, 4, 5, 6, 7], AssessmentPaperOrder::apply($questions, null)->pluck('id')->all());
     }
 
+    public function test_the_lists_of_a_fill_blank_question_are_shuffled_blank_by_blank(): void
+    {
+        // Điền chỗ trống (rà UI 2026-12-03): each picked blank's list moves on its own; a typed blank has none; keys stay.
+        $blanks = ['blanks' => [
+            ['no' => 1, 'kind' => 'select', 'choices' => [['key' => 1, 'text' => 'Hà Nội'], ['key' => 2, 'text' => 'Huế'], ['key' => 3, 'text' => 'Đà Nẵng']]],
+            ['no' => 2, 'kind' => 'input'],
+            ['no' => 3, 'kind' => 'select', 'choices' => [['key' => 4, 'text' => 'mèo'], ['key' => 5, 'text' => 'chó']]],
+        ]];
+        $question = fn (int $id, bool $keep = false) => (object) ['id' => $id, 'section_key' => 1, 'passage_id' => null, 'question_type' => 'fill_blank',
+            'question_snapshot' => json_encode($keep ? ['keep_option_order' => true] : []), 'options_snapshot' => json_encode($blanks, JSON_UNESCAPED_UNICODE)];
+        $questions = collect([$question(1), $question(2, true)]);
+
+        $paper = json_decode(AssessmentPaperOrder::draw((object) ['shuffle_questions' => false, 'shuffle_options' => true], $questions), true);
+        $this->assertSame([1, 3], array_keys($paper['options']['1']));
+        $this->assertEqualsCanonicalizing([1, 2, 3], $paper['options']['1']['1']);
+        $this->assertEqualsCanonicalizing([4, 5], $paper['options']['1']['3']);
+        $this->assertArrayNotHasKey('2', $paper['options'], 'kept order');
+
+        $shown = AssessmentPaperOrder::apply($questions, json_encode(['questions' => [1, 2], 'options' => ['1' => ['1' => [3, 1, 2], '3' => [5, 4]], '2' => ['1' => [3, 2, 1]]]]));
+        $first = json_decode($shown[0]->options_snapshot, true)['blanks'];
+        $this->assertSame([[3, 'Đà Nẵng'], [1, 'Hà Nội'], [2, 'Huế']], array_map(fn ($c) => [$c['key'], $c['text']], $first[0]['choices']));
+        $this->assertSame('input', $first[1]['kind']);
+        $this->assertSame([5, 4], array_column($first[2]['choices'], 'key'));
+        $this->assertSame([1, 2, 3], array_column(json_decode($shown[1]->options_snapshot, true)['blanks'][0]['choices'], 'key'), 'kept order');
+    }
+
     public function test_each_attempt_shows_and_grades_its_own_order(): void
     {
         $ids = [$this->choiceQuestion(['prompt' => 'Câu Một']), $this->choiceQuestion(['prompt' => 'Câu Hai']), $this->choiceQuestion(['prompt' => 'Câu Ba'])];

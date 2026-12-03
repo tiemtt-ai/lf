@@ -2245,7 +2245,7 @@
 @media (prefers-reduced-motion: reduce) { .lf-admin-ui .ui-progress__bar { transition: none; } }
 @media (max-width: 520px) { .lf-admin-ui .ui-modal__progress { flex-wrap: wrap; padding: 10px 14px; } .lf-admin-ui .ui-progress__text { text-align: left; } }
 /* Long popup forms: titled groups inside the grid, collapsible detail text, inline check lists. */
-.lf-admin-ui .ui-modal__section-title { margin: 6px 0 0; padding-top: 14px; border-top: 1px solid var(--ui-color-eceef3); font-size: 15px; font-weight: 500; color: var(--ui-text); }
+.lf-admin-ui .ui-modal__section-title { grid-column: 1 / -1; margin: 6px 0 0; padding-top: 14px; border-top: 1px solid var(--ui-color-eceef3); font-size: 15px; font-weight: 500; color: var(--ui-text); }
 /* Starts the next fields on a new row without a visible heading (the empty row adds one extra row gap between the groups). */
 .lf-admin-ui .ui-modal__row-break { grid-column: 1 / -1; height: 0; }
 .lf-admin-ui .ui-modal__grid > .ui-modal__section-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
@@ -3783,6 +3783,13 @@
 .lf-admin-ui .ui-question-parts__blank-head .ui-radio-group__options { margin-top: 0; }
 .lf-admin-ui .ui-question-parts__blank-head .ux-row-delete { margin-left: auto; }
 .lf-admin-ui .lf-blank-ref { font-weight: 600; white-space: nowrap; }
+/* Điền chỗ trống in the editor's preview: each blank as the student sees it (tenant .lf-exam-blank), a field or a list. */
+.lf-admin-ui .ui-markup-toolbar__preview-box:has(.ui-markup-blank) { line-height: 2.4; }
+/* [data-markup-preview] and :not([type=hidden]) outweigh the kit's input rule (input:not(…):not(…):not(…)). */
+.lf-admin-ui .ui-markup-toolbar__preview-box[data-markup-preview] :is(input, select).ui-markup-blank:not([type=hidden]) { display: inline-block; width: 140px; min-width: 0; max-width: 100%; height: auto; padding: 4px 10px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-white); font: inherit; line-height: 1.4; vertical-align: baseline; }
+.lf-admin-ui .ui-markup-toolbar__preview-box[data-markup-preview] select.ui-markup-blank--select:not([multiple]):not([size]) { width: auto; min-width: 120px; padding-right: 30px; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ui-muted) 50%), linear-gradient(135deg, var(--ui-muted) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
 .lf-admin-ui .ui-question-parts__tolerance { display: grid; gap: 6px; max-width: 260px; margin-top: 8px; }
 /* Thanh công cụ văn bản có đánh dấu. */
 .lf-admin-ui .ui-markup-toolbar { display: grid; gap: 6px; margin-bottom: 6px; }
@@ -4222,8 +4229,10 @@
 .lf-admin-ui .ui-modal:has(.ui-question-form) { --modal-width: 1240px; }
 .lf-admin-ui .ui-question-head { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 22px; align-items: start; min-width: 0; }
 .lf-admin-ui .ui-question-head .ui-question-scoring { margin: 0; padding: 0; border: 0; min-width: 0; }
+/* Three choices (Đúng / Sai) wrap in the narrow column as one compact block. */
+.lf-admin-ui .ui-question-scoring .ui-radio-group__options { gap: 10px 20px; }
 /* Each Cách tính điểm choice explains itself beside it on hover or keyboard focus (rà UI 2026-12-03). */
-.lf-admin-ui .ui-question-scoring__option[data-tooltip] { position: relative; }
+.lf-admin-ui .ui-question-scoring__option[data-tooltip] { position: relative; } /* In two or four columns Cách tính điểm is the right-hand column: its hints open towards the left. */
 .lf-admin-ui .ui-question-scoring__option[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 6; width: max-content; max-width: 280px; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font-size: 12px; font-weight: 400; line-height: 1.4; white-space: normal; display: none; pointer-events: none; }
 /* The arrow under the hint points at the choice's radio. */
 .lf-admin-ui .ui-question-scoring__option[data-tooltip]::before { content: ''; position: absolute; bottom: calc(100% + 3px); left: 3px; z-index: 6; border: 5px solid transparent; border-bottom-width: 0; border-top-color: var(--ui-dark-surface); display: none; pointer-events: none; }
@@ -4232,7 +4241,6 @@
 /* One hint at a time: a click leaves no hint behind, and the choice under the mouse hides the one under the keyboard. */
 .lf-admin-ui .ui-question-scoring .ui-radio-group__options:hover .ui-question-scoring__option:not(:hover)::before,
 .lf-admin-ui .ui-question-scoring .ui-radio-group__options:hover .ui-question-scoring__option:not(:hover)::after { display: none; }
-/* The column is the last of the row: the hint opens towards the left so the popup's edge does not cut it. */
 .lf-admin-ui .ui-markup-toolbar__help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; align-self: center; padding: 0; border: 1px solid var(--ui-border); border-radius: 50%; background: var(--ui-white); color: var(--ui-muted); font: italic 600 12px/1 Georgia, serif; position: relative; }
 .lf-admin-ui .ui-markup-toolbar__help:is(:hover, :focus-visible) { border-color: var(--ui-primary); color: var(--ui-primary); }
 .lf-admin-ui .ui-markup-toolbar__help[data-tooltip]::after { content: attr(data-tooltip); position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; width: max-content; max-width: 420px; white-space: pre-line; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font: 400 12px/1.4 var(--ui-font-family); text-align: left; display: none; pointer-events: none; }
@@ -4279,4 +4287,6 @@
 @container (max-width: 460px) {
     .lf-admin-ui .ui-question-head, .lf-admin-ui .ui-question-more__grid { grid-template-columns: 1fr; }
     .lf-admin-ui .ui-question-head .ui-question-scoring { grid-column: auto; }
+    /* One column: Cách tính điểm starts at the popup's left edge, so its hints open towards the right. */
+    .lf-admin-ui .ui-question-scoring__option[data-tooltip]::after { right: auto; left: 0; }
 }

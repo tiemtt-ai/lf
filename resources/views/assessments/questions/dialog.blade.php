@@ -37,7 +37,15 @@
           {{-- Cách tính điểm (ADR-0036 D9): the saved or picked one; a new question picks none (rà UI 2026-12-03). --}}
           methods: @js($scoringMethods),
           scoring: @js($question?->scoring_method),
-          get scoringChoices() { return this.methods[this.type] ?? ['all_or_nothing']; },
+          {{-- Đúng / Sai (rà UI 2026-12-03): one statement asks nothing, every method giving the same mark; Thang THPT
+               only with exactly 4. The statement rows (answers-parts) keep statementCount current. --}}
+          statementCount: {{ $trueFalseStatements->count() }},
+          get scoringChoices() {
+              const choices = this.methods[this.type] ?? ['all_or_nothing'];
+              if (this.type !== 'true_false') return choices;
+              if (this.statementCount <= 1) return ['all_or_nothing'];
+              return this.statementCount === 4 ? choices : choices.filter(method => method !== 'thpt_true_false');
+          },
           get scoringValue() { return this.scoringChoices.includes(this.scoring) ? this.scoring : null; },
           {{-- One plain sentence per choice, named after what the type counts: ý, đáp án, ô, cặp, mục (rà UI 2026-12-03). --}}
           scoringHint(method) {
@@ -222,10 +230,11 @@
                 <x-assessment-markup-toolbar :preview-url="route(\Illuminate\Support\Str::beforeLast($routePrefix, '.').'.markup-preview')"
                     compact>
                     {{-- Điền chỗ trống (D8.3): a blank [[n]] at the caret, and its row in the answers below. --}}
-                    <button type="button" class="ui-markup-toolbar__button cursor-interaction" x-show="type === 'fill_blank'" x-cloak
-                            x-on:click.stop="$dispatch('lf-insert-blank')">{{ __('lf.LF_assessment_question_blank_insert') }}</button>
+                    <button type="button" class="ui-markup-toolbar__button ui-markup-toolbar__button--tool cursor-interaction" x-show="type === 'fill_blank'" x-cloak
+                            x-on:click.stop="$dispatch('lf-insert-blank')"><x-backend-icon name="rectangle-ellipsis" class="ui-icon" />{{ __('lf.LF_assessment_question_blank_insert') }}</button>
                 </x-assessment-markup-toolbar>
                 <textarea id="assessment-question-form-prompt" name="prompt" rows="4" maxlength="20000" required data-markup-field data-markup-blocks="table image"
+                          :data-markup-blanks="type === 'fill_blank' ? '' : null"
                           placeholder="{{ __('lf.LF_assessment_question_prompt_placeholder') }}">{{ $content?->prompt }}</textarea>
             </div>
 
@@ -375,7 +384,8 @@
                     <template x-for="(answer, index) in answers" :key="index">
                         <div class="ui-question-answers__row ui-question-answers__row--text">
                             <input type="text" :id="'assessment-question-answer-' + index" name="accepted_answers[]" x-model="answers[index]" maxlength="500"
-                                   :disabled="type !== 'short_answer'" :aria-label="@js(__('lf.LF_assessment_question_accepted_answers')) + ' ' + (index + 1)">
+                                   :disabled="type !== 'short_answer'" :aria-label="@js(__('lf.LF_assessment_question_accepted_answers')) + ' ' + (index + 1)"
+                                   :placeholder="answerKind === 'number' ? @js(__('lf.LF_assessment_question_number_placeholder')) : @js(__('lf.LF_assessment_question_accepted_answers'))">
                             <button type="button" class="ux-row-delete cursor-interaction" x-on:click="answers.splice(index, 1)" :disabled="answers.length <= 1"
                                     :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + (index + 1)">
                                 <x-backend-icon name="trash" class="ui-icon" />

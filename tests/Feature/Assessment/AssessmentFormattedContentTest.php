@@ -96,6 +96,23 @@ class AssessmentFormattedContentTest extends TestCase
         $this->actingAs($student)->postJson(self::ADMIN.'/markup-preview', ['text' => 'a'], self::AJAX)->assertStatus(403);
     }
 
+    public function test_the_preview_draws_each_blank_as_the_student_sees_it(): void
+    {
+        // Điền chỗ trống: a typed blank is a field, a picked one a list of its choices, a number without a row "(n) ____".
+        $html = $this->actingAs($this->admin)->postJson(self::ADMIN.'/markup-preview', [
+            'text' => 'Thủ đô [[1]], con [[2]], thêm [[3]]',
+            'blanks' => [['no' => 1, 'kind' => 'input'], ['no' => 2, 'kind' => 'select', 'choices' => ['mèo', ' ', '**chó**']]],
+        ], self::AJAX)->assertOk()->json('html');
+        $this->assertStringContainsString('<input type="text" class="ui-markup-blank" aria-label="'.e(__('lf.LF_assessment_question_blank_label', ['no' => 1])).'" placeholder="(1)"', $html);
+        $this->assertStringContainsString('<select class="ui-markup-blank ui-markup-blank--select" aria-label="'.e(__('lf.LF_assessment_question_blank_label', ['no' => 2])).'"><option value="">(2)</option><option>mèo</option><option>chó</option></select>', $html);
+        $this->assertStringContainsString('<span class="lf-blank-ref">(3) ____</span>', $html);
+
+        // Without blanks (any other field) [[n]] stays text, as before.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/markup-preview', ['text' => 'a [[1]]'], self::AJAX)
+            ->assertOk()->assertExactJson(['html' => 'a [[1]]']);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/markup-preview', ['text' => 'a', 'blanks' => [['no' => 1, 'kind' => 'x']]], self::AJAX)->assertUnprocessable();
+    }
+
     public function test_a_question_shows_up_to_five_prompt_images_each_once(): void
     {
         $files = [];

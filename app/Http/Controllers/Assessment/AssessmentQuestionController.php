@@ -263,9 +263,21 @@ final class AssessmentQuestionController extends Controller
     /** Xem trước: the editor's text as the page will show it (formulas are drawn by the browser). */
     public function preview(Request $request): JsonResponse
     {
-        $validated = $request->validate(['text' => ['nullable', 'string', 'max:50000']]);
+        $validated = $request->validate([
+            'text' => ['nullable', 'string', 'max:50000'],
+            // Điền chỗ trống: the blank rows of the form, so the preview draws each blank as the student sees it.
+            'blanks' => ['nullable', 'array', 'max:'.FillBlank::MAX_BLANKS],
+            'blanks.*.no' => ['required', 'integer', 'min:1', 'max:'.FillBlank::MAX_BLANKS],
+            'blanks.*.kind' => ['required', 'string', Rule::in([FillBlank::KIND_INPUT, FillBlank::KIND_SELECT])],
+            'blanks.*.choices' => ['nullable', 'array', 'max:10'],
+            'blanks.*.choices.*' => ['nullable', 'string', 'max:500'],
+        ]);
+        $blanks = array_key_exists('blanks', $validated) ? collect($validated['blanks'] ?? [])->mapWithKeys(fn (array $blank) => [(int) $blank['no'] => [
+            'kind' => $blank['kind'],
+            'choices' => array_values(array_filter(array_map(fn ($text) => trim((string) $text), $blank['choices'] ?? []), fn (string $text) => $text !== '')),
+        ]])->all() : null;
 
-        return response()->json(['html' => AssessmentMarkup::preview($validated['text'] ?? '')->toHtml()]);
+        return response()->json(['html' => AssessmentMarkup::preview($validated['text'] ?? '', $blanks)->toHtml()]);
     }
 
     public function bulkDestroy(Request $request): JsonResponse|RedirectResponse

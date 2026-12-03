@@ -8,16 +8,16 @@
          rows: @js($trueFalseStatements->values()).map((row, i) => ({ ...row, uid: i })),
          next: 100,
          label(index) { return String.fromCharCode(97 + index); },
-     }">
+     }" x-effect="statementCount = rows.length; if (rows.length !== 4 && scoring === 'thpt_true_false') scoring = null">
     <span class="ui-field__label">{{ __('lf.LF_assessment_question_statements') }}</span>
     <p class="ui-caption">{{ __('lf.LF_assessment_question_statements_hint') }}</p>
     <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_statements') }}">
         <template x-for="(row, index) in rows" :key="row.uid">
             <div class="ui-question-answers__row ui-question-parts__statement">
-                <span class="ui-question-parts__label" x-text="rows.length > 1 ? label(index) + ')' : ''"></span>
+                <span class="ui-question-choice__letter" aria-hidden="true" x-text="label(index)"></span>
                 <input type="text" :name="'statements[' + index + '][text]'" x-model="row.text" maxlength="2000" data-markup-field
                        :disabled="type !== 'true_false'" :aria-label="@js(__('lf.LF_assessment_question_statement_text', ['label' => ''])) + label(index)"
-                       :placeholder="@js(__('lf.LF_assessment_question_statement_text', ['label' => ''])) + label(index)">
+                       :placeholder="rows.length > 1 ? @js(__('lf.LF_assessment_question_statement_text', ['label' => ''])) + label(index) : @js(__('lf.LF_assessment_question_statement_single_placeholder'))">
                 <span class="ui-radio-group__options ui-question-parts__truth" role="radiogroup" :aria-label="@js(__('lf.LF_assessment_question_correct_answer')) + ' ' + label(index)">
                     <label class="ui-check"><input type="radio" :name="'statements[' + index + '][answer]'" value="true" x-model="row.answer" :disabled="type !== 'true_false'"> {{ __('lf.LF_assessment_question_true') }}</label>
                     <label class="ui-check"><input type="radio" :name="'statements[' + index + '][answer]'" value="false" x-model="row.answer" :disabled="type !== 'true_false'"> {{ __('lf.LF_assessment_question_false') }}</label>
@@ -37,89 +37,121 @@
     </div>
 </div>
 
-{{-- Điền chỗ trống: the blanks are [[n]] in the prompt; "Chèn ô trống" on the toolbar adds one at the caret and its row here. --}}
+{{-- Điền chỗ trống: the blanks are [[n]] in the prompt; "Chèn ô trống" on the toolbar adds one at the caret, and a [[n]]
+     typed in the prompt gets its row. Removing a blank here takes its [[n]] out of the prompt and numbers the later ones
+     down, so the blanks stay 1, 2, 3… (rà UI 2026-12-03). --}}
 <div class="ui-field ui-field--full" :data-ui-error-for="type === 'fill_blank' ? 'options' : null" x-show="type === 'fill_blank'" x-cloak
      x-data="{
-         rows: @js($fillBlanks->values()).map((row, i) => ({ ...row, acceptedText: (row.accepted || []).filter((text) => text !== '').join(' | '), uid: i,
+         rows: @js($fillBlanks->values()).map((row, i) => ({ ...row, uid: i,
+             accepted: (row.accepted || []).filter((text) => text !== '').length ? row.accepted.filter((text) => text !== '') : [''],
              choices: row.choices.map((choice, j) => ({ ...choice, uid: j })) })),
          next: 100,
          inPrompt: [],
          prompt() { return document.getElementById('assessment-question-form-prompt'); },
          {{-- Blanks the prompt uses, read as AssessmentMarkup does: [[n]] outside \( … \), a backslash escapes the next character (\[[n]] is text, \\[[n]] a blank). --}}
+         marks() { return /\\\(.*?\\\)|\\[\s\S]|\[\[([1-9][0-9]?)\]\]/gs; },
          read() {
              const text = this.prompt()?.value ?? '';
-             this.inPrompt = [...text.matchAll(/\\\(.*?\\\)|\\[\s\S]|\[\[([1-9][0-9]?)\]\]/gs)].filter((m) => m[1] !== undefined).map((m) => Number(m[1]));
+             this.inPrompt = [...text.matchAll(this.marks())].filter((m) => m[1] !== undefined).map((m) => Number(m[1]));
          },
-         accepted(row) { return row.acceptedText.split('|').map((text) => text.trim()).filter((text) => text !== ''); },
          blankRow(no) {
-             return { no, kind: 'input', acceptedText: '', uid: this.next++,
+             return { no, kind: 'input', accepted: [''], uid: this.next++,
                  choices: [{ text: '', correct: true, uid: 0 }, { text: '', correct: false, uid: 1 }] };
          },
-         {{-- A draft keeps no rows for an empty blank: opening it gives every blank of the prompt its row again. --}}
+         {{-- Every blank of the prompt has its row: on opening (a draft keeps no rows for an empty blank) and as the prompt changes. --}}
          fill() {
              this.read();
              [...new Set(this.inPrompt)].filter((no) => no <= 20 && ! this.rows.some((row) => row.no === no))
                  .forEach((no) => this.rows.push(this.blankRow(no)));
              this.rows.sort((a, b) => a.no - b.no);
          },
-         insert() {
+         {{-- At the caret the prompt last had; a prompt not yet clicked into takes the blank at its end. The button under the
+              list leaves the view where it is; the toolbar's returns to the prompt. --}}
+         touched: false,
+         insert(focus = true) {
              const field = this.prompt();
              if (! field) return;
              this.read();
              const no = Math.max(0, ...this.inPrompt, ...this.rows.map((row) => row.no)) + 1;
              if (no > 20) return;
-             const start = field.selectionStart ?? field.value.length;
-             const end = field.selectionEnd ?? start;
+             const start = this.touched ? (field.selectionStart ?? field.value.length) : field.value.length;
+             const end = this.touched ? (field.selectionEnd ?? start) : start;
              const mark = '[[' + no + ']]';
              field.value = field.value.slice(0, start) + mark + field.value.slice(end);
-             field.focus();
+             if (focus) field.focus();
              field.setSelectionRange(start + mark.length, start + mark.length);
+             this.touched = true;
              field.dispatchEvent(new Event('input', { bubbles: true }));
-             this.rows.push(this.blankRow(no));
+         },
+         remove(index) {
+             const no = this.rows[index].no;
+             const field = this.prompt();
+             this.rows.splice(index, 1);
+             this.rows.forEach((row) => { if (row.no > no) row.no -= 1; });
+             if (! field) return;
+             field.value = field.value.replace(this.marks(), (match, n) => n === undefined || Number(n) < no ? match
+                 : (Number(n) === no ? '' : '[[' + (Number(n) - 1) + ']]'));
+             field.dispatchEvent(new Event('input', { bubbles: true }));
          },
      }"
-     x-init="fill(); prompt()?.addEventListener('input', () => read())" x-on:lf-insert-blank.window="insert()">
+     x-init="fill(); prompt()?.addEventListener('input', () => fill()); prompt()?.addEventListener('focus', () => touched = true)" x-on:lf-insert-blank.window="insert()">
     <span class="ui-field__label">{{ __('lf.LF_assessment_question_blanks') }}</span>
     <p class="ui-caption">{{ __('lf.LF_assessment_question_blanks_hint') }}</p>
-    <p class="ui-caption" x-show="rows.length === 0">{{ __('lf.LF_assessment_question_blank_none') }}</p>
     <div class="ui-question-parts__blanks">
         <template x-for="(row, index) in rows" :key="row.uid">
             <div class="ui-question-parts__blank">
                 <div class="ui-question-parts__blank-head">
                     <b x-text="@js(__('lf.LF_assessment_question_blank_label', ['no' => ''])) + row.no"></b>
                     <input type="hidden" :name="'blanks[' + index + '][no]'" :value="row.no" :disabled="type !== 'fill_blank'">
-                    <span class="ui-radio-group__options">
+                    <span class="ui-radio-group__options" role="radiogroup" :aria-label="@js(__('lf.LF_assessment_question_blank_label', ['no' => ''])) + row.no">
                         <label class="ui-check"><input type="radio" :name="'blanks[' + index + '][kind]'" value="input" x-model="row.kind" :disabled="type !== 'fill_blank'"> {{ __('lf.LF_assessment_question_blank_kind_input') }}</label>
                         <label class="ui-check"><input type="radio" :name="'blanks[' + index + '][kind]'" value="select" x-model="row.kind" :disabled="type !== 'fill_blank'"> {{ __('lf.LF_assessment_question_blank_kind_select') }}</label>
                     </span>
-                    <button type="button" class="ux-row-delete cursor-interaction" x-on:click="rows.splice(index, 1)"
-                            :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + row.no">
+                    <button type="button" class="ux-row-delete cursor-interaction" x-on:click="remove(index)"
+                            :aria-label="@js(__('lf.LF_assessment_question_blank_remove', ['no' => '#'])).replace('#', row.no)">
                         <x-backend-icon name="trash" class="ui-icon" />
                     </button>
                 </div>
                 <p class="ui-caption ui-field__error" x-show="! inPrompt.includes(row.no)" x-text="@js(__('lf.LF_assessment_question_blank_missing', ['no' => '#'])).replace('#', row.no)"></p>
                 <p class="ui-caption ui-field__error" x-show="inPrompt.filter((no) => no === row.no).length > 1" x-text="@js(__('lf.LF_assessment_question_blank_repeated', ['no' => '#'])).replace('#', row.no)"></p>
+                {{-- Học viên gõ: one accepted answer per line, as Đáp án ngắn. --}}
                 <template x-if="row.kind === 'input'">
-                    <div>
-                        <input type="text" x-model="row.acceptedText" maxlength="2000" :aria-label="@js(__('lf.LF_assessment_question_blank_accepted')) + ' ' + row.no"
-                               :placeholder="@js(__('lf.LF_assessment_question_blank_accepted'))">
-                        <template x-for="(text, j) in accepted(row)" :key="j">
-                            <input type="hidden" :name="'blanks[' + index + '][accepted][]'" :value="text" :disabled="type !== 'fill_blank'">
+                    <div class="ui-question-answers">
+                        <p class="ui-caption">{{ __('lf.LF_assessment_question_blank_accepted_help') }}</p>
+                        <template x-for="(text, j) in row.accepted" :key="j">
+                            <div class="ui-question-answers__row ui-question-answers__row--text">
+                                <input type="text" :name="'blanks[' + index + '][accepted][]'" x-model="row.accepted[j]" maxlength="500" :disabled="type !== 'fill_blank'"
+                                       :placeholder="@js(__('lf.LF_assessment_question_accepted_answers'))"
+                                       :aria-label="@js(__('lf.LF_assessment_question_accepted_answers')) + ' ' + (j + 1) + ', ' + @js(__('lf.LF_assessment_question_blank_label', ['no' => ''])) + row.no">
+                                <button type="button" class="ux-row-delete cursor-interaction" x-on:click="row.accepted.splice(j, 1)" :disabled="row.accepted.length <= 1"
+                                        :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + (j + 1)">
+                                    <x-backend-icon name="trash" class="ui-icon" />
+                                </button>
+                            </div>
                         </template>
+                        <div>
+                            <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="row.accepted.push('')" :disabled="row.accepted.length >= 20">
+                                <x-backend-icon name="plus" class="ui-icon" />
+                                {{ __('lf.LF_assessment_question_accepted_answer_add') }}
+                            </button>
+                        </div>
                     </div>
                 </template>
+                {{-- Học viên chọn: the rows of a choice question, numbered 1, 2…, the right one marked on the left. --}}
                 <template x-if="row.kind === 'select'">
                     <div class="ui-question-answers">
+                        <p class="ui-caption">{{ __('lf.LF_assessment_question_choices_help_single') }}</p>
                         <template x-for="(choice, j) in row.choices" :key="choice.uid">
-                            <div class="ui-question-answers__row">
-                                <label class="ui-check ui-question-answers__correct">
-                                    <input type="radio" :name="'blank_correct_' + row.uid" :checked="choice.correct" :disabled="type !== 'fill_blank'"
+                            <div class="ui-question-answers__row ui-question-choice ui-question-parts__blank-choice" :class="{ 'is-correct': choice.correct }">
+                                <label class="ui-question-choice__mark cursor-interaction">
+                                    <input type="radio" class="ui-question-choice__marker" :name="'blank_correct_' + row.uid" :checked="choice.correct" :disabled="type !== 'fill_blank'"
                                            x-on:change="row.choices.forEach((other, k) => other.correct = k === j)"
                                            :aria-label="@js(__('lf.LF_assessment_question_correct')) + ' ' + (j + 1)">
-                                    <span x-text="j + 1"></span>
+                                    <span class="ui-question-choice__letter" aria-hidden="true" x-text="j + 1"></span>
                                 </label>
                                 <input type="hidden" :name="'blanks[' + index + '][choices][' + j + '][correct]'" :value="choice.correct ? 1 : 0" :disabled="type !== 'fill_blank'">
                                 <input type="text" :name="'blanks[' + index + '][choices][' + j + '][text]'" x-model="choice.text" maxlength="500" :disabled="type !== 'fill_blank'"
+                                       :placeholder="@js(__('lf.LF_assessment_question_choice_label')) + ' ' + (j + 1)"
                                        :aria-label="@js(__('lf.LF_assessment_question_choice_label')) + ' ' + (j + 1)">
                                 <button type="button" class="ux-row-delete cursor-interaction" x-on:click="row.choices.splice(j, 1)" :disabled="row.choices.length <= 2"
                                         :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + (j + 1)">
@@ -128,8 +160,7 @@
                             </div>
                         </template>
                         <div>
-                            <button type="button" class="ui-button ui-button--outline cursor-interaction" :disabled="row.choices.length >= 10"
-                                    x-on:click="row.choices.push({ text: '', correct: false, uid: next++ })">
+                            <button type="button" class="ui-button ui-button--outline cursor-interaction" :disabled="row.choices.length >= 10" x-on:click="row.choices.push({ text: '', correct: false, uid: next++ })">
                                 <x-backend-icon name="plus" class="ui-icon" />
                                 {{ __('lf.LF_assessment_question_blank_choice_add') }}
                             </button>
@@ -138,6 +169,23 @@
                 </template>
             </div>
         </template>
+    </div>
+    {{-- The same button as on the prompt's toolbar, under the list as "Thêm ý" / "Thêm đáp án" of the other types. --}}
+    <div class="ui-question-choice__after">
+        <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="insert(false)" :disabled="rows.length >= 20">
+            <x-backend-icon name="plus" class="ui-icon" />
+            {{ __('lf.LF_assessment_question_blank_insert') }}
+        </button>
+        {{-- A quiz that shuffles choices shuffles each list too (rà UI 2026-12-03); as for a choice question, this one may keep its order. --}}
+        <div class="ui-question-choice__keep" x-show="rows.some((row) => row.kind === 'select')" x-cloak>
+            <label class="ui-check" for="assessment-question-form-keep-blank-order">
+                <input id="assessment-question-form-keep-blank-order" type="checkbox" name="keep_option_order" value="1"
+                       :disabled="type !== 'fill_blank' || ! rows.some((row) => row.kind === 'select')" @checked($question?->keep_option_order)>
+                <span>{{ __('lf.LF_assessment_question_keep_blank_order') }}</span>
+            </label>
+            <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_keep_option_order_help') }}"
+                    aria-label="{{ __('lf.LF_assessment_question_keep_option_order_help') }}">i</button>
+        </div>
     </div>
 </div>
 

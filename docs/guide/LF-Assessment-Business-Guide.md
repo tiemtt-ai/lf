@@ -276,7 +276,7 @@ Nội dung có định dạng:
 |---|---|---|---|
 | Thời gian | Không giới hạn | 60 phút, bắt buộc có | Không giới hạn |
 | Số lượt | 3 | 1 | Không giới hạn |
-| Hiện kết quả | Ngay khi nộp | Sau khi chấm xong | Ngay khi nộp |
+| Hiện kết quả | Ngay khi nộp | Sau khi chấm | Ngay khi nộp |
 | Số lần nghe | Không giới hạn | 2 | Không giới hạn |
 | Trộn câu, trộn lựa chọn | Tắt | Bật | Tắt |
 | Chỉ ghi âm một lần | Tắt | Bật | Tắt |
@@ -286,15 +286,20 @@ Nội dung có định dạng:
 
 ## 7.2 Cài đặt của đề
 
+Form chia ba nhóm: **Thông tin** (tên, chế độ, danh mục, giới thiệu), **Làm
+bài** (thời gian, số lượt, số lần nghe, trộn, ghi âm một lần) và **Kết quả**
+(hiện kết quả, điểm đạt).
+
 * Tên, mô tả, danh mục, chế độ.
 * **Thời gian** (phút) và **Số lượt** (để trống là không giới hạn).
 * **Điểm đạt** (phần trăm). Để trống thì đề không xét Đạt / Chưa đạt.
-* **Hiện kết quả**: Ngay khi nộp (điểm và đáp án) · Sau khi chấm xong · Chỉ
-  hiện điểm · Không hiện.
+* **Hiện kết quả**: Ngay khi nộp: điểm và đáp án · Sau khi chấm: điểm và đáp
+  án · Sau khi chấm: chỉ điểm · Không hiện.
 * **Số lần nghe** (1–10) áp cho mọi âm thanh đề bài. Khi có giới hạn, học viên
   không tua được.
 * **Trộn thứ tự câu** (trong từng phần; câu cùng ngữ liệu vẫn đi liền) và
-  **Trộn lựa chọn** (trắc nghiệm). Mỗi lượt làm có một thứ tự riêng, chốt lúc
+  **Trộn lựa chọn** (trắc nghiệm, và danh sách của ô chọn trong Điền chỗ
+  trống). Câu tích "Không đảo thứ tự" giữ nguyên. Mỗi lượt làm có một thứ tự riêng, chốt lúc
   bắt đầu; trang chấm và trang kết quả hiện đúng thứ tự học viên đã thấy.
 * **Chỉ ghi âm một lần** cho câu Nói.
 
@@ -585,7 +590,7 @@ Câu khách quan được chấm ngay khi nộp, theo đáp án của phiên b�
 |---|---|
 | Đúng hết | Đúng toàn bộ mới có điểm. |
 | Chia đều | Điểm theo số phần đúng ÷ số phần. Trắc nghiệm nhiều đáp án: chọn sai bị trừ, thấp nhất 0, không có điểm âm. Sắp xếp: đếm mục đứng đúng vị trí. |
-| Thang THPT | Chỉ Đúng / Sai đúng 4 ý: đúng 1, 2, 3, 4 ý được 10%, 25%, 50%, 100% điểm câu. |
+| Lũy tiến | Chỉ Đúng / Sai đúng 4 ý: đúng 1, 2, 3, 4 ý được 10%, 25%, 50%, 100% điểm câu (cách chấm của đề thi THPT; trước gọi là Thang THPT). |
 
 Câu một phần (Một đáp án, Đáp án ngắn, Tự luận, Nói) luôn Đúng hết. Sắp xếp và
 Nối cặp so theo chữ của mục, nên hai mục cùng chữ đổi chỗ cho nhau vẫn đúng; hai
