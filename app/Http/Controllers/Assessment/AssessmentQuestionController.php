@@ -13,6 +13,7 @@ use App\Services\Assessment\AssessmentQuizDraftService;
 use App\Services\Assessment\AssessmentQuizService;
 use App\Services\Assessment\AssessmentRubricService;
 use App\Services\Assessment\QuestionTypes\FillBlank;
+use App\Services\Assessment\QuestionTypes\ListChoiceType;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Services\Assessment\QuestionTypes\Scoring;
 use App\Services\Assessment\QuestionTypes\ShortAnswer;
@@ -219,7 +220,8 @@ final class AssessmentQuestionController extends Controller
                 'entity_type' => 'questions',
                 'entity_id' => $questionId,
                 'purpose' => 'option_image',
-                'display_name' => Str::limit($data['prompt'], 100, '…').' — '.chr(64 + $sortOrder),
+                // Named after its choice as the editor numbers it (Đánh số): "— B" or "— 2".
+                'display_name' => Str::limit($data['prompt'], 100, '…').' — '.(ListChoiceType::label($data['option_numbering'] ?? 'letter', $sortOrder - 1) ?? chr(64 + $sortOrder)),
             ], (int) $request->user()->id)->id;
             $this->questions->setOptionImage($this->customerId(), $questionId, $sortOrder, $mediaId);
         }
@@ -357,6 +359,7 @@ final class AssessmentQuestionController extends Controller
             'options.*.text' => ['nullable', 'string', 'max:2000'],
             'options.*.correct' => ['nullable', 'boolean'],
             'options.*.media_id' => ['nullable', 'integer', 'min:1'],
+            'option_numbering' => ['nullable', 'string', Rule::in(ListChoiceType::NUMBERINGS)],
             'option_image_files' => ['nullable', 'array', 'max:20'],
             // The kinds the media library takes (MediaService), checked before anything is saved.
             'option_image_files.*' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:'.UploadLimit::effectiveKilobytes()],
@@ -434,6 +437,7 @@ final class AssessmentQuestionController extends Controller
             'explanation' => $nullable($validated['explanation'] ?? null),
             'reference_answer' => $nullable($validated['reference_answer'] ?? null),
             'options' => $options,
+            'option_numbering' => $validated['option_numbering'] ?? 'letter',
             // Only a choice type keeps its choice images; another type sends none to store.
             'option_uploads' => QuestionTypes::get($type)->answersWithOptions() ? $optionUploads : [],
             'content_format' => AssessmentMarkup::MARKUP,

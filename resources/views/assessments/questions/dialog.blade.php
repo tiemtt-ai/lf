@@ -43,7 +43,9 @@
           get gradedByHand() { return this.handGraded.includes(this.type); },
           get takesFiles() { return this.fileTypes.includes(this.type); },
           get isChoice() { return this.type === 'single_choice' || this.type === 'multiple_choice'; },
-          letter(index) { return String.fromCharCode(65 + index); },
+          {{-- Đánh số of the choices (rà UI 2026-12-03): A, B, C or 1, 2, 3. --}}
+          numbering: @js($choiceNumbering),
+          letter(index) { return this.numbering === 'number' ? String(index + 1) : String.fromCharCode(65 + index); },
           grow(box) { box.style.height = 'auto'; box.style.height = box.scrollHeight + 'px'; },
           markCorrect(index) {
               if (this.type === 'single_choice') this.options.forEach((option, i) => option.correct = i === index);
@@ -247,7 +249,17 @@
                  an image or both, its image right under its text as learners see it; the text box grows with the text and
                  stays one line (Enter does nothing). --}}
             <div class="ui-field ui-field--full" :data-ui-error-for="isChoice ? 'options' : null" x-show="isChoice">
-                <span class="ui-field__label">{{ __('lf.LF_assessment_question_choices') }}</span>
+                <div class="ui-question-choice__head">
+                    <span class="ui-field__label">{{ __('lf.LF_assessment_question_choices') }}</span>
+                    <label class="ui-question-choice__numbering" for="assessment-question-form-numbering">
+                        <span>{{ __('lf.LF_assessment_question_numbering') }}</span>
+                        <select id="assessment-question-form-numbering" name="option_numbering" x-model="numbering" :disabled="! isChoice" data-ui-kit-select {!! $selectLabels !!}>
+                            @foreach (\App\Services\Assessment\QuestionTypes\ListChoiceType::NUMBERINGS as $numbering)
+                                <option value="{{ $numbering }}" @selected($choiceNumbering === $numbering)>{{ __('lf.LF_assessment_question_numbering_'.$numbering) }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                </div>
                 <p class="ui-caption" x-text="type === 'single_choice' ? @js(__('lf.LF_assessment_question_choices_help_single')) : @js(__('lf.LF_assessment_question_choices_help_multiple'))"></p>
                 <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_choices') }}">
                     <template x-for="(option, index) in options" :key="option.uid">
@@ -307,7 +319,7 @@
                         <label class="ui-check" for="assessment-question-form-keep-order">
                             <input id="assessment-question-form-keep-order" type="checkbox" name="keep_option_order" value="1"
                                    :disabled="! isChoice" @checked($question?->keep_option_order)>
-                            <span>{{ __('lf.LF_assessment_question_keep_option_order') }}</span>
+                            <span x-text="@js(__('lf.LF_assessment_question_keep_option_order', ['labels' => '__L__'])).replace('__L__', [0, 1, 2].map((i) => letter(i)).join(', ') + '…')">{{ __('lf.LF_assessment_question_keep_option_order', ['labels' => 'A, B, C…']) }}</span>
                         </label>
                         <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_keep_option_order_help') }}"
                                 aria-label="{{ __('lf.LF_assessment_question_keep_option_order_help') }}">i</button>

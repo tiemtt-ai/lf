@@ -128,6 +128,7 @@ abstract class QuestionType
                 'role' => (string) ($row->option_role ?? 'choice'),
                 'group' => isset($row->group_no) ? (int) $row->group_no : null,
                 'media_file_id' => isset($row->media_file_id) ? (int) $row->media_file_id : null,
+                'label' => isset($row->option_label) && $row->option_label !== '' ? (string) $row->option_label : null,
             ];
         }
 

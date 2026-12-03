@@ -353,9 +353,10 @@ dòng "Bộ khung: …", không có tab Bộ khung:
   ô bên trái (nút tròn với câu một đáp án) để đánh dấu đúng (chữ cái
   xanh lá, cả dòng nền xanh), mỗi lựa
   chọn là chữ, ảnh hoặc cả hai, nút ảnh nằm trong mép phải ô chữ và ảnh hiện
-  ngay dưới chữ, ô chữ tự cao theo nội dung và không xuống dòng; ô tích "Không
-  đảo thứ tự A, B, C… của câu này" (`keep_option_order`) nằm dưới danh sách lựa
-  chọn; rubric, giới hạn độ dài, ghi
+  ngay dưới chữ, ô chữ tự cao theo nội dung và không xuống dòng; ô "Đánh số" cạnh
+  nhãn Các lựa chọn: A, B, C hoặc 1, 2, 3 theo từng câu (lưu ở
+  `option_label`); ô tích "Không đảo thứ tự … của câu này" (`keep_option_order`)
+  nằm dưới danh sách lựa chọn; rubric, giới hạn độ dài, ghi
   âm, chuẩn bị, đáp án mẫu, cho nộp tệp (câu chấm tay) gập trong **Tùy chọn
   thêm**, tự mở khi có giá trị; popup rộng 1240px.
 * Form ngữ liệu luôn có Kỹ năng; ảnh thêm bằng nút Ảnh như form câu hỏi, tệp

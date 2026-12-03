@@ -84,6 +84,7 @@ final class QuestionTypes
     {
         return self::get($key ?? 'single_choice')->editorState($options, $question) + [
             'choiceOptions' => collect()->pad(2, ['text' => '', 'correct' => false, 'media_id' => null]),
+            'choiceNumbering' => 'letter',
             'acceptedAnswers' => collect(['']),
             'answerKind' => ShortAnswer::KIND_TEXT,
             'numericTolerance' => '',

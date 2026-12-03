@@ -163,6 +163,8 @@ final class AssessmentQuestionService
                     'group_no' => $option['group'] ?? null,
                     // Only a choice shows an image (ADR-0036 D7).
                     'media_file_id' => $option['role'] === 'choice' ? ($option['media_file_id'] ?? null) : null,
+                    // Đánh số 1, 2, 3 or ①, ②, ③ of a choice (rà UI 2026-12-03); A, B, C is no label.
+                    'option_label' => $option['role'] === 'choice' ? ($option['label'] ?? null) : null,
                     'is_correct' => $option['correct'],
                     'sort_order' => $index + 1,
                     'created_at' => $now,

@@ -441,6 +441,37 @@ class AssessmentFormattedContentTest extends TestCase
             ->assertSee("Đọc\n[[image:1]]</textarea>", false);
     }
 
+    public function test_choices_are_numbered_as_the_author_picks_and_keep_it_on_the_paper(): void
+    {
+        // Đánh số (rà UI 2026-12-03): 1, 2, 3 is kept as the choices' labels; A, B, C is no label.
+        $id = $this->question(['option_numbering' => 'number', 'options' => [['text' => 'Một', 'correct' => 1], ['text' => '', 'correct' => 0], ['text' => 'Ba', 'correct' => 0]]]);
+        $labels = fn () => DB::table('core_assessment_question_options')->where('question_id', $id)->orderBy('sort_order')->pluck('option_label')->all();
+        $this->assertSame(['1', '2'], $labels(), 'an empty row is left out and the labels stay consecutive');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$id.'/edit', self::AJAX)->assertOk()
+            ->assertSee("numbering: 'number'", false);
+        $quiz = $this->quiz([$id], []);
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/publish')->assertSessionHasNoErrors();
+        $snapshot = json_decode(DB::table('core_assessment_quiz_version_questions')->where('question_id', $id)->value('options_snapshot'), true);
+        $this->assertSame(['1', '2'], array_column($snapshot, 'label'));
+        // The learner sees the numbers, also when the quiz shuffles the choices (labels stay 1, 2 from the top).
+        DB::table('core_assessment_quizzes')->where('id', $quiz)->update(['shuffle_options' => true]);
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/publish')->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/registration', ['open' => '1'])->assertSessionHasNoErrors();
+        $student = $this->createUser($this->customerId, 'student');
+        $this->actingAs($student)->post(self::SITE.'/assessments/'.$quiz.'/register')->assertSessionHasNoErrors();
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->value('id');
+        $this->actingAs($student)->post(self::SITE.'/assessments/registrations/'.$registration.'/start');
+        $attempt = (int) DB::table('core_assessment_attempts')->value('id');
+        $this->actingAs($student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()
+            ->assertSeeInOrder(['<span class="lf-exam-option__label">1</span>', '<span class="lf-exam-option__label">2</span>'], false)
+            ->assertDontSee('<span class="lf-exam-option__label">A</span>', false);
+
+        $this->update($id, ['option_numbering' => 'letter']);
+        $this->assertSame([null, null], $labels());
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/'.$id, $this->payload(['_method' => 'PUT', 'option_numbering' => 'circled']), self::AJAX)
+            ->assertUnprocessable();
+    }
+
     // ---- fixtures ----
 
     /** @param  array<string, mixed>  $extra */

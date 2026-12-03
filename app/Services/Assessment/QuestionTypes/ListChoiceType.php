@@ -8,9 +8,27 @@ use Illuminate\Support\Collection;
 /** Choices the author writes (2–20 in the editor, A–F in Excel), some marked correct. */
 abstract class ListChoiceType extends ChoiceType
 {
+    /** Đánh số of the choices (rà UI 2026-12-03): A, B, C (the default, kept as no label) or 1, 2, 3. */
+    public const NUMBERINGS = ['letter', 'number'];
+
+    /** The label choice $index gets under a numbering: null for letters, which ChoiceType::snapshot() derives. */
+    public static function label(string $numbering, int $index): ?string
+    {
+        return $numbering === 'number' ? (string) ($index + 1) : null;
+    }
+
+    /** The numbering a question's saved labels show. */
+    public static function numberingOf(Collection $options): string
+    {
+        return (string) ($options->first()?->option_label ?? '') === '1' ? 'number' : 'letter';
+    }
+
     public function optionsFrom(array $data): array
     {
-        return array_map(fn (array $option) => $option + ['role' => 'choice'], array_values($data['options'] ?? []));
+        $numbering = in_array($data['option_numbering'] ?? null, self::NUMBERINGS, true) ? $data['option_numbering'] : 'letter';
+
+        return array_map(fn (array $option, int $i) => $option + ['role' => 'choice', 'label' => self::label($numbering, $i)],
+            array_values($data['options'] ?? []), array_keys(array_values($data['options'] ?? [])));
     }
 
     public function editorState(Collection $options, ?object $question = null): array
@@ -20,7 +38,7 @@ abstract class ListChoiceType extends ChoiceType
             'text' => $option->option_text,
             'correct' => (bool) $option->is_correct,
             'media_id' => isset($option->media_file_id) ? (int) $option->media_file_id : null,
-        ])->values()->pad(2, ['text' => '', 'correct' => false, 'media_id' => null])];
+        ])->values()->pad(2, ['text' => '', 'correct' => false, 'media_id' => null]), 'choiceNumbering' => self::numberingOf($options)];
     }
 
     public function exportCells(Collection $options, object $question): ?array

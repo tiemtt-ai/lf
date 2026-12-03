@@ -44,7 +44,10 @@ Lựa chọn của câu trắc nghiệm / đúng-sai và danh sách đáp án ch
 * `option_text` của lựa chọn đọc theo `content_format` của content cùng câu;
   đáp án chấp nhận là văn bản thuần (Amendment 2026-11-27, D7).
 * `sort_order` duy nhất theo câu và locale; nhãn A/B/C do giao diện sinh theo
-  thứ tự nếu `option_label` trống.
+  thứ tự nếu `option_label` trống. Từ 2026-12-03 (Owner, rà UI form câu hỏi) ô
+  "Đánh số" của câu trắc nghiệm ghi `option_label` cho lựa chọn (`choice`):
+  `1`, `2`…; kiểu A, B, C để trống. Nhãn chụp vào
+  `options_snapshot` khi xuất bản; Excel vẫn ghi đáp án bằng A–F theo vị trí.
 * `is_correct` là đáp án soạn thảo, không bao giờ gửi cho học viên; bài đã làm
   đọc `correct_answer_snapshot` của phiên bản đề.
 
