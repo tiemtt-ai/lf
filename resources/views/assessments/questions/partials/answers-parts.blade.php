@@ -120,7 +120,7 @@
                                 </label>
                                 <input type="hidden" :name="'blanks[' + index + '][choices][' + j + '][correct]'" :value="choice.correct ? 1 : 0" :disabled="type !== 'fill_blank'">
                                 <input type="text" :name="'blanks[' + index + '][choices][' + j + '][text]'" x-model="choice.text" maxlength="500" :disabled="type !== 'fill_blank'"
-                                       :aria-label="@js(__('lf.LF_assessment_question_choice_placeholder')) + ' ' + (j + 1)">
+                                       :aria-label="@js(__('lf.LF_assessment_question_choice_label')) + ' ' + (j + 1)">
                                 <button type="button" class="ux-row-delete cursor-interaction" x-on:click="row.choices.splice(j, 1)" :disabled="row.choices.length <= 2"
                                         :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + (j + 1)">
                                     <x-backend-icon name="trash" class="ui-icon" />

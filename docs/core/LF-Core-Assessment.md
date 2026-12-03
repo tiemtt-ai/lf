@@ -349,12 +349,18 @@ dòng "Bộ khung: …", không có tab Bộ khung:
   `[[image:n]]` trong nội dung thì không gửi (ảnh mới) hoặc bị gỡ (ảnh đã lưu);
   câu cũ có ảnh nằm dưới nội dung mở ra với dòng `[[image:n]]` ở cuối nên hiện
   như cũ. Tệp của đề bài chỉ còn ô Tệp nghe (ô nhỏ 76px, hình thư mục ở góc để
-  chọn từ Thư viện, giải thích sau nút ⓘ); lựa chọn nào cũng thêm được ảnh; giữ thứ tự lựa
-  chọn, rubric, giới hạn độ dài, ghi âm, chuẩn bị, đáp án mẫu, cho nộp tệp gập
-  trong **Tùy chọn thêm**, tự mở khi có giá trị; popup rộng 1240px.
-* Form ngữ liệu luôn có Kỹ năng; ảnh thêm bằng nút Ảnh như form câu hỏi, tệp của
-  ngữ liệu còn Tệp nghe và Video, cùng kiểu ô nhỏ một hàng (Owner 2026-12-03). Form đề đơn
-  luôn có Số lần nghe và Chỉ ghi âm một lần.
+  chọn từ Thư viện, giải thích sau nút ⓘ); các lựa chọn (rà UI 2026-12-03): tích
+  ô bên trái (nút tròn với câu một đáp án) để đánh dấu đúng (chữ cái
+  xanh lá, cả dòng nền xanh), mỗi lựa
+  chọn là chữ, ảnh hoặc cả hai, nút ảnh nằm trong mép phải ô chữ và ảnh hiện
+  ngay dưới chữ, ô chữ tự cao theo nội dung và không xuống dòng; ô tích "Không
+  đảo thứ tự A, B, C… của câu này" (`keep_option_order`) nằm dưới danh sách lựa
+  chọn; rubric, giới hạn độ dài, ghi
+  âm, chuẩn bị, đáp án mẫu, cho nộp tệp (câu chấm tay) gập trong **Tùy chọn
+  thêm**, tự mở khi có giá trị; popup rộng 1240px.
+* Form ngữ liệu luôn có Kỹ năng; ảnh thêm bằng nút Ảnh như form câu hỏi, tệp
+  của ngữ liệu còn Tệp nghe và Video, cùng kiểu ô nhỏ một hàng (Owner
+  2026-12-03). Form đề đơn luôn có Số lần nghe và Chỉ ghi âm một lần.
 * Form Danh mục chỉ có tên, danh mục cha, trạng thái, mô tả. Cột
   `categories.framework` không còn được đọc; vì CHECK của cột, danh mục gốc vẫn
   được ghi `general`, danh mục con `NULL` (bỏ cột ở một đợt schema sau).

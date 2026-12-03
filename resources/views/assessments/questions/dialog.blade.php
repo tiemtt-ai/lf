@@ -12,7 +12,7 @@
     $hasAudio = ($promptMedia['prompt_audio'] ?? null) !== null;
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_selection')).'"';
     // Tùy chọn thêm opens by itself when one of its settings holds a value.
-    $moreOpen = $question && ($question->keep_option_order || $question->rubric_id || $question->answer_length_unit || $question->recording_max_seconds
+    $moreOpen = $question && ($question->rubric_id || $question->answer_length_unit || $question->recording_max_seconds
         || $question->prepare_seconds || $question->allow_file_answer || filled($content?->reference_answer));
 @endphp
 <form class="ui-modal__form ui-question-form" method="POST" enctype="multipart/form-data" novalidate data-modal-columns="3"
@@ -44,6 +44,7 @@
           get takesFiles() { return this.fileTypes.includes(this.type); },
           get isChoice() { return this.type === 'single_choice' || this.type === 'multiple_choice'; },
           letter(index) { return String.fromCharCode(65 + index); },
+          grow(box) { box.style.height = 'auto'; box.style.height = box.scrollHeight + 'px'; },
           markCorrect(index) {
               if (this.type === 'single_choice') this.options.forEach((option, i) => option.correct = i === index);
               else this.options[index].correct = ! this.options[index].correct;
@@ -241,57 +242,76 @@
             <div class="ui-modal__row-break" aria-hidden="true"></div>
 
             {{-- Answers: the part shown follows the question type; hidden parts are disabled so they are not sent. --}}
+            {{-- Các lựa chọn (rà UI 2026-12-03): the box (round for one answer) before the letter marks a choice correct and the
+                 row turns green; a choice is text,
+                 an image or both, its image right under its text as learners see it; the text box grows with the text and
+                 stays one line (Enter does nothing). --}}
             <div class="ui-field ui-field--full" :data-ui-error-for="isChoice ? 'options' : null" x-show="isChoice">
                 <span class="ui-field__label">{{ __('lf.LF_assessment_question_choices') }}</span>
                 <p class="ui-caption" x-text="type === 'single_choice' ? @js(__('lf.LF_assessment_question_choices_help_single')) : @js(__('lf.LF_assessment_question_choices_help_multiple'))"></p>
                 <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_choices') }}">
                     <template x-for="(option, index) in options" :key="option.uid">
-                        <div class="ui-question-answers__row ui-question-answers__row--image">
-                            <label class="ui-check ui-question-answers__correct">
-                                <input :type="type === 'single_choice' ? 'radio' : 'checkbox'" name="choice_correct_marker"
+                        <div class="ui-question-answers__row ui-question-choice" :class="{ 'is-correct': option.correct }">
+                            <label class="ui-question-choice__mark cursor-interaction" :title="@js(__('lf.LF_assessment_question_correct')) + ' ' + letter(index)">
+                                <input :type="type === 'single_choice' ? 'radio' : 'checkbox'" name="choice_correct_marker" class="ui-question-choice__marker"
                                        :checked="option.correct" x-on:change="markCorrect(index)" :disabled="! isChoice"
                                        :aria-label="@js(__('lf.LF_assessment_question_correct')) + ' ' + letter(index)">
-                                <span x-text="letter(index)"></span>
+                                <span class="ui-question-choice__letter" aria-hidden="true" x-text="letter(index)"></span>
                             </label>
                             <input type="hidden" :name="'options[' + index + '][correct]'" :value="option.correct ? 1 : 0" :disabled="! isChoice">
-                            <input type="text" :id="'assessment-question-option-' + index" :name="'options[' + index + '][text]'" x-model="option.text"
-                                   maxlength="2000" :disabled="! isChoice" data-markup-field :placeholder="@js(__('lf.LF_assessment_question_choice_placeholder')) + ' ' + letter(index)">
                             {{-- One image per choice (D7.5): a saved one goes back by id, a new file is stored after saving. --}}
                             <input type="hidden" :name="'options[' + index + '][media_id]'" :value="option.media_id ?? ''" :disabled="! isChoice || ! option.media_id">
-                            <div class="ui-question-answers__image">
-                                <template x-if="optionImage(option)">
-                                    <img class="ui-question-answers__thumb" :src="optionImage(option)" :alt="@js(__('lf.LF_assessment_question_choice_image')) + ' ' + letter(index)">
-                                </template>
-                                {{-- A saved image that is not ready yet has no link: the box keeps its place, the line below says why. --}}
-                                <span class="ui-question-answers__image-state" :class="{ 'is-failed': option.image_state === 'failed' }"
-                                      x-show="! option.preview && option.image_state" x-cloak aria-hidden="true">
-                                    <span x-show="option.image_state === 'failed'"><x-backend-icon name="circle-alert" class="ui-icon" /></span>
-                                    <span x-show="option.image_state !== 'failed'"><x-backend-icon name="clock" class="ui-icon" /></span>
-                                </span>
-                                <label class="ui-question-answers__image-pick cursor-interaction" x-show="! hasOptionImage(option)"
-                                       :title="@js(__('lf.LF_assessment_question_choice_image_add')) + ' ' + letter(index)">
-                                    <x-backend-icon name="image" class="ui-icon" />
-                                    <input type="file" accept="image/*" class="sr-only" :name="'option_image_files[' + index + ']'" :disabled="! isChoice"
-                                           x-on:change="pickOptionImage(option, $event)" :aria-label="@js(__('lf.LF_assessment_question_choice_image_add')) + ' ' + letter(index)">
-                                </label>
-                                <button type="button" class="ui-question-answers__image-remove cursor-interaction" x-show="hasOptionImage(option)" x-cloak
-                                        x-on:click="clearOptionImage(option, $el)" :aria-label="@js(__('lf.LF_assessment_question_choice_image_remove')) + ' ' + letter(index)">×</button>
+                            <div class="ui-question-choice__body">
+                                <div class="ui-question-choice__field">
+                                    <textarea rows="1" :id="'assessment-question-option-' + index" :name="'options[' + index + '][text]'" x-model="option.text"
+                                              maxlength="2000" :disabled="! isChoice" data-markup-field
+                                              :placeholder="@js(__('lf.LF_assessment_question_choice_placeholder', ['letter' => '__L__'])).replace('__L__', letter(index))"
+                                              x-init="$nextTick(() => grow($el))"
+                                              x-on:input="option.text = option.text.replace(/\s*\n\s*/g, ' '); grow($el)"
+                                              x-on:keydown.enter.prevent></textarea>
+                                    <label class="ui-question-choice__image-pick cursor-interaction" x-show="! hasOptionImage(option)"
+                                           data-tooltip="{{ __('lf.LF_assessment_question_choice_image_add') }}">
+                                        <x-backend-icon name="image" class="ui-icon" />
+                                        <input type="file" accept="image/*" class="sr-only" :name="'option_image_files[' + index + ']'" :disabled="! isChoice"
+                                               x-on:change="pickOptionImage(option, $event)" :aria-label="@js(__('lf.LF_assessment_question_choice_image_add')) + ' ' + letter(index)">
+                                    </label>
+                                </div>
+                                <div class="ui-question-choice__image" x-show="hasOptionImage(option)" x-cloak>
+                                    <template x-if="optionImage(option)">
+                                        <img :src="optionImage(option)" :alt="@js(__('lf.LF_assessment_question_choice_image')) + ' ' + letter(index)">
+                                    </template>
+                                    {{-- A saved image that is not ready yet has no link: the box keeps its place and says why. --}}
+                                    <span class="ui-question-choice__image-state" :class="{ 'is-failed': option.image_state === 'failed' }"
+                                          x-show="! optionImage(option)" x-cloak
+                                          x-text="option.image_state === 'failed' ? @js(__('lf.LF_assessment_question_choice_image_failed')) : @js(__('lf.LF_assessment_question_choice_image_processing'))"></span>
+                                    <button type="button" class="ui-question-choice__image-remove cursor-interaction" x-on:click="clearOptionImage(option, $el)"
+                                            :aria-label="@js(__('lf.LF_assessment_question_choice_image_remove')) + ' ' + letter(index)">
+                                        <x-backend-icon name="x" class="ui-icon" />
+                                    </button>
+                                </div>
                             </div>
                             <button type="button" class="ux-row-delete cursor-interaction" x-on:click="options.splice(index, 1)" :disabled="options.length <= 2"
                                     :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + letter(index)">
                                 <x-backend-icon name="trash" class="ui-icon" />
                             </button>
-                            <p class="ui-caption ui-question-answers__image-note" :class="{ 'is-failed': option.image_state === 'failed' }"
-                               x-show="! option.preview && option.image_state" x-cloak
-                               x-text="option.image_state === 'failed' ? @js(__('lf.LF_assessment_question_choice_image_failed')) : @js(__('lf.LF_assessment_question_choice_image_processing'))"></p>
                         </div>
                     </template>
                 </div>
-                <div>
+                <div class="ui-question-choice__after">
                     <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="options.push({ text: '', correct: false, media_id: null, image_url: null, preview: null, uid: nextUid++ })" :disabled="options.length >= 20">
                         <x-backend-icon name="plus" class="ui-icon" />
                         {{ __('lf.LF_assessment_question_choice_add') }}
                     </button>
+                    {{-- Giữ nguyên thứ tự lựa chọn (ADR-0036 D10.6.3): a quiz that shuffles choices leaves this question's alone. --}}
+                    <div class="ui-question-choice__keep">
+                        <label class="ui-check" for="assessment-question-form-keep-order">
+                            <input id="assessment-question-form-keep-order" type="checkbox" name="keep_option_order" value="1"
+                                   :disabled="! isChoice" @checked($question?->keep_option_order)>
+                            <span>{{ __('lf.LF_assessment_question_keep_option_order') }}</span>
+                        </label>
+                        <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_keep_option_order_help') }}"
+                                aria-label="{{ __('lf.LF_assessment_question_keep_option_order_help') }}">i</button>
+                    </div>
                 </div>
             </div>
 @include('assessments.questions.partials.answers-parts')
@@ -331,23 +351,9 @@
             </div>
 
             {{-- Tùy chọn thêm: what a type allows beyond its answers, folded; open when one of them holds a value. --}}
-            <details class="ui-field--full ui-question-more" x-show="isChoice || gradedByHand" @if ($moreOpen) open @endif>
+            <details class="ui-field--full ui-question-more" x-show="gradedByHand" @if ($moreOpen) open @endif>
                 <summary class="ui-question-more__summary cursor-interaction">{{ __('lf.LF_assessment_question_more') }}</summary>
                 <div class="ui-question-more__grid">
-                    {{-- Giữ nguyên thứ tự lựa chọn (ADR-0036 D10.6.3): a quiz that shuffles choices leaves this question's alone. --}}
-                    <div class="ui-field ui-question-more__wide" x-show="isChoice" x-cloak>
-                        <label class="ui-switch-row" for="assessment-question-form-keep-order">
-                            <span class="ui-switch-row__text">
-                                <b>{{ __('lf.LF_assessment_question_keep_option_order') }}</b>
-                                <small>{{ __('lf.LF_assessment_question_keep_option_order_help') }}</small>
-                            </span>
-                            <span class="ui-switch">
-                                <input id="assessment-question-form-keep-order" type="checkbox" role="switch" name="keep_option_order" value="1"
-                                       :disabled="! isChoice" @checked($question?->keep_option_order)>
-                                <span></span>
-                            </span>
-                        </label>
-                    </div>
                     <div class="ui-field ui-question-more__wide" x-show="gradedByHand">
                         <label class="ui-field__label" for="assessment-question-form-rubric">{{ __('lf.LF_assessment_question_rubric') }}</label>
                         <select id="assessment-question-form-rubric" name="rubric_id" data-ui-kit-select {!! $selectLabels !!}

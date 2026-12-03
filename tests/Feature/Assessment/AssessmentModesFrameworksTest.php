@@ -305,11 +305,14 @@ class AssessmentModesFrameworksTest extends TestCase
                 ->assertSee('data-tooltip="'.e(__('lf.LF_assessment_markup_help')).'"', false);
             $this->assertDoesNotMatchRegularExpression('/<div class="ui-field"[^>]*\shidden[\s>]/', $form->getContent());
         }
-        // The extra options stay folded while none holds a value (rà form 2026-12-02).
+        // The extra options (graded by hand only) stay folded while none holds a value (rà form 2026-12-02); Giữ nguyên thứ
+        // tự lựa chọn is a checkbox under the choices (rà UI 2026-12-03).
         $edit = fn () => $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$question.'/edit', self::AJAX)->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/<details class="ui-field--full ui-question-more" x-show="isChoice \|\| gradedByHand"\s*>/', $edit());
+        $this->assertMatchesRegularExpression('/<details class="ui-field--full ui-question-more" x-show="gradedByHand"\s*>/', $edit());
+        $this->assertDoesNotMatchRegularExpression('/id="assessment-question-form-keep-order"[^>]*checked/s', $edit());
         DB::table('core_assessment_questions')->where('id', $question)->update(['keep_option_order' => true]);
-        $this->assertMatchesRegularExpression('/<details class="ui-field--full ui-question-more" x-show="isChoice \|\| gradedByHand"\s+open\s*>/', $edit());
+        $this->assertMatchesRegularExpression('/<details class="ui-field--full ui-question-more" x-show="gradedByHand"\s*>/', $edit());
+        $this->assertMatchesRegularExpression('/id="assessment-question-form-keep-order"[^>]*checked/s', $edit());
 
         // The quiz form: Số lần nghe and Chỉ ghi âm một lần for any category.
         $this->adminJson(self::ADMIN.'/quizzes', $this->quizPayload(['category_id' => $child]))->assertCreated();

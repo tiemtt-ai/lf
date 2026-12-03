@@ -3725,6 +3725,37 @@
 .lf-admin-ui .ui-question-answers__image-note.is-failed { color: var(--ui-danger); }
 .lf-admin-ui .ui-question-answers__image-pick:focus-within { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
 .lf-admin-ui .ui-question-answers__image-remove { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; border: 0; background: var(--ui-muted); color: var(--ui-white); font-size: 12px; line-height: 18px; padding: 0; }
+/* Các lựa chọn (rà UI 2026-12-03): the letter marks the correct choice, the row turns green; the image sits under the
+   text it goes with; the text box grows with the text. */
+.lf-admin-ui .ui-question-choice { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; padding: 8px 10px; border: 1px solid transparent; border-radius: 8px; transition: background-color .15s, border-color .15s; }
+.lf-admin-ui .ui-question-choice.is-correct { border-color: var(--ui-success-border); background: var(--ui-success-soft); }
+.lf-admin-ui .ui-question-choice > .ux-row-delete { margin-top: 6px; }
+.lf-admin-ui .ui-question-choice__mark { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding-right: 2px; }
+.lf-admin-ui .ui-question-choice__marker { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--ui-success); cursor: pointer; }
+.lf-admin-ui .ui-question-choice__letter { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1.5px solid var(--ui-border); border-radius: 50%; background: var(--ui-white); color: var(--ui-text); font-weight: 600; font-size: 13px; }
+.lf-admin-ui .ui-question-choice__mark:hover .ui-question-choice__letter { border-color: var(--ui-success); }
+.lf-admin-ui .ui-question-choice__marker:checked + .ui-question-choice__letter { border-color: var(--ui-success); background: var(--ui-success); color: var(--ui-white); }
+.lf-admin-ui .ui-question-choice__marker:disabled + .ui-question-choice__letter { opacity: .5; }
+.lf-admin-ui .ui-question-choice__body { display: grid; gap: 8px; min-width: 0; }
+.lf-admin-ui .ui-question-choice__field { position: relative; }
+.lf-admin-ui .ui-question-choice__field textarea { display: block; width: 100%; min-height: 38px; padding-right: 44px; resize: none; overflow: hidden; line-height: 20px; }
+.lf-admin-ui .ui-question-choice__image-pick { position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; color: var(--ui-muted); }
+.lf-admin-ui .ui-question-choice__image-pick:hover, .lf-admin-ui .ui-question-choice__image-pick:focus-within { background: var(--ui-color-eef0fb); color: var(--ui-primary); }
+.lf-admin-ui .ui-question-choice__image-pick .ui-icon { width: 18px; height: 18px; }
+.lf-admin-ui .ui-question-choice__image-pick[data-tooltip] { position: absolute; }
+.lf-admin-ui .ui-question-choice__image-pick[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 5; width: max-content; max-width: 220px; padding: 6px 8px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font-size: 12px; line-height: 1.4; opacity: 0; pointer-events: none; }
+.lf-admin-ui .ui-question-choice__image-pick[data-tooltip]:hover::after { opacity: 1; }
+.lf-admin-ui .ui-question-choice__image { position: relative; display: inline-flex; justify-self: start; align-items: center; justify-content: center; min-width: 120px; min-height: 80px; max-width: 220px; padding: 4px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-white); }
+.lf-admin-ui .ui-question-choice__image[x-cloak] { display: none; }
+.lf-admin-ui .ui-question-choice__image img { display: block; max-width: 100%; max-height: 140px; object-fit: contain; }
+.lf-admin-ui .ui-question-choice__image-state { padding: 6px; color: var(--ui-muted); font-size: 12px; text-align: center; }
+.lf-admin-ui .ui-question-choice__image-state.is-failed { color: var(--ui-danger); }
+.lf-admin-ui .ui-question-choice__image-remove { position: absolute; top: -8px; right: -8px; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: var(--ui-dark-surface); color: var(--ui-white); }
+.lf-admin-ui .ui-question-choice__image-remove .ui-icon { width: 13px; height: 13px; }
+.lf-admin-ui .ui-question-choice__after { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
+.lf-admin-ui .ui-question-choice__keep { display: inline-flex; align-items: center; gap: 6px; }
+.lf-admin-ui .ui-question-choice__keep .ui-markup-toolbar__help[data-tooltip]::after { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; max-width: 360px; }
+@media (prefers-reduced-motion: reduce) { .lf-admin-ui .ui-question-choice { transition: none; } }
 .lf-admin-ui .ui-result-option__image { display: block; max-width: 220px; max-height: 160px; margin-top: 6px; border-radius: 6px; }
 /* Đáp án từng phần (ADR-0036 D8): ý Đúng / Sai, ô trống, cặp nối, mục sắp xếp. */
 .lf-admin-ui .ui-question-parts__label { color: var(--ui-muted); font-weight: 500; text-align: center; }
