@@ -70,9 +70,14 @@ final class AssessmentKeyCorrectionController extends Controller
             ? trans_choice('lf.LF_assessment_correction_done', (int) $correction->changed_count, ['count' => (int) $correction->changed_count])
             : __('lf.LF_assessment_correction_running');
 
-        return $request->expectsJson()
-            ? response()->json(['message' => $message, 'id' => (int) $correction->id], 201)
-            : back()->with('success', $message);
+        if (! $request->expectsJson()) {
+            return back()->with('success', $message);
+        }
+        // The page it was opened from (Bài làm, Thống kê) shows the scores graded again: it is loaded anew, the message
+        // flashed to it.
+        $request->session()->flash('success', $message);
+
+        return response()->json(['message' => $message, 'id' => (int) $correction->id, 'redirect' => url()->previous()], 201);
     }
 
     private function routePrefix(Request $request): string

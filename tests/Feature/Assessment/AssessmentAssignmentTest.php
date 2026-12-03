@@ -81,17 +81,23 @@ class AssessmentAssignmentTest extends TestCase
         $this->actingAs($late)->get(self::SITE.'/assessments/my')->assertOk();
         $this->assertSame(1, DB::table('core_assessment_quiz_registrations')->where('student_id', $late->id)->where('source', 'assigned')->count());
 
-        // Not after the deadline.
+        // After the deadline too, as the class may still hand it in late; not once it is locked at its deadline.
         $later = $this->createUser('student', 'Vào lớp quá hạn');
         $this->seatInCohort($cohort, $later);
         Carbon::setTestNow('2026-12-09 08:00:00');
         $this->actingAs($later)->get(self::SITE.'/assessments/my')->assertOk();
-        $this->assertSame(0, DB::table('core_assessment_quiz_registrations')->where('student_id', $later->id)->count());
+        $this->assertSame(1, DB::table('core_assessment_quiz_registrations')->where('student_id', $later->id)->count());
+        $this->start((int) DB::table('core_assessment_quiz_registrations')->where('student_id', $later->id)->value('id'), $later)->assertSessionHasNoErrors();
+        DB::table('core_assessment_quiz_assignments')->where('id', $assignment->id)->update(['lock_after_due' => true]);
+        $last = $this->createUser('student', 'Vào lớp khi đã khoá');
+        $this->seatInCohort($cohort, $last);
+        $this->actingAs($last)->get(self::SITE.'/assessments/my')->assertOk();
+        $this->assertSame(0, DB::table('core_assessment_quiz_registrations')->where('student_id', $last->id)->count());
 
         // The list shows it under Lượt giao, next to Ghi danh.
         $this->actingAs($this->admin)->get(self::ADMIN.'/assignments')->assertOk()
             ->assertSee('course-template-tab', false)->assertSeeText(__('lf.LF_assessment_assignment_tab_registrations'))
-            ->assertSeeText('08/12/2026 17:00')->assertSeeText('0 / 2');
+            ->assertSeeText('08/12/2026 17:00')->assertSeeText('0 / 3');
     }
 
     public function test_times_follow_the_mode_of_the_version(): void
@@ -156,7 +162,7 @@ class AssessmentAssignmentTest extends TestCase
         $assignment = (int) DB::table('core_assessment_quiz_assignments')->max('id');
         $this->assertSame('graded', DB::table('core_assessment_attempts')->where('id', $attempt)->value('status'));
         $result($attempt)->assertSeeText('0 / 1')->assertDontSee('lf-exam-review', false)
-            ->assertSeeText(__('lf.LF_assessment_learner_answers_at', ['time' => '11:00 01/12/2026']));
+            ->assertSeeText(__('lf.LF_assessment_learner_answers_at', ['time' => '01/12/2026 11:00']));
         Carbon::setTestNow('2026-12-01 11:00:00');
         $result($attempt)->assertDontSee('lf-exam-review', false)->assertSee('data-answers-at', false);
         Carbon::setTestNow('2026-12-01 11:00:31');
@@ -165,7 +171,7 @@ class AssessmentAssignmentTest extends TestCase
         // The moment follows the assignment: a later closing time holds the answers again.
         $edit = fn (array $times) => $this->actingAs($this->admin)->putJson(self::ADMIN.'/assignments/'.$assignment, $times + ['opens_at' => '2026-12-01T08:00'], self::AJAX);
         $edit(['due_at' => '2026-12-02T10:00'])->assertSuccessful();
-        $result($attempt)->assertDontSee('lf-exam-review', false)->assertSeeText(__('lf.LF_assessment_learner_answers_at', ['time' => '11:00 02/12/2026']));
+        $result($attempt)->assertDontSee('lf-exam-review', false)->assertSeeText(__('lf.LF_assessment_learner_answers_at', ['time' => '02/12/2026 11:00']));
         // A closing time is not taken away again; an assignment made before the rule keeps having none and holds nothing.
         $edit(['due_at' => ''])->assertUnprocessable()->assertJsonValidationErrors('due_at');
         DB::table('core_assessment_quiz_assignments')->where('id', $assignment)->update(['due_at' => null]);
@@ -256,7 +262,8 @@ class AssessmentAssignmentTest extends TestCase
         $this->post(self::TEACHER.'/assignments', $this->closingFor($mine) + ['quiz_id' => $mine, 'target_type' => 'cohort', 'cohort_id' => $finished], self::AJAX)
             ->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
         $this->assignQuiz($this->teacher, $mine, [$outsider], [], false)->assertUnprocessable()->assertJsonValidationErrors('student_ids');
-        $this->assignQuiz($this->teacher, $theirs, [$this->student], [], false)->assertNotFound();
+        // Another teacher's quiz stays out of reach (an admin's đề chung is not: AssessmentClassTeachersTest).
+        $this->assignQuiz($this->teacher, $this->quiz($this->createUser('teacher')), [$this->student], [], false)->assertNotFound();
         $this->assignQuiz($helper, $this->quiz($helper), [], ['target_type' => 'cohort', 'cohort_id' => $assisted], false)
             ->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
 
@@ -264,8 +271,9 @@ class AssessmentAssignmentTest extends TestCase
             ->assertCreated();
         $this->assignQuiz($this->admin, $theirs, [$outsider])->assertCreated();
         $adminAssignment = (int) DB::table('core_assessment_quiz_assignments')->max('id');
+        // Given by an admin to students outside the teacher's classes: not theirs to see (ADR-0036 Amendment 1.12, D4.12).
         $this->actingAs($this->teacher)->get(self::TEACHER.'/assignments')->assertOk()->assertSeeText(DB::table('core_assessment_quizzes')->where('id', $mine)->value('title'))
-            ->assertDontSeeText(DB::table('core_assessment_quizzes')->where('id', $theirs)->value('title'));
+            ->assertDontSee(self::TEACHER.'/assignments/'.$adminAssignment.'"', false);
         $this->actingAs($this->teacher)->get(self::TEACHER.'/assignments/'.$adminAssignment)->assertNotFound();
         $this->actingAs($this->teacher)->postJson(self::TEACHER.'/assignments/'.$adminAssignment.'/cancel', [], self::AJAX)->assertNotFound();
     }
@@ -296,11 +304,77 @@ class AssessmentAssignmentTest extends TestCase
         $this->start($registration)->assertSessionHasErrors();
     }
 
+    public function test_cancelling_stops_attempts_in_progress_and_keeps_what_was_handed_in(): void
+    {
+        // ADR-0036 Amendment 1.13 (D4.15): two students, one has handed in, one is half-way.
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '', 'max_attempts' => '2', 'show_result_mode' => 'immediately']);
+        $done = $this->createUser('student', 'Đã nộp');
+        $cohort = $this->teachingCohort($this->teacher, [$this->student, $done]);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments', ['quiz_id' => $exercise, 'target_type' => 'cohort', 'cohort_id' => $cohort], self::AJAX)->assertCreated();
+        $assignment = (int) DB::table('core_assessment_quiz_assignments')->max('id');
+        $registrationOf = fn (User $student) => (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $student->id)->value('id');
+        $this->actingAs($done)->post(self::SITE.'/assessments/registrations/'.$registrationOf($done).'/start')->assertRedirect();
+        $handedIn = (int) DB::table('core_assessment_attempts')->max('id');
+        $this->actingAs($done)->post(self::SITE.'/assessments/attempts/'.$handedIn.'/submit')->assertRedirect();
+        $this->start($registrationOf($this->student))->assertRedirect();
+        $open = (int) DB::table('core_assessment_attempts')->max('id');
+        $question = (int) DB::table('core_assessment_quiz_version_questions')->where('quiz_version_id', DB::table('core_assessment_attempts')->where('id', $open)->value('quiz_version_id'))->value('id');
+        $right = collect(json_decode((string) DB::table('core_assessment_quiz_version_questions')->where('id', $question)->value('correct_answer_snapshot'), true)['option_keys'] ?? [])->all();
+        $this->actingAs($this->student)->postJson(self::SITE.'/assessments/attempts/'.$open.'/answers', ['question' => $question, 'option_keys' => $right], self::AJAX)->assertOk();
+
+        // The confirmation says how many will stop.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.$assignment)->assertOk()
+            ->assertSee(e(trans_choice('lf.LF_assessment_assignment_cancel_open', 1, ['count' => 1])), false);
+
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/cancel', [], self::AJAX)->assertOk();
+        $stopped = DB::table('core_assessment_attempts')->where('id', $open)->first(['status', 'submit_reason', 'score']);
+        // Graded from what was saved (SQLite drops the decimals of a DECIMAL).
+        $this->assertSame(['graded', 'registration_cancelled', '1.00'], [$stopped->status, $stopped->submit_reason, number_format((float) $stopped->score, 2, '.', '')]);
+        $this->assertSame('student', DB::table('core_assessment_attempts')->where('id', $handedIn)->value('submit_reason'));
+
+        // Kept and counted, with its label; nothing more is taken.
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$open.'/result')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_result_reason_registration_cancelled'))->assertSeeText(__('lf.LF_assessment_assignment_cancelled_label'));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$open)->assertOk()->assertSeeText(__('lf.LF_assessment_assignment_cancelled_label'));
+        // The Lượt giao page shows each student's điểm chính thức (ADR-0036 Amendment 1.14, D9.7.4).
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.$assignment)->assertOk()->assertSeeText('1 / 1')->assertSeeText('0 / 1');
+        $this->actingAs($this->student)->postJson(self::SITE.'/assessments/attempts/'.$open.'/answers', ['question' => $question, 'option_keys' => []], self::AJAX)
+            ->assertStatus(409);
+    }
+
+    public function test_cancelling_one_registration_stops_its_attempt_and_a_failed_close_is_caught_up(): void
+    {
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '', 'max_attempts' => '2']);
+        $this->assignQuiz($this->admin, $exercise, [$this->student])->assertCreated();
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->max('id');
+        $this->start($registration)->assertRedirect();
+        $attempt = (int) DB::table('core_assessment_attempts')->max('id');
+
+        $this->actingAs($this->admin)->get(self::ADMIN.'/registrations')->assertOk()->assertSee(e(__('lf.LF_assessment_registration_cancel_confirm', ['count' => ':count'])), false);
+        $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/registrations', ['ids' => [$registration]], self::AJAX)->assertOk();
+        $this->assertSame(['submitted', 'registration_cancelled'], [
+            DB::table('core_assessment_attempts')->where('id', $attempt)->value('status') === 'in_progress' ? 'in_progress' : 'submitted',
+            DB::table('core_assessment_attempts')->where('id', $attempt)->value('submit_reason'),
+        ]);
+
+        // A registration cancelled under the hood with its attempt left open: no answer is taken, nothing is handed in
+        // by the student, and assessment:close-overdue ends it.
+        $this->assignQuiz($this->admin, $exercise, [$this->student])->assertCreated();
+        $second = (int) DB::table('core_assessment_quiz_registrations')->max('id');
+        $this->start($second)->assertRedirect();
+        $left = (int) DB::table('core_assessment_attempts')->max('id');
+        DB::table('core_assessment_quiz_registrations')->where('id', $second)->update(['status' => 'cancelled', 'cancelled_at' => now()]);
+        $this->assertThrows(fn () => app(AssessmentAttemptService::class)->saveAnswer($this->customerId, $left, 1, ['option_keys' => []]),
+            \Illuminate\Validation\ValidationException::class);
+        $this->artisan('assessment:close-overdue')->assertSuccessful();
+        $this->assertSame('registration_cancelled', DB::table('core_assessment_attempts')->where('id', $left)->value('submit_reason'));
+    }
+
     // ---- fixtures ----
 
-    private function start(int $registrationId)
+    private function start(int $registrationId, ?User $student = null)
     {
-        return $this->actingAs($this->student)->post(self::SITE.'/assessments/registrations/'.$registrationId.'/start');
+        return $this->actingAs($student ?? $this->student)->post(self::SITE.'/assessments/registrations/'.$registrationId.'/start');
     }
 
     /** A published quiz with one choice question (Đề thi, 60 minutes, one attempt unless told otherwise). */

@@ -19,18 +19,12 @@ use Illuminate\Validation\ValidationException;
 final class AssessmentQuizDraftService
 {
     /**
-     * Ghép tự động (ADR-0025 D6a): the values of each field a table axis may use (Frameworks::autoAxes()), in the order
-     * the table and the preview list them.
+     * Ghép tự động (ADR-0025 D6a, ADR-0036 Amendment 1.16 D13.1.6): one table for every quiz, kỹ năng (rows) × độ khó
+     * (columns), each with a last line for the questions that leave the field empty.
      */
-    public const AUTO_VALUES = [
-        'skill_type' => AssessmentQuestionService::SKILLS,
-        'difficulty_level' => AssessmentQuestionService::LEVELS,
-        'cognitive_level' => AssessmentQuestionService::COGNITIVE_LEVELS,
-    ];
+    public const AUTO_AXES = ['rows' => 'skill_type', 'columns' => 'difficulty_level'];
 
-    /** The one row of a table without a row field, and the column of questions that leave the column field empty. */
-    public const AUTO_ALL = 'all';
-
+    /** The row or column of questions that leave its field empty. */
     public const AUTO_UNSET = 'none';
 
     public const AUTO_MAX = 200;
@@ -333,33 +327,28 @@ final class AssessmentQuizDraftService
     }
 
     /**
-     * The cells of the Ghép tự động table for the axes of a framework. A single-row table (one field) also offers the
-     * questions left empty on that field: mức độ nhận thức and độ khó are optional, and the rows made before a centre
-     * chose THCS or THPT have none.
+     * The cells of the Ghép tự động table: every kỹ năng and độ khó, and "Chưa ghi" for each, since both are optional.
      *
-     * @param  array{rows: string|null, columns: string}  $axes
      * @return array{rows: list<string>, columns: list<string>}
      */
-    public static function autoCells(array $axes): array
+    public static function autoCells(): array
     {
-        $columns = self::AUTO_VALUES[$axes['columns']];
-
-        return $axes['rows'] === null
-            ? ['rows' => [self::AUTO_ALL], 'columns' => [...$columns, self::AUTO_UNSET]]
-            : ['rows' => self::AUTO_VALUES[$axes['rows']], 'columns' => $columns];
+        return [
+            'rows' => [...AssessmentQuestionService::SKILLS, self::AUTO_UNSET],
+            'columns' => [...AssessmentQuestionService::LEVELS, self::AUTO_UNSET],
+        ];
     }
 
     /**
-     * Ghép tự động (ADR-0025 D6a, ADR-0036 D6 and D11.2): picks at random, for each cell of the framework's table, up to
+     * Ghép tự động (ADR-0025 D6a, ADR-0036 D11.2): picks at random, for each cell of the table, up to
      * the wanted number of the questions the picker would list (single, published, in this user's reach, not yet in
      * the quiz), optionally within a category and its children. A section with a quota type only takes that type.
      * Nothing is saved: the preview is confirmed through addQuestions.
      *
-     * @param  array{rows: string|null, columns: string}  $axes
      * @param  array<string, array<string, int>>  $counts  row => column => wanted
      * @return array{questions: Collection<int, object>, cells: list<array{row: string, column: string, wanted: int, found: int}>}
      */
-    public function autoPick(int $customerId, User $user, int $quizId, ?int $sectionId, ?int $categoryId, bool $withChildren, array $axes, array $counts, string $locale): array
+    public function autoPick(int $customerId, User $user, int $quizId, ?int $sectionId, ?int $categoryId, bool $withChildren, array $counts, string $locale): array
     {
         $this->quizzes->find($customerId, $user, $quizId);
         $questionType = $sectionId === null ? null : $this->section($customerId, $quizId, $sectionId)->quota_question_type;
@@ -371,7 +360,8 @@ final class AssessmentQuizDraftService
 
         $ids = [];
         $cells = [];
-        $table = self::autoCells($axes);
+        $axes = self::AUTO_AXES;
+        $table = self::autoCells();
         foreach ($table['rows'] as $row) {
             foreach ($table['columns'] as $column) {
                 $wanted = (int) ($counts[$row][$column] ?? 0);
@@ -410,11 +400,9 @@ final class AssessmentQuizDraftService
         ];
     }
 
-    private function autoAxis(Builder $query, ?string $field, string $value): void
+    private function autoAxis(Builder $query, string $field, string $value): void
     {
-        if ($field !== null) {
-            $value === self::AUTO_UNSET ? $query->whereNull('q.'.$field) : $query->where('q.'.$field, $value);
-        }
+        $value === self::AUTO_UNSET ? $query->whereNull('q.'.$field) : $query->where('q.'.$field, $value);
     }
 
     /** Published passages this user may add that still have a ready child outside the quiz; `$search` matches title or category. */

@@ -141,6 +141,9 @@
                     @if ($late)
                         <span class="ui-caption ui-asm-late">{{ __('lf.LF_assessment_assignment_late') }}</span>
                     @endif
+                    @if ($assignmentCancelled ?? false)
+                        <span class="ui-caption ui-asm-late">{{ __('lf.LF_assessment_assignment_cancelled_label') }}</span>
+                    @endif
                     @if ($attempt->submit_reason)
                         <span class="ui-caption ui-framework-description">
                             {{ __('lf.LF_assessment_result_reason_'.$attempt->submit_reason) }}
@@ -433,5 +436,7 @@
         @endforeach
     </section>
 
+    {{-- Sửa đáp án (D9.6) opens its form here. --}}
+    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-correction-title'])
 </div>
 @endsection

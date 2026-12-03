@@ -28,8 +28,18 @@ final class AssessmentCategoryService
         'quizzes' => 'core_assessment_quizzes',
     ];
 
+    /** Category choices of a form and of the list filters: every active category of the tenant, plus the record's own. */
+    public function options(int $customerId, mixed $keepId = null): Collection
+    {
+        return DB::table(self::TABLE)
+            ->where('customer_id', $customerId)
+            ->where(fn ($query) => $query->where('status', 'active')->when($keepId, fn ($query, $id) => $query->orWhere('id', $id)))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
     /**
-     * @param  array{name: string, parent_id?: int|null, description?: string|null, status: string, framework?: string|null}  $data
+     * @param  array{name: string, parent_id?: int|null, description?: string|null, status: string}  $data
      */
     public function create(int $customerId, array $data): int
     {
@@ -46,7 +56,7 @@ final class AssessmentCategoryService
                 'description' => $data['description'] ?? null,
                 'sort_order' => $this->nextSortOrder($customerId, $parentId),
                 'status' => Str::lower($data['status']),
-                'framework' => $this->framework($parentId, $data['framework'] ?? null),
+                'framework' => $this->framework($parentId),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -54,7 +64,7 @@ final class AssessmentCategoryService
     }
 
     /**
-     * @param  array{name: string, parent_id?: int|null, description?: string|null, status: string, framework?: string|null}  $data
+     * @param  array{name: string, parent_id?: int|null, description?: string|null, status: string}  $data
      */
     public function update(int $customerId, int $id, array $data): void
     {
@@ -74,7 +84,7 @@ final class AssessmentCategoryService
                 'description' => $data['description'] ?? null,
                 'sort_order' => $parentChanged ? $this->nextSortOrder($customerId, $parentId) : $category->sort_order,
                 'status' => Str::lower($data['status']),
-                'framework' => $this->framework($parentId, $data['framework'] ?? null),
+                'framework' => $this->framework($parentId),
                 'updated_at' => now(),
             ]);
         });
@@ -196,19 +206,12 @@ final class AssessmentCategoryService
     }
 
     /**
-     * Bộ khung lives on the root only (ADR-0036 D6.3): a child has none and a root must have one. A root moved under
-     * another category loses its own; a child moved up must be given one (the form suggests its old root's).
+     * `framework` is no longer read (ADR-0036 Amendment 1.16: no Bộ khung). Its CHECKs still want one on a root and none
+     * on a child, so a root is written Tổng quát until a migration drops the column.
      */
-    private function framework(?int $parentId, ?string $framework): ?string
+    private function framework(?int $parentId): ?string
     {
-        if ($parentId !== null) {
-            return null;
-        }
-        if (! Frameworks::exists($framework)) {
-            throw ValidationException::withMessages(['framework' => __('lf.LF_assessment_category_error_framework')]);
-        }
-
-        return $framework;
+        return $parentId === null ? 'general' : null;
     }
 
     private function checkedParent(int $customerId, ?int $parentId, ?int $editingId): ?int

@@ -25,11 +25,9 @@ use Throwable;
  * (missing = none, and all or nothing). Đáp án số is a type of its own in the file. Nối cặp and Sắp xếp are written
  * only in the form: import refuses them and export leaves them out (exportRows() says how many).
  *
- * ADR-0036 D6, Bộ khung: the template and the export leave out the classification columns the framework does not show
- * (export keeps one while a question in the file has a value there). A file whose header row is made of our column
- * names (either locale) is read by those names, so a file with fewer columns reads too; any other header is read by
- * position, as files were before. A Đúng / Sai row without Cách tính điểm takes the framework's default (Thang THPT
- * in THPT), as the form does.
+ * The template and the export have every column (ADR-0036 Amendment 1.16: no Bộ khung). A file whose header row is
+ * made of our column names (either locale) is read by those names, so a file with fewer columns reads too; any other
+ * header is read by position, as files were before.
  */
 final class AssessmentQuestionImportService
 {
@@ -41,9 +39,6 @@ final class AssessmentQuestionImportService
         'answer', 'points', 'skill', 'level', 'explanation', 'reference_answer', 'file_answer', 'cognitive', 'scoring',
     ];
 
-    /** Classification columns and the question field each one holds. */
-    private const FIELD_COLUMNS = ['skill' => 'skill_type', 'level' => 'difficulty_level', 'cognitive' => 'cognitive_level'];
-
     /** The file's name for Đáp án ngắn kiểu số (LF_assessment_question_type_short_answer_number). */
     private const NUMBER_TYPE = 'short_answer_number';
 
@@ -52,28 +47,13 @@ final class AssessmentQuestionImportService
     public function __construct(private readonly AssessmentQuestionService $questions) {}
 
     /**
-     * Columns of a file for a framework, in file order: the ones it does not classify by are left out, unless `$keep`
-     * names them.
-     *
-     * @param  list<string>  $keep  column keys
-     * @return list<string>
-     */
-    public static function columnsFor(string $framework, array $keep = []): array
-    {
-        $shown = Frameworks::fields($framework);
-
-        return array_values(array_filter(self::COLUMNS, fn (string $key) => ! isset(self::FIELD_COLUMNS[$key])
-            || in_array(self::FIELD_COLUMNS[$key], $shown, true) || in_array($key, $keep, true)));
-    }
-
-    /**
-     * Header + sample rows for the template file, in the current locale and the columns of the framework.
+     * Header + sample rows for the template file, in the current locale.
      *
      * @return list<list<string>>
      */
-    public function templateRows(string $framework = Frameworks::DEFAULT): array
+    public function templateRows(): array
     {
-        $columns = self::columnsFor($framework);
+        $columns = self::COLUMNS;
         $label = fn (string $group, string $value) => __('lf.LF_assessment_question_'.$group.'_'.$value);
         $yes = __('lf.LF_assessment_question_import_yes');
 
@@ -128,7 +108,6 @@ final class AssessmentQuestionImportService
             ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
             ->when($filters['cognitive_level'] ?? null, fn ($query, $level) => $query->where('q.cognitive_level', $level))
             // Đang soạn cho (ADR-0036 D6.1): the file holds what the list shows.
-            ->when($filters['framework'] ?? null, fn ($query, $framework) => app(AssessmentFrameworkService::class)->scope($query, 'q.category_id', $customerId, $framework))
             ->orderBy('q.id')
             ->limit(5000)
             ->get(['q.id', 'q.question_type', 'q.skill_type', 'q.difficulty_level', 'q.cognitive_level', 'q.scoring_method', 'q.numeric_tolerance',
@@ -160,10 +139,7 @@ final class AssessmentQuestionImportService
             ]);
         }
 
-        // The framework's columns, and any other classification column a question in the file has a value in: an
-        // export never drops what is stored (D6.6).
-        $filled = array_keys(array_filter(self::FIELD_COLUMNS, fn (string $field, string $key) => collect($rows)->contains(fn (array $row) => $row[$key] !== ''), ARRAY_FILTER_USE_BOTH));
-        $columns = self::columnsFor($filters['framework'] ?? Frameworks::DEFAULT, $filled);
+        $columns = self::COLUMNS;
 
         return [$this->header($columns), ...array_map(fn (array $row) => $this->project($row, $columns), $rows)];
     }
@@ -194,7 +170,7 @@ final class AssessmentQuestionImportService
      *
      * @param  list<list<string>>  $rows  including the header row
      */
-    public function import(int $customerId, User $user, array $rows, ?int $categoryId, string $status, string $framework = Frameworks::DEFAULT): int
+    public function import(int $customerId, User $user, array $rows, ?int $categoryId, string $status): int
     {
         // Row 1 is the header; blank rows are skipped. Row numbers in messages are the spreadsheet's own.
         $columns = $this->columnsOf($rows[0] ?? []);
@@ -224,7 +200,7 @@ final class AssessmentQuestionImportService
         $data = [];
         foreach ($items as $line => $item) {
             try {
-                $data[$line] = $this->rowData($item, $categoryId, $status, $framework);
+                $data[$line] = $this->rowData($item, $categoryId, $status);
             } catch (ValidationException $exception) {
                 $errors[$line] = collect($exception->errors())->flatten()->first();
             }
@@ -266,8 +242,8 @@ final class AssessmentQuestionImportService
 
     /**
      * The column key of each header cell, when every named cell is one of ours (either locale, any case, without the
-     * "(…)" hint) and Dạng câu and Đề bài are among them: the template and the export of any framework. Any other
-     * header is read by position, as every file was before D6.
+     * "(…)" hint) and Dạng câu and Đề bài are among them: the template and the export. Any other header is
+     * read by position, as every file was before D6.
      *
      * @param  list<mixed>  $header
      * @return array<int, string|null>
@@ -301,7 +277,7 @@ final class AssessmentQuestionImportService
     }
 
     /** @return array<string, mixed> the shape AssessmentQuestionService::save takes */
-    private function rowData(array $item, ?int $categoryId, string $status, string $framework): array
+    private function rowData(array $item, ?int $categoryId, string $status): array
     {
         $fail = fn (string $key, array $replace = []) => throw ValidationException::withMessages(['row' => __('lf.LF_assessment_question_import_error_'.$key, $replace)]);
 
@@ -348,17 +324,6 @@ final class AssessmentQuestionImportService
 
         // The answer columns as the type reads them, over a blank answer, in the shape the form sends.
         $answer = $type->importFields($item, $fail) + ['options' => [], 'accepted_answers' => [], 'true_false_answer' => null];
-
-        // An empty Cách tính điểm takes the framework's default where the row fits it, as the form does: Thang THPT
-        // for a Đúng / Sai of 4 statements in THPT.
-        $default = Frameworks::defaultScoring($framework);
-        if ($item['scoring'] === '' && $default !== null && in_array($default, $type->scoringMethods(), true)) {
-            $options = $type->optionsFrom($answer);
-            $base = ['prompt' => $item['prompt'], 'numeric_tolerance' => $answer['numeric_tolerance'] ?? null];
-            if ($type->answerProblem($options, $base + ['scoring_method' => $default]) === $type->answerProblem($options, $base + ['scoring_method' => $scoring])) {
-                $scoring = $default;
-            }
-        }
 
         // Publishing needs a complete answer; say so per row before anything is saved.
         $context = ['prompt' => $item['prompt'], 'content_format' => AssessmentMarkup::PLAIN, 'scoring_method' => $scoring,

@@ -35,22 +35,33 @@ final class AssessmentRegistrationService
     }
 
     /**
-     * All or nothing. Cancels active registrations; attempts already made stay as they are.
+     * All or nothing. Cancels active registrations; attempts already handed in stay as they are, open ones end at once
+     * (ADR-0036 Amendment 1.13, D4.15).
+     *
+     * A registration of a Lượt giao is cancelled by whoever gave it or an admin; the quiz author only sees and reminds
+     * (ADR-0036 Amendment 1.12, D4.13). The author still cancels a self-registration to their own quiz.
      *
      * @param  list<int>  $ids
-     * @return array{name: string}|null the first registration that is not active, or null when cancelled
+     * @return array{name: string, message: string}|null the first registration this user may not cancel, or null when cancelled
      */
     public function cancel(int $customerId, User $user, array $ids): ?array
     {
-        return DB::transaction(function () use ($customerId, $user, $ids): ?array {
+        $blocked = DB::transaction(function () use ($customerId, $user, $ids): ?array {
             $rows = $this->scoped($customerId, $user)->whereIn('r.id', $ids)->orderBy('r.id')->lockForUpdate()
                 ->leftJoin('users as s', 's.id', '=', 'r.student_id')
-                ->get(['r.id', 'r.status', 's.name as student_name', 'z.title as quiz_title']);
+                ->leftJoin(AssessmentAssignmentService::TABLE.' as qa', function ($join): void {
+                    $join->on('qa.id', '=', 'r.assignment_id')->on('qa.customer_id', '=', 'r.customer_id');
+                })
+                ->get(['r.id', 'r.status', 'r.assignment_id', 'qa.assigned_by', 's.name as student_name', 'z.title as quiz_title']);
             abort_if($rows->count() !== count($ids), 404);
 
             $inactive = $rows->first(fn (object $row) => $row->status !== 'active');
             if ($inactive !== null) {
-                return ['name' => $inactive->student_name.' · '.$inactive->quiz_title];
+                return ['name' => $inactive->student_name.' · '.$inactive->quiz_title, 'message' => __('lf.LF_assessment_registration_cancel_blocked')];
+            }
+            $foreign = $rows->first(fn (object $row) => ! self::mayCancel($user, $row));
+            if ($foreign !== null) {
+                return ['name' => $foreign->student_name.' · '.$foreign->quiz_title, 'message' => __('lf.LF_assessment_registration_cancel_not_assigner')];
             }
 
             $now = now();
@@ -60,6 +71,19 @@ final class AssessmentRegistrationService
 
             return null;
         });
+        // Their open attempts end and a chặng Nói hẹn giờ still waiting closes, once the cancellation has committed
+        // (ADR-0036 Amendment 1.13 D4.15, ADR-0038 D5.4).
+        if ($blocked === null) {
+            app(AssessmentAttemptService::class)->closeForCancelledRegistrations($customerId, $ids);
+        }
+
+        return $blocked;
+    }
+
+    /** @param  object{assignment_id: int|null, assigned_by: int|null}  $row a registration with its Lượt giao's giver */
+    public static function mayCancel(User $user, object $row): bool
+    {
+        return $user->role === 'customer_admin' || $row->assignment_id === null || (int) $row->assigned_by === (int) $user->id;
     }
 
     /** Active students of the tenant: who an admin can give a quiz to (a Lượt giao). */

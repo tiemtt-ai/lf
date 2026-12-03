@@ -2,8 +2,9 @@
 // - Draws every formula the server left as <span class="lf-math" data-tex="…"> (KaTeX with mhchem, no outside service).
 // - The editor toolbar ([data-markup-editor]) wraps the selection of the field focused last ([data-markup-field]) and
 //   previews it through the server renderer, so the preview is exactly what the page will show.
-// - Its tools open popups: ∑ / a⁄b / √ the visual formula editor (MathLive, loaded on first use) with a LaTeX mode,
-//   H₂O that LaTeX mode, Bảng a table grid and Ảnh an image line. Each edits what is at the caret when there is one.
+// - Its tools open popups: Công thức the visual formula editor (MathLive, loaded on first use)
+//   (H₂O on its palette writes chemistry as LaTeX), Bảng a table grid and Ảnh an image line. Each edits what is at the
+//   caret when there is one.
 //   A popup is a nested <dialog> beside the form (not in it), so nothing in it is sent and Enter does not submit.
 import katex from 'katex';
 import 'katex/contrib/mhchem';
@@ -160,9 +161,20 @@ const openPopup = (form, field, title, labels, submitLabel) => {
         dialog.remove();
         if (field.isConnected) field.focus();
     });
-    // Enter in a one-line box inserts, as the primary button does.
+    // Enter in a one-line box (and in the formula field) inserts, as the primary button does, unless the popup took it
+    // first (a table cell moves to the cell below). Esc closes the popup even from the formula field, which keeps Esc.
+    const enterInserts = (event) => !(event.key !== 'Enter' || event.shiftKey || event.defaultPrevented || event.isComposing);
     dialog.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.type !== 'checkbox' && event.target.type !== 'radio') {
+        if (event.target?.tagName !== 'MATH-FIELD') return;
+        if (event.key === 'Escape' || enterInserts(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.key === 'Escape') dialog.close();
+            else submit.click();
+        }
+    }, true);
+    dialog.addEventListener('keydown', (event) => {
+        if (enterInserts(event) && event.target instanceof HTMLInputElement && event.target.type !== 'checkbox' && event.target.type !== 'radio') {
             event.preventDefault();
             submit.click();
         }
@@ -215,31 +227,28 @@ const loadMathLive = () => {
     return mathLive;
 };
 
-const TEMPLATES = { fraction: '\\frac{#0}{#?}', sqrt: '\\sqrt{#0}' };
-
-const openFormula = async (form, field, tool) => {
+// Công thức: one popup to write a formula and insert it. It opens on the visual editor; a formula only LaTeX can hold (a
+// chemistry one, from H₂O on the palette or already in the text, or one the visual editor cannot read) is written as
+// LaTeX in the same place, with a preview. Emptying that box goes back to the visual editor.
+const openFormula = async (form, field) => {
     const labels = labelsOf(editorOf(form));
     const value = field.value;
     const start = field.selectionStart ?? value.length;
     const end = field.selectionEnd ?? start;
     const found = formulaAt(value, start, end);
-    const selected = found ? '' : value.slice(start, end).trim();
-    let tex = found?.tex ?? (tool === 'chem' ? `\\ce{${selected || 'H2O'}}` : selected);
-    const template = TEMPLATES[tool] ?? null;
+    const tex = found?.tex ?? value.slice(start, end).trim();
 
     const { dialog, body, error, submit } = openPopup(form, field, labels.formula_title, labels, found ? labels.update : labels.insert);
     dialog.classList.add('ui-markup-popup--formula');
-    const visualTab = el('button', { type: 'button', class: 'ui-markup-toolbar__button cursor-interaction', 'aria-pressed': 'true', text: labels.formula_visual });
-    const latexTab = el('button', { type: 'button', class: 'ui-markup-toolbar__button cursor-interaction', 'aria-pressed': 'false', text: labels.formula_latex });
-    const note = el('p', { class: 'ui-caption', hidden: true, text: labels.formula_latex_only });
     const palette = el('div', { class: 'ui-markup-toolbar__buttons ui-markup-popup__palette', role: 'toolbar', 'aria-label': labels.formula_title });
     const status = el('p', { class: 'ui-caption', text: labels.formula_loading });
     const visual = el('div', { class: 'ui-markup-popup__visual' }, status);
-    const source = el('textarea', { class: 'ui-markup-popup__source', rows: '3', spellcheck: 'false', autocapitalize: 'off', 'aria-label': labels.formula_latex });
+    const source = el('textarea', { class: 'ui-markup-popup__source', rows: '3', spellcheck: 'false', autocapitalize: 'off', 'aria-label': labels.formula_title });
     const preview = el('div', { class: 'ui-markup-popup__preview', 'aria-live': 'polite' });
     const latex = el('div', { class: 'ui-markup-popup__latex', hidden: true }, source, preview);
-    body.append(el('div', { class: 'ui-markup-popup__modes', role: 'group' }, visualTab, latexTab), note, palette, visual, latex,
-        el('p', { class: 'ui-caption', text: labels.formula_help }));
+    // The help under the field speaks of the way the formula is being written.
+    const help = el('p', { class: 'ui-caption', text: labels.formula_help });
+    body.append(palette, visual, latex, help);
 
     let mathfield = null;
     let mode = 'visual';
@@ -261,37 +270,50 @@ const openFormula = async (form, field, tool) => {
         mode = next;
         visual.hidden = next !== 'visual';
         latex.hidden = next !== 'latex';
-        visualTab.setAttribute('aria-pressed', String(next === 'visual'));
-        latexTab.setAttribute('aria-pressed', String(next === 'latex'));
+        help.textContent = next === 'visual' ? labels.formula_help : labels.formula_help_latex;
         (next === 'visual' ? mathfield : source)?.focus();
     };
-    // The visual editor takes back only what it can read.
+    // The visual editor takes only what it can read.
     const readable = (text) => {
         if (!mathfield || latexOnly(text)) return false;
         mathfield.value = text;
         return !(mathfield.errors?.length);
     };
-    visualTab.addEventListener('click', () => {
-        if (mode === 'visual') return;
-        if (!readable(source.value.trim())) {
-            note.hidden = false;
-            return;
-        }
-        note.hidden = true;
-        show('visual');
-    });
-    latexTab.addEventListener('click', () => {
-        if (mode === 'latex') return;
-        source.value = mathfield ? mathfield.getValue('latex-without-placeholders') : source.value;
+    const toLatex = (text) => {
+        source.value = text;
         drawPreview();
         show('latex');
+    };
+    source.addEventListener('input', () => {
+        drawPreview();
+        if (source.value.trim() === '' && mathfield) {
+            mathfield.value = '';
+            show('visual');
+        }
     });
-    source.addEventListener('input', drawPreview);
-    PALETTE.forEach(([key, insert, face]) => {
+    // H₂O on the palette writes a chemistry formula, which only LaTeX holds: what is there is kept and \ce{H2O} is
+    // added, its sample selected to be typed over.
+    const insertChem = () => {
+        const before = mode === 'visual' && mathfield ? mathfield.getValue('latex-without-placeholders').trim() : null;
+        if (before !== null) toLatex(before);
+        const from = before !== null ? source.value.length : source.selectionStart;
+        const to = before !== null ? from : source.selectionEnd;
+        const glue = from > 0 && !/\s$/.test(source.value.slice(0, from)) ? ' ' : '';
+        source.setRangeText(`${glue}\\ce{H2O}`, from, to, 'end');
+        const sample = from + glue.length + 4;
+        source.focus();
+        source.setSelectionRange(sample, sample + 3);
+        drawPreview();
+    };
+    [...PALETTE, ['chem', null, 'H₂O']].forEach(([key, insert, face]) => {
         const button = el('button', { type: 'button', class: 'ui-markup-toolbar__button cursor-interaction', title: labels.palette?.[key] ?? key,
             'aria-label': labels.palette?.[key] ?? key, text: face });
         button.addEventListener('mousedown', (event) => event.preventDefault());
         button.addEventListener('click', () => {
+            if (key === 'chem') {
+                insertChem();
+                return;
+            }
             if (mode === 'visual' && mathfield) {
                 mathfield.insert(insert, { selectionMode: 'placeholder', focus: true });
                 return;
@@ -311,33 +333,20 @@ const openFormula = async (form, field, tool) => {
         await loadMathLive();
         // Its options can be set only once it is on the page.
         mathfield = el('math-field', { class: 'ui-markup-popup__field', 'aria-label': labels.formula_title });
-        if (window.mathVirtualKeyboard) window.mathVirtualKeyboard.container = dialog;
         status.replaceWith(mathfield);
         mathfield.smartFence = false;
         mathfield.popoverPolicy = 'off';
         mathfield.menuItems = [];
+        // MathLive's own keyboard opens below the popup, where the dialog cuts it off; the palette does its work.
+        mathfield.mathVirtualKeyboardPolicy = 'manual';
     } catch {
         status.textContent = labels.formula_load_error;
-        visualTab.disabled = true;
     }
     if (!dialog.open) return;
 
-    if (readable(tex)) {
-        show('visual');
-        if (template) {
-            mathfield.executeCommand(selected && !found ? 'selectAll' : 'moveToMathfieldEnd');
-            mathfield.insert(template, { selectionMode: 'placeholder', focus: true });
-        }
-    } else {
-        if (mathfield) mathfield.value = '';
-        note.hidden = !tex || !mathfield;
-        source.value = tex;
-        drawPreview();
-        show('latex');
-        // \ce{H2O}: the sample is selected, ready to be typed over.
-        const sample = tool === 'chem' && !found ? tex.indexOf('{') + 1 : -1;
-        if (sample > 0) source.setSelectionRange(sample, tex.length - 1);
-    }
+    if (readable(tex)) show('visual');
+    else if (tex || !mathfield) toLatex(tex);
+    else show('visual');
 
     submit.addEventListener('click', () => {
         const text = (mode === 'visual' && mathfield ? mathfield.getValue('latex-without-placeholders') : source.value).trim();
@@ -459,35 +468,85 @@ const openTable = (form, field) => {
         el('label', { class: 'ui-check' }, headerInput, el('span', { text: labels.table_header }))), grid,
         el('p', { class: 'ui-caption', text: labels.table_help }));
 
+    // What was typed stays here while the grid is made smaller, and comes back when it grows again.
+    const kept = model.rows.map((row) => [...row]);
+    const keep = (r, c, text) => {
+        while (kept.length <= r) kept.push([]);
+        kept[r][c] = text;
+    };
+    const cellAt = (r, c) => grid.querySelector(`input[data-r="${r}"][data-c="${c}"]`);
     const draw = () => {
         const columns = model.rows[0]?.length ?? 1;
         grid.style.setProperty('--columns', String(columns));
         grid.replaceChildren(...model.rows.flatMap((row, r) => row.map((cell, c) => {
-            const input = el('input', { type: 'text', maxlength: '500', class: r === 0 && model.header ? 'is-header' : '',
+            const input = el('input', { type: 'text', maxlength: '500', class: r === 0 && model.header ? 'is-header' : '', 'data-r': String(r), 'data-c': String(c),
                 'aria-label': fill(labels.cell, { row: r + 1, column: c + 1 }) });
             input.value = cell;
-            input.addEventListener('input', () => { model.rows[r][c] = input.value; });
+            input.addEventListener('input', () => { model.rows[r][c] = input.value; keep(r, c, input.value); error.textContent = ''; });
             return input;
         })));
+    };
+    const setSize = (rows, columns) => {
+        rows = Math.min(Math.max(rows, 1), TABLE_MAX_ROWS);
+        columns = Math.min(Math.max(columns, 1), TABLE_MAX_COLUMNS);
+        model.rows = Array.from({ length: rows }, (_, r) => Array.from({ length: columns }, (__, c) => kept[r]?.[c] ?? ''));
+        draw();
     };
     const resize = () => {
         const rows = Number(rowsInput.value);
         const columns = Number(columnsInput.value);
         if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 1 || columns < 1) return;
-        model.rows = Array.from({ length: Math.min(rows, TABLE_MAX_ROWS) }, (_, r) => Array.from({ length: Math.min(columns, TABLE_MAX_COLUMNS) },
-            (__, c) => model.rows[r]?.[c] ?? ''));
-        draw();
+        setSize(rows, columns);
+    };
+    // A count out of range goes back within it once the box is left.
+    const clamp = () => {
+        rowsInput.value = String(model.rows.length);
+        columnsInput.value = String(model.rows[0]?.length ?? 1);
     };
     rowsInput.addEventListener('input', resize);
     columnsInput.addEventListener('input', resize);
+    rowsInput.addEventListener('change', clamp);
+    columnsInput.addEventListener('change', clamp);
     headerInput.addEventListener('change', () => { model.header = headerInput.checked; draw(); });
+
+    // Enter goes to the cell below (in a count box, to the first cell); the button inserts.
+    body.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || event.shiftKey || event.isComposing || !(event.target instanceof HTMLInputElement)) return;
+        const r = event.target.dataset.r;
+        if (r === undefined && event.target.type !== 'number') return;
+        event.preventDefault();
+        if (r === undefined) {
+            clamp();
+            cellAt(0, 0)?.focus();
+            return;
+        }
+        (cellAt(Number(r) + 1, Number(event.target.dataset.c)) ?? submit).focus();
+    });
+
+    // A block copied from Excel, Word or Google Sheets fills the grid from the cell it is pasted into.
+    grid.addEventListener('paste', (event) => {
+        const target = event.target;
+        const text = event.clipboardData?.getData('text/plain') ?? '';
+        if (!(target instanceof HTMLInputElement) || target.dataset.r === undefined || !/[\t\n]/.test(text.trim())) return;
+        event.preventDefault();
+        const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map((line) => line.split('\t'));
+        const top = Number(target.dataset.r);
+        const left = Number(target.dataset.c);
+        lines.forEach((cells, i) => cells.forEach((cell, j) => keep(top + i, left + j, cell.trim().slice(0, 500))));
+        const rows = Math.max(model.rows.length, top + lines.length);
+        const columns = Math.max(model.rows[0]?.length ?? 1, left + Math.max(...lines.map((cells) => cells.length)));
+        error.textContent = rows > TABLE_MAX_ROWS || columns > TABLE_MAX_COLUMNS ? labels.table_limit : '';
+        setSize(rows, columns);
+        clamp();
+        cellAt(top, left)?.focus();
+    });
     draw();
     grid.querySelector('input')?.focus();
 
     submit.addEventListener('click', () => {
-        if (model.rows.length > TABLE_MAX_ROWS || (model.rows[0]?.length ?? 0) > TABLE_MAX_COLUMNS
-            || Number(rowsInput.value) > TABLE_MAX_ROWS || Number(columnsInput.value) > TABLE_MAX_COLUMNS) {
-            error.textContent = labels.table_limit;
+        if (model.rows.every((row) => row.every((cell) => cell.trim() === ''))) {
+            error.textContent = labels.table_empty;
+            grid.querySelector('input')?.focus();
             return;
         }
         const text = writeTable(model);
@@ -501,16 +560,25 @@ const openTable = (form, field) => {
 
 const IMAGE_LINE = /^\s*\[\[image:([1-9])(?:\|(small|wide))?\]\]\s*$/;
 
-// The image slots of the form, by number, and whether each holds an image now.
+// The image tiles of the form ("Tệp của đề bài"), by number: whether each holds an image now and its picture.
 const imageSlotsOf = (form) => [...form.querySelectorAll('input[type="file"][name^="prompt_image"]')]
     .map((input) => {
         const match = input.name.match(/^prompt_image(?:_([2-9]))?_file$/);
-        return match ? { n: Number(match[1] ?? 1), filled: input.closest('[data-ui-media-slot]')?.dataset.state === 'filled' } : null;
+        const slot = input.closest('[data-ui-media-slot]');
+        if (!match || !slot) return null;
+        const image = slot.querySelector('[data-ui-media-image]');
+        return { n: Number(match[1] ?? 1), input, slot, filled: slot.dataset.state === 'filled', src: image && !image.hidden ? image.getAttribute('src') : null };
     })
     .filter(Boolean)
     .sort((a, b) => a.n - b.n);
 
-const openImage = (form, field) => {
+const imageLinesOf = (text) => (text ?? '').split('\n').map((line) => line.match(IMAGE_LINE)?.[1]).filter(Boolean).map(Number);
+
+// Ảnh is the only way an image goes in (rà UI 2026-12-03): the popup shows the form's images, uploads a new one or
+// takes one from the Library, and puts the chosen one on a line of its own. The image slots wait out of sight in the
+// form ([data-markup-image-store]); a new image goes into the first empty one, else into one the text no longer places.
+const libraryWaits = new WeakMap();
+const openImage = (form, field, preselect = null) => {
     const labels = labelsOf(editorOf(form));
     const value = field.value;
     const start = field.selectionStart ?? value.length;
@@ -518,29 +586,101 @@ const openImage = (form, field) => {
     const lineFrom = value.lastIndexOf('\n', start - 1) + 1;
     const lineTo = value.indexOf('\n', start) < 0 ? value.length : value.indexOf('\n', start);
     const current = value.slice(lineFrom, lineTo).match(IMAGE_LINE);
-    const placed = value.split('\n').map((line) => line.match(IMAGE_LINE)?.[1]).filter(Boolean).map(Number);
-    const slots = imageSlotsOf(form);
-    const chosen = current ? Number(current[1])
-        : (slots.find((slot) => slot.filled && !placed.includes(slot.n)) ?? slots.find((slot) => !placed.includes(slot.n)) ?? slots[0] ?? { n: 1 }).n;
+    const placed = imageLinesOf(value);
+    const firstFree = () => imageSlotsOf(form).find((slot) => slot.filled && !placed.includes(slot.n))?.n ?? null;
+    let chosen = preselect ?? (current ? Number(current[1]) : firstFree());
     const size = current?.[2] ?? 'medium';
-    const { dialog, body, submit } = openPopup(form, field, labels.image_title, labels, current ? labels.update : labels.insert);
+    const { dialog, body, error, submit } = openPopup(form, field, labels.image_title, labels, current ? labels.update : labels.insert);
     dialog.classList.add('ui-markup-popup--image');
     const group = `${dialog.getAttribute('aria-labelledby')}-`;
-    const radios = (name, legend, options) => el('fieldset', { class: 'ui-field' }, el('legend', { class: 'ui-field__label', text: legend }),
-        el('div', { class: 'ui-radio-group__options' }, ...options.map(([optionValue, text, checked]) => {
-            const input = el('input', { type: 'radio', name: group + name, value: optionValue });
-            input.checked = checked;
-            return el('label', { class: 'ui-check' }, input, el('span', { text }));
+
+    const cards = el('div', { class: 'ui-markup-popup__images', role: 'radiogroup', 'aria-label': labels.image_number });
+    const empty = el('p', { class: 'ui-caption', text: labels.image_empty });
+    const full = el('p', { class: 'ui-caption', text: labels.image_full, hidden: true });
+    // Where a new image goes: an empty slot, else one the text does not place (and that is not the one being edited).
+    const targetSlot = (slots) => slots.find((slot) => !slot.filled)
+        ?? slots.find((slot) => !placed.includes(slot.n) && slot.n !== chosen && !(current && Number(current[1]) === slot.n));
+    const draw = () => {
+        const slots = imageSlotsOf(form);
+        // The images there are, and the one the caret's line names even when its slot was emptied since.
+        const shown = slots.filter((slot) => slot.filled || slot.n === chosen);
+        const next = targetSlot(slots);
+        empty.hidden = shown.length > 0;
+        full.hidden = Boolean(next) || slots.length === 0;
+        cards.replaceChildren(...shown.map((slot) => {
+            const input = el('input', { type: 'radio', name: `${group}n`, value: String(slot.n), class: 'ui-sr-only' });
+            input.checked = slot.n === chosen;
+            input.addEventListener('change', () => { chosen = slot.n; error.textContent = ''; });
+            const picture = slot.src
+                ? el('img', { src: slot.src, alt: '' })
+                : el('span', { class: 'ui-markup-popup__image-missing', text: slot.filled ? labels.image_processing : labels.image_none });
+            const note = placed.includes(slot.n) && !(current && Number(current[1]) === slot.n)
+                ? el('span', { class: 'ui-markup-popup__image-note', text: labels.image_placed }) : null;
+            return el('label', { class: 'ui-markup-popup__image cursor-interaction' }, input,
+                el('span', { class: 'ui-markup-popup__image-frame' }, picture),
+                el('span', { class: 'ui-markup-popup__image-name', text: fill(labels.image_n, { number: slot.n }) }), note);
+        }));
+        if (!next) return;
+        const action = (text, icon) => el('button', { type: 'button', class: 'ui-markup-popup__image ui-markup-popup__image--upload cursor-interaction' },
+            el('span', { class: 'ui-markup-popup__image-frame', 'aria-hidden': 'true', text: icon }),
+            el('span', { class: 'ui-markup-popup__image-name', text }));
+        // Tải ảnh lên: the file goes into the slot; once it holds it, it is the one picked here.
+        const upload = action(labels.image_upload, '+');
+        upload.addEventListener('click', () => {
+            next.input.addEventListener('change', () => {
+                if (next.slot.dataset.state === 'filled') chosen = next.n;
+                error.textContent = '';
+                draw();
+                cards.querySelector('input:checked')?.focus();
+            }, { once: true });
+            next.input.click();
+        });
+        cards.append(upload);
+        // Thư viện: the Library opens in the form (behind this popup), so the popup closes; once an image is taken, it
+        // opens again with that image picked, at the same caret.
+        const libraryButton = next.slot.querySelector('[data-ui-media-library]');
+        if (libraryButton) {
+            const library = action(labels.image_library, '▤');
+            library.addEventListener('click', () => {
+                const waiting = libraryWaits.get(form);
+                if (waiting) window.removeEventListener('library-media', waiting);
+                const onChosen = (event) => {
+                    if (event.detail?.target !== next.slot || !event.detail?.chosen) return;
+                    window.removeEventListener('library-media', onChosen);
+                    libraryWaits.delete(form);
+                    // The slot takes the choice first (its own listener), then the popup reads it.
+                    window.setTimeout(() => {
+                        if (!field.isConnected) return;
+                        field.focus();
+                        field.setSelectionRange(start, end);
+                        openImage(form, field, next.n);
+                    }, 0);
+                };
+                libraryWaits.set(form, onChosen);
+                window.addEventListener('library-media', onChosen);
+                dialog.close();
+                libraryButton.click();
+            });
+            cards.append(library);
+        }
+    };
+    const sizes = el('fieldset', { class: 'ui-field' }, el('legend', { class: 'ui-field__label', text: labels.image_size }),
+        el('div', { class: 'ui-radio-group__options' }, ...['small', 'medium', 'wide'].map((key) => {
+            const input = el('input', { type: 'radio', name: `${group}size`, value: key });
+            input.checked = key === size;
+            return el('label', { class: 'ui-check' }, input, el('span', { text: labels[`image_${key}`] }));
         })));
-    body.append(
-        radios('n', labels.image_number, (slots.length ? slots : [{ n: 1, filled: false }]).map((slot) => [String(slot.n),
-            fill(labels.image_n, { number: slot.n }) + (slot.filled ? '' : ` (${labels.image_none})`), slot.n === chosen])),
-        radios('size', labels.image_size, ['small', 'medium', 'wide'].map((key) => [key, labels[`image_${key}`], key === size])),
-        el('p', { class: 'ui-caption', text: labels.image_help }));
-    body.querySelector('input:checked')?.focus();
+    body.append(el('div', { class: 'ui-field' }, el('span', { class: 'ui-field__label', text: labels.image_number }), cards, empty, full),
+        sizes, el('p', { class: 'ui-caption', text: labels.image_help }));
+    draw();
+    (cards.querySelector('input:checked') ?? cards.querySelector('input, button'))?.focus();
 
     submit.addEventListener('click', () => {
-        const n = body.querySelector(`input[name="${group}n"]:checked`)?.value ?? String(chosen);
+        const n = body.querySelector(`input[name="${group}n"]:checked`)?.value;
+        if (!n) {
+            error.textContent = labels.image_choose;
+            return;
+        }
         const picked = body.querySelector(`input[name="${group}size"]:checked`)?.value ?? 'medium';
         const token = `[[image:${n}${picked === 'medium' ? '' : `|${picked}`}]]`;
         dialog.close();
@@ -548,6 +688,21 @@ const openImage = (form, field) => {
         else replaceRange(field, start, end, asBlock(field.value, start, end, token));
     });
 };
+
+// Saving keeps only the images the text places: an image whose [[image:n]] line was taken out is not sent (a new one)
+// or is removed (a saved one), so nothing is left to show below the text. The form on the page is left as it is, so a
+// refused save loses nothing.
+document.addEventListener('formdata', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.querySelector('[data-markup-image-store]')) return;
+    const placed = imageLinesOf(form.querySelector('[data-markup-field][data-markup-blocks~="image"]')?.value);
+    imageSlotsOf(form).filter((slot) => !placed.includes(slot.n)).forEach((slot) => {
+        const base = slot.input.name.replace(/_file$/, '');
+        event.formData.delete(slot.input.name);
+        event.formData.delete(`${base}_library_id`);
+        if (slot.slot.dataset.saved === 'true') event.formData.set(`remove_${base}`, '1');
+    });
+}, true);
 
 document.addEventListener('click', (event) => {
     const mark = event.target.closest?.('[data-markup-before]');
@@ -573,13 +728,13 @@ document.addEventListener('click', (event) => {
         const name = tool.dataset.markupTool;
         if (name === 'table') openTable(form, field);
         else if (name === 'image') openImage(form, field);
-        else openFormula(form, field, name);
+        else openFormula(form, field);
         return;
     }
     const box = editorOf(form)?.querySelector('[data-markup-preview]');
     if (box) {
         box.hidden = !box.hidden;
-        toggle.setAttribute('aria-pressed', box.hidden ? 'false' : 'true');
+        toggle.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
         renderPreview(form);
     }
 });

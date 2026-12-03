@@ -44,7 +44,8 @@ Document Path: database/assessment/README.md
 > `transcript` ở `passages` và `question_contents`; giới hạn độ dài tự luận và
 > thời gian ghi âm ở `questions`; `answers.checked_at`; hai bảng mới
 > [core_assessment_attempt_media_plays](core_assessment_attempt_media_plays.md),
-> [core_assessment_user_preferences](core_assessment_user_preferences.md). Bộ khung
+> `core_assessment_user_preferences` (xoá ngày 2026-12-02, ADR-0036 Amendment
+> 1.10: bộ khung theo danh mục, không còn "Đang soạn cho"). Bộ khung
 > và mẫu đề là dữ liệu hệ thống trong code, không có bảng.
 >
 > **Đợt 4 — Lượt giao (ADR-0036 D4, Approved — Owner 2026-11-27; đã có migration
@@ -132,7 +133,6 @@ Miền này tạo bằng chứng đánh giá; không tự đổi trạng thái c
 | [core_assessment_question_media](core_assessment_question_media.md) | Media của câu hỏi hoặc ngữ liệu |
 | [core_assessment_rubrics](core_assessment_rubrics.md) | Tiêu chí chấm dùng lại (ADR-0026) |
 | [core_assessment_rubric_items](core_assessment_rubric_items.md) | Từng tiêu chí của rubric (ADR-0026) |
-| [core_assessment_user_preferences](core_assessment_user_preferences.md) | Bộ khung "Đang soạn cho" của từng người soạn (ADR-0036 D6, đợt 3) |
 
 ### 2. Đề và phiên bản
 

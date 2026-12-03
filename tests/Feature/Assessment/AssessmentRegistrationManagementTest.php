@@ -173,6 +173,37 @@ class AssessmentRegistrationManagementTest extends TestCase
             ->assertSeeText('Học viên An')->assertSeeText('Học viên Bình');
     }
 
+    public function test_the_quiz_author_cannot_cancel_registrations_of_a_lượt_giao_someone_else_gave(): void
+    {
+        $quiz = $this->publishedQuiz($this->teacher, 'Đề giáo viên');
+        $an = $this->createUser($this->customerId, 'student', 'Học viên An');
+        $binh = $this->createUser($this->customerId, 'student', 'Học viên Bình');
+        $chi = $this->createUser($this->customerId, 'student', 'Học viên Chi');
+        $this->grant($quiz, [$an->id])->assertCreated();
+        $this->teachingCohort($this->teacher, [$binh]);
+        $this->grant($quiz, [$binh->id], null, $this->teacher)->assertCreated();
+        $byAdmin = (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $an->id)->value('id');
+        $byTeacher = (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $binh->id)->value('id');
+        $self = DB::table('core_assessment_quiz_registrations')->insertGetId([
+            'customer_id' => $this->customerId, 'quiz_id' => $quiz, 'student_id' => $chi->id, 'source' => 'self_registered',
+            'status' => 'active', 'registered_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        // The author sees all three, but the one an admin gave is locked with the reason.
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/registrations')->assertOk()
+            ->assertSeeText('Học viên An')->assertSee('data-tooltip="'.e(__('lf.LF_assessment_registration_cancel_not_assigner')).'"', false)
+            ->assertSee('value="'.$byTeacher.'"', false)->assertSee('value="'.$self.'"', false)
+            ->assertDontSee('data-ui-bulk-item value="'.$byAdmin.'"', false);
+        $this->actingAs($this->teacher)->deleteJson(self::TEACHER.'/registrations', ['ids' => [$byTeacher, $byAdmin]], self::AJAX)
+            ->assertStatus(409)->assertJsonFragment(['message' => '«Học viên An · Đề giáo viên» — '.__('lf.LF_assessment_registration_cancel_not_assigner')]);
+        $this->assertSame(['active', 'active'], DB::table('core_assessment_quiz_registrations')->whereIn('id', [$byAdmin, $byTeacher])->pluck('status')->all());
+
+        // Their own Lượt giao and a self-registration to their quiz are theirs to cancel; the admin cancels any.
+        $this->actingAs($this->teacher)->deleteJson(self::TEACHER.'/registrations', ['ids' => [$byTeacher, $self]], self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/registrations', ['ids' => [$byAdmin]], self::AJAX)->assertOk();
+        $this->assertSame(3, DB::table('core_assessment_quiz_registrations')->where('status', 'cancelled')->count());
+    }
+
     public function test_another_tenant_and_students_cannot_reach_registrations(): void
     {
         $quiz = $this->publishedQuiz($this->admin);

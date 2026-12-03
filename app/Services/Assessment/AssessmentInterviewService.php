@@ -48,11 +48,23 @@ final class AssessmentInterviewService
 
     // ---- Ca hỏi thi (D2) -------------------------------------------------------------------------------------------
 
-    /** The chặng Nói hẹn giờ of the composite's current version, or null: ca are made only for one that is published. */
+    /**
+     * The chặng Nói hẹn giờ ca are made for, or null: the current version's; when that has none (published again
+     * without it), the newest older one students still wait on, so their ca can still be opened (D2, D5).
+     */
     public function interviewStage(int $customerId, object $quiz): ?object
     {
-        return $quiz->current_version_id === null ? null : DB::table(AssessmentCompositeService::VERSION_STAGES_TABLE)
-            ->where('customer_id', $customerId)->where('quiz_version_id', $quiz->current_version_id)->where('stage_mode', 'interview')->first();
+        if ($quiz->current_version_id === null) {
+            return null;
+        }
+        $stages = DB::table(AssessmentCompositeService::VERSION_STAGES_TABLE)->where('customer_id', $customerId)->where('stage_mode', 'interview')
+            ->whereIn('quiz_version_id', fn ($query) => $query->select('id')->from(AssessmentQuizService::VERSIONS_TABLE)
+                ->where('customer_id', $customerId)->where('quiz_id', $quiz->id))
+            ->orderByDesc('quiz_version_id')->get();
+
+        return $stages->firstWhere('quiz_version_id', $quiz->current_version_id)
+            ?? $stages->first(fn (object $stage) => DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)->where('customer_id', $customerId)
+                ->where('version_stage_id', $stage->id)->whereNotNull('interview_due_at')->where('status', 'pending')->exists());
     }
 
     /**
@@ -84,6 +96,17 @@ final class AssessmentInterviewService
     public static function isExaminer(int $customerId, int $userId): bool
     {
         return DB::table(self::SLOTS_TABLE)->where('customer_id', $customerId)->where('examiner_id', $userId)->exists();
+    }
+
+    /**
+     * Whether the centre uses chặng Nói hẹn giờ (ADR-0036 Amendment 1.11, D12.2): a Bài thi tổ hợp with an interview
+     * stage, draft or published, or a ca made already. "Lịch hỏi thi" stays out of the menu until then.
+     */
+    public static function inUse(int $customerId): bool
+    {
+        return DB::table(AssessmentCompositeService::STAGES_TABLE)->where('customer_id', $customerId)->where('stage_mode', 'interview')->exists()
+            || DB::table(AssessmentCompositeService::VERSION_STAGES_TABLE)->where('customer_id', $customerId)->where('stage_mode', 'interview')->exists()
+            || DB::table(self::SLOTS_TABLE)->where('customer_id', $customerId)->exists();
     }
 
     /** Teachers and admins of the tenant who may be examiners (D2.2). */
@@ -161,8 +184,15 @@ final class AssessmentInterviewService
             $start = Carbon::parse($data['date'].' '.$data['from'], config('app.timezone'));
             $end = $start->copy()->addMinutes($data['length']);
             $moved = ! $start->equalTo(Carbon::parse($slot->starts_at)) || ! $end->equalTo(Carbon::parse($slot->ends_at));
-            if ($moved && $booked->isNotEmpty()) {
+            // A ca with a student booked, or one already heard (Hoàn tất / Vắng), keeps its time: what was recorded
+            // happened then.
+            if ($moved && ($booked->isNotEmpty() || DB::table(self::BOOKINGS_TABLE)->where('customer_id', $customerId)
+                ->where('slot_id', $slotId)->whereIn('status', ['done', 'absent'])->exists())) {
                 throw ValidationException::withMessages(['from' => __('lf.LF_assessment_interview_error_time_booked')]);
+            }
+            // An interview under way is recorded by its examiner (D4.2): the ca changes hands once it is finished.
+            if ((int) $slot->examiner_id !== (int) $data['examiner_id'] && $this->running($customerId, $booked)) {
+                throw ValidationException::withMessages(['examiner_id' => __('lf.LF_assessment_interview_error_examiner_running')]);
             }
             if ($moved && $start->lte(now())) {
                 throw ValidationException::withMessages(['from' => __('lf.LF_assessment_interview_error_past')]);
@@ -191,7 +221,7 @@ final class AssessmentInterviewService
         });
     }
 
-    /** Huỷ ca (D2.5): its bookings are cancelled and the students told; they choose another ca. */
+    /** Huỷ ca (D2.5): its bookings are cancelled and the students told; they choose another ca. Not while one is being interviewed. */
     public function cancelSlot(int $customerId, User $user, int $quizId, int $slotId): int
     {
         return DB::transaction(function () use ($customerId, $user, $quizId, $slotId): int {
@@ -201,6 +231,10 @@ final class AssessmentInterviewService
                 return 0;
             }
             $booked = $this->booked($customerId, $slotId);
+            // An interview under way is finished by its examiner first: cancelled, it could never be recorded (D4.2).
+            if ($this->running($customerId, $booked)) {
+                throw ValidationException::withMessages(['slot' => __('lf.LF_assessment_interview_error_cancel_running')]);
+            }
             $now = now();
             DB::table(self::SLOTS_TABLE)->where('id', $slotId)->update(['status' => 'cancelled', 'cancelled_at' => $now,
                 'cancelled_by' => $user->id, 'updated_at' => $now]);
@@ -255,7 +289,7 @@ final class AssessmentInterviewService
             $booking->show_link = $booking->meeting_url !== null
                 && now()->gte(Carbon::parse($booking->starts_at)->subMinutes(self::LINK_BEFORE_MINUTES)) && now()->lt(Carbon::parse($booking->ends_at));
         }
-        $open = $stage->status === 'pending' && $attempt->user_id !== null;
+        $open = $stage->status === 'pending' && $attempt->user_id !== null && ! AssessmentCompositeAttemptService::cancelledFor($customerId, $attempt);
 
         return (object) [
             'stage' => $stage,
@@ -274,6 +308,10 @@ final class AssessmentInterviewService
     {
         DB::transaction(function () use ($customerId, $actor, $attempt, $slotId, $staff): void {
             $stage = $this->lockStage($customerId, $attempt);
+            // A cancelled Enrollment or registration closes the stage (D5.4); should that close have failed, no ca is taken.
+            if (AssessmentCompositeAttemptService::cancelledFor($customerId, $attempt)) {
+                throw ValidationException::withMessages(['slot_id' => __('lf.LF_assessment_interview_error_state')]);
+            }
             $current = DB::table(self::BOOKINGS_TABLE)->where('customer_id', $customerId)->where('attempt_stage_id', $stage->id)
                 ->where('status', 'booked')->lockForUpdate()->first();
             if ($current && (int) $current->slot_id === $slotId) {
@@ -627,10 +665,23 @@ final class AssessmentInterviewService
         return $slot;
     }
 
-    /** @return Collection<int, object> */
+    /**
+     * The bookings standing on a ca, read locked: callers hold the ca's lock, and a plain read under REPEATABLE READ
+     * would see the snapshot from before it, missing a booking just made (a seat counted twice).
+     *
+     * @return Collection<int, object>
+     */
     private function booked(int $customerId, int $slotId): Collection
     {
-        return DB::table(self::BOOKINGS_TABLE)->where('customer_id', $customerId)->where('slot_id', $slotId)->where('status', 'booked')->get();
+        return DB::table(self::BOOKINGS_TABLE)->where('customer_id', $customerId)->where('slot_id', $slotId)->where('status', 'booked')
+            ->lockForUpdate()->get();
+    }
+
+    /** @param  Collection<int, object>  $booked */
+    private function running(int $customerId, Collection $booked): bool
+    {
+        return $booked->isNotEmpty() && DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)->where('customer_id', $customerId)
+            ->whereIn('id', $booked->pluck('attempt_stage_id'))->where('status', 'in_progress')->lockForUpdate()->get(['id'])->isNotEmpty();
     }
 
     private function assertExaminer(int $customerId, int $userId): void
@@ -643,10 +694,11 @@ final class AssessmentInterviewService
     /** One examiner, no two open ca at once (D2.6). */
     private function assertExaminerFree(int $customerId, int $examinerId, Carbon $start, Carbon $end, ?int $except): void
     {
-        DB::table(self::SLOTS_TABLE)->where('customer_id', $customerId)->where('examiner_id', $examinerId)->lockForUpdate()->get(['id']);
-        $clash = DB::table(self::SLOTS_TABLE)->where('customer_id', $customerId)->where('examiner_id', $examinerId)->where('status', 'open')
-            ->when($except, fn ($query, $id) => $query->where('id', '<>', $id))
-            ->where('starts_at', '<', $end)->where('ends_at', '>', $start)->exists();
+        // Read locked, so a ca made or moved meanwhile is seen (not the snapshot from before the lock).
+        $clash = DB::table(self::SLOTS_TABLE)->where('customer_id', $customerId)->where('examiner_id', $examinerId)
+            ->lockForUpdate()->get(['id', 'status', 'starts_at', 'ends_at'])
+            ->contains(fn (object $slot) => $slot->status === 'open' && (int) $slot->id !== $except
+                && Carbon::parse($slot->starts_at)->lt($end) && Carbon::parse($slot->ends_at)->gt($start));
         if ($clash) {
             throw ValidationException::withMessages(['examiner_id' => __('lf.LF_assessment_interview_error_overlap')]);
         }

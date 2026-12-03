@@ -1,12 +1,12 @@
 # Table: core_assessment_quiz_questions
 
-Version: 2.0
+Version: 2.1
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-06
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_quiz_questions.md
 
@@ -24,11 +24,14 @@ chứa snapshot.
 ## Business Rules
 
 * Quiz, Section và Question phải cùng tenant; Section thuộc Quiz.
-* Ghép đề giai đoạn 1 là thủ công: chọn câu lẻ, hoặc chọn ngữ liệu để thêm mọi
-  câu con `published` của ngữ liệu theo thứ tự `passage_sort_order`. Có thể bỏ
-  bớt câu con.
+* Ghép đề thủ công: chọn câu lẻ, hoặc chọn ngữ liệu để thêm mọi câu con
+  `published` của ngữ liệu theo thứ tự `passage_sort_order`. Có thể bỏ bớt câu
+  con. "Ghép tự động" (ADR-0025 D6a) chọn ngẫu nhiên câu lẻ theo bảng phân loại
+  của bộ khung, cho xem trước rồi thêm như ghép thủ công.
 * Chỉ thêm câu `published`, chưa có trong đề (một câu tối đa một lần mỗi đề).
-* `points` mặc định lấy `default_points` của câu; giáo viên sửa được. `points >= 0`.
+* `points` mặc định lấy `quota_points` của phần nếu có (chỉ tiêu, xem
+  [core_assessment_quiz_sections](core_assessment_quiz_sections.md) Amendment
+  D3–D11), không thì `default_points` của câu; giáo viên sửa được. `points >= 0`.
 * `sort_order` duy nhất trong phần. Câu cùng ngữ liệu phải nằm liền nhau trong
   cùng một phần; kiểm tra khi xuất bản.
 * Giáo viên chỉ thêm câu mình được xem (câu của mình; admin thì mọi câu).

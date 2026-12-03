@@ -1,32 +1,31 @@
 # Table: core_assessment_quizzes
 
-Version: 2.0
+Version: 2.1
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-28
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_quizzes.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8–D10.9 (đợt 3B, Approved — Owner 2026-11-28; đã làm 2026-11-28):** cài đặt "Chỉ ghi âm
-> một lần" (`record_once`). Xem mục Amendment D10.8 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6–D10.7 (đợt 3A, Approved — Owner 2026-11-27):** hai cài đặt trộn thứ tự
-> câu và lựa chọn. Xem mục Amendment D10.6 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D5 (đợt 5, Approved — Owner 2026-11-27):** Bài thi tổ
-> hợp là một loại đề (`quiz_kind = composite`). Xem mục Amendment D5 bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10.1, D11, 2026-11-27:
+>   chế độ `practice`, `max_attempts` NULL, `listen_limit`, mẫu đề, nhân bản đề,
+>   migration `2026_11_27_000400_add_assessment_modes_frameworks_and_templates`.
+> * ADR-0036 D5, 2026-11-27: Bài thi tổ hợp (`quiz_kind`), migration
+>   `2026_11_27_000600_create_assessment_composite_exams`.
+> * ADR-0036 Amendment 1.2, D10.6, 2026-11-27: `shuffle_questions`, `shuffle_options`,
+>   migration `2026_11_27_000700_add_assessment_shuffle_and_leaves`.
+> * ADR-0036 Amendment 1.3, D10.8, 2026-11-28: `record_once`, migration
+>   `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`.
 
 > **Liên quan — [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D2 (Approved 2026-11-07):** "Giao chấm đề" nằm ở
 > [core_assessment_grader_scopes](core_assessment_grader_scopes.md). Bảng này
 > không đổi schema.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10, D11 (đợt 3, Approved — Owner 2026-11-27):** ba chế độ
-> Bài tập / Đề thi / Luyện tập (`assessment_type` thêm `practice`), số lượt không
-> giới hạn (`max_attempts` NULL), số lần nghe (`listen_limit`), tạo đề từ mẫu và
-> nhân bản đề. Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
 
 ## Purpose
 
@@ -44,7 +43,8 @@ bản (`core_assessment_quiz_versions`).
 
 * Quiz, Category và người tạo phải cùng tenant.
 * Đề và bài tập là cùng một thực thể. Allowed `assessment_type`: `exercise`,
-  `exam` (chỉ là nhãn lọc). `duration_minutes` NULL = không giới hạn thời gian.
+  `exam`, `practice` (ba chế độ, xem Amendment D3–D11 bên dưới).
+  `duration_minutes` NULL = không giới hạn thời gian.
 * Allowed `show_result_mode`: `immediately`, `after_grading`, `score_only`,
   `hidden`.
 * Allowed `status`: `draft` (chưa có phiên bản), `published` (có ít nhất một

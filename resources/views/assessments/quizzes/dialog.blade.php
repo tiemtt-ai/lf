@@ -4,18 +4,15 @@
     $passScore = $quiz?->pass_score_percentage !== null ? rtrim(rtrim((string) $quiz->pass_score_percentage, '0'), '.') : '';
     // Bài thi tổ hợp (ADR-0036 D5): always an exam, timed by its stages; no type, time or listening here.
     $composite = ($quiz?->quiz_kind ?? ($kind ?? 'single')) === 'composite';
-    $mode = $composite ? 'exam' : ($quiz?->assessment_type ?? ($template['assessment_type'] ?? 'exercise'));
+    $mode = $composite ? 'exam' : ($quiz?->assessment_type ?? 'exercise');
     $defaults = \App\Services\Assessment\AssessmentQuizService::MODE_DEFAULTS;
-    // A new quiz opens with its mode's (or its template's) settings; an edited one with its own.
-    // Số lần nghe is a tool of the frameworks with listening (ADR-0036 D6): elsewhere the field is off unless a limit is set.
-    $listenTool = \App\Services\Assessment\Frameworks::hasTool($framework, 'listen_limit') || $quiz?->listen_limit !== null;
-    // Chỉ ghi âm một lần (ADR-0036 D10.8) goes with the recording tool the same way.
-    $recordTool = \App\Services\Assessment\Frameworks::hasTool($framework, 'recording') || (bool) $quiz?->record_once;
+    // A new quiz opens with its mode's settings; an edited one with its own. Số lần nghe and Chỉ ghi âm một lần are
+    // always offered (ADR-0036 Amendment 1.16 D13.1).
     $values = $quiz !== null
         ? ['duration_minutes' => $quiz->duration_minutes, 'max_attempts' => $quiz->max_attempts, 'show_result_mode' => $quiz->show_result_mode, 'listen_limit' => $quiz->listen_limit,
             'shuffle_questions' => (bool) $quiz->shuffle_questions, 'shuffle_options' => (bool) $quiz->shuffle_options,
             'record_once' => (bool) $quiz->record_once]
-        : array_merge($defaults[$mode], array_intersect_key($template ?? [], $defaults[$mode]));
+        : $defaults[$mode];
 @endphp
 <form class="ui-modal__form" method="POST" novalidate data-modal-columns="3"
       x-data="{ mode: @js($mode), defaults: @js($defaults),
@@ -41,9 +38,6 @@
             <input type="hidden" name="quiz_kind" value="composite">
         @endunless
     @endif
-    @if (! empty($template['key']))
-        <input type="hidden" name="template" value="{{ $template['key'] }}">
-    @endif
     <header class="ui-modal__header">
         <div>
             <h3 id="assessment-quiz-dialog-title">{{ $isEdit ? __($composite ? 'lf.LF_assessment_composite_edit' : 'lf.LF_assessment_quiz_edit') : __($composite ? 'lf.LF_assessment_composite_create' : 'lf.LF_assessment_quiz_create') }}</h3>
@@ -53,14 +47,6 @@
             @if ($isEdit && $quiz->status !== 'draft')
                 <p class="ui-caption">{{ __('lf.LF_assessment_quiz_edit_published_note') }}</p>
             @endif
-            @if (! empty($template['key']))
-                {{-- Mẫu đề (ADR-0036 D11): its sections and quotas are made with the quiz; "Đổi mẫu" goes back to the list. --}}
-                <p class="ui-caption">
-                    {{ __('lf.LF_assessment_quiz_template_chosen', ['template' => __('lf.LF_assessment_quiz_template_'.$template['key']), 'count' => count($template['sections'])]) }}
-                    · <button type="button" class="ui-link-button cursor-interaction" data-ui-dialog-form-open
-                              data-url="{{ route($routePrefix.'.create') }}">{{ __('lf.LF_assessment_quiz_template_change') }}</button>
-                </p>
-            @endif
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
@@ -69,7 +55,7 @@
         <div class="ui-modal__grid">
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label" for="assessment-quiz-form-title"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_title') }}</label>
-                <input id="assessment-quiz-form-title" type="text" name="title" value="{{ $quiz?->title ?? ($template['title'] ?? '') }}" required maxlength="255"
+                <input id="assessment-quiz-form-title" type="text" name="title" value="{{ $quiz?->title }}" required maxlength="255"
                        placeholder="{{ __('lf.LF_assessment_quiz_title_placeholder') }}">
             </div>
             @unless ($composite)
@@ -118,9 +104,9 @@
                 <p class="ui-caption">{{ __('lf.LF_assessment_quiz_max_attempts_help') }}</p>
             </div>
             @unless ($composite)
-            <div class="ui-field" @unless ($listenTool) hidden @endunless>
+            <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-form-listen">{{ __('lf.LF_assessment_quiz_listen_limit') }}</label>
-                <input id="assessment-quiz-form-listen" type="number" name="listen_limit" @disabled(! $listenTool) min="1" max="{{ \App\Services\Assessment\AssessmentQuizService::MAX_LISTEN_LIMIT }}" step="1" inputmode="numeric"
+                <input id="assessment-quiz-form-listen" type="number" name="listen_limit" min="1" max="{{ \App\Services\Assessment\AssessmentQuizService::MAX_LISTEN_LIMIT }}" step="1" inputmode="numeric"
                        value="{{ $values['listen_limit'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_listens') }}">
                 <p class="ui-caption">{{ __('lf.LF_assessment_quiz_listen_limit_help') }}</p>
             </div>
@@ -151,14 +137,14 @@
                     </span>
                 </label>
             </div>
-            <div class="ui-field ui-field--full" @unless ($recordTool) hidden @endunless>
+            <div class="ui-field ui-field--full">
                 <label class="ui-switch-row" for="assessment-quiz-form-record-once">
                     <span class="ui-switch-row__text">
                         <b>{{ __('lf.LF_assessment_quiz_record_once') }}</b>
                         <small>{{ __('lf.LF_assessment_quiz_record_once_help') }}</small>
                     </span>
                     <span class="ui-switch">
-                        <input id="assessment-quiz-form-record-once" type="checkbox" role="switch" name="record_once" value="1" @disabled(! $recordTool) @checked($values['record_once'])>
+                        <input id="assessment-quiz-form-record-once" type="checkbox" role="switch" name="record_once" value="1" @checked($values['record_once'])>
                         <span></span>
                     </span>
                 </label>

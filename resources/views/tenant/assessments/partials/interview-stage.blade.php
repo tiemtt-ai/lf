@@ -4,7 +4,7 @@
     $attempt.
 --}}
 @php
-    $at = fn ($value) => \Illuminate\Support\Carbon::parse($value)->format('H:i d/m/Y');
+    $at = fn ($value) => \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i');
     $hour = fn ($value) => \Illuminate\Support\Carbon::parse($value)->format('H:i');
     $stage = $interview->stage;
     $booking = $interview->booking;

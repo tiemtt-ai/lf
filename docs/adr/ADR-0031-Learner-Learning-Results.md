@@ -1,6 +1,6 @@
 # ADR-0031 — Learner Learning Results
 
-Version: 1.1
+Version: 1.2
 
 Status: Approved
 
@@ -115,6 +115,13 @@ buổi đang dạy kéo tỷ lệ chuyên cần xuống trước khi có kết q
 * Test: `LearnerMyLearningTest::test_classes_show_attendance_against_sessions_held_and_the_next_session`.
 
 ---
+
+# Amendment 1.2 — 2026-12-02 (Owner, theo ADR-0036 Amendment 1.14): điểm chính thức
+
+Thẻ tổng hợp **Bài thi** tính điểm trung bình từ **điểm chính thức** của mỗi đề (lượt cao nhất
+đã chấm xong mà học viên được xem, ADR-0036 D9.7), thay cho lần nộp gần nhất. Cột "Cao nhất" của
+bảng đổi tên thành "Điểm chính thức" và chỉ lấy lượt đã chấm xong; cột "Lần gần nhất" giữ nguyên.
+Luật D3 (không lộ điểm chưa công bố) giữ nguyên.
 
 ## Owner
 

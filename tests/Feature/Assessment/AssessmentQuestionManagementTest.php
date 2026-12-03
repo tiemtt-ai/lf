@@ -224,7 +224,7 @@ class AssessmentQuestionManagementTest extends TestCase
         $this->actingAs($this->admin)->get(self::ADMIN.'/create')->assertNotFound();
         // A new question starts with two empty choices to type into.
         $this->actingAs($this->admin)->get(self::ADMIN.'/create', self::AJAX)->assertOk()
-            ->assertSee('options: '.Js::from(collect([['text' => '', 'correct' => false, 'media_id' => null, 'image_url' => null], ['text' => '', 'correct' => false, 'media_id' => null, 'image_url' => null]])), false);
+            ->assertSee('options: '.Js::from(collect([['text' => '', 'correct' => false, 'media_id' => null, 'image_url' => null, 'image_state' => null], ['text' => '', 'correct' => false, 'media_id' => null, 'image_url' => null, 'image_state' => null]])), false);
     }
 
     public function test_delete_refuses_questions_used_by_a_quiz_and_removes_children_of_free_ones(): void
@@ -326,6 +326,7 @@ class AssessmentQuestionManagementTest extends TestCase
     {
         return DB::table('core_assessment_categories')->insertGetId([
             'customer_id' => $customerId ?? $this->customerId,
+            'framework' => 'general',
             'name' => $name,
             'slug' => Str::slug($name).'-'.uniqid(),
             'status' => $status,

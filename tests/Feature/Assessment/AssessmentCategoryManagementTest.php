@@ -224,6 +224,7 @@ class AssessmentCategoryManagementTest extends TestCase
         return DB::table('core_assessment_categories')->insertGetId([
             'customer_id' => $customerId ?? $this->customerId,
             'parent_id' => $parentId,
+            'framework' => $parentId === null ? 'general' : null,
             'name' => $name,
             'slug' => 'cat-'.$sequence,
             'sort_order' => $sequence,

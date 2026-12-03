@@ -7,6 +7,10 @@
     $fileUrls ??= collect();
     $attachments ??= collect();
 @endphp
+{{-- Điền chỗ trống draws its sentence in the answer fields this replaces: the sentence stays, its blanks as (n) ____. --}}
+@if ($question->draws_prompt)
+    <div class="lf-exam-text lf-exam-question__prompt">{{ \App\Services\Assessment\AssessmentMarkup::prompt($question->prompt, $question->format, $question->type, \App\Services\Assessment\AssessmentMarkup::figures($question->media, $mediaUrls ?? [])) }}</div>
+@endif
 <div class="lf-exam-checked" data-checked>
     <p @class(['lf-exam-state', 'lf-exam-checked__verdict', 'is-active' => (bool) $answer?->is_correct, 'is-pending' => $partial, 'is-wrong' => ! $answer?->is_correct && ! $partial]) role="status">
         {{ __($answer?->is_correct ? 'lf.LF_assessment_learner_check_right' : ($partial ? 'lf.LF_assessment_result_partial' : 'lf.LF_assessment_learner_check_wrong')) }}

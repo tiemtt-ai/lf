@@ -5,19 +5,18 @@ namespace Tests\Feature\Assessment;
 use App\Models\User;
 use App\Services\Assessment\AnswerLength;
 use App\Services\Assessment\AssessmentAttemptService;
-use App\Services\Assessment\Frameworks;
-use App\Services\Assessment\QuizTemplates;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * Đợt 3 of ADR-0036 (D3, D6, D10, D11): ba chế độ, kiểm tra từng câu khi Luyện tập, số lần nghe, lời thoại, giới hạn
- * độ dài và ghi âm, chỉ tiêu phần, mẫu đề, nhân bản đề, bộ khung và "Đang soạn cho".
+ * Đợt 3 of ADR-0036 (D3, D10, D11): ba chế độ, kiểm tra từng câu khi Luyện tập, số lần nghe, lời thoại, giới hạn
+ * độ dài và ghi âm, chỉ tiêu phần, nhân bản đề; and the forms that always show every option (Amendment 1.16).
  */
 class AssessmentModesFrameworksTest extends TestCase
 {
@@ -117,6 +116,25 @@ class AssessmentModesFrameworksTest extends TestCase
         ], self::AJAX)->assertNotFound();
     }
 
+    public function test_a_checked_fill_blank_keeps_its_sentence(): void
+    {
+        $blank = $this->question(['question_type' => 'fill_blank', 'prompt' => 'Thủ đô của Việt Nam là [[1]] đó', 'blanks' => [
+            ['no' => 1, 'kind' => 'input', 'accepted' => ['Hà Nội']],
+        ]]);
+        $quiz = $this->quiz([$blank], ['assessment_type' => 'practice', 'max_attempts' => '', 'show_result_mode' => 'immediately']);
+        $attempt = $this->startAsStudent($this->register($quiz));
+        $vq = $this->versionQuestions($quiz);
+
+        // The answer fields drew the sentence; what replaces them still has it, the blank as (1) ____.
+        $html = $this->actingAs($this->student)->postJson(self::SITE.'/assessments/attempts/'.$attempt.'/check', [
+            'question' => $vq['fill_blank'], 'response' => [1 => 'Hà Nội'],
+        ], self::AJAX)->assertOk()->json('html');
+        $this->assertStringContainsString('Thủ đô của Việt Nam là', $html);
+        $this->assertStringContainsString('(1) ____', $html);
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()
+            ->assertSee('Thủ đô của Việt Nam là')->assertDontSee('data-answer-fields', false);
+    }
+
     public function test_listen_limit_is_counted_by_the_server_and_the_transcript_waits_for_the_answers(): void
     {
         $listening = $this->question(['question_type' => 'single_choice', 'prompt' => 'Nghe và chọn', 'transcript' => 'Lời thoại bí mật',
@@ -183,20 +201,20 @@ class AssessmentModesFrameworksTest extends TestCase
         ]);
     }
 
-    public function test_templates_make_sections_with_quotas_and_the_quiz_page_follows_them(): void
+    public function test_a_section_quota_gives_its_points_and_the_quiz_page_follows_it(): void
     {
-        // The chooser of Tổng quát offers every template, Đề trống first.
-        $chooser = $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create', self::AJAX)->assertOk();
-        $chooser->assertSeeTextInOrder([__('lf.LF_assessment_quiz_template_blank'), __('lf.LF_assessment_quiz_template_topik_1'), __('lf.LF_assessment_quiz_template_thpt_math')]);
-        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create?template=thpt_math', self::AJAX)->assertOk()
-            ->assertSee('name="template" value="thpt_math"', false)->assertSee('value="'.__('lf.LF_assessment_quiz_template_thpt_math').'"', false);
-
+        // ADR-0036 Amendment 1.16 D13.2: no Mẫu đề, Tạo đề opens the form; a template key sent anyway is ignored.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create', self::AJAX)->assertOk()
+            ->assertSee('id="assessment-quiz-form-title"', false)->assertDontSee('name="template"', false);
         $this->adminJson(self::ADMIN.'/quizzes', $this->quizPayload(['assessment_type' => 'exam', 'duration_minutes' => '90', 'template' => 'thpt_math']))->assertCreated();
         $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
         $sections = DB::table('core_assessment_quiz_sections')->where('quiz_id', $quiz)->orderBy('sort_order')->get();
-        $this->assertSame([[12, 'single_choice', '0.25', null], [4, 'true_false', '1.00', 'thpt_true_false'], [6, 'short_answer', '0.50', null]],
-            $sections->map(fn ($s) => [(int) $s->quota_question_count, $s->quota_question_type, number_format((float) $s->quota_points, 2, '.', ''), $s->quota_scoring_method])->all());
-        $this->adminJson(self::ADMIN.'/quizzes', $this->quizPayload(['template' => 'nope']))->assertUnprocessable();
+        $this->assertCount(1, $sections);
+        $this->assertNull($sections[0]->quota_question_count);
+
+        // Chỉ tiêu is still set in the section form (D11.4).
+        $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/'.$quiz.'/sections/'.$sections[0]->id,
+            ['title' => 'Phần I', 'quota_question_count' => 12, 'quota_question_type' => 'single_choice', 'quota_points' => '0.25'], self::AJAX)->assertOk();
 
         // A question added to a section with a quota takes its points; the page counts and marks what is off plan.
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/questions', [
@@ -211,18 +229,6 @@ class AssessmentModesFrameworksTest extends TestCase
         // A quota needs its count.
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/sections', ['title' => 'Thêm', 'quota_question_type' => 'essay'], self::AJAX)
             ->assertUnprocessable()->assertJsonValidationErrors('quota_question_count');
-
-        // Every template is complete: its sections have titles and known types.
-        foreach (array_keys(QuizTemplates::all()) as $key) {
-            $template = QuizTemplates::forQuiz($key);
-            $this->assertNotEmpty($template['sections'], $key);
-            $this->assertSame($template['assessment_type'] === 'exam', $template['duration_minutes'] !== null, $key);
-            // A Tốt nghiệp THPT paper filled to its quotas is worth 10 points.
-            if (str_starts_with($key, 'thpt_')) {
-                $total = array_sum(array_map(fn (array $section) => (int) $section['quota_question_count'] * (float) $section['quota_points'], $template['sections']));
-                $this->assertEqualsWithDelta(10.0, $total, 0.0001, $key);
-            }
-        }
     }
 
     public function test_duplicating_copies_the_structure_and_optionally_the_questions(): void
@@ -254,71 +260,65 @@ class AssessmentModesFrameworksTest extends TestCase
         $this->actingAs($this->teacher)->postJson(self::TEACHER.'/quizzes/'.$quiz.'/duplicate', ['content' => 'structure'], self::AJAX)->assertNotFound();
     }
 
-    public function test_first_visit_setup_and_the_framework_switcher_shape_lists_and_forms(): void
+    public function test_every_form_shows_every_option_whatever_the_category(): void
     {
-        // An admin's first visit asks; a teacher never sees it.
-        $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()->assertSeeText(__('lf.LF_assessment_framework_setup_title'));
-        $this->actingAs($this->teacher)->get(self::TEACHER.'/questions')->assertOk()->assertDontSeeText(__('lf.LF_assessment_framework_setup_title'));
-        $this->actingAs($this->teacher)->post(self::ADMIN.'/framework/setup', ['frameworks' => ['language']])->assertForbidden();
+        // ADR-0036 Amendment 1.16: no Bộ khung, no Mẫu đề, no tab of its own.
+        foreach (['admin.assessments.categories.frameworks', 'admin.assessments.framework.choose', 'admin.assessments.categories.frameworks.default'] as $route) {
+            $this->assertFalse(Route::has($route), $route);
+        }
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/categories/frameworks')->assertNotFound();
+        $this->actingAs($this->admin)->get(self::ADMIN.'/categories')->assertOk()->assertDontSee(self::ADMIN.'/categories/frameworks', false);
 
-        $this->actingAs($this->admin)->post(self::ADMIN.'/framework/setup', ['frameworks' => ['upper_secondary', 'language']])->assertRedirect();
-        $roots = DB::table('core_assessment_categories')->whereNull('parent_id')->orderBy('id')->get();
-        $this->assertSame([['language', Frameworks::label('language')], ['upper_secondary', Frameworks::label('upper_secondary')]],
-            $roots->map(fn ($r) => [$r->framework, $r->name])->all());
-        $language = (int) $roots[0]->id;
-        $thpt = (int) $roots[1]->id;
-
-        // A child has no framework of its own; a root must have one.
-        $this->actingAs($this->admin)->postJson(self::ADMIN.'/categories', ['name' => 'Nghe', 'parent_id' => $language, 'status' => 'active', 'framework' => 'primary'], self::AJAX)->assertCreated();
+        // The category form has no Bộ khung; a root is stored 'general' for the column's CHECK, a child NULL.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/categories/create', self::AJAX)->assertOk()->assertDontSee('name="framework"', false);
+        $create = fn (array $data) => $this->actingAs($this->admin)->postJson(self::ADMIN.'/categories', $data + ['status' => 'active'], self::AJAX);
+        $create(['name' => 'THPT', 'framework' => 'upper_secondary'])->assertCreated();
+        $thpt = (int) DB::table('core_assessment_categories')->max('id');
+        $create(['name' => 'Toán', 'parent_id' => $thpt])->assertCreated();
         $child = (int) DB::table('core_assessment_categories')->max('id');
-        $this->assertNull(DB::table('core_assessment_categories')->where('id', $child)->value('framework'));
-        $this->actingAs($this->admin)->postJson(self::ADMIN.'/categories', ['name' => 'Gốc', 'status' => 'active'], self::AJAX)
-            ->assertUnprocessable()->assertJsonValidationErrors('framework');
+        $this->assertSame(['general', null], [
+            DB::table('core_assessment_categories')->where('id', $thpt)->value('framework'),
+            DB::table('core_assessment_categories')->where('id', $child)->value('framework'),
+        ]);
 
-        $topik = $this->question(['question_type' => 'single_choice', 'prompt' => 'Câu TOPIK', 'category_id' => $child,
-            'options' => [['text' => 'A', 'correct' => 1], ['text' => 'B', 'correct' => 0]]]);
-        $this->question(['question_type' => 'single_choice', 'prompt' => 'Câu THPT', 'category_id' => $thpt,
-            'options' => [['text' => 'A', 'correct' => 1], ['text' => 'B', 'correct' => 0]]]);
-        $this->question(['question_type' => 'single_choice', 'prompt' => 'Câu chung', 'options' => [['text' => 'A', 'correct' => 1], ['text' => 'B', 'correct' => 0]]]);
+        $choices = ['options' => [['text' => 'A', 'correct' => 1], ['text' => 'B', 'correct' => 0]]];
+        $question = $this->question(['question_type' => 'single_choice', 'prompt' => 'Câu THPT', 'category_id' => $child] + $choices);
+        $this->question(['question_type' => 'single_choice', 'prompt' => 'Câu chung'] + $choices);
 
-        // The first enabled framework until one is chosen; the list shows its rows and those without a category.
-        $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()
-            ->assertDontSeeText(__('lf.LF_assessment_framework_setup_title'))->assertSeeText(__('lf.LF_assessment_framework_current'))
-            ->assertSeeText('Câu TOPIK')->assertSeeText('Câu chung')->assertDontSeeText('Câu THPT');
-        $this->actingAs($this->admin)->post(self::ADMIN.'/framework', ['framework' => 'upper_secondary'])->assertRedirect();
-        $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()
-            ->assertSeeText('Câu THPT')->assertSeeText('Câu chung')->assertDontSeeText('Câu TOPIK');
-        $this->actingAs($this->admin)->post(self::ADMIN.'/framework', ['framework' => 'primary'])->assertSessionHasErrors('framework');
-        $this->assertSame('upper_secondary', DB::table('core_assessment_user_preferences')->where('user_id', $this->admin->id)->value('current_framework'));
+        // Lists show every row and every filter, and offer every active category.
+        $list = $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()
+            ->assertSeeText('Câu THPT')->assertSeeText('Câu chung')
+            ->assertSee('id="assessment-question-cognitive"', false)->getContent();
+        foreach ([$thpt, $child] as $id) {
+            $this->assertStringContainsString('value="'.$id.'"', $list);
+        }
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/questions')->assertOk();
 
-        // A new THPT question: its types first, Thang THPT for Đúng / Sai, Kỹ năng hidden but still sent.
-        $form = $this->actingAs($this->admin)->get(self::ADMIN.'/questions/create', self::AJAX)->assertOk();
-        $form->assertSee('scoring: \'thpt_true_false\'', false)->assertSeeText(__('lf.LF_assessment_framework_all_types'));
-        $form->assertSeeInOrder(['value="single_choice"', 'value="true_false"', 'value="short_answer"', 'value="essay"', 'value="multiple_choice"'], false);
-        $this->assertMatchesRegularExpression('/<div class="ui-field"\s+hidden\s*>\s*<label class="ui-field__label" for="assessment-question-form-skill">/', $form->getContent());
-        $form->assertDontSee('>Câu TOPIK', false);
+        // The question form, new or in a category: every type in registry order, every field, every tool, no caption.
+        foreach ([self::ADMIN.'/questions/create', self::ADMIN.'/questions/'.$question.'/edit'] as $url) {
+            $form = $this->actingAs($this->admin)->get($url, self::AJAX)->assertOk();
+            $form->assertSeeInOrder(['value="single_choice"', 'value="multiple_choice"', 'value="true_false"'], false)
+                ->assertSee('id="assessment-question-form-skill"', false)->assertSee('id="assessment-question-form-level"', false)
+                ->assertSee('id="assessment-question-form-cognitive"', false)->assertSee('data-markup-tool="formula"', false)
+                ->assertSee('id="prompt_audio_file"', false)
+                ->assertDontSee('profile.', false)->assertDontSee('moreTools', false)->assertDontSee('x-bind:disabled="! offered', false)
+                ->assertSee('data-tooltip="'.e(__('lf.LF_assessment_markup_help')).'"', false);
+            $this->assertDoesNotMatchRegularExpression('/<div class="ui-field"[^>]*\shidden[\s>]/', $form->getContent());
+        }
+        // The extra options stay folded while none holds a value (rà form 2026-12-02).
+        $edit = fn () => $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$question.'/edit', self::AJAX)->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<details class="ui-field--full ui-question-more" x-show="isChoice \|\| gradedByHand"\s*>/', $edit());
+        DB::table('core_assessment_questions')->where('id', $question)->update(['keep_option_order' => true]);
+        $this->assertMatchesRegularExpression('/<details class="ui-field--full ui-question-more" x-show="isChoice \|\| gradedByHand"\s+open\s*>/', $edit());
 
-        // The question of the other framework opens with its own framework.
-        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$topik.'/edit', self::AJAX)->assertOk()
-            ->assertSeeInOrder(['value="single_choice"', 'value="fill_blank"', 'value="speaking"', 'value="essay"'], false);
-
-        // The quiz form leaves Số lần nghe off outside the listening frameworks.
-        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create?template=blank', self::AJAX)->assertOk()
-            ->assertSee('name="listen_limit" disabled', false);
-
-        // One framework left: no switcher, nothing filtered.
-        DB::table('core_assessment_categories')->where('id', $language)->update(['status' => 'archived']);
-        $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()
-            ->assertDontSeeText(__('lf.LF_assessment_framework_current'))->assertSeeText('Câu TOPIK')->assertSeeText('Câu THPT');
-    }
-
-    public function test_skipping_the_setup_keeps_everything_general(): void
-    {
-        $this->actingAs($this->admin)->post(self::ADMIN.'/framework/setup', ['frameworks' => ['language'], 'skip' => 'yes'])->assertRedirect()
-            ->assertSessionHas('success', __('lf.LF_assessment_framework_setup_skipped'));
-        $this->assertSame(0, DB::table('core_assessment_categories')->count());
-        $this->assertSame('general', DB::table('core_assessment_user_preferences')->where('user_id', $this->admin->id)->value('current_framework'));
-        $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()->assertDontSeeText(__('lf.LF_assessment_framework_setup_title'));
+        // The quiz form: Số lần nghe and Chỉ ghi âm một lần for any category.
+        $this->adminJson(self::ADMIN.'/quizzes', $this->quizPayload(['category_id' => $child]))->assertCreated();
+        $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
+        foreach ([self::ADMIN.'/quizzes/create', self::ADMIN.'/quizzes/'.$quiz.'/edit'] as $url) {
+            $content = $this->actingAs($this->admin)->get($url, self::AJAX)->assertOk()
+                ->assertSee('name="listen_limit"', false)->assertSee('name="record_once"', false)->getContent();
+            $this->assertDoesNotMatchRegularExpression('/name="(listen_limit|record_once)"[^>]*disabled/', $content);
+        }
     }
 
     // ---- fixtures ----

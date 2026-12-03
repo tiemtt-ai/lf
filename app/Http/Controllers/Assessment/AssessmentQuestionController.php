@@ -5,11 +5,12 @@ namespace App\Http\Controllers\Assessment;
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AnswerLength;
 use App\Services\Assessment\AssessmentCategoryService;
-use App\Services\Assessment\AssessmentFrameworkService;
 use App\Services\Assessment\AssessmentMarkup;
 use App\Services\Assessment\AssessmentPassageService;
 use App\Services\Assessment\AssessmentPromptMediaService;
 use App\Services\Assessment\AssessmentQuestionService as Questions;
+use App\Services\Assessment\AssessmentQuizDraftService;
+use App\Services\Assessment\AssessmentQuizService;
 use App\Services\Assessment\AssessmentRubricService;
 use App\Services\Assessment\QuestionTypes\FillBlank;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
@@ -44,7 +45,9 @@ final class AssessmentQuestionController extends Controller
         private readonly MediaService $mediaService,
         private readonly MediaThumbnailPresenter $thumbnails,
         private readonly AssessmentRubricService $rubrics,
-        private readonly AssessmentFrameworkService $frameworks,
+        private readonly AssessmentCategoryService $categories,
+        private readonly AssessmentQuizService $quizzes,
+        private readonly AssessmentQuizDraftService $drafts,
     ) {}
 
     public function index(Request $request): View
@@ -65,7 +68,6 @@ final class AssessmentQuestionController extends Controller
             'cognitive_level' => in_array($validated['cognitive_level'] ?? null, Questions::COGNITIVE_LEVELS, true) ? $validated['cognitive_level'] : null,
             'status' => in_array($validated['status'] ?? null, Questions::STATUSES, true) ? $validated['status'] : null,
         ];
-        $framework = $this->frameworks->current($customerId, $user);
         $count = fn (string $table) => fn ($query) => $query->from($table)->selectRaw('count(*)')
             ->whereColumn($table.'.question_id', 'q.id')->where($table.'.customer_id', $customerId);
 
@@ -86,7 +88,6 @@ final class AssessmentQuestionController extends Controller
             ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
             ->when($filters['cognitive_level'], fn ($query, $level) => $query->where('q.cognitive_level', $level))
             ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
-            ->tap(fn ($query) => $this->frameworks->scope($query, 'q.category_id', $customerId, $framework))
             ->select('q.*', 'c.prompt', 'c.content_format', 'cat.name as category_name', 'author.name as author_name', 'psg.title as passage_title')
             ->selectSub($count('core_assessment_quiz_version_questions'), 'version_count')
             ->selectSub($count('core_assessment_quiz_questions'), 'quiz_count')
@@ -107,15 +108,13 @@ final class AssessmentQuestionController extends Controller
             ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
             ->when($filters['cognitive_level'], fn ($query, $level) => $query->where('q.cognitive_level', $level))
             ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
-            ->tap(fn ($query) => $this->frameworks->scope($query, 'q.category_id', $customerId, $framework))
             ->whereIn('q.question_type', QuestionTypes::formOnly())->count();
 
         return view('assessments.questions.index', [
             'questions' => $questions,
             'exportSkipped' => $exportSkipped,
             'filters' => $filters,
-            'framework' => $framework,
-            'categories' => $this->frameworks->categoryOptions($customerId, $framework),
+            'categories' => $this->categories->options($customerId),
             'routePrefix' => $this->routePrefix($request),
             'showAuthor' => $user->role === 'customer_admin',
         ]);
@@ -127,12 +126,21 @@ final class AssessmentQuestionController extends Controller
         // Opened from a passage page: the new question becomes a child of that passage.
         $passageId = (int) $request->query('passage_id');
         $passage = $passageId > 0 ? $this->passages->find($this->customerId(), $request->user(), $passageId) : null;
+        // Opened from the quiz page (ADR-0036 Amendment 1.11, D12.5): the new question goes into a section of that quiz.
+        $target = $request->filled('quiz_id') ? $this->quizTarget($request, (int) $request->query('quiz_id'), (int) $request->query('section_id')) : null;
 
-        return $this->dialog($request, null, null, collect(), $passage);
+        return $this->dialog($request, null, null, collect(), $passage, $target);
     }
 
     public function store(Request $request): JsonResponse|RedirectResponse
     {
+        // Tạo câu mới from a quiz (D12.5): checked before anything is saved; the question is saved Sẵn sàng.
+        $target = $request->filled('target_quiz_id')
+            ? $this->quizTarget($request, (int) $request->input('target_quiz_id'), (int) $request->input('target_section_id'))
+            : null;
+        if ($target) {
+            $request->merge(['status' => 'published', 'passage_id' => null]);
+        }
         $data = $this->validated($request);
         $library = $this->libraryChoices($request, $data);
         $id = $this->questions->save($this->customerId(), $request->user(), null, $data);
@@ -140,6 +148,10 @@ final class AssessmentQuestionController extends Controller
         try {
             $this->syncMedia($request, $id, $data['prompt'], $library);
             $this->storeOptionImages($request, $id, $data);
+            // Added as "Thêm câu" adds it; should that fail (the quiz changed meanwhile), the question is not kept.
+            if ($target) {
+                $this->drafts->addQuestions($this->customerId(), $request->user(), (int) $target->quiz->id, (int) $target->section->id, [$id], []);
+            }
         } catch (Throwable $exception) {
             // The popup stays open on an error, so a question left behind here would be created again on the next save.
             $this->questions->deleteMany($this->customerId(), $request->user(), [$id]);
@@ -147,7 +159,24 @@ final class AssessmentQuestionController extends Controller
             throw $exception;
         }
 
-        return $this->saved($request, __('lf.LF_assessment_question_created'), 201);
+        return $this->saved($request, __($target ? 'lf.LF_assessment_question_created_in_quiz' : 'lf.LF_assessment_question_created'), 201);
+    }
+
+    /**
+     * The quiz and section a question made from the quiz page goes into (D12.5): a single quiz the user may edit, and
+     * one of its sections (its first when none is given). 404 otherwise.
+     *
+     * @return object{quiz: object, section: object, sections: Collection<int, object>}
+     */
+    private function quizTarget(Request $request, int $quizId, int $sectionId): object
+    {
+        $quiz = $this->quizzes->find($this->customerId(), $request->user(), $quizId);
+        abort_if($quiz->quiz_kind === 'composite', 404);
+        $sections = $this->drafts->sections($this->customerId(), $quizId);
+        $section = $sectionId > 0 ? $sections->firstWhere('id', $sectionId) : $sections->first();
+        abort_if(! $section, 404);
+
+        return (object) ['quiz' => $quiz, 'section' => $section, 'sections' => $sections];
     }
 
     public function edit(Request $request, int $id): View
@@ -263,7 +292,7 @@ final class AssessmentQuestionController extends Controller
             : redirect()->route($this->routePrefix($request).'.index')->with('success', $message);
     }
 
-    private function dialog(Request $request, ?object $question, ?object $content, Collection $options, ?object $passage = null): View
+    private function dialog(Request $request, ?object $question, ?object $content, Collection $options, ?object $passage = null, ?object $target = null): View
     {
         // The editor saves markup: plain text opens with its signs escaped, so it still reads the same (D7.7).
         if ($content && ($content->content_format ?? AssessmentMarkup::PLAIN) !== AssessmentMarkup::MARKUP) {
@@ -275,13 +304,24 @@ final class AssessmentQuestionController extends Controller
             $options = $options->map(fn (object $option) => in_array($option->option_role ?? 'choice', ['choice', 'statement', 'match_left', 'match_right', 'order_item'], true)
                 ? (object) (['option_text' => AssessmentMarkup::fromPlain($option->option_text)] + (array) $option) : $option);
         }
+        $promptMedia = $this->mediaSlots($question);
+        if ($content) {
+            $content = clone $content;
+            $content->prompt = AssessmentMarkup::withImageLines($content->prompt, AssessmentPromptMediaService::filledImageNumbers('question', $promptMedia));
+        }
         $state = QuestionTypes::editorState($question?->question_type, $options, $question);
-        // The form follows the framework of the question's category, else the author's "Đang soạn cho" (D6.1).
-        $framework = $this->frameworks->forForm($this->customerId(), $request->user(), $question?->category_id);
         // A saved choice image shows in its row; the form sends its id back to keep it.
-        $state['choiceOptions'] = $state['choiceOptions']->map(fn (array $option) => $option + [
-            'image_url' => ($option['media_id'] ?? null) ? $this->mediaService->generateSignedUrl((int) $option['media_id']) : null,
-        ]);
+        // One still being processed (or that failed) has no link yet: the row says so and the image can be removed.
+        $statuses = DB::table('media_files')->where('customer_id', $this->customerId())
+            ->whereIn('id', $state['choiceOptions']->pluck('media_id')->filter()->all() ?: [0])->pluck('status', 'id');
+        $state['choiceOptions'] = $state['choiceOptions']->map(function (array $option) use ($statuses): array {
+            $status = ($option['media_id'] ?? null) ? ($statuses[$option['media_id']] ?? null) : null;
+
+            return $option + [
+                'image_url' => $status === 'ready' ? $this->mediaService->generateSignedUrl((int) $option['media_id']) : null,
+                'image_state' => $status === null || $status === 'ready' ? null : ($status === 'failed' ? 'failed' : 'processing'),
+            ];
+        });
 
         return view('assessments.questions.dialog', [
             'question' => $question,
@@ -289,11 +329,11 @@ final class AssessmentQuestionController extends Controller
             // Every type's answer fields (QuestionTypes::editorState()): the question's own type filled, the others blank.
             ...$state,
             'scoringMethods' => QuestionTypes::scoringMethods(),
-            'framework' => $framework,
-            'categories' => $this->frameworks->categoryOptions($this->customerId(), $framework, $question?->category_id),
+            'categories' => $this->categories->options($this->customerId(), $question?->category_id ?? $target?->quiz->category_id),
             'rubrics' => $this->rubrics->options($this->customerId(), $request->user(), $question?->rubric_id),
-            'promptMedia' => $this->mediaSlots($question),
+            'promptMedia' => $promptMedia,
             'passage' => $passage,
+            'target' => $target,
             'routePrefix' => $this->routePrefix($request),
         ]);
     }
@@ -318,7 +358,8 @@ final class AssessmentQuestionController extends Controller
             'options.*.correct' => ['nullable', 'boolean'],
             'options.*.media_id' => ['nullable', 'integer', 'min:1'],
             'option_image_files' => ['nullable', 'array', 'max:20'],
-            'option_image_files.*' => ['nullable', 'file', 'image', 'max:'.UploadLimit::effectiveKilobytes()],
+            // The kinds the media library takes (MediaService), checked before anything is saved.
+            'option_image_files.*' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:'.UploadLimit::effectiveKilobytes()],
             'accepted_answers' => ['nullable', 'array', 'max:20'],
             'accepted_answers.*' => ['nullable', 'string', 'max:500'],
             'true_false_answer' => ['nullable', 'string', Rule::in(['true', 'false'])],
@@ -355,7 +396,7 @@ final class AssessmentQuestionController extends Controller
             // Amendment 1.3, D10.9: the seconds to prepare before speaking.
             'prepare_seconds' => ['nullable', 'integer', 'min:5', 'max:600'],
             ...$this->mediaRules(),
-        ]);
+        ], [], ['option_image_files.*' => __('lf.LF_assessment_question_choice_image')]);
 
         $type = $validated['question_type'];
         // Empty rows are left out, so a half-filled draft saves; publishing then checks what is left. A choice may be
@@ -371,7 +412,9 @@ final class AssessmentQuestionController extends Controller
             ->filter(fn (array $option) => $option['text'] !== '' || $option['media_file_id'] !== null || $option['upload'] !== null)
             ->values();
         $this->assertOptionImages($request, $questionId, $kept->pluck('media_file_id')->filter()->unique()->all());
-        $options = $kept->map(fn (array $option) => ['text' => $option['text'], 'correct' => $option['correct'], 'media_file_id' => $option['upload'] ? null : $option['media_file_id']])->all();
+        // A choice getting a new picture keeps its saved one until the new file is stored (storeOptionImages), so a
+        // rejected upload loses nothing.
+        $options = $kept->map(fn (array $option) => ['text' => $option['text'], 'correct' => $option['correct'], 'media_file_id' => $option['media_file_id']])->all();
         $optionUploads = $kept->filter(fn (array $option) => $option['upload'] !== null)
             ->mapWithKeys(fn (array $option, int $position) => [$position + 1 => $option['upload']])->all();
         $accepted = collect($validated['accepted_answers'] ?? [])

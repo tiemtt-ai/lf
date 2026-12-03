@@ -207,48 +207,41 @@ class AssessmentQuestionImportTest extends TestCase
         $this->actingAs($student)->get(self::TEACHER.'/export')->assertForbidden();
     }
 
-    public function test_the_file_follows_the_framework(): void
+    public function test_the_file_always_has_every_column(): void
     {
-        // ADR-0036 D6: two frameworks, the admin writing for THPT.
-        $root = fn (string $name, string $framework) => DB::table('core_assessment_categories')->insertGetId([
-            'customer_id' => $this->customerId, 'name' => $name, 'slug' => Str::slug($name).'-'.uniqid(), 'framework' => $framework,
+        // ADR-0036 Amendment 1.16 D13.1: no Bộ khung, so the template and the export have every column, whatever the
+        // category.
+        $thpt = DB::table('core_assessment_categories')->insertGetId([
+            'customer_id' => $this->customerId, 'name' => 'THPT', 'slug' => 'thpt-'.uniqid(), 'framework' => 'general',
             'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $thpt = $root('THPT', 'upper_secondary');
-        $root('Tiếng Hàn', 'language');
-        $this->actingAs($this->admin)->post('https://tenant-a.localhost/admin/assessments/framework', ['framework' => 'upper_secondary'])
-            ->assertRedirect();
         $col = fn (string $key) => __('lf.LF_assessment_question_import_col_'.$key);
 
-        // The template leaves out Kỹ năng and Độ khó, keeps Mức độ nhận thức, and imports back.
         $path = tempnam(sys_get_temp_dir(), 'tpl');
-        file_put_contents($path, $this->actingAs($this->admin)->get(self::ADMIN.'/import/template')->assertOk()->getContent());
+        file_put_contents($path, $this->actingAs($this->admin)->get(self::ADMIN.'/import/template?category_id='.$thpt)->assertOk()->getContent());
         $header = SimpleXlsx::read($path)[0];
-        $this->assertNotContains($col('skill'), $header);
-        $this->assertNotContains($col('level'), $header);
-        $this->assertContains($col('cognitive'), $header);
+        foreach (['skill', 'level', 'cognitive'] as $key) {
+            $this->assertContains($col($key), $header);
+        }
+        $this->actingAs($this->admin)->get(self::ADMIN.'/import', self::AJAX)->assertOk()->assertDontSee('x-model="category"', false);
         $this->actingAs($this->admin)
             ->post(self::ADMIN.'/import', ['file' => new UploadedFile($path, 'mau.xlsx', null, null, true), 'category_id' => $thpt, 'status' => 'published'], self::AJAX)
             ->assertCreated()->assertJson(['message' => 'Đã nhập 9 câu hỏi.']);
 
-        // Read by its header names (the hints dropped, columns left out); an empty Cách tính điểm in THPT gives a
-        // Đúng / Sai of four statements Thang THPT, and leaves one of a single statement all or nothing.
+        // Read by its header names (the hints dropped, columns left out); an empty Cách tính điểm is all or nothing.
         $trueFalse = __('lf.LF_assessment_question_type_true_false');
         $this->actingAs($this->admin)->post(self::ADMIN.'/import', ['file' => $this->xlsx([
             ['Dạng câu', 'Đề bài', 'Lựa chọn A', 'Lựa chọn B', 'Lựa chọn C', 'Lựa chọn D', 'Đáp án đúng', 'Mức độ nhận thức'],
             [$trueFalse, 'Bốn ý', 'Một', 'Hai', 'Ba', 'Bốn', 'Đ,S,Đ,S', __('lf.LF_assessment_question_cognitive_recognition')],
-            [$trueFalse, 'Một ý', '', '', '', '', __('lf.LF_assessment_question_true'), ''],
         ]), 'category_id' => $thpt, 'status' => 'published'], self::AJAX)->assertCreated();
-        $last = DB::table('core_assessment_questions')->orderByDesc('id')->limit(2)->get()->reverse()->values();
-        $this->assertSame(['thpt_true_false', 'all_or_nothing'], $last->pluck('scoring_method')->all());
-        $this->assertSame(['recognition', null], $last->pluck('cognitive_level')->all());
+        $last = DB::table('core_assessment_questions')->orderByDesc('id')->first();
+        $this->assertSame(['all_or_nothing', 'recognition'], [$last->scoring_method, $last->cognitive_level]);
 
-        // Export keeps a hidden column while a question has a value in it (D6.6).
-        $this->assertNotContains($col('skill'), $this->exportAs($this->admin, self::ADMIN.'/export')[0]);
-        DB::table('core_assessment_questions')->where('id', $last[0]->id)->update(['skill_type' => 'reading']);
-        $rows = $this->exportAs($this->admin, self::ADMIN.'/export');
-        $this->assertContains($col('skill'), $rows[0]);
-        $this->assertNotContains($col('level'), $rows[0]);
+        // Export filtered by a category still has every column.
+        $header = $this->exportAs($this->admin, self::ADMIN.'/export?category_id='.$thpt)[0];
+        foreach (['skill', 'level', 'cognitive'] as $key) {
+            $this->assertContains($col($key), $header);
+        }
     }
 
     public function test_dialog_and_button_are_on_the_page_and_students_are_kept_out(): void
@@ -294,7 +287,8 @@ class AssessmentQuestionImportTest extends TestCase
     {
         return DB::table('core_assessment_categories')->insertGetId([
             'customer_id' => $customerId ?? $this->customerId, 'name' => $name, 'slug' => Str::slug($name).'-'.uniqid(),
-            'status' => $status, 'created_at' => now(), 'updated_at' => now(),
+            // A root category always has a framework (chk_asm_cat_framework_root; SQLite does not check it).
+            'framework' => 'general', 'status' => $status, 'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 

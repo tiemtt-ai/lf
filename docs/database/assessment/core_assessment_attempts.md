@@ -1,29 +1,27 @@
 # Table: core_assessment_attempts
 
-Version: 2.2
+Version: 2.4
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-27
+Last Updated: 2026-12-02
 
 Document Path: database/assessment/core_assessment_attempts.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6–D10.7 (đợt 3A, Approved — Owner 2026-11-27):** thứ tự câu và
-> lựa chọn của lượt làm (`paper_order`), các lần rời trang khi thi. Xem mục
-> Amendment D10.6–D10.7 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D5 (đợt 5, Approved — Owner 2026-11-27):** lượt làm
-> Bài thi tổ hợp và lượt làm con của đề thành phần (`attempt_stage_id`). Xem mục
-> Amendment D5 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10 (đợt 3, Approved — Owner 2026-11-27):** lượt làm của đề Luyện
-> tập; không đổi schema. Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D4 (đợt 4, Approved — Owner 2026-11-27):** lượt làm của ghi danh
-> lượt giao khoá phiên bản chốt của lượt giao; Bài tập khoá khi hết hạn giới hạn
-> `deadline_at`. Không đổi cột. Xem mục Amendment D4 bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10, 2026-11-27:
+>   lượt làm của đề Luyện tập, số lần nghe. Không đổi cột.
+> * ADR-0036 D4, 2026-11-27: lượt làm của lượt giao khoá phiên bản chốt; Bài tập
+>   khoá khi hết hạn giới hạn `deadline_at`. Không đổi cột; migration
+>   `2026_11_27_000500_create_assessment_quiz_assignments`.
+> * ADR-0036 D5, 2026-11-27: lượt làm Bài thi tổ hợp, cột `attempt_stage_id`,
+>   migration `2026_11_27_000600_create_assessment_composite_exams`.
+> * ADR-0036 Amendment 1.2, D10.6–D10.7, 2026-11-27: cột `paper_order`, rời trang
+>   khi thi, migration `2026_11_27_000700_add_assessment_shuffle_and_leaves`.
 
 ## Purpose
 
@@ -44,8 +42,10 @@ Một lần học viên làm một phiên bản đề, theo
   dùng, quy tắc Enrollment / Version Activity của ADR-0003 áp dụng cho chúng.
 * **Bắt đầu** trong một transaction: khoá dòng ghi danh; ghi danh `active`; nếu
   đã có lần làm `in_progress` thì trả lại lần đó (làm tiếp); nếu không, kiểm
-  `attempts_used < max_attempts` của phiên bản hiện hành, tạo attempt với
-  `quiz_version_id` = phiên bản hiện hành, `attempt_no = attempts_used + 1`,
+  `attempts_used < max_attempts` của phiên bản hiện hành (bỏ qua khi
+  `max_attempts` NULL, ADR-0036 D3), tạo attempt với `quiz_version_id` = phiên
+  bản hiện hành (ghi danh lượt giao: phiên bản chốt, Amendment D4),
+  `attempt_no = attempts_used + 1`,
   `started_at` và `deadline_at` theo giờ server, tăng `attempts_used`.
 * Một ghi danh có tối đa một lần làm `in_progress`.
 * `deadline_at = started_at + duration_minutes` của phiên bản; NULL khi không
@@ -88,7 +88,7 @@ Một lần học viên làm một phiên bản đề, theo
 | attempt_no | INT UNSIGNED NOT NULL | Lần làm thứ mấy trong nguồn quyền. |
 | status | VARCHAR(20) NOT NULL DEFAULT 'in_progress' | Trạng thái. |
 | grading_status | VARCHAR(20) NOT NULL DEFAULT 'not_required' | Trạng thái chấm. |
-| submit_reason | VARCHAR(20) NULL | Học viên nộp / hết giờ / ghi danh khóa học bị hủy. |
+| submit_reason | VARCHAR(30) NULL | Học viên nộp / hết giờ / ghi danh khóa học bị hủy / ghi danh hoặc lượt giao bị huỷ (rộng 30 từ Amendment 2026-12-02). |
 | started_at | TIMESTAMP NOT NULL | Bắt đầu (giờ server). |
 | deadline_at | TIMESTAMP NULL | Hạn nộp (giờ server). |
 | submitted_at | TIMESTAMP NULL | Thời điểm nộp; hết giờ thì là `deadline_at`. |
@@ -205,6 +205,33 @@ CHECK chk_asm_att_reason (submit_reason IS NULL
 
 Migration `2026_11_27_000100_allow_enrollment_cancelled_submit_reason`. `down`
 đổi các dòng `enrollment_cancelled` về `student` trước khi dựng lại CHECK cũ.
+
+## Amendment 2026-12-02 (ADR-0036 Amendment 1.13, D4.15, Approved — Owner 2026-12-02, Đã làm 2026-12-02) — dừng khi huỷ ghi danh / lượt giao
+
+Không thêm cột hay chỉ mục. Nới `submit_reason` từ VARCHAR(20) lên VARCHAR(30)
+(bằng cột cùng tên của core_assessment_attempt_stages) vì `registration_cancelled`
+dài 22 ký tự (Owner 2026-12-02, khi MariaDB tạm bắt được), và mở rộng
+`chk_asm_att_reason`:
+
+```sql
+submit_reason VARCHAR(30) NULL
+CHECK chk_asm_att_reason (submit_reason IS NULL
+    OR submit_reason IN ('student','timeout','enrollment_cancelled','registration_cancelled'));
+```
+
+* Ghi danh chuyển `cancelled` (huỷ riêng, hoặc huỷ lượt giao) thì sau khi
+  transaction huỷ commit, mọi lượt làm `in_progress` có `quiz_registration_id` là
+  ghi danh đó kết thúc như một lần nộp: chấm từ câu đã lưu,
+  `submit_reason = registration_cancelled`, `submitted_at` = lúc đóng,
+  `time_spent_seconds` = `submitted_at - started_at`.
+* Lượt làm Bài thi tổ hợp kết thúc qua các chặng (core_assessment_attempt_stages,
+  Amendment 2026-12-02); lượt làm con của chặng nhận cùng lý do.
+* Lượt làm của ghi danh `cancelled` không nhận câu trả lời và không nộp được;
+  `assessment:close-overdue` đóng nốt lượt làm còn sót.
+* Lượt làm đã nộp không đổi.
+* Migration `2026_12_02_000200_allow_registration_cancelled_submit_reason`.
+  `down` đổi các dòng `registration_cancelled` về `student` trước khi dựng lại
+  CHECK cũ và trả cột về VARCHAR(20).
 
 ## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — lượt làm Luyện tập, số lần nghe
 
@@ -331,3 +358,17 @@ CHECK (paper_order IS NULL OR JSON_VALID(paper_order));
 Một cột JSON thay vì bảng thứ tự: dữ liệu ghi một lần, đọc cả khối cùng lượt làm,
 không cần ràng buộc từng dòng. Không dùng hạt giống ngẫu nhiên để tính lại: thứ
 tự phải giữ đúng như học viên đã thấy kể cả khi code đổi.
+
+## Amendment 2026-12-02 (ADR-0036 Amendment 1.15 D4.16, Approved — Owner 2026-12-02) — Cộng giờ, hạn riêng
+
+Không đổi cột, ràng buộc hay chỉ mục.
+
+* **Cộng giờ.** Người giao (hoặc quản trị) cộng thêm số phút cho một lượt làm
+  `in_progress` có `deadline_at` của ghi danh trong lượt giao, không phải bài thi tổ
+  hợp: `deadline_at = max(deadline_at, now) + số phút`, khoá dòng lượt làm. Bài nộp
+  sau đó so với `deadline_at` mới.
+* **Hạn riêng.** Với ghi danh có `personal_due_at`
+  ([core_assessment_quiz_registrations](core_assessment_quiz_registrations.md)),
+  `due_at` ở Amendment D4 phía trên đọc là thời điểm muộn hơn giữa `due_at` của lượt
+  giao và `personal_due_at`: `deadline_at` của Bài tập khoá khi hết hạn và "Nộp muộn"
+  theo hạn đó.

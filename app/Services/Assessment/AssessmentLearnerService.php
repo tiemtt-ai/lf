@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The learner side of Kiểm tra on the tenant website (ADR-0025 D2, D7, D9, D12): the public list of quizzes open for
- * registration, free self-registration, "Đề thi của tôi", and what a student may see of their own attempts. Public data
+ * registration, free self-registration, "Bài kiểm tra của tôi", and what a student may see of their own attempts. Public data
  * comes from the published version only (never questions or answers); every attempt read is bound to its student.
  */
 final class AssessmentLearnerService
@@ -135,7 +135,7 @@ final class AssessmentLearnerService
     }
 
     /**
-     * "Đề thi của tôi": every registration of the student with its quiz (as currently published, or for a Lượt giao the
+     * "Bài kiểm tra của tôi": every registration of the student with its quiz (as currently published, or for a Lượt giao the
      * version it froze) and its attempts, active ones first. A class assignment the student has not received yet is
      * given first (ADR-0036 D4.1). `assignment_issue` says why an assigned one cannot start now (not open, closed,
      * left the class), or null.
@@ -184,8 +184,10 @@ final class AssessmentLearnerService
                     'status' => $registration->assignment_status, 'opens_at' => $registration->assignment_opens_at,
                     'due_at' => $registration->assignment_due_at, 'lock_after_due' => (bool) $registration->assignment_lock,
                     'target_type' => $registration->assignment_target, 'cohort_id' => $registration->assignment_cohort_id,
-                ], $registration->assessment_type, $studentId);
+                ], $registration->assessment_type, $studentId, $registration->personal_due_at);
             }
+            // Hạn riêng (ADR-0036 Amendment 1.15, D4.16): the later of the assignment's due time and the student's own.
+            $registration->assignment_due_at = AssessmentAssignmentService::dueFor($registration->assignment_due_at, $registration->personal_due_at);
             foreach ($registration->attempts as $attempt) {
                 $attempt->late = AssessmentAssignmentService::isLate($registration->assessment_type, $registration->assignment_due_at, $attempt->submitted_at);
             }
@@ -207,6 +209,19 @@ final class AssessmentLearnerService
         $attempt = DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)
             ->where('user_id', $studentId)->where('id', $attemptId)->first();
         abort_if(! $attempt, 404);
+        // ADR-0036 Amendment 1.13 (D4.15): an attempt whose registration was cancelled and is still open (its close
+        // failed or is on the way) ends now, before anything else reads it.
+        $registrationId = $attempt->quiz_registration_id ?? null;
+        if (! $registrationId && $attempt->attempt_stage_id) {
+            $registrationId = DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)
+                ->where('id', DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)->where('customer_id', $customerId)
+                    ->where('id', $attempt->attempt_stage_id)->value('attempt_id'))->value('quiz_registration_id');
+        }
+        if ($registrationId && DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)
+            ->where('id', $registrationId)->value('status') === 'cancelled') {
+            $this->attempts->closeForCancelledRegistrations($customerId, [(int) $registrationId]);
+            $attempt = DB::table(AssessmentAttemptService::TABLE)->where('id', $attemptId)->first();
+        }
         // A Bài thi tổ hợp, or an attempt of one of its stages, moves with its stages (ADR-0036 D5.3).
         $compositeId = $this->compositeOf($customerId, $attempt);
         if ($compositeId !== null) {
@@ -303,14 +318,29 @@ final class AssessmentLearnerService
         if ($version->assessment_type !== 'exam' || ($attempt->quiz_registration_id ?? null) === null) {
             return null;
         }
-        $dueAt = DB::table(AssessmentRegistrationService::TABLE.' as r')
+        $assignment = DB::table(AssessmentRegistrationService::TABLE.' as r')
             ->join(AssessmentAssignmentService::TABLE.' as qa', function ($join): void {
                 $join->on('qa.id', '=', 'r.assignment_id')->on('qa.customer_id', '=', 'r.customer_id');
             })
-            ->where('r.customer_id', $customerId)->where('r.id', $attempt->quiz_registration_id)->value('qa.due_at');
+            ->where('r.customer_id', $customerId)->where('r.id', $attempt->quiz_registration_id)->first(['qa.id', 'qa.due_at']);
+        // Closed for everyone (D4.8): after the latest hạn riêng too (Amendment 1.15, D4.16).
+        $dueAt = $assignment?->due_at === null ? null : AssessmentAssignmentService::dueFor($assignment->due_at, DB::table(AssessmentRegistrationService::TABLE)
+            ->where('customer_id', $customerId)->where('assignment_id', $assignment->id)->max('personal_due_at'));
 
-        return $dueAt === null ? null : Carbon::parse($dueAt)
-            ->addMinutes((int) ($version->duration_minutes ?? 0))
-            ->addSeconds((int) config('assessment.deadline_grace_seconds', 30));
+        if ($dueAt === null) {
+            return null;
+        }
+        $grace = (int) config('assessment.deadline_grace_seconds', 30);
+        $release = Carbon::parse($dueAt)->addMinutes((int) ($version->duration_minutes ?? 0))->addSeconds($grace);
+        // Cộng giờ (D4.16.1) can keep an attempt open past that: the answers wait for it too.
+        $extended = DB::table(AssessmentAttemptService::TABLE.' as a')
+            ->join(AssessmentRegistrationService::TABLE.' as r', function ($join): void {
+                $join->on('r.id', '=', 'a.quiz_registration_id')->on('r.customer_id', '=', 'a.customer_id');
+            })
+            ->where('a.customer_id', $customerId)->where('r.assignment_id', $assignment->id)
+            ->where('a.status', 'in_progress')->max('a.deadline_at');
+        $extended = $extended === null ? null : Carbon::parse($extended)->addSeconds($grace);
+
+        return $extended !== null && $extended->gt($release) ? $extended : $release;
     }
 }

@@ -98,6 +98,7 @@
                     </button>
                 </div>
                 <p class="ui-caption ui-field__error" x-show="! inPrompt.includes(row.no)" x-text="@js(__('lf.LF_assessment_question_blank_missing', ['no' => '#'])).replace('#', row.no)"></p>
+                <p class="ui-caption ui-field__error" x-show="inPrompt.filter((no) => no === row.no).length > 1" x-text="@js(__('lf.LF_assessment_question_blank_repeated', ['no' => '#'])).replace('#', row.no)"></p>
                 <template x-if="row.kind === 'input'">
                     <div>
                         <input type="text" x-model="row.acceptedText" maxlength="2000" :aria-label="@js(__('lf.LF_assessment_question_blank_accepted')) + ' ' + row.no"

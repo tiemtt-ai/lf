@@ -14,7 +14,8 @@ use Illuminate\Validation\ValidationException;
  * current score and feedback, and the attempt totals are recalculated in the same transaction.
  *
  * Readers: customer_admin (whole tenant); a teacher for attempts of quizzes they created, of registrations they granted,
- * of a quiz they are named on (Amendment 1.2: no longer categories), or that they hold / held to completion.
+ * of a quiz they are named on (Amendment 1.2: no longer categories), that they hold / held to completion, or of a Lượt
+ * giao they gave or that was given to a class they teach (ADR-0036 Amendment 1.12, D4.12).
  * Graders: the same people, except that while a teacher holds an attempt only that teacher, the admin and the quiz creator
  * grade it.
  */
@@ -46,6 +47,15 @@ final class AssessmentGradingService
                 ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentGraderService::ASSIGNMENTS_TABLE.' as ga_scope')
                     ->whereColumn('ga_scope.attempt_id', $alias.'.id')->whereColumn('ga_scope.customer_id', $alias.'.customer_id')
                     ->where('ga_scope.assigned_to_user_id', $user->id)->whereIn('ga_scope.status', ['active', 'completed']))
+                // Lượt giao (ADR-0036 Amendment 1.12, D4.12): the one who gave it, and a teacher of the class it was
+                // given to, reach its attempts, those of a Bài thi tổ hợp's stages included.
+                ->orWhereExists(fn ($query) => $this->givenTo($query, $customerId, (int) $user->id, $alias.'.quiz_registration_id', $alias))
+                ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentCompositeAttemptService::STAGES_TABLE.' as gs_scope')
+                    ->join(AssessmentAttemptService::TABLE.' as gp_scope', function ($join): void {
+                        $join->on('gp_scope.id', '=', 'gs_scope.attempt_id')->on('gp_scope.customer_id', '=', 'gs_scope.customer_id');
+                    })
+                    ->whereColumn('gs_scope.id', $alias.'.attempt_stage_id')->whereColumn('gs_scope.customer_id', $alias.'.customer_id')
+                    ->whereExists(fn ($query) => $this->givenTo($query, $customerId, (int) $user->id, 'gp_scope.quiz_registration_id', 'gp_scope')))
                 // The quizzes of a stage reach the teacher who made the Bài thi tổ hợp too (ADR-0036 D5, read only).
                 ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentCompositeAttemptService::STAGES_TABLE.' as st_scope')
                     ->join(AssessmentAttemptService::TABLE.' as ca_scope', function ($join): void {
@@ -63,6 +73,18 @@ final class AssessmentGradingService
                     })
                     ->whereColumn('ib_scope.attempt_stage_id', $alias.'.attempt_stage_id')->whereColumn('ib_scope.customer_id', $alias.'.customer_id')
                     ->whereIn('ib_scope.status', ['booked', 'done'])->where('is_scope.examiner_id', $user->id))));
+    }
+
+    /** The registration in `$registrationColumn` belongs to a Lượt giao this teacher gave, or gave to a class they teach. */
+    private function givenTo(Builder $query, int $customerId, int $teacherId, string $registrationColumn, string $attemptAlias): Builder
+    {
+        return $query->selectRaw('1')->from(AssessmentRegistrationService::TABLE.' as gr_scope')
+            ->join(AssessmentAssignmentService::TABLE.' as ga2_scope', function ($join): void {
+                $join->on('ga2_scope.id', '=', 'gr_scope.assignment_id')->on('ga2_scope.customer_id', '=', 'gr_scope.customer_id');
+            })
+            ->whereColumn('gr_scope.id', $registrationColumn)->whereColumn('gr_scope.customer_id', $attemptAlias.'.customer_id')
+            ->where(fn ($query) => $query->where('ga2_scope.assigned_by', $teacherId)
+                ->orWhereIn('ga2_scope.cohort_id', AssessmentAssignmentService::taughtCohorts($customerId, $teacherId)));
     }
 
     /**

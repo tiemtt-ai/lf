@@ -1,27 +1,27 @@
 # Table: core_assessment_answers
 
-Version: 2.0
+Version: 2.1
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-28
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_answers.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8–D10.9 (đợt 3B, Approved — Owner 2026-11-28; đã làm 2026-11-28):** thêm `prepare_started_at` (lúc
-> bắt đầu chuẩn bị câu Nói); service từ chối bản ghi thứ hai khi phiên bản bật
-> "Chỉ ghi âm một lần". Xem mục Amendment D10.8–D10.9 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9 (Approved — Owner 2026-11-27):** thêm `answer_type`
-> `structured` và cột `response_data` cho Đúng / Sai nhiều ý và ba dạng mới; điểm
-> từng phần; giáo viên sửa được điểm câu tự chấm dạng gõ chữ.
-> Xem mục Amendment 2026-11-27 (D8–D9) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10.5 (đợt 3, Approved — Owner 2026-11-27):** thêm `checked_at` cho
-> kiểm tra từng câu ở chế độ Luyện tập. Xem mục Amendment 2026-11-27 (D3–D11)
-> bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9, 2026-11-27:
+>   `answer_type` `structured`, cột `response_data`, điểm từng phần, giáo viên sửa
+>   điểm câu gõ chữ, migration
+>   `2026_11_27_000300_add_assessment_question_types_and_partial_scoring`.
+> * ADR-0036 D10.5, 2026-11-27: cột `checked_at` (kiểm tra từng câu khi Luyện
+>   tập), migration `2026_11_27_000400_add_assessment_modes_frameworks_and_templates`.
+> * ADR-0036 Amendment 1.3, D10.8–D10.9, 2026-11-28: cột `prepare_started_at`,
+>   chỉ ghi âm một lần, migration
+>   `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`.
 
 ## Purpose
 
@@ -42,7 +42,8 @@ Câu trả lời cho một câu của phiên bản đề trong một lần làm 
 * Chỉ ghi khi Attempt `in_progress` và chưa quá `deadline_at` (cộng khoảng trễ
   mạng ngắn).
 * `answer_type` theo dạng câu: `option` (single/multiple/true_false), `text`
-  (short_answer, essay), `audio` (speaking).
+  (short_answer, essay), `audio` (speaking), `structured` (Đúng / Sai nhiều ý và
+  ba dạng mới, Amendment D8–D9).
 * `selected_option_keys` là `key` trong `options_snapshot`; server bỏ key không
   tồn tại. `selected_options_snapshot` chép nhãn và nội dung đã chọn khi nộp.
 * **Tự chấm khi nộp** từ `correct_answer_snapshot`:
@@ -51,7 +52,8 @@ Câu trả lời cho một câu của phiên bản đề trong một lần làm 
   * `short_answer`: đúng khi câu trả lời, sau khi bỏ khoảng trắng đầu cuối, gộp
     khoảng trắng thừa và không phân biệt hoa thường, bằng một đáp án chấp nhận.
   * Đúng thì `score = max_score`, sai hoặc bỏ trống thì `0`; không có điểm từng
-    phần. `grading_status = not_required`.
+    phần, trừ câu có `scoring_method` khác `all_or_nothing` (Amendment D8–D9).
+    `grading_status = not_required`.
 * Câu `essay`, `speaking`: `grading_status = pending` khi nộp (kể cả bỏ trống);
   điểm lấy từ grading hiện hành.
 * Câu không trả lời vẫn có dòng khi nộp (`answer_type` theo dạng câu, nội dung
@@ -67,7 +69,7 @@ Câu trả lời cho một câu của phiên bản đề trong một lần làm 
 | attempt_id | BIGINT UNSIGNED NOT NULL | Lần làm bài. |
 | quiz_version_question_id | BIGINT UNSIGNED NOT NULL | Câu đã đóng băng. |
 | question_id | BIGINT UNSIGNED NOT NULL | Lineage tới câu nguồn. |
-| answer_type | VARCHAR(20) NOT NULL | `option`, `text`, `audio`. |
+| answer_type | VARCHAR(20) NOT NULL | `option`, `text`, `audio`, `structured` (Amendment D8–D9). |
 | selected_option_keys | JSON NULL | Key lựa chọn đã chọn. |
 | selected_options_snapshot | JSON NULL | Nhãn và nội dung đã chọn. |
 | answer_text | LONGTEXT NULL | Câu trả lời văn bản (làm sạch HTML nếu essay dùng editor). |

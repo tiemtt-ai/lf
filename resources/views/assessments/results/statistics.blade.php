@@ -17,6 +17,7 @@
     $summary = $stats['summary'] ?? null;
 @endphp
 <div id="assessment-result-statistics" class="lf-admin-ui lf-admin-ui--list" data-assessment-section="results" data-ui-dialog-form-scope>
+    <x-ui-list-toasts />
     <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_results')" :text="__('lf.LF_assessment_statistics_help')" />
 
     @include('assessments.results.partials.tabs', ['activeTab' => 'statistics'])
@@ -51,6 +52,7 @@
                         <dt>{{ __('lf.LF_assessment_statistics_submitted') }}</dt>
                         <dd>
                             {{ $summary['submitted'] }}
+                            <span class="ui-caption">{{ trans_choice('lf.LF_assessment_statistics_attempt_count', $summary['attempts'], ['count' => $summary['attempts']]) }}</span>
                             @if ($summary['pending'] > 0)
                                 <span class="ui-caption">{{ trans_choice('lf.LF_assessment_statistics_pending', $summary['pending'], ['count' => $summary['pending']]) }}</span>
                             @endif
@@ -167,5 +169,7 @@
         </section>
         @endif
     @endif
+    {{-- Sửa đáp án (D9.6) opens its form here. --}}
+    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-correction-title'])
 </div>
 @endsection

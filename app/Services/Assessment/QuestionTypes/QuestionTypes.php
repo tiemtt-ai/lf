@@ -96,8 +96,8 @@ final class QuestionTypes
     }
 
     /**
-     * The scoring method a question of the type starts with, and every type's choices, for the editor (D9: until
-     * frameworks exist every new multi-part question starts with Chia đều).
+     * The scoring method a question of the type starts with, and every type's choices, for the editor (D9: a new
+     * multi-part question starts with Chia đều).
      *
      * @return array<string, list<string>>
      */

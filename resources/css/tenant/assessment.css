@@ -1350,3 +1350,29 @@ li.lf-exam-option {
         margin-left: 40px;
     }
 }
+
+/* Xem thử (ADR-0036 Amendment 1.11, D12.4): the author's try of the draft; answers show with the toggle. */
+.lf-exam-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.lf-exam-preview__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lf-exam-preview__answer {
+    display: none;
+    margin-top: 12px;
+}
+
+.lf-exam-take:has([data-preview-toggle]:checked) .lf-exam-preview__answer {
+    display: block;
+}

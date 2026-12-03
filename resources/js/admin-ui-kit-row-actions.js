@@ -16,7 +16,8 @@
  *  - `[data-ui-confirm-post]`: a plain POST (e.g. a clean-up that is not tied to a row). Such a button may live outside
  *    the scope (the page heading): `data-ui-row-actions-for="<scope id>"` hands it to that scope.
  * Success: a toast and `ui-dialog-form-saved` so the list refetches (or, when the server answers `redirect`, a reload
- * there). A refusal (409) shows the server's reason. One request at a time; a disabled button does nothing.
+ * there). A refusal (409, or 422 with its first error) shows the server's reason. One request at a time; a disabled
+ * button does nothing.
  */
 import { showUiToast, claimOnce, releaseClaim, followRedirect } from './admin-ui-kit-controls.js';
 
@@ -31,6 +32,12 @@ export function initUiKitRowActions(scope, deps = {}) {
     const attr = (node, name) => node.getAttribute(name) || '';
     const part = name => scope.querySelector(`[data-ui-dialog-form-${name}]`);
     let busy = false;
+
+    // The server's reason: a 409's message, or the first message of a 422 (e.g. "Nhắc lại được sau …").
+    const refusal = payload => {
+        const first = Object.values(payload?.errors ?? {}).flat()[0];
+        return String(first ?? payload?.message ?? '');
+    };
 
     const report = (kind, text) => {
         const node = part(kind);
@@ -74,8 +81,8 @@ export function initUiKitRowActions(scope, deps = {}) {
                 report('flash', String(payload?.message ?? ''));
                 scope.dispatchEvent(createEvent('ui-dialog-form-saved', { message: String(payload?.message ?? '') }));
                 scope.querySelector('[data-ui-dialog-form-open]')?.focus?.();
-            } else if (response.status === 409 && payload?.message) {
-                report('page-error', String(payload.message));
+            } else if ((response.status === 409 || response.status === 422) && refusal(payload)) {
+                report('page-error', refusal(payload));
                 scope.dispatchEvent(createEvent('ui-dialog-form-saved', { message: '' }));
             } else {
                 report('page-error', attr(scope, response.status === 419 || response.status === 401 ? 'data-msg-session-expired' : 'data-msg-delete-error'));

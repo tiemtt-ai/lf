@@ -73,6 +73,14 @@ final class AssessmentResultController extends Controller
         $attempts = $this->listQuery($this->customerId(), $request->user(), $this->listFilters($request))
             ->limit(XlsxDownload::MAX_ROWS)
             ->get();
+        // Tính điểm (ADR-0036 Amendment 1.14, D9.7.6): each student's điểm chính thức in each quiz, read from every
+        // attempt this user may see, whatever the list filters; an attempt of a stage has none.
+        $official = $attempts->isEmpty() ? collect() : $this->grading->scoped($this->customerId(), $request->user())
+            ->whereIn('a.user_id', $attempts->pluck('user_id')->unique())->whereIn('a.quiz_id', $attempts->pluck('quiz_id')->unique())
+            ->whereNull('a.attempt_stage_id')->where('a.status', 'graded')
+            ->get(['a.id', 'a.user_id', 'a.quiz_id', 'a.status', 'a.score_percentage', 'a.submitted_at'])
+            ->groupBy(fn (object $attempt) => $attempt->user_id.'-'.$attempt->quiz_id)
+            ->map(fn ($mine) => (int) Attempts::official($mine)?->id)->flip();
 
         return XlsxDownload::response(
             [
@@ -80,7 +88,7 @@ final class AssessmentResultController extends Controller
                 __('lf.LF_assessment_registration_quiz'), __('lf.LF_export_col_version'), __('lf.LF_export_col_attempt_no'),
                 __('lf.LF_assessment_result_started_at'), __('lf.LF_assessment_result_submitted_at'),
                 __('lf.LF_assessment_result_score'), __('lf.LF_export_col_max_score'), __('lf.LF_export_col_score_percentage'),
-                __('lf.LF_export_col_result'), __('lf.LF_assessment_category_status'),
+                __('lf.LF_export_col_result'), __('lf.LF_assessment_category_status'), __('lf.LF_export_col_counts'),
             ],
             $attempts->values()->map(fn (object $attempt, int $index) => [
                 $index + 1, $attempt->student_name, $attempt->student_email, $attempt->quiz_title, $attempt->version_no,
@@ -91,6 +99,7 @@ final class AssessmentResultController extends Controller
                 $attempt->status === 'in_progress'
                     ? __('lf.LF_assessment_result_status_in_progress')
                     : __('lf.LF_assessment_result_grading_'.$attempt->grading_status),
+                $official->has((int) $attempt->id) ? __('lf.LF_export_counts_yes') : '',
             ]),
             __('lf.LF_export_file_results'),
             __('lf.LF_navigation_menu_assessment_results'),
@@ -191,7 +200,7 @@ final class AssessmentResultController extends Controller
             ->when($filters['quiz_id'], fn ($query, $id) => $query->where('a.quiz_id', $id))
             ->when($filters['status'], fn ($query, $status) => $query->where('a.status', $status))
             ->select('a.*', 'z.title as quiz_title', 'z.created_by as quiz_created_by', 's.name as student_name', 's.email as student_email',
-                'v.version_no', 'v.pass_score_percentage', 'v.assessment_type', 'qa.due_at as assignment_due_at', DB::raw('COALESCE(cp.title, ccp.title) as course_title'), 'ca.enrollment_id as composite_enrollment_id', 'cv.title as composite_title', 'ast.stage_no as composite_stage_no', 'z.quiz_kind', 'ga.assigned_to_user_id as holder_id', 'ga.status as holder_status', 'gu.name as holder_name')
+                'v.version_no', 'v.pass_score_percentage', 'v.assessment_type', 'qa.due_at as assignment_due_at', 'reg.personal_due_at', DB::raw('COALESCE(cp.title, ccp.title) as course_title'), 'ca.enrollment_id as composite_enrollment_id', 'cv.title as composite_title', 'ast.stage_no as composite_stage_no', 'z.quiz_kind', 'ga.assigned_to_user_id as holder_id', 'ga.status as holder_status', 'gu.name as holder_name')
             ->orderByRaw("CASE WHEN a.grading_status = 'pending' THEN 0 ELSE 1 END")
             ->orderByDesc('a.submitted_at')
             ->orderByDesc('a.id');
@@ -276,14 +285,18 @@ final class AssessmentResultController extends Controller
                 'url' => $file->status === 'ready' ? $this->media->generateSignedUrl((int) $file->media_file_id) : null,
             ])->values());
 
-        $dueAt = DB::table(Assignments::TABLE.' as qa')
+        $given = DB::table(Assignments::TABLE.' as qa')
             ->join(Registrations::TABLE.' as r', fn ($join) => $join->on('r.assignment_id', '=', 'qa.id')->on('r.customer_id', '=', 'qa.customer_id'))
-            ->where('qa.customer_id', $customerId)->where('r.id', $attempt->quiz_registration_id)->value('qa.due_at');
+            ->where('qa.customer_id', $customerId)->where('r.id', $attempt->quiz_registration_id)->first(['qa.due_at', 'qa.status', 'r.personal_due_at']);
+        // Hạn riêng of a Cho làm lại (ADR-0036 Amendment 1.15, D4.16) moves "Nộp muộn" for that student.
+        $dueAt = Assignments::dueFor($given?->due_at, $given?->personal_due_at);
 
         return view('assessments.results.show', [
             'attempt' => $attempt,
             'composite' => $composites->parentOf($customerId, $attempt),
             'late' => Assignments::isLate($version->assessment_type, $dueAt, $attempt->submitted_at),
+            // "Lượt giao đã huỷ" (ADR-0036 Amendment 1.13, D4.15.5): kept and counted, said on the page.
+            'assignmentCancelled' => $given?->status === 'cancelled',
             'version' => $version,
             'sections' => collect(json_decode((string) $version->sections_snapshot, true) ?: [])->keyBy('key'),
             'passages' => collect(json_decode((string) $version->passages_snapshot, true) ?: []),

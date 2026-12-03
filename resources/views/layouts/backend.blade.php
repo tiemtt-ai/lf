@@ -58,8 +58,10 @@
         $teacherPermissions = app(\App\Services\TeacherPermissions::class);
         $mayAuthor = $isTeacher && $teacherPermissions->may($portalUser, 'assessment.authoring');
         $mayResults = $isTeacher && $teacherPermissions->may($portalUser, 'assessment.authoring', 'assessment.grading');
-        // Lịch hỏi thi (ADR-0038 D4.1): the examiner of a ca reaches it whatever their permission group.
-        $mayInterviews = $isTeacher && ($mayAuthor || \App\Services\Assessment\AssessmentInterviewService::isExaminer((int) $portalUser->customer_id, (int) $portalUser->id));
+        // Lịch hỏi thi (ADR-0038 D4.1): the examiner of a ca reaches it whatever their permission group. It is in the menu
+        // once the centre uses chặng Nói hẹn giờ (ADR-0036 Amendment 1.11, D12.2); the route stays open as before.
+        $interviewsInUse = $portalUser !== null && \App\Services\Assessment\AssessmentInterviewService::inUse((int) $portalUser->customer_id);
+        $mayInterviews = $isTeacher && $interviewsInUse && ($mayAuthor || \App\Services\Assessment\AssessmentInterviewService::isExaminer((int) $portalUser->customer_id, (int) $portalUser->id));
         $portalMenu = $isTeacher
             ? [
                 ['label' => __('lf.LF_navigation_menu_teacher_dashboard'), 'route' => 'teacher.dashboard', 'active' => 'teacher.dashboard', 'visible' => true, 'icon' => 'home'],
@@ -78,7 +80,7 @@
                     ['label' => __('lf.LF_navigation_menu_assessment_passages'), 'route' => 'teacher.assessments.passages.index', 'active' => 'teacher.assessments.passages.*', 'visible' => $mayAuthor],
                     ['label' => __('lf.LF_navigation_menu_assessment_rubrics'), 'route' => 'teacher.assessments.rubrics.index', 'active' => 'teacher.assessments.rubrics.*', 'visible' => $mayAuthor],
                     ['label' => __('lf.LF_navigation_menu_assessment_quizzes'), 'route' => 'teacher.assessments.quizzes.index', 'active' => 'teacher.assessments.quizzes.*', 'visible' => $mayAuthor],
-                    ['label' => __('lf.LF_navigation_menu_assessment_registrations'), 'route' => 'teacher.assessments.registrations.index', 'active' => 'teacher.assessments.registrations.*', 'visible' => $mayAuthor],
+                    ['label' => __('lf.LF_navigation_menu_assessment_registrations'), 'route' => 'teacher.assessments.assignments.index', 'active' => ['teacher.assessments.assignments.*', 'teacher.assessments.registrations.*'], 'visible' => $mayAuthor],
                     ['label' => __('lf.LF_navigation_menu_assessment_results'), 'route' => 'teacher.assessments.results.index', 'active' => 'teacher.assessments.results.*', 'visible' => $mayResults],
                     ['label' => __('lf.LF_navigation_menu_assessment_interviews'), 'route' => 'teacher.assessments.interviews.index', 'active' => 'teacher.assessments.interviews.*', 'visible' => $mayInterviews],
                 ]],
@@ -105,9 +107,9 @@
                     ['label' => __('lf.LF_navigation_menu_assessment_passages'), 'route' => 'admin.assessments.passages.index', 'active' => 'admin.assessments.passages.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_assessment_rubrics'), 'route' => 'admin.assessments.rubrics.index', 'active' => 'admin.assessments.rubrics.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_assessment_quizzes'), 'route' => 'admin.assessments.quizzes.index', 'active' => 'admin.assessments.quizzes.*', 'visible' => true],
-                    ['label' => __('lf.LF_navigation_menu_assessment_registrations'), 'route' => 'admin.assessments.registrations.index', 'active' => 'admin.assessments.registrations.*', 'visible' => true],
+                    ['label' => __('lf.LF_navigation_menu_assessment_registrations'), 'route' => 'admin.assessments.assignments.index', 'active' => ['admin.assessments.assignments.*', 'admin.assessments.registrations.*'], 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_assessment_results'), 'route' => 'admin.assessments.results.index', 'active' => 'admin.assessments.results.*', 'visible' => true],
-                    ['label' => __('lf.LF_navigation_menu_assessment_interviews'), 'route' => 'admin.assessments.interviews.index', 'active' => 'admin.assessments.interviews.*', 'visible' => true],
+                    ['label' => __('lf.LF_navigation_menu_assessment_interviews'), 'route' => 'admin.assessments.interviews.index', 'active' => 'admin.assessments.interviews.*', 'visible' => $interviewsInUse],
                 ]],
                 // Running the centre sits in one group after the teaching modules; the account dropdown keeps only what
                 // belongs to the signed-in person (Owner 2026-11-17).

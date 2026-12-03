@@ -1,24 +1,26 @@
 # Table: core_assessment_passages
 
-Version: 1.0
+Version: 1.1
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-06
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_passages.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7 (Approved — Owner 2026-11-27):** thêm cột `content_format` cho `content`.
-> Xem mục Amendment 2026-11-27 (D7) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10.2 (đợt 3, Approved — Owner 2026-11-27):** thêm cột `transcript`
-> (lời thoại). Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.6 (đợt 3E, Approved — Owner 2026-11-28; đã làm 2026-11-28):** `content` dạng `markup` nhận
-> bảng và ảnh xen giữa chữ ([core_assessment_question_contents](core_assessment_question_contents.md)); ngữ liệu có tối đa 5 ảnh
-> ([core_assessment_question_media](core_assessment_question_media.md)). Không đổi cột.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7, 2026-11-27: cột
+>   `content_format`, migration `2026_11_27_000200_add_assessment_formatted_content_and_images`.
+> * ADR-0036 D10.2, 2026-11-27: cột `transcript` (lời thoại), migration
+>   `2026_11_27_000400_add_assessment_modes_frameworks_and_templates`.
+> * ADR-0036 Amendment 1.6, 2026-11-28: `content` dạng `markup` nhận bảng và ảnh
+>   xen giữa chữ ([core_assessment_question_contents](core_assessment_question_contents.md));
+>   ngữ liệu có tối đa 5 ảnh ([core_assessment_question_media](core_assessment_question_media.md)).
+>   Không đổi cột.
 
 ## Purpose
 
@@ -38,9 +40,10 @@ Trên giao diện gọi là **Ngữ liệu**.
   được thêm vào đề; `archived` không thêm vào đề mới.
 * Giáo viên chỉ xem và sửa ngữ liệu do mình tạo; `customer_admin` xem và sửa mọi
   ngữ liệu của tenant. Sửa không đổi `created_by`.
-* Ngữ liệu có câu con nằm trong bất kỳ phiên bản đề nào chỉ được lưu trữ, không
-  xoá cứng.
-* `content` là HTML từ editor, được làm sạch ở server trước khi lưu.
+* Ngữ liệu có câu con nằm trong bất kỳ phiên bản đề hay đề nháp nào chỉ được lưu
+  trữ, không xoá cứng. Xoá ngữ liệu xoá luôn các câu con và trả lại media của cả
+  hai.
+* `content` là văn bản có đánh dấu (`content_format`, xem Amendment D7 bên dưới).
 * Media (ảnh, audio, video) gắn qua `core_assessment_question_media` với
   `passage_id`; file thuộc Media Domain.
 * Thứ tự câu con nằm ở `core_assessment_questions.passage_sort_order`.
@@ -103,8 +106,8 @@ văn bản thuần). Thêm cột:
 CONSTRAINT chk_asm_psg_format CHECK (content_format IN ('plain','markup'));
 ```
 
-Ngữ liệu cũ nhận `plain`. Ảnh của ngữ liệu giữ như hiện nay (một ảnh, một âm
-thanh, một video); giới hạn 5 ảnh của D7.5 chỉ áp cho câu hỏi.
+Ngữ liệu cũ nhận `plain`. Ngữ liệu có một âm thanh, một video và, từ Amendment
+1.6, tối đa 5 ảnh như câu hỏi.
 
 ## Amendment 2026-11-27 (D3–D11, Approved — Owner 2026-11-27) — lời thoại
 

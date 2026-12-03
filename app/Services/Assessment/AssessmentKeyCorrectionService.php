@@ -46,11 +46,19 @@ final class AssessmentKeyCorrectionService
         $current = $versionQuestions->isEmpty() ? collect() : DB::table(self::TABLE)->where('customer_id', $customerId)
             ->whereIn('quiz_version_question_id', $versionQuestions->pluck('id'))->where('is_current', true)
             ->get()->keyBy('quiz_version_question_id');
+        // Under "Cho điểm tất cả" the key is still the last one corrected before it: shown, and what a new correction
+        // starts from, so ending it does not bring back the key that was put right.
+        $fullCredit = $current->where('correction_type', 'full_credit');
+        $keys = $fullCredit->isEmpty() ? collect() : DB::table(self::TABLE)->where('customer_id', $customerId)
+            ->whereIn('quiz_version_question_id', $fullCredit->keys())->where('correction_type', 'answer_key')
+            ->orderByDesc('id')->get(['quiz_version_question_id', 'correct_answer'])->unique('quiz_version_question_id')
+            ->keyBy('quiz_version_question_id');
         foreach ($versionQuestions as $question) {
             $correction = $current->get($question->id);
             $question->key_correction = $correction;
-            if ($correction && $correction->correction_type === 'answer_key') {
-                $question->correct_answer_snapshot = $correction->correct_answer;
+            $key = $correction?->correction_type === 'answer_key' ? $correction : $keys->get($question->id);
+            if ($key) {
+                $question->correct_answer_snapshot = $key->correct_answer;
             }
         }
 

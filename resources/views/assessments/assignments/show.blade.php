@@ -19,6 +19,8 @@
     $time = fn (?string $value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i') : null;
     $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
     $active = $assignment->status === 'active';
+    // D4.14 (ADR-0036 Amendment 1.12): changes are the one who gave it and the admins'; the others see and remind.
+    $manages = \App\Services\Assessment\AssessmentAssignmentService::manages(auth()->user(), $assignment);
     $dueLabel = $version->assessment_type === 'exam' ? __('lf.LF_assessment_assignment_closes_at') : __('lf.LF_assessment_assignment_due_at');
 @endphp
 <div id="assessment-assignment-page" class="lf-admin-ui lf-admin-ui--list" data-ui-dialog-form-scope data-ui-row-actions
@@ -40,9 +42,16 @@
                 <span @class(['ui-status', 'ui-status--active' => $active, 'ui-status--archived' => ! $active])>{{ __('lf.LF_assessment_assignment_status_'.$assignment->status) }}</span>
             </div>
         </div>
-        @if ($active)
+        @if ($active || $previewUrl)
             <div class="ui-enroll-head__actions">
-                @if ($assignment->target_type === 'students')
+                @if ($previewUrl)
+                    <a class="ui-button ui-button--outline cursor-interaction" href="{{ $previewUrl }}" target="_blank" rel="noopener">
+                        <x-backend-icon name="eye" class="ui-icon" />
+                        {{ __('lf.LF_assessment_preview') }}
+                    </a>
+                @endif
+                @if ($active)
+                @if ($manages && $assignment->target_type === 'students')
                     <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
                             data-url="{{ route($routePrefix.'.students', $assignment->id) }}" aria-haspopup="dialog">
                         <x-backend-icon name="user-plus" class="ui-icon" />
@@ -59,10 +68,11 @@
                     <x-backend-icon name="bell" class="ui-icon" />
                     {{ __('lf.LF_assessment_assignment_remind') }}
                 </button>
+                @if ($manages)
                 <button type="button" class="ui-button ui-button--danger-outline cursor-interaction" data-ui-confirm-post
                         data-url="{{ route($routePrefix.'.cancel', $assignment->id) }}"
                         data-confirm-title="{{ __('lf.LF_assessment_assignment_cancel_title') }}"
-                        data-confirm-message="{{ __('lf.LF_assessment_assignment_cancel_confirm', ['quiz' => $version->title]) }}"
+                        data-confirm-message="{{ __('lf.LF_assessment_assignment_cancel_confirm', ['quiz' => $version->title]) }} {{ trans_choice('lf.LF_assessment_assignment_cancel_open', $openCount, ['count' => $openCount]) }} @if ($interviewCount > 0) {{ trans_choice('lf.LF_assessment_assignment_cancel_interviews', $interviewCount, ['count' => $interviewCount]) }}@endif"
                         data-confirm-label="{{ __('lf.LF_assessment_assignment_cancel') }}">
                     {{ __('lf.LF_assessment_assignment_cancel') }}
                 </button>
@@ -71,6 +81,8 @@
                     <x-backend-icon name="square-pen" class="ui-icon" />
                     {{ __('lf.LF_assessment_assignment_edit') }}
                 </button>
+                @endif
+                @endif
             </div>
         @endif
         <dl class="ui-summary ui-quiz-summary">
@@ -102,7 +114,7 @@
                         @if ($active)
                             <p class="ui-caption">{{ $reminder['issue'] === null
                                 ? trans_choice('lf.LF_assessment_assignment_remind_pending', $reminder['pending'], ['count' => $reminder['pending']])
-                                : __('lf.LF_assessment_assignment_remind_issue_'.$reminder['issue'], ['time' => $reminder['next_at']?->format('H:i d/m/Y')]) }}</p>
+                                : __('lf.LF_assessment_assignment_remind_issue_'.$reminder['issue'], ['time' => $reminder['next_at']?->format('d/m/Y H:i')]) }}</p>
                         @endif
                     </dd>
                 </div>
@@ -167,21 +179,45 @@
                                 @if ($student->late)
                                     <p class="ui-caption ui-asm-late">{{ __('lf.LF_assessment_assignment_late') }}</p>
                                 @endif
+                                {{-- ADR-0036 Amendment 1.15 (D4.16): when the open attempt began, and a hạn riêng given by Cho làm lại. --}}
+                                @if ($state === 'in_progress')
+                                    <p class="ui-caption">{{ __('lf.LF_assessment_assignment_in_progress_since', ['time' => $time($last->started_at)]) }}</p>
+                                @endif
+                                @if ($student->personal_due_at && $assignment->due_at)
+                                    <p class="ui-caption">{{ __('lf.LF_assessment_assignment_personal_due', ['time' => $time($student->personal_due_at)]) }}</p>
+                                @endif
                             </td>
                             <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_registration_attempts') }}">
-                                {{ $student->attempts_used }}@if ($version->max_attempts) / {{ $version->max_attempts }}@endif
+                                {{ $student->attempts_used }}@if ($version->max_attempts) / {{ $version->max_attempts + $student->extra_attempts }}@endif
                             </td>
+                            {{-- Điểm chính thức (ADR-0036 Amendment 1.14, D9.7): the best graded attempt. --}}
                             <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_assignment_score') }}">
-                                @if ($last && $last->status !== 'in_progress' && $last->score !== null)
-                                    {{ $trim($last->score) }} / {{ $trim($last->max_score) }}
+                                @if ($student->official)
+                                    {{ $trim($student->official->score) }} / {{ $trim($student->official->max_score) }}
+                                @elseif ($student->attempts->contains('status', 'submitted'))
+                                    <span class="ui-caption">{{ __('lf.LF_assessment_result_grading_pending') }}</span>
                                 @else
                                     —
                                 @endif
                             </td>
                             <td class="mk-text-cell ui-asm-nowrap" data-label="{{ __('lf.LF_assessment_assignment_submitted_at') }}">{{ $time($last?->submitted_at) ?? '—' }}</td>
                             <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
-                                @if ($last && $last->status !== 'in_progress')
-                                    <a class="ux-row-edit cursor-interaction" href="{{ route($resultRoute.'.show', $last->id) }}"
+                                @if ($manages && $student->can_extend)
+                                    <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open aria-haspopup="dialog"
+                                            data-url="{{ route($routePrefix.'.extend', [$assignment->id, $student->student_id]) }}"
+                                            aria-label="{{ __('lf.LF_assessment_assignment_extend') }}: {{ $student->name }}" data-tooltip="{{ __('lf.LF_assessment_assignment_extend') }}">
+                                        <x-backend-icon name="clock" class="ui-icon" />
+                                    </button>
+                                @endif
+                                @if ($manages && $student->can_retake)
+                                    <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open aria-haspopup="dialog"
+                                            data-url="{{ route($routePrefix.'.retake', [$assignment->id, $student->student_id]) }}"
+                                            aria-label="{{ __('lf.LF_assessment_assignment_retake') }}: {{ $student->name }}" data-tooltip="{{ __('lf.LF_assessment_assignment_retake') }}">
+                                        <x-backend-icon name="rotate-ccw" class="ui-icon" />
+                                    </button>
+                                @endif
+                                @if ($student->official || ($last && $last->status !== 'in_progress'))
+                                    <a class="ux-row-edit cursor-interaction" href="{{ route($resultRoute.'.show', ($student->official ?? $last)->id) }}"
                                        aria-label="{{ __('lf.LF_assessment_assignment_view_result') }}: {{ $student->name }}" data-tooltip="{{ __('lf.LF_assessment_assignment_view_result') }}">
                                         <x-backend-icon name="eye" class="ui-icon" />
                                     </a>
@@ -200,6 +236,6 @@
         </div>
     </section>
 
-    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-assignment-dialog-title assessment-assignment-students-title'])
+    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-assignment-dialog-title assessment-assignment-students-title assessment-assignment-student-action-title'])
 </div>
 @endsection

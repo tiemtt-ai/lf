@@ -5,12 +5,10 @@ namespace App\Http\Controllers\Assessment;
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentCompositeService;
-use App\Services\Assessment\AssessmentFrameworkService;
 use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentQuestionService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
-use App\Services\Assessment\QuizTemplates;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -28,7 +26,7 @@ final class AssessmentQuizController extends Controller
     public function __construct(
         private readonly Quizzes $quizzes,
         private readonly AssessmentGraderService $graders,
-        private readonly AssessmentFrameworkService $frameworks,
+        private readonly AssessmentCategoryService $categories,
     ) {}
 
     public function index(Request $request): View
@@ -52,7 +50,6 @@ final class AssessmentQuizController extends Controller
             // A question type in the draft, or "manual": something to grade by hand (draft or a published version).
             'question_type' => $questionType === 'manual' || QuestionTypes::exists($questionType) ? $questionType : null,
         ];
-        $framework = $this->frameworks->current($customerId, $user);
         $count = fn (string $table) => fn ($query) => $query->from($table)->selectRaw('count(*)')
             ->whereColumn($table.'.quiz_id', 'z.id')->where($table.'.customer_id', $customerId);
 
@@ -74,7 +71,6 @@ final class AssessmentQuizController extends Controller
                     $join->on('fqq.id', '=', 'fq.question_id')->on('fqq.customer_id', '=', 'fq.customer_id');
                 })
                 ->whereColumn('fq.quiz_id', 'z.id')->where('fq.customer_id', $customerId)->where('fqq.question_type', $filters['question_type'])))
-            ->tap(fn ($query) => $this->frameworks->scope($query, 'z.category_id', $customerId, $framework))
             ->select('z.*', 'cat.name as category_name', 'author.name as author_name')
             ->selectSub($count(Quizzes::QUESTIONS_TABLE), 'question_count')
             ->selectSub($count(Quizzes::VERSIONS_TABLE), 'version_count')
@@ -89,42 +85,25 @@ final class AssessmentQuizController extends Controller
             'quizzes' => $quizzes,
             'gradable' => $this->graders->gradableQuizIds($customerId, collect($quizzes->items())->pluck('id')->map(fn ($id) => (int) $id)->all()),
             'filters' => $filters,
-            'framework' => $framework,
-            'categories' => $this->frameworks->categoryOptions($customerId, $framework),
+            'categories' => $this->categories->options($customerId),
             'routePrefix' => $this->routePrefix($request),
             'showAuthor' => $user->role === 'customer_admin',
         ]);
     }
 
-    /** Tạo đề (ADR-0036 D11): the framework's templates first; a picked one opens the form with its settings. */
+    /** Tạo đề opens the quiz form straight away (ADR-0036 Amendment 1.16 D13.2); `kind=composite` the Bài thi tổ hợp one. */
     public function create(Request $request): View
     {
         abort_unless($request->ajax(), 404);
-        // Tạo bài thi tổ hợp (ADR-0036 D5): no templates, straight to the form.
-        if ($request->query('kind') === 'composite') {
-            return $this->dialog($request, null, null, 'composite');
-        }
-        $key = $request->query('template');
-        if (QuizTemplates::exists($key)) {
-            return $this->dialog($request, null, QuizTemplates::forQuiz($key));
-        }
 
-        return view('assessments.quizzes.templates', [
-            'templates' => QuizTemplates::forFramework($this->frameworks->current($this->customerId(), $request->user())),
-            'routePrefix' => $this->routePrefix($request),
-        ]);
+        return $this->dialog($request, null, $request->query('kind') === 'composite' ? 'composite' : 'single');
     }
 
     public function store(Request $request): JsonResponse|RedirectResponse
     {
-        $request->validate([
-            'template' => ['nullable', 'string', Rule::in(array_keys(QuizTemplates::all())), 'prohibited_if:quiz_kind,composite'],
-            'quiz_kind' => ['nullable', Rule::in(['single', 'composite'])],
-        ]);
-        // The template's sections and quotas are made with the quiz; the quiz does not keep its template (D11.3).
-        $sections = $request->filled('template') ? QuizTemplates::forQuiz($request->input('template'))['sections'] : [];
+        $request->validate(['quiz_kind' => ['nullable', Rule::in(['single', 'composite'])]]);
         $id = $this->quizzes->save($this->customerId(), $request->user(), null,
-            ['quiz_kind' => $request->input('quiz_kind', 'single')] + $this->validated($request), $sections);
+            ['quiz_kind' => $request->input('quiz_kind', 'single')] + $this->validated($request));
         $message = __($request->input('quiz_kind') === 'composite' ? 'lf.LF_assessment_composite_created' : 'lf.LF_assessment_quiz_created');
 
         // A new quiz continues on its own page, where its questions are chosen.
@@ -278,17 +257,12 @@ final class AssessmentQuizController extends Controller
         return $this->graders->gradableQuizIds($customerId, $mine);
     }
 
-    /** @param  array<string, mixed>|null  $template  the settings a new quiz starts from (ADR-0036 D11) */
-    private function dialog(Request $request, ?object $quiz, ?array $template = null, string $kind = 'single'): View
+    private function dialog(Request $request, ?object $quiz, string $kind = 'single'): View
     {
-        $framework = $this->frameworks->forForm($this->customerId(), $request->user(), $quiz?->category_id);
-
         return view('assessments.quizzes.dialog', [
             'quiz' => $quiz,
-            'template' => $template,
             'kind' => $kind,
-            'framework' => $framework,
-            'categories' => $this->frameworks->categoryOptions($this->customerId(), $framework, $quiz?->category_id),
+            'categories' => $this->categories->options($this->customerId(), $quiz?->category_id),
             'routePrefix' => $this->routePrefix($request),
         ]);
     }

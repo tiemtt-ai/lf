@@ -1,20 +1,24 @@
 # Table: core_assessment_quiz_version_stages
 
-Version: 1.0
+Version: 1.1
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-11-28
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_quiz_version_stages.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.5, D5.9 (đợt 3D-1, Owner duyệt 2026-11-28, đã làm 2026-11-28):**
-> giờ nghỉ giữa chặng, migration `2026_11_28_000400_add_assessment_stage_break_minutes`. Xem mục Amendment D5.9 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0038](../../adr/ADR-0038-Assessment-Speaking-Interview-Stage.md) (đợt 3D-3, Owner duyệt 2026-11-28):**
-> chặng Nói hẹn giờ. Xem mục Amendment ADR-0038 bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.5, D5.9,
+>   2026-11-28: cột `break_minutes` (giờ nghỉ sau chặng), migration
+>   `2026_11_28_000400_add_assessment_stage_break_minutes`.
+> * [ADR-0038](../../adr/ADR-0038-Assessment-Speaking-Interview-Stage.md) D1, 2026-11-28: chặng
+>   Nói hẹn giờ, cột `stage_mode`, `interview_due_days`, migration
+>   `2026_11_28_000500_create_assessment_interview_stage`.
 
 ## Purpose
 
@@ -35,8 +39,9 @@ Stage Items`; `Version Stage 1 → N Attempt Stages`.
   tục từ 1 theo `sort_order`.
 * `max_points` = `converted_points` nếu có; ngược lại `total_points` của phiên
   bản đề thành phần (chặng cố định). Tổng `max_points` là `total_points` của
-  phiên bản tổ hợp; tổng `duration_minutes` là `duration_minutes` của phiên bản
-  tổ hợp.
+  phiên bản tổ hợp. `duration_minutes` của phiên bản tổ hợp là tổng
+  `duration_minutes` các chặng `timed` cộng giờ nghỉ giữa chúng (Amendment D5.9,
+  ADR-0038).
 
 ## Fields
 

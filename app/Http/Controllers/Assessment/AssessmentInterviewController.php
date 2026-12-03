@@ -75,7 +75,12 @@ final class AssessmentInterviewController extends Controller
 
     public function cancelSlot(Request $request, int $id, int $slotId): JsonResponse
     {
-        $count = $this->interviews->cancelSlot($this->customerId(), $request->user(), $id, $slotId);
+        try {
+            $count = $this->interviews->cancelSlot($this->customerId(), $request->user(), $id, $slotId);
+        } catch (ValidationException $exception) {
+            // An interview under way: the row action shows why (409).
+            return response()->json(['message' => collect($exception->errors())->flatten()->first()], 409);
+        }
 
         return response()->json(['message' => trans_choice('lf.LF_assessment_interview_slot_cancelled', $count, ['count' => $count])]);
     }

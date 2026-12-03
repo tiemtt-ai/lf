@@ -1,36 +1,27 @@
 # Table: core_assessment_questions
 
-Version: 2.1
+Version: 2.2
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-28
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_questions.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8–D10.9 (đợt 3B, Approved — Owner 2026-11-28; đã làm 2026-11-28):** thời gian chuẩn bị trước
-> khi nói của câu Nói (`prepare_seconds`). Xem mục Amendment D10.9 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6–D10.7 (đợt 3A, Approved — Owner 2026-11-27):** câu trắc nghiệm có thể
-> giữ nguyên thứ tự lựa chọn khi đề trộn. Xem mục Amendment D10.6 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D5 (Approved 2026-11-07, migration
-> `2026_11_07_000100`):** thêm cột
-> `allow_file_answer BOOLEAN NOT NULL DEFAULT false` ("Cho nộp tệp") và
-> `CHECK (allow_file_answer = false OR question_type = 'essay')`. Đổi dạng câu
-> khỏi `essay` thì service đặt lại `false`. Nhập / Xuất Excel thêm cột "Cho nộp
-> tệp"; file thiếu cột coi là không.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9 (Approved — Owner 2026-11-27):** thêm ba dạng câu
-> `fill_blank`, `matching`, `ordering`; thêm cột `scoring_method` (cách tính
-> điểm), `cognitive_level` (mức độ nhận thức), `numeric_tolerance` (sai số của
-> đáp án số). Xem mục Amendment 2026-11-27 (D8–D9) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D6, D10 (đợt 3, Approved — Owner 2026-11-27):** giới hạn độ dài câu
-> tự luận, thời gian ghi âm tối đa của câu nói; form và mặc định theo bộ khung.
-> Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D5,
+>   2026-11-07: cột `allow_file_answer` ("Cho nộp tệp"), migration
+>   `2026_11_07_000100_create_assessment_grader_assignment_tables`.
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9, 2026-11-27:
+>   ba dạng câu mới, `scoring_method`, `cognitive_level`, `numeric_tolerance`.
+> * ADR-0036 D6, D10.3, D10.4, 2026-11-27: giới hạn độ dài tự luận, thời gian
+>   ghi âm, form theo bộ khung.
+> * ADR-0036 Amendment 1.2, D10.6, 2026-11-27: giữ nguyên thứ tự lựa chọn.
+> * ADR-0036 Amendment 1.3, D10.9, 2026-11-28: thời gian chuẩn bị trước khi nói.
 
 ## Purpose
 
@@ -67,6 +58,9 @@ thuộc một ngữ liệu, theo
 * `rubric_id` chỉ cho `essay`, `speaking`; rubric cùng tenant. Gắn mới chỉ rubric
   `active` mà người sửa được dùng (ADR-0026 D2); giữ nguyên rubric đã gắn dù nó
   bị lưu trữ. Đổi dạng câu sang dạng khác thì service bỏ `rubric_id`.
+* `allow_file_answer` (ADR-0027 D5) chỉ bật được cho `essay`; đổi dạng câu khỏi
+  `essay` thì service đặt lại `false`. Nhập / Xuất Excel có cột "Cho nộp tệp";
+  file thiếu cột coi là không.
 
 ## Fields
 
@@ -84,6 +78,7 @@ thuộc một ngữ liệu, theo
 | difficulty_level | VARCHAR(20) NULL | Độ khó. |
 | default_points | DECIMAL(8,2) NOT NULL DEFAULT 1.00 | Điểm mặc định khi thêm vào đề. |
 | rubric_id | BIGINT UNSIGNED NULL | Tiêu chí chấm (ADR-0026); NULL = chấm một ô điểm. |
+| allow_file_answer | BOOLEAN NOT NULL DEFAULT false | Cho nộp tệp cho câu tự luận (ADR-0027 D5). |
 | status | VARCHAR(20) NOT NULL DEFAULT 'draft' | Lifecycle. |
 | metadata | JSON NULL | Thuộc tính mở rộng. |
 | created_at | TIMESTAMP NULL | Thời điểm tạo. |
@@ -99,6 +94,7 @@ CHECK (status IN ('draft','published','archived'));
 CHECK (default_points >= 0);
 CHECK ((passage_id IS NULL) = (passage_sort_order IS NULL));
 CHECK (rubric_id IS NULL OR question_type IN ('essay','speaking'));
+CHECK (allow_file_answer = false OR question_type = 'essay');
 ```
 
 ## Indexes

@@ -2,6 +2,7 @@
 
 namespace App\Services\Assessment\QuestionTypes;
 
+use App\Services\Assessment\AssessmentKeyCorrectionService;
 use Closure;
 use Illuminate\Support\Collection;
 use Normalizer;
@@ -115,7 +116,9 @@ final class ShortAnswer extends QuestionType
     {
         $correct = self::decode($versionQuestion->correct_answer_snapshot);
         $number = array_key_exists('numbers', $correct);
-        $extra = self::extraAnswers($input['extra_answers'] ?? null, $number, $number ? $correct['numbers'] : ($correct['accepted'] ?? []));
+        // Ending a "Cho điểm tất cả" may keep the key as it is (D9.6): nothing new is needed then.
+        $extra = self::extraAnswers($input['extra_answers'] ?? null, $number, $number ? $correct['numbers'] : ($correct['accepted'] ?? []),
+            AssessmentKeyCorrectionService::fullCredit($versionQuestion));
         if ($extra === null) {
             return null;
         }
@@ -127,15 +130,16 @@ final class ShortAnswer extends QuestionType
 
     /**
      * The accepted answers in force followed by the new ones typed one per line (at most 20 lines, 500 characters
-     * each; one already accepted is left out). Null when a line is not valid or nothing new is left.
+     * each; one already accepted is left out). Null when a line is not valid or nothing new is left, unless `$asIs`
+     * lets the answers in force stand.
      *
      * @param  list<string>  $accepted
      * @return list<string>|null
      */
-    public static function extraAnswers(mixed $text, bool $number, array $accepted): ?array
+    public static function extraAnswers(mixed $text, bool $number, array $accepted, bool $asIs = false): ?array
     {
         $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) (is_string($text) ? $text : '')) ?: []), fn (string $line) => $line !== ''));
-        if ($lines === [] || count($lines) > 20) {
+        if (count($lines) > 20 || ($lines === [] && ! $asIs)) {
             return null;
         }
         $accepted = array_values(array_map('strval', $accepted));
@@ -154,7 +158,7 @@ final class ShortAnswer extends QuestionType
             }
         }
 
-        return $added === 0 ? null : $accepted;
+        return $added === 0 && ! $asIs ? null : $accepted;
     }
 
     public function ratio(object $versionQuestion, ?object $answer): float

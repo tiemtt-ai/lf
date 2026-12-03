@@ -77,8 +77,9 @@ final class AssessmentCompositeService
             ->selectSub(fn ($query) => $query->from(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE.' as vq')->selectRaw('count(*)')
                 ->whereColumn('vq.quiz_version_id', 'v.id')->whereColumn('vq.customer_id', 'v.customer_id')
                 ->where('vq.question_type', '<>', 'speaking'), 'non_speaking')
-            ->addSelect(['i.id', 'i.stage_id', 'i.component_quiz_id', 'i.sort_order', 'z.title', 'z.status', 'z.quiz_kind', 'z.assessment_type',
-                'z.created_by', 'z.current_version_id', 'v.version_no', 'v.question_count', 'v.total_points', 'v.listen_limit'])
+            ->addSelect(['i.id', 'i.stage_id', 'i.component_quiz_id', 'i.sort_order', 'z.title', 'z.status', 'z.quiz_kind',
+                // The mode of the version a publish freezes, not of a draft changed since (ADR-0036 D5.1).
+                'v.assessment_type', 'z.created_by', 'z.current_version_id', 'v.version_no', 'v.question_count', 'v.total_points', 'v.listen_limit'])
             ->get()
             ->groupBy('stage_id');
 
@@ -196,7 +197,7 @@ final class AssessmentCompositeService
             ->join(AssessmentQuizService::VERSIONS_TABLE.' as v', function ($join): void {
                 $join->on('v.id', '=', 'z.current_version_id')->on('v.customer_id', '=', 'z.customer_id');
             })
-            ->where('z.quiz_kind', 'single')->where('z.status', 'published')->where('z.assessment_type', '<>', 'practice')
+            ->where('z.quiz_kind', 'single')->where('z.status', 'published')->where('v.assessment_type', '<>', 'practice')
             // A chặng Nói hẹn giờ offers quizzes of speaking questions only (ADR-0038 D1.2).
             ->when($speakingOnly, fn ($query) => $query->where('v.question_count', '>', 0)
                 ->whereNotExists(fn ($sub) => $sub->from(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE.' as vq')
@@ -204,7 +205,7 @@ final class AssessmentCompositeService
                     ->where('vq.question_type', '<>', 'speaking')))
             ->whereNotIn('z.id', $this->componentIds($customerId, $quizId)->all() ?: [0])
             ->orderBy('z.title')
-            ->get(['z.id', 'z.title', 'z.assessment_type', 'v.question_count', 'v.total_points']);
+            ->get(['z.id', 'z.title', 'v.assessment_type', 'v.question_count', 'v.total_points']);
     }
 
     /**

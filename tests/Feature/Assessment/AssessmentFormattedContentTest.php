@@ -159,6 +159,33 @@ class AssessmentFormattedContentTest extends TestCase
         $this->assertTrue(DB::table('media_files')->where('id', $replaced)->exists());
     }
 
+    public function test_a_choice_image_still_processing_or_failed_opens_the_editor_and_a_rejected_replacement_keeps_it(): void
+    {
+        $id = $this->question([
+            'options' => [['text' => 'Một', 'correct' => 1], ['text' => 'Hai', 'correct' => 0]],
+            'option_image_files' => [0 => UploadedFile::fake()->image('a.png', 20, 20)],
+        ]);
+        $image = (int) DB::table('core_assessment_question_options')->where('question_id', $id)->where('sort_order', 1)->value('media_file_id');
+
+        // The editor opens without a link and says why there is no picture.
+        foreach (['processing' => 'processing', 'uploaded' => 'processing', 'failed' => 'failed'] as $status => $state) {
+            DB::table('media_files')->where('id', $image)->update(['status' => $status]);
+            $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$id.'/edit', self::AJAX)->assertOk()
+                ->assertSee('\u0022media_id\u0022:'.$image, false)->assertSee('\u0022image_url\u0022:null', false)
+                ->assertSee('\u0022image_state\u0022:\u0022'.$state.'\u0022', false);
+        }
+        DB::table('media_files')->where('id', $image)->update(['status' => 'ready']);
+
+        // A file that is not an accepted picture is refused before anything is swapped.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/'.$id, $this->payload(['_method' => 'PUT',
+            'options' => [['text' => 'Một', 'correct' => 1, 'media_id' => $image], ['text' => 'Hai', 'correct' => 0]],
+            'option_image_files' => [0 => UploadedFile::fake()->create('c.bmp', 10, 'image/bmp')],
+        ]), self::AJAX)->assertUnprocessable();
+        $this->assertSame($image, (int) DB::table('core_assessment_question_options')->where('question_id', $id)->where('sort_order', 1)->value('media_file_id'));
+        $this->assertSame('active', DB::table('media_file_usages')->where('media_file_id', $image)->where('owner_type', 'assessment_question')
+            ->where('owner_id', $id)->value('status'));
+    }
+
     public function test_a_choice_cannot_point_at_a_file_the_user_may_not_use(): void
     {
         $other = $this->createTenant('tenant-b');
@@ -388,6 +415,30 @@ class AssessmentFormattedContentTest extends TestCase
         $this->actingAs($student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => []]);
         $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$attempt)->assertOk()
             ->assertSee('lf-figure lf-figure--small', false)->assertSee('<table class="lf-table">', false);
+    }
+
+    public function test_an_image_saved_below_the_text_opens_in_the_editor_as_an_image_line(): void
+    {
+        // Images go in only with the Ảnh tool (rà UI 2026-12-03): one saved below the text opens as a line at its end,
+        // where it showed, so saving the form keeps it.
+        $this->assertSame("Câu\n[[image:2]]\n[[image:1]]\n[[image:3]]", AssessmentMarkup::withImageLines("Câu\n[[image:2]]\n", [1, 2, 3]));
+        $this->assertSame('Câu', AssessmentMarkup::withImageLines('Câu', []));
+        $this->assertSame('[[image:1]]', AssessmentMarkup::withImageLines('', [1]));
+
+        $id = $this->question([
+            'prompt' => 'Quan sát hình',
+            'prompt_image_file' => UploadedFile::fake()->image('a.png', 44, 20),
+            'prompt_image_2_file' => UploadedFile::fake()->image('b.png', 45, 20),
+        ]);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$id.'/edit', self::AJAX)->assertOk()
+            ->assertSee("Quan sát hình\n[[image:1]]\n[[image:2]]</textarea>", false)
+            ->assertSee('data-markup-image-store', false);
+
+        $this->actingAs($this->admin)->post(self::ADMIN.'/passages', ['title' => 'Bài', 'content' => 'Đọc', 'status' => 'published',
+            'prompt_image_file' => UploadedFile::fake()->image('p.png', 46, 20)], self::AJAX)->assertCreated();
+        $passage = (int) DB::table('core_assessment_passages')->max('id');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/passages/'.$passage.'/edit', self::AJAX)->assertOk()
+            ->assertSee("Đọc\n[[image:1]]</textarea>", false);
     }
 
     // ---- fixtures ----

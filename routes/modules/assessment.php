@@ -3,9 +3,9 @@
 use App\Http\Controllers\Assessment\AssessmentAssignmentController;
 use App\Http\Controllers\Assessment\AssessmentCategoryController;
 use App\Http\Controllers\Assessment\AssessmentCompositeController;
-use App\Http\Controllers\Assessment\AssessmentFrameworkController;
 use App\Http\Controllers\Assessment\AssessmentInterviewController;
 use App\Http\Controllers\Assessment\AssessmentKeyCorrectionController;
+use App\Http\Controllers\Assessment\AssessmentLearnerController;
 use App\Http\Controllers\Assessment\AssessmentPassageController;
 use App\Http\Controllers\Assessment\AssessmentQuestionController;
 use App\Http\Controllers\Assessment\AssessmentQuestionImportController;
@@ -43,14 +43,10 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::get('/categories/{id}/edit', [AssessmentCategoryController::class, 'edit'])->whereNumber('id')->name('categories.edit');
         Route::put('/categories/{id}', [AssessmentCategoryController::class, 'update'])->whereNumber('id')->name('categories.update');
         Route::post('/categories/{id}/toggle-status', [AssessmentCategoryController::class, 'toggleStatus'])->whereNumber('id')->name('categories.toggle-status');
-        // Trung tâm dạy gì? (ADR-0036 D6.7): the admin's first visit creates one root category per framework.
-        Route::post('/framework/setup', [AssessmentFrameworkController::class, 'setup'])->name('framework.setup');
     }
 
     // Soạn và giao đề (ADR-0033 D3 `assessment.authoring`): questions, passages, rubrics, quizzes and registrations.
     Route::middleware('teacher.may:assessment.authoring')->group(function (): void {
-        // Đang soạn cho (ADR-0036 D6.1): the author's framework, remembered on every device.
-        Route::post('/framework', [AssessmentFrameworkController::class, 'choose'])->name('framework.choose');
         // Admins manage every question of the tenant, teachers their own (the service scopes each query).
         Route::get('/questions', [AssessmentQuestionController::class, 'index'])->name('questions.index');
         Route::get('/questions/create', [AssessmentQuestionController::class, 'create'])->name('questions.create');
@@ -97,6 +93,9 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         // Nhân bản đề (ADR-0036 D11.4): Kèm câu hỏi or Chỉ khung, from the list or the quiz page.
         Route::get('/quizzes/{id}/duplicate', [AssessmentQuizController::class, 'duplicateDialog'])->whereNumber('id')->name('quizzes.duplicate.create');
         Route::post('/quizzes/{id}/duplicate', [AssessmentQuizController::class, 'duplicate'])->whereNumber('id')->name('quizzes.duplicate.store');
+
+        // Xem thử (ADR-0036 Amendment 1.11, D12.4): the draft on the take page, nothing saved.
+        Route::get('/quizzes/{id}/preview', [AssessmentLearnerController::class, 'preview'])->whereNumber('id')->name('quizzes.preview');
 
         // The quiz page: sections, chosen questions (step 2) and publishing / lifecycle (step 3).
         Route::controller(AssessmentQuizBuilderController::class)->prefix('/quizzes/{id}')->whereNumber(['id', 'sectionId', 'itemId'])
@@ -161,6 +160,11 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
             Route::put('/{id}', 'update')->whereNumber('id')->name('update');
             Route::get('/{id}/students', 'studentsDialog')->whereNumber('id')->name('students');
             Route::post('/{id}/students', 'addStudents')->whereNumber('id')->name('students.store');
+            // Cộng giờ / Cho làm lại for one student (ADR-0036 Amendment 1.15, D4.16).
+            Route::get('/{id}/students/{studentId}/extend', 'extendDialog')->whereNumber(['id', 'studentId'])->name('extend');
+            Route::post('/{id}/students/{studentId}/extend', 'extend')->whereNumber(['id', 'studentId'])->name('extend.store');
+            Route::get('/{id}/students/{studentId}/retake', 'retakeDialog')->whereNumber(['id', 'studentId'])->name('retake');
+            Route::post('/{id}/students/{studentId}/retake', 'retake')->whereNumber(['id', 'studentId'])->name('retake.store');
             Route::post('/{id}/cancel', 'cancel')->whereNumber('id')->name('cancel');
             // Nhắc học viên chưa nộp (ADR-0037 D4.3); at most once in 12 hours, checked by the service.
             Route::post('/{id}/remind', 'remind')->whereNumber('id')->middleware('throttle:10,1,lf-asm-remind.')->name('remind');

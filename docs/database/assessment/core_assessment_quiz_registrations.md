@@ -1,30 +1,33 @@
 # Table: core_assessment_quiz_registrations
 
-Version: 1.2
+Version: 1.4
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-30
+Last Updated: 2026-12-02
 
 Document Path: database/assessment/core_assessment_quiz_registrations.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3 (đợt 3, Approved — Owner 2026-11-27):** phiên bản có thể không giới
-> hạn số lượt; không đổi schema. Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
 >
-> **Thay đổi đề xuất — ADR-0036 D4 (đợt 4, Approved — Owner 2026-11-27):** nguồn `assigned` và cột
-> `assignment_id` tham chiếu [lượt giao](core_assessment_quiz_assignments.md);
-> khoá "một ghi danh `active`" tính riêng cho từng lượt giao. Xem mục Amendment
-> D4 bên dưới.
->
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, 2026-11-27:
+>   phiên bản có thể không giới hạn số lượt. Không đổi cột.
+> * ADR-0036 D4, 2026-11-27: nguồn `assigned`, cột `assignment_id` tham chiếu
+>   [lượt giao](core_assessment_quiz_assignments.md), khoá "một ghi danh `active`"
+>   tính riêng theo lượt giao, migration
+>   `2026_11_27_000500_create_assessment_quiz_assignments`.
+> * ADR-0036 Amendment 1.7, D4.9–D4.10, 2026-11-30: tự đăng ký một đề một lần; Đề
+>   thi không vừa Mở đăng ký vừa được giao. Không đổi cột.
+> * ADR-0036 Amendment 1.15, D4.16, 2026-12-02: Cho làm lại — cột `extra_attempts`
+>   và `personal_due_at`, migration
+>   `2026_12_02_000300_add_retake_to_assessment_quiz_registrations`.
+
 > **Liên quan — ADR-0036 D5 (đợt 5, Approved — Owner 2026-11-27):** ghi danh vào
 > Bài thi tổ hợp như một đề; `attempts_used` chỉ đếm lượt làm tổ hợp, không đếm
 > lượt làm con của đề thành phần. Không đổi schema.
-
-> **[ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.7, D4.9–D4.10 (Owner duyệt 2026-11-30, đã làm 2026-11-30):**
-> tự đăng ký một đề một lần; Đề thi không vừa Mở đăng ký vừa được giao. Không
-> đổi schema. Xem mục Amendment 2026-11-30 bên dưới.
 
 ## Purpose
 
@@ -42,22 +45,27 @@ Trang "Đề thi của tôi" đọc từ bảng này.
 * Registration, Quiz, học viên và người cấp phải cùng tenant. Học viên phải có
   vai trò `student` (kiểm ở ứng dụng).
 * Allowed `source`: `self_registered` (học viên tự đăng ký miễn phí khi đề
-  `registration_open`), `granted` (admin hoặc giáo viên cấp). `purchase` và
-  nguồn từ khoá học thêm sau.
+  `registration_open`), `granted` (admin hoặc giáo viên cấp), `assigned` (ghi
+  danh của lượt giao, Amendment D4). `purchase` và nguồn từ khoá học thêm sau.
 * `granted_by` có giá trị khi và chỉ khi `source = granted`.
 * Chỉ ghi danh vào đề có `current_version_id`. Giáo viên chỉ cấp đề do mình tạo;
   admin cấp mọi đề.
-* Mỗi học viên có tối đa một ghi danh `active` cho mỗi đề.
+* Mỗi học viên có tối đa một ghi danh `active` cho mỗi đề (tính riêng theo lượt
+  giao, Amendment D4).
 * Số lượt: mỗi ghi danh có `max_attempts` của phiên bản hiện hành tại lúc bắt
   đầu lần làm bài. Bắt đầu lần làm bài khoá dòng ghi danh, kiểm tra
-  `attempts_used < max_attempts`, tăng `attempts_used`, cùng một transaction.
+  `attempts_used < max_attempts` (bỏ qua khi `max_attempts` NULL, Amendment
+  D3–D11), tăng `attempts_used`, cùng một transaction.
   Dùng hết lượt (và không còn lần làm bài `in_progress`) thì chuyển `exhausted`.
   Xuất bản phiên bản mới cũng kiểm lại: ghi danh `active` đã dùng đủ
   `max_attempts` mới (và không có lần làm `in_progress`) chuyển `exhausted` ngay,
-  để học viên đăng ký lại hoặc được cấp lại (ADR-0025 Amendment 1.3). Lưu trữ đề
+  để học viên được cấp hoặc giao lại (ADR-0025 Amendment 1.3; tự đăng ký chỉ một
+  lần, Amendment 2026-11-30). Lưu trữ đề
   không đổi trạng thái ghi danh; khôi phục thì làm tiếp.
 * Huỷ đặt `status = cancelled`, `cancelled_at`, `cancelled_by`; chặn bắt đầu lần
-  làm bài mới; không xoá hay đổi lần làm bài đã có. Không xoá cứng ghi danh.
+  làm bài mới; lần làm bài đã nộp giữ nguyên, lần đang làm dừng ngay
+  (`registration_cancelled`, ADR-0036 Amendment 1.13 D4.15), chặng Nói hẹn giờ chưa
+  xong đóng và lịch đặt bị huỷ (ADR-0038 D5.4). Không xoá cứng ghi danh.
 * Allowed `status`: `active`, `exhausted`, `cancelled`.
 
 ## Fields
@@ -195,10 +203,43 @@ lại" của ADR-0025 D8:
   ghi danh mới với đủ `max_attempts` của phiên bản nó chốt.
 * **Đề thi (D4.10).** Đề có phiên bản hiện hành ở chế độ `exam`: đang
   `registration_open` thì không tạo lượt giao; có lượt giao `active` chưa qua
-  `due_at` (hoặc `due_at` NULL) thì không bật `registration_open`. Dòng có từ
+  `due_at` (hoặc `due_at` NULL), hoặc có chuỗi giao lặp `active`
+  ([core_assessment_assignment_series](core_assessment_assignment_series.md),
+  từ 2026-12-02), thì không bật `registration_open`. Dòng có từ
   trước ở cả hai trạng thái giữ nguyên.
 * Ghi danh có trước ngày này giữ nguyên, kể cả học viên có nhiều ghi danh
   `self_registered` của một đề.
+
+## Amendment 2026-12-02 (ADR-0036 Amendment 1.15 D4.16, Approved — Owner 2026-12-02) — Cho làm lại
+
+Người giao (hoặc quản trị) bấm **Cho làm lại** cho một học viên trên trang lượt
+giao khi học viên hết lượt hoặc lượt giao đã đóng với họ:
+
+* **Số lượt.** Số lượt được làm là `max_attempts + extra_attempts` (bỏ qua khi
+  `max_attempts` NULL). Cho làm lại tăng `extra_attempts` vừa đủ để còn đúng một
+  lượt; ghi danh `exhausted` trở lại `active` (khoá `uk_asm_reg_active` không đổi:
+  mỗi lượt giao chỉ có một ghi danh của mỗi học viên). Hết lượt cộng thêm thì
+  chuyển `exhausted` như luật cũ.
+* **Hạn riêng.** Lượt giao có `due_at` thì Cho làm lại đặt `personal_due_at` (sau
+  thời điểm hiện tại). Với học viên đó, hạn của lượt giao là thời điểm muộn hơn
+  giữa `due_at` và `personal_due_at`: dùng ở bước kiểm bắt đầu lượt làm, ở
+  `deadline_at` của Bài tập khoá khi hết hạn và ở "Nộp muộn". Lượt giao không có
+  `due_at` thì `personal_due_at` để NULL.
+* Học viên của lớp chưa có ghi danh (chưa mở trang) thì ghi danh `assigned` được
+  tạo cùng lúc. Ghi danh `cancelled` không cho làm lại.
+* Ghi danh có trước ngày này có `extra_attempts = 0`, `personal_due_at` NULL.
+
+| Field | Type | Meaning |
+|---|---|---|
+| extra_attempts | SMALLINT UNSIGNED NOT NULL DEFAULT 0 | Số lượt cộng thêm (Cho làm lại). |
+| personal_due_at | TIMESTAMP NULL | Hạn riêng của học viên trong lượt giao. |
+
+```sql
+CHECK chk_asm_reg_personal_due (personal_due_at IS NULL OR assignment_id IS NOT NULL);
+```
+
+Không thêm chỉ mục. Rollback xoá hai cột và CHECK; lượt cộng thêm và hạn riêng
+đã cấp mất theo.
 
 ## Sample Data
 

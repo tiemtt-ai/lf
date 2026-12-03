@@ -15,6 +15,8 @@
     'removeLabel' => null,
     'libraryName' => null,
     'libraryCaption' => null,
+    'emptyIcon' => 'plus',
+    'libraryCompact' => false,
 ])
 
 {{--
@@ -24,6 +26,8 @@
     it on a successful save and a new file chosen in the same submit replaces it. With `libraryName`, "Choose from
     library" asks the form's <x-media-library-picker> (which must sit in the same form) for an existing Media; its id
     goes in that hidden field, and an upload chosen afterwards takes its place.
+    `emptyIcon` is the icon of the empty tile (default a plus); `libraryCompact` turns "Choose from library" into an
+    icon button on the tile's corner (small tiles that name themselves, e.g. the question form's Ảnh 1 / Tệp nghe).
 --}}
 @php
     $isSaved = is_array($presentation) && ($presentation['state'] ?? 'empty') !== 'empty';
@@ -76,7 +80,7 @@
             </div>
         </div>
         <label class="ui-media-tile__empty cursor-interaction" for="{{ $id }}" data-ui-media-empty @if ($isSaved) hidden @endif>
-            <x-backend-icon name="plus" class="ui-icon" />
+            <x-backend-icon :name="$emptyIcon" class="ui-icon" />
             <span>{{ $uploadText }}</span>
         </label>
         <input class="ui-media-tile__input" type="file" id="{{ $id }}" name="{{ $name }}"
@@ -92,9 +96,16 @@
     @endif
     @if ($libraryName)
         <input type="hidden" name="{{ $libraryName }}" value="" data-ui-media-library-value>
-        <button type="button" class="ui-button ui-button--sm ui-media-slot__library cursor-interaction" data-ui-media-library aria-haspopup="dialog">
-            <x-backend-icon name="folder" class="ui-icon" />{{ __('lf.LF_media_pick_button') }}
-        </button>
+        @if ($libraryCompact)
+            <button type="button" class="ui-button ui-media-slot__library ui-media-slot__library--icon cursor-interaction" data-ui-media-library
+                    aria-haspopup="dialog" data-tooltip="{{ __('lf.LF_media_pick_button') }}">
+                <x-backend-icon name="folder" class="ui-icon" /><span class="ui-sr-only">{{ __('lf.LF_media_pick_button') }}</span>
+            </button>
+        @else
+            <button type="button" class="ui-button ui-button--sm ui-media-slot__library cursor-interaction" data-ui-media-library aria-haspopup="dialog">
+                <x-backend-icon name="folder" class="ui-icon" />{{ __('lf.LF_media_pick_button') }}
+            </button>
+        @endif
     @endif
     <span class="ui-sr-only" role="status" aria-live="polite" data-ui-media-status></span>
     @error($name)<span class="ui-field__error" id="{{ $id }}-error" role="alert">{{ $message }}</span>@enderror

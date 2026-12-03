@@ -54,7 +54,6 @@ class AssessmentCompositeExamTest extends TestCase
 
     public function test_authoring_keeps_the_stage_rules_and_publishing_freezes_the_component_versions(): void
     {
-        $this->ajax(self::ADMIN.'/quizzes', $this->compositePayload(['template' => 'thpt_math']))->assertUnprocessable();
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create?kind=composite', self::AJAX)->assertOk()
             ->assertSee('name="quiz_kind" value="composite"', false)->assertDontSee('name="duration_minutes"', false);
         $exam = $this->composite();
@@ -458,6 +457,34 @@ class AssessmentCompositeExamTest extends TestCase
         $this->assertSame([['submitted', 'enrollment_cancelled'], ['submitted', 'enrollment_cancelled']], DB::table('core_assessment_attempt_stages')
             ->where('attempt_id', $open)->orderBy('stage_no')->get()->map(fn ($s) => [$s->status, $s->submit_reason])->all());
         $this->assertSame(0, DB::table('core_assessment_attempts')->whereNotNull('attempt_stage_id')->where('status', 'in_progress')->count());
+    }
+
+    public function test_a_component_counts_by_the_mode_of_its_published_version_not_of_its_draft(): void
+    {
+        $exam = $this->composite();
+        $stage = $this->stage($exam, ['title' => 'Toán', 'duration_minutes' => '10']);
+        $settings = ['max_attempts' => '1', 'show_result_mode' => 'after_grading'];
+        // Published as Luyện tập, then set to Đề thi without publishing again: still a practice version.
+        $practice = $this->quiz([$this->choiceQuestion()], ['title' => 'Đề luyện', 'assessment_type' => 'practice', 'max_attempts' => '']);
+        $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/'.$practice, ['title' => 'Đề luyện', 'assessment_type' => 'exam', 'duration_minutes' => '30'] + $settings, self::AJAX)
+            ->assertSuccessful();
+        $this->assertSame('exam', DB::table('core_assessment_quizzes')->where('id', $practice)->value('assessment_type'));
+        // The other way round: a published Đề thi whose draft became Luyện tập is still an exam version.
+        $exam2 = $this->quiz([$this->choiceQuestion()], ['title' => 'Đề thi thật']);
+        $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/'.$exam2, ['title' => 'Đề thi thật', 'assessment_type' => 'practice', 'max_attempts' => '', 'show_result_mode' => 'after_grading'], self::AJAX)
+            ->assertSuccessful();
+
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam.'/stages/'.$stage.'/quizzes/pick', self::AJAX)->assertOk()
+            ->assertDontSeeText('Đề luyện')->assertSeeText('Đề thi thật');
+        $add = fn (array $ids) => $this->ajax(self::ADMIN.'/quizzes/'.$exam.'/stages/'.$stage.'/quizzes', ['quiz_ids' => $ids]);
+        $add([$practice])->assertUnprocessable();
+
+        // Added while its version was an exam, then published again as Luyện tập: the composite does not publish.
+        $add([$exam2])->assertCreated();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam2.'/publish')->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/publish')
+            ->assertSessionHasErrors(['publish' => __('lf.LF_assessment_composite_publish_error_component', ['quiz' => 'Đề thi thật'])]);
+        $this->assertNull(DB::table('core_assessment_quizzes')->where('id', $exam)->value('current_version_id'));
     }
 
     private function publishedComposite(array $stages, array $settings = []): int

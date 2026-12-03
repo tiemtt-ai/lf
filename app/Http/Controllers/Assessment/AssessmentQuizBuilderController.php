@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Assessment;
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentCompositeService;
-use App\Services\Assessment\AssessmentFrameworkService;
 use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentInterviewService;
 use App\Services\Assessment\AssessmentMarkup;
@@ -14,7 +13,6 @@ use App\Services\Assessment\AssessmentQuizDraftService as Drafts;
 use App\Services\Assessment\AssessmentQuizPublishService as Publisher;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\AssessmentRegistrationService;
-use App\Services\Assessment\Frameworks;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Services\Assessment\QuestionTypes\Scoring;
 use App\Support\TenantContext;
@@ -46,7 +44,6 @@ final class AssessmentQuizBuilderController extends Controller
         private readonly Publisher $publisher,
         private readonly Questions $questions,
         private readonly AssessmentGraderService $graders,
-        private readonly AssessmentFrameworkService $frameworks,
         private readonly AssessmentCompositeService $composites,
     ) {}
 
@@ -216,16 +213,16 @@ final class AssessmentQuizBuilderController extends Controller
     }
 
     /**
-     * Ghép tự động (ADR-0025 D6a): category and the table of counts, whose axes follow the quiz's framework (ADR-0036
-     * D6); the preview fills the list to confirm.
+     * Ghép tự động (ADR-0025 D6a): category and the table of counts, kỹ năng × độ khó for every quiz (ADR-0036
+     * Amendment 1.16 D13.1.6); the preview fills the list to confirm.
      */
     public function autoQuestions(Request $request, int $id): View
     {
         abort_unless($request->ajax(), 404);
         $customerId = $this->customerId();
-        $quiz = $this->single($customerId, $request->user(), $id);
-        $axes = $this->autoAxes($request, $quiz);
-        $cells = Drafts::autoCells($axes);
+        $this->single($customerId, $request->user(), $id);
+        $axes = Drafts::AUTO_AXES;
+        $cells = Drafts::autoCells();
         $sections = $this->drafts->sections($customerId, $id);
 
         return view('assessments.quizzes.auto', [
@@ -237,7 +234,6 @@ final class AssessmentQuizBuilderController extends Controller
                 ->mapWithKeys(fn (object $section) => [(int) $section->id => __('lf.LF_assessment_question_type_'.$section->quota_question_type)]),
             'categories' => DB::table(AssessmentCategoryService::TABLE)->where('customer_id', $customerId)
                 ->where('status', 'active')->orderBy('name')->get(['id', 'name']),
-            'axes' => $axes,
             'rows' => collect($cells['rows'])->mapWithKeys(fn (string $row) => [$row => $this->autoLabel($axes['rows'], $row)]),
             'columns' => collect($cells['columns'])->mapWithKeys(fn (string $column) => [$column => $this->autoLabel($axes['columns'], $column)]),
             'max' => Drafts::AUTO_MAX,
@@ -248,9 +244,9 @@ final class AssessmentQuizBuilderController extends Controller
     public function autoPreview(Request $request, int $id): JsonResponse
     {
         $customerId = $this->customerId();
-        $quiz = $this->single($customerId, $request->user(), $id);
-        $axes = $this->autoAxes($request, $quiz);
-        $cells = Drafts::autoCells($axes);
+        $this->single($customerId, $request->user(), $id);
+        $axes = Drafts::AUTO_AXES;
+        $cells = Drafts::autoCells();
         $rules = [
             'quiz_section_id' => ['nullable', 'integer', 'min:1'],
             'category_id' => ['nullable', 'integer', 'min:1'],
@@ -281,10 +277,10 @@ final class AssessmentQuizBuilderController extends Controller
         $result = $this->drafts->autoPick($customerId, $request->user(), $id,
             isset($validated['quiz_section_id']) ? (int) $validated['quiz_section_id'] : null,
             isset($validated['category_id']) ? (int) $validated['category_id'] : null,
-            $request->boolean('with_children'), $axes, $counts, $this->questions->locale());
+            $request->boolean('with_children'), $counts, $this->questions->locale());
         $trim = fn ($points) => rtrim(rtrim(number_format((float) $points, 2, '.', ''), '0'), '.');
         // The preview names the question's values on the table's fields; an empty one is left out.
-        $fields = array_values(array_filter([$axes['rows'], $axes['columns']]));
+        $fields = [$axes['rows'], $axes['columns']];
 
         return response()->json([
             'questions' => $result['questions']->map(fn (object $question) => [
@@ -300,10 +296,7 @@ final class AssessmentQuizBuilderController extends Controller
             // Cells that could not be filled, said in words: "Đọc · Dễ: cần 5, có 3".
             'short' => collect($result['cells'])->filter(fn (array $cell) => $cell['found'] < $cell['wanted'])
                 ->map(fn (array $cell) => __('lf.LF_assessment_quiz_auto_short', [
-                    'cell' => implode(' · ', array_filter([
-                        $axes['rows'] === null ? null : $this->autoLabel($axes['rows'], $cell['row']),
-                        $this->autoLabel($axes['columns'], $cell['column']),
-                    ])),
+                    'cell' => $this->autoLabel($axes['rows'], $cell['row']).' · '.$this->autoLabel($axes['columns'], $cell['column']),
                     'wanted' => $cell['wanted'],
                     'found' => $cell['found'],
                 ]))->values(),
@@ -311,20 +304,12 @@ final class AssessmentQuizBuilderController extends Controller
         ]);
     }
 
-    /** Axes of the quiz's framework: its category's, else the author's "Đang soạn cho". */
-    private function autoAxes(Request $request, object $quiz): array
-    {
-        return Frameworks::autoAxes($this->frameworks->forForm($this->customerId(), $request->user(), $quiz->category_id));
-    }
-
-    private function autoLabel(?string $field, string $value): string
+    private function autoLabel(string $field, string $value): string
     {
         return match (true) {
-            $value === Drafts::AUTO_ALL => __('lf.LF_assessment_quiz_auto_all_rows'),
             $value === Drafts::AUTO_UNSET => __('lf.LF_assessment_quiz_auto_unset_'.$field),
             $field === 'skill_type' => __('lf.LF_assessment_question_skill_'.$value),
-            $field === 'difficulty_level' => __('lf.LF_assessment_question_level_'.$value),
-            default => __('lf.LF_assessment_question_cognitive_'.$value),
+            default => __('lf.LF_assessment_question_level_'.$value),
         };
     }
 

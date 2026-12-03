@@ -5,12 +5,31 @@
 const root = document.querySelector('[data-exam-attempt]');
 const form = document.getElementById('exam-form');
 const labels = root.dataset;
+// Xem thử (ADR-0036 Amendment 1.11, D12.4): the author tries the draft; nothing is ever sent, the page only answers
+// for itself (no save, upload, check, listen count, leave or submit).
+const previewMode = 'examPreview' in root.dataset;
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content
     || form.querySelector('input[name="_token"]')?.value || '';
 const saveStatus = root.querySelector('[data-exam-save]');
 const answeredCount = root.querySelector('[data-exam-answered]');
 let submitting = false;
 let failedSaves = 0;
+
+// Files still on their way to the server (recordings, essay files), and recorders still recording: a submit waits for
+// them, so a recording running at time-up is stopped and sent rather than lost. The server's grace after the deadline
+// (assessment.deadline_grace_seconds, 30 s) is longer than the wait.
+const FINISH_WAIT_MS = 15000;
+const inFlight = new Set();
+const finishers = new Set();
+const track = (promise) => {
+    inFlight.add(promise);
+    promise.finally(() => inFlight.delete(promise));
+    return promise;
+};
+const finishWork = () => Promise.race([
+    Promise.allSettled([...[...finishers].map((finish) => finish()), ...inFlight]),
+    new Promise((resolve) => { window.setTimeout(resolve, FINISH_WAIT_MS); }),
+]);
 
 const setStatus = (text, isError = false) => {
     saveStatus.textContent = text;
@@ -69,6 +88,10 @@ const payload = (question) => {
 const queues = new Map();
 
 const send = async (question) => {
+    if (previewMode) {
+        markAnswered(question, payload(question).answered);
+        return;
+    }
     const state = queues.get(question) || { running: false, again: false };
     queues.set(question, state);
     if (state.running) {
@@ -96,6 +119,8 @@ const send = async (question) => {
         // What this page now knows is saved: submitting sends again only what changes after this.
         const saved = question.querySelector('[data-answer-saved]');
         if (saved && data.fingerprint) saved.value = data.fingerprint;
+        // Cộng giờ (ADR-0036 Amendment 1.15, D4.16.2): the deadline may have moved on the server.
+        if (typeof data.remaining === 'number') moveDeadline(data.remaining);
         markAnswered(question, answered);
         setStatus(labels.labelSaved.replace(':time', data.saved_at || ''));
     } catch {
@@ -152,9 +177,16 @@ form.addEventListener('input', (event) => {
 
 // Returns true once the question has its recording (a refused second one under Chỉ ghi âm một lần too), false when
 // sending failed and may be tried again, null when the file can never be sent (too large).
-const uploadRecording = async (question, blob, filename) => {
+const uploadRecording = (question, blob, filename) => track(sendRecording(question, blob, filename));
+
+const sendRecording = async (question, blob, filename) => {
     const recorder = question.querySelector('[data-recorder]');
     const status = recorder.querySelector('[data-record-status]');
+    if (previewMode) {
+        status.textContent = labels.labelRecorded;
+        markAnswered(question, true);
+        return true;
+    }
     if (blob.size > Number(labels.uploadLimit || 0) && Number(labels.uploadLimit) > 0) {
         status.textContent = labels.labelTooLarge;
         return null;
@@ -221,6 +253,18 @@ root.querySelectorAll('[data-recorder]').forEach((recorder) => {
     let tick = null;
     let countdown = null;
     let pending = null;
+    let saving = null;
+
+    // At submit: a recording still running is stopped, and its upload awaited.
+    finishers.add(async () => {
+        if (media?.state === 'recording') {
+            await new Promise((resolve) => {
+                media.addEventListener('stop', resolve, { once: true });
+                media.stop();
+            });
+        }
+        await saving;
+    });
 
     const microphone = async () => {
         try {
@@ -263,7 +307,7 @@ root.querySelectorAll('[data-recorder]').forEach((recorder) => {
             const blob = new Blob(chunks, { type });
             preview.src = URL.createObjectURL(blob);
             preview.hidden = false;
-            save(blob, `recording.${extensionFor(type)}`);
+            saving = save(blob, `recording.${extensionFor(type)}`);
         });
         media.start();
         const began = Date.now();
@@ -328,7 +372,11 @@ root.querySelectorAll('[data-recorder]').forEach((recorder) => {
             record(stream);
             return;
         }
-        // The server keeps the first "Bắt đầu" and says what is left of it.
+        // The server keeps the first "Bắt đầu" and says what is left of it; a preview counts the whole time itself.
+        if (previewMode) {
+            prepare(Number(recorder.dataset.prepare || 0), stream);
+            return;
+        }
         try {
             const response = await fetch(labels.prepareUrl.replace('__QUESTION__', question.dataset.question), {
                 method: 'POST',
@@ -385,7 +433,7 @@ root.querySelectorAll('[data-files]').forEach((box) => {
     const count = box.querySelector('[data-files-count]');
     const status = box.querySelector('[data-files-status]');
     const max = Number(box.dataset.filesMax || 3);
-    const url = labels.filesUrl.replace('__QUESTION__', question.dataset.question);
+    const url = (labels.filesUrl || '').replace('__QUESTION__', question.dataset.question);
     let files = [];
     try {
         files = JSON.parse(box.dataset.filesInitial || '[]');
@@ -469,7 +517,9 @@ root.querySelectorAll('[data-files]').forEach((box) => {
         }, CHECK_DELAY_MS);
     };
 
-    const request = async (target, method, body) => {
+    const request = (target, method, body) => (method === 'GET' ? send(target, method, body) : track(send(target, method, body)));
+
+    const send = async (target, method, body) => {
         const response = await fetch(target, {
             method,
             credentials: 'same-origin',
@@ -524,6 +574,7 @@ root.querySelectorAll('[data-files]').forEach((box) => {
     input.addEventListener('change', async () => {
         const picked = [...(input.files || [])];
         input.value = '';
+        if (previewMode) return;
         const room = Math.max(0, max - files.length);
         let ok = true;
         for (const file of picked.slice(0, room)) {
@@ -547,8 +598,11 @@ root.querySelectorAll('[data-files]').forEach((box) => {
 // ---- Timer: counts down to the server deadline; at zero the form is submitted with what is on the page. ----
 
 const timer = root.querySelector('[data-exam-timer]');
-if (timer && labels.remaining !== '') {
-    const deadline = Date.now() + Number(labels.remaining) * 1000;
+let deadline = timer && labels.remaining !== '' ? Date.now() + Number(labels.remaining) * 1000 : null;
+function moveDeadline(seconds) {
+    if (deadline !== null) deadline = Date.now() + seconds * 1000;
+}
+if (deadline !== null) {
     const render = () => {
         const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
         const hours = Math.floor(left / 3600);
@@ -559,7 +613,13 @@ if (timer && labels.remaining !== '') {
         if (left === 0 && ! submitting) {
             submitting = true;
             setStatus(labels.labelTimeUp, true);
-            form.submit();
+            // Tells the server the clock ran out: if the deadline was moved meanwhile, the attempt goes on (D4.16.2).
+            const timeUp = document.createElement('input');
+            timeUp.type = 'hidden';
+            timeUp.name = 'time_up';
+            timeUp.value = '1';
+            form.append(timeUp);
+            finishWork().then(() => form.submit());
         }
     };
     render();
@@ -745,6 +805,7 @@ const message = root.querySelector('[data-exam-confirm-message]');
 form.addEventListener('submit', (event) => {
     if (submitting) return;
     event.preventDefault();
+    if (previewMode) return;
     const missing = root.querySelectorAll('[data-question][data-answered="0"]').length;
     message.textContent = missing > 0 ? labels.labelConfirmMissing.replace(':count', missing) : labels.labelConfirmAll;
     dialog.showModal();
@@ -755,7 +816,7 @@ root.querySelector('[data-exam-confirm-accept]').addEventListener('click', () =>
     submitting = true;
     root.querySelector('[data-exam-submit]').disabled = true;
     dialog.close();
-    form.submit();
+    finishWork().then(() => form.submit());
 });
 
 window.addEventListener('beforeunload', (event) => {

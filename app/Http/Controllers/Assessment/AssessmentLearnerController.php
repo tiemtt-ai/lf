@@ -32,7 +32,7 @@ use Illuminate\View\View;
 use Throwable;
 
 /**
- * Kiểm tra on the tenant website: the public list of open quizzes, self-registration, "Đề thi của tôi", taking an
+ * Kiểm tra on the tenant website: the public list of open quizzes, self-registration, "Bài kiểm tra của tôi", taking an
  * attempt (answers saved per question, timer from the server deadline, speaking recordings) and the result page.
  * The student reaches only their own registrations and attempts; nothing graded is sent before the attempt ends.
  */
@@ -157,6 +157,59 @@ final class AssessmentLearnerController extends Controller
             // Rời trang (ADR-0036 D10.7): an exam's page reports leaving; opening it again ends a leave and reminds.
             'watchLeaves' => AssessmentAttemptLeaveService::isWatched($version),
             'leaveCount' => AssessmentAttemptLeaveService::isWatched($version) ? $this->leaves->back($customerId, $id) : null,
+        ]);
+    }
+
+    /**
+     * Xem thử (ADR-0036 Amendment 1.11, D12.4): the draft of a single quiz on the take page, as publishing would freeze
+     * it (nothing refused, nothing written): no attempt, timer, save, listen count, leave or submit; the answers show
+     * with a toggle. For whoever may author the quiz (the admin and teacher routes of `assessment.authoring`).
+     */
+    public function preview(Request $request, int $id): View
+    {
+        $customerId = $this->customerId();
+        // A teacher tries a đề chung too (ADR-0036 Amendment 1.12, D4.13.2).
+        $quiz = app(Quizzes::class)->findAssignable($customerId, $request->user(), $id);
+        abort_if($quiz->quiz_kind === 'composite', 404);
+        $published = $request->user()->role !== 'customer_admin' && (int) $quiz->created_by !== (int) $request->user()->id;
+        if ($published) {
+            // A đề chung is tried as it is given, the published version with its key in force, never the admin's draft.
+            $version = clone DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $quiz->current_version_id)->first();
+            $questions = $this->attempts->versionQuestions($customerId, (int) $version->id);
+        } else {
+            ['version' => $values, 'questions' => $rows] = app(AssessmentQuizPublishService::class)->draftSnapshot($customerId, $quiz, false);
+            $version = (object) (['id' => 0, 'quiz_id' => $quiz->id] + $values);
+            $questions = collect($rows)->values()->map(fn (array $row, int $i) => (object) (['id' => $i + 1, 'quiz_version_id' => 0, 'key_correction' => null] + $row));
+        }
+        // Every limit that needs the server is off; record_once too, so the recording can be tried again.
+        $version->listen_limit = null;
+        $version->record_once = false;
+        $attempt = (object) ['id' => 0, 'attempt_no' => 1, 'paper_order' => null, 'deadline_at' => null, 'quiz_version_id' => 0];
+        // As the result page shows the answers, without answers given.
+        $paper = $this->paper($customerId, $attempt, $version, collect(), true, null, true, $questions);
+        $paper['questions']->each(function (object $question): void {
+            $question->checkable = false;
+        });
+
+        return view('tenant.assessments.take', [
+            'tenant' => TenantContext::customer(),
+            'preview' => true,
+            'previewPublished' => $published,
+            'attempt' => $attempt,
+            'version' => $version,
+            ...$paper,
+            'answers' => collect(),
+            'attachments' => collect(),
+            'fileUrls' => collect(),
+            'maxAttachments' => Attempts::MAX_ATTACHMENTS,
+            'attachmentAccept' => '.'.implode(',.', self::ATTACHMENT_EXTENSIONS),
+            'remainingSeconds' => null,
+            'listensLeft' => null,
+            'uploadLimitBytes' => UploadLimit::effectiveKilobytes() * 1024,
+            'course' => null,
+            'composite' => null,
+            'watchLeaves' => false,
+            'leaveCount' => null,
         ]);
     }
 
@@ -310,7 +363,9 @@ final class AssessmentLearnerController extends Controller
         }
 
         // The page keeps it as what it knows is saved, so submitting sends again only what it changed after (submit()).
-        return response()->json(['saved_at' => now()->format('H:i:s'), 'fingerprint' => $fingerprint]);
+        // `remaining` keeps the page's clock on the deadline, which Cộng giờ may move (ADR-0036 Amendment 1.15, D4.16.2).
+        return response()->json(['saved_at' => now()->format('H:i:s'), 'fingerprint' => $fingerprint,
+            'remaining' => $attempt->deadline_at ? max(0, strtotime((string) $attempt->deadline_at) - now()->getTimestamp()) : null]);
     }
 
     /**
@@ -609,6 +664,12 @@ final class AssessmentLearnerController extends Controller
             } catch (ValidationException) {
                 // Past the grace period: keep what was saved before.
             }
+            // The page's clock ran out, but Cộng giờ moved the deadline meanwhile (D4.16.2): answers are saved, the
+            // attempt goes on.
+            if ($request->boolean('time_up') && $attempt->deadline_at !== null
+                && strtotime((string) $attempt->deadline_at) - now()->getTimestamp() > 5) {
+                return redirect()->route('student.assessments.attempts.show', $id)->with('success', __('lf.LF_assessment_learner_time_extended'));
+            }
 
             $late = $attempt->deadline_at !== null && now()->getTimestamp() >= strtotime((string) $attempt->deadline_at);
             try {
@@ -676,6 +737,9 @@ final class AssessmentLearnerController extends Controller
             'fileUrls' => $files->map(fn (object $file) => $this->media->generateSignedUrl((int) $file->media_file_id)),
             'attachments' => $this->attachmentsByQuestion($customerId, $answers),
             'canRetry' => $registration && $this->canStartAgain($customerId, $registration),
+            // "Lượt giao đã huỷ" (ADR-0036 Amendment 1.13, D4.15.5).
+            'assignmentCancelled' => $registration?->assignment_id
+                && DB::table('core_assessment_quiz_assignments')->where('customer_id', $customerId)->where('id', $registration->assignment_id)->value('status') === 'cancelled',
             'course' => $course,
             'composite' => $composite,
             // Điểm từng tiêu chí of the current grading (ADR-0026 D6), shown with the teacher's feedback.
@@ -715,11 +779,12 @@ final class AssessmentLearnerController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function paper(int $customerId, object $attempt, object $version, $answers, bool $reveal, ?DateTimeInterface $mediaExpiresAt = null, bool $review = false): array
+    private function paper(int $customerId, object $attempt, object $version, $answers, bool $reveal, ?DateTimeInterface $mediaExpiresAt = null, bool $review = false, ?Collection $versionQuestions = null): array
     {
         $practice = $version->assessment_type === 'practice';
-        // In this attempt's own order of questions and choices (ADR-0036 D10.6).
-        $questions = $this->attempts->paperQuestions($customerId, $attempt)->map(function (object $question) use ($answers, $reveal, $review, $practice): object {
+        // In this attempt's own order of questions and choices (ADR-0036 D10.6); Xem thử passes the draft's (D12.4).
+        $versionQuestions ??= $this->attempts->paperQuestions($customerId, $attempt);
+        $questions = $versionQuestions->map(function (object $question) use ($answers, $reveal, $review, $practice): object {
             $snapshot = json_decode((string) $question->question_snapshot, true) ?: [];
             $type = QuestionTypes::get($question->question_type);
             // A list of choices, statements or items; Điền chỗ trống and Nối cặp freeze a structure instead.
@@ -783,7 +848,7 @@ final class AssessmentLearnerController extends Controller
             'questions' => $questions,
             'sections' => collect(json_decode((string) $version->sections_snapshot, true) ?: [])->keyBy('key'),
             'passages' => collect(json_decode((string) $version->passages_snapshot, true) ?: []),
-            'mediaUrls' => $this->mediaUrls($customerId, $version, $mediaExpiresAt),
+            'mediaUrls' => $this->mediaUrls($customerId, $version, $mediaExpiresAt, $versionQuestions),
         ];
     }
 
@@ -792,9 +857,9 @@ final class AssessmentLearnerController extends Controller
      *
      * @return array<int, string>
      */
-    private function mediaUrls(int $customerId, object $version, ?DateTimeInterface $expiresAt): array
+    private function mediaUrls(int $customerId, object $version, ?DateTimeInterface $expiresAt, ?Collection $versionQuestions = null): array
     {
-        $ids = $this->attempts->versionQuestions($customerId, (int) $version->id)
+        $ids = ($versionQuestions ?? $this->attempts->versionQuestions($customerId, (int) $version->id))
             ->flatMap(fn (object $question) => collect(json_decode((string) $question->question_snapshot, true)['media'] ?? [])->pluck('media_file_id')
                 ->merge(collect(json_decode((string) $question->options_snapshot, true) ?: [])->pluck('media.media_file_id')->filter()))
             ->merge(collect(json_decode((string) $version->passages_snapshot, true) ?: [])
@@ -942,7 +1007,7 @@ final class AssessmentLearnerController extends Controller
             ? DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $quiz->current_version_id)->first(['max_attempts'])
             : null;
 
-        return $version !== null && Quizzes::attemptsLeft($version->max_attempts, (int) $registration->attempts_used);
+        return $version !== null && Quizzes::attemptsLeft($version->max_attempts, (int) $registration->attempts_used, (int) ($registration->extra_attempts ?? 0));
     }
 
     private function version(int $customerId, object $attempt): object

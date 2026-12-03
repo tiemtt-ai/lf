@@ -134,7 +134,8 @@
                                    aria-label="{{ __('lf.LF_assessment_assignment_view') }}: {{ $assignment->quiz_title }}" data-tooltip="{{ __('lf.LF_assessment_assignment_view') }}">
                                     <x-backend-icon name="eye" class="ui-icon" />
                                 </a>
-                                @if ($assignment->status === 'active')
+                                {{-- D4.14 (ADR-0036 Amendment 1.12): changes are the one who gave it and the admins'. --}}
+                                @if ($assignment->status === 'active' && \App\Services\Assessment\AssessmentAssignmentService::manages(auth()->user(), $assignment))
                                     <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open
                                             data-url="{{ route($routePrefix.'.edit', $assignment->id) }}" aria-haspopup="dialog"
                                             aria-label="{{ __('lf.LF_assessment_assignment_edit') }}: {{ $assignment->quiz_title }}" data-tooltip="{{ __('lf.LF_assessment_assignment_edit') }}">
@@ -150,7 +151,7 @@
                                     <button type="button" class="ux-row-delete cursor-interaction" data-ui-confirm-post
                                             data-url="{{ route($routePrefix.'.cancel', $assignment->id) }}"
                                             data-confirm-title="{{ __('lf.LF_assessment_assignment_cancel_title') }}"
-                                            data-confirm-message="{{ __('lf.LF_assessment_assignment_cancel_confirm', ['quiz' => $assignment->quiz_title]) }}"
+                                            data-confirm-message="{{ __('lf.LF_assessment_assignment_cancel_confirm', ['quiz' => $assignment->quiz_title]) }} {{ trans_choice('lf.LF_assessment_assignment_cancel_open', (int) $assignment->open_count, ['count' => (int) $assignment->open_count]) }} @if ((int) $assignment->interview_count > 0) {{ trans_choice('lf.LF_assessment_assignment_cancel_interviews', (int) $assignment->interview_count, ['count' => (int) $assignment->interview_count]) }}@endif"
                                             data-confirm-label="{{ __('lf.LF_assessment_assignment_cancel') }}"
                                             aria-label="{{ __('lf.LF_assessment_assignment_cancel') }}: {{ $assignment->quiz_title }}" data-tooltip="{{ __('lf.LF_assessment_assignment_cancel') }}">
                                         <x-backend-icon name="x" class="ui-icon" />

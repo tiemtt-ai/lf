@@ -65,7 +65,7 @@ class AssessmentAssignmentSeriesTest extends TestCase
         $cohort = $this->teachingCohort($this->teacher, [$this->student]);
 
         $this->series($this->admin, $quiz, $cohort, ['note' => 'Bài tuần'])->assertCreated()
-            ->assertJson(['message' => __('lf.LF_assessment_series_created', ['time' => '19:00 01/12/2026'])]);
+            ->assertJson(['message' => __('lf.LF_assessment_series_created', ['time' => '01/12/2026 19:00'])]);
         $series = DB::table(self::SERIES)->first();
         $this->assertSame([0b1010, '19:00:00', 1440, 'active', '2026-12-01 19:00:00'],
             [(int) $series->weekdays, (string) $series->open_time, (int) $series->due_after_minutes, $series->status, (string) $series->next_opens_at]);
@@ -187,10 +187,10 @@ class AssessmentAssignmentSeriesTest extends TestCase
         Carbon::setTestNow('2026-12-01 19:00:00');
         $this->assertSame(2, $this->runSeries());
 
-        // The teacher sees and stops only their own.
+        // The teacher stops only their own; the admin's date given to the class they teach is theirs to see (D4.12).
         $this->actingAs($this->teacher)->get(self::TEACHER.'/assignments')->assertOk()
             ->assertSeeText(DB::table('core_assessment_quizzes')->where('id', $mine)->value('title'))
-            ->assertDontSeeText(DB::table('core_assessment_quizzes')->where('id', $theirs)->value('title'));
+            ->assertSeeText(DB::table('core_assessment_quizzes')->where('id', $theirs)->value('title'));
         $this->actingAs($this->teacher)->postJson(self::TEACHER.'/assignments/series/'.$admins.'/stop', [], self::AJAX)->assertNotFound();
         $this->actingAs($this->teacher)->postJson(self::TEACHER.'/assignments/series/'.$own.'/stop', [], self::AJAX)->assertOk()
             ->assertJson(['message' => __('lf.LF_assessment_series_stopped')]);
@@ -205,6 +205,46 @@ class AssessmentAssignmentSeriesTest extends TestCase
 
         Carbon::setTestNow('2026-12-03 19:00:00');
         $this->assertSame(0, $this->runSeries());
+    }
+
+    public function test_an_exam_given_by_a_running_series_does_not_open_registration(): void
+    {
+        // ADR-0036 D4.10: given or open to anyone, never both; a running series counts as given, so its next date is
+        // not refused as if the quiz were gone.
+        $exam = $this->quiz($this->admin);
+        $cohort = $this->teachingCohort($this->teacher, [$this->student]);
+        $this->series($this->admin, $exam, $cohort)->assertCreated();
+        $series = (int) DB::table(self::SERIES)->max('id');
+
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/registration', ['open' => '1'])
+            ->assertSessionHasErrors(['status' => __('lf.LF_assessment_quiz_error_exam_series')]);
+        $this->assertSame(0, (int) DB::table('core_assessment_quizzes')->where('id', $exam)->value('registration_open'));
+        Carbon::setTestNow('2026-12-01 19:00:00');
+        $this->assertSame(1, $this->runSeries());
+        $this->assertSame('active', DB::table(self::SERIES)->value('status'));
+
+        // Once stopped, and its last assignment closed, registration opens.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/series/'.$series.'/stop', [], self::AJAX)->assertOk();
+        Carbon::setTestNow('2026-12-02 19:00:00');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/registration', ['open' => '1'])->assertSessionHasNoErrors();
+
+        // An exercise may be both.
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '']);
+        $this->series($this->admin, $exercise, $cohort, ['starts_on' => '2026-12-03', 'ends_on' => '2026-12-14'])->assertCreated();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exercise.'/registration', ['open' => '1'])->assertSessionHasNoErrors();
+
+        // Its mode is kept on publishing again while it is open or scheduled; the same mode publishes as ever.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exercise.'/publish')->assertSessionHasNoErrors();
+        DB::table('core_assessment_quizzes')->where('id', $exercise)->update(['assessment_type' => 'exam', 'duration_minutes' => 60]);
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exercise.'/publish')
+            ->assertSessionHasErrors(['publish' => __('lf.LF_assessment_quiz_publish_error_mode_open')]);
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exercise.'/registration', ['open' => '0'])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exercise.'/publish')
+            ->assertSessionHasErrors(['publish' => __('lf.LF_assessment_quiz_publish_error_mode_series')]);
+        $this->assertSame(2, DB::table('core_assessment_quiz_versions')->where('quiz_id', $exercise)->count());
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/series/'.DB::table(self::SERIES)->where('quiz_id', $exercise)->value('id').'/stop', [], self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exercise.'/publish')->assertSessionHasNoErrors();
+        $this->assertSame('exam', DB::table('core_assessment_quiz_versions')->where('quiz_id', $exercise)->orderByDesc('id')->value('assessment_type'));
     }
 
     // ---- fixtures ----

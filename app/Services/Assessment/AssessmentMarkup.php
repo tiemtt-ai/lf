@@ -126,6 +126,25 @@ final class AssessmentMarkup
     }
 
     /**
+     * The editor's text with every saved image on a line of its own: the form adds images only through the Ảnh tool
+     * and keeps only the images its text places (rà UI 2026-12-03), so an image saved below the text (D7.11.3) opens
+     * as an image line at the end, where it showed.
+     *
+     * @param  list<int>  $numbers  the image numbers that hold an image
+     */
+    public static function withImageLines(?string $text, array $numbers): ?string
+    {
+        $missing = array_values(array_diff($numbers, self::placed($text, self::MARKUP)));
+        if ($missing === []) {
+            return $text;
+        }
+        sort($missing);
+        $lines = implode("\n", array_map(fn (int $n): string => '[[image:'.$n.']]', $missing));
+
+        return rtrim((string) $text) === '' ? $lines : rtrim((string) $text)."\n".$lines;
+    }
+
+    /**
      * A media list without the images its text already places: they are shown where the text puts them, the others
      * below it as before (D7.11.3).
      *
@@ -159,14 +178,20 @@ final class AssessmentMarkup
     /** The blank numbers a prompt uses, in order of first appearance. @return list<int> */
     public static function blanks(?string $text, ?string $format): array
     {
+        return array_values(array_unique(self::blankMarks($text, $format)));
+    }
+
+    /** Every `[[n]]` of a prompt in order, a number used twice listed twice. @return list<int> */
+    public static function blankMarks(?string $text, ?string $format): array
+    {
         $found = [];
         self::html($text, $format, function (int $n) use (&$found) {
-            $found[$n] = $n;
+            $found[] = $n;
 
             return '';
         });
 
-        return array_values($found);
+        return $found;
     }
 
     /** The text without its marks, for lists, excerpts and titles; `$blanks` shows `[[n]]` as `(n) ____`. */

@@ -60,7 +60,7 @@ final class AssessmentRegistrationController extends Controller
             ->when($filters['source'], fn ($query, $source) => $query->where('r.source', $source))
             ->when($filters['status'], fn ($query, $status) => $query->where('r.status', $status))
             ->select('r.*', 's.name as student_name', 's.email as student_email', 'g.name as granter_name',
-                'z.title as quiz_title', 'v.max_attempts', 'ag.name as assigner_name')
+                'z.title as quiz_title', 'v.max_attempts', 'ag.name as assigner_name', 'qa.assigned_by')
             ->orderByDesc('r.registered_at')
             ->orderByDesc('r.id')
             ->paginate(10)
@@ -86,7 +86,7 @@ final class AssessmentRegistrationController extends Controller
         $blocked = $this->registrations->cancel($this->customerId(), $request->user(), $ids);
 
         if ($blocked !== null) {
-            $message = '«'.$blocked['name'].'» — '.__('lf.LF_assessment_registration_cancel_blocked');
+            $message = '«'.$blocked['name'].'» — '.$blocked['message'];
 
             return $request->expectsJson()
                 ? response()->json(['message' => $message], 409)

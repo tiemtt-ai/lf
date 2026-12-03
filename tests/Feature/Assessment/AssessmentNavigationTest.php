@@ -20,6 +20,9 @@ class AssessmentNavigationTest extends TestCase
 
     private const TEACHER_SECTIONS = ['questions', 'passages', 'rubrics', 'quizzes', 'registrations', 'results'];
 
+    /** "Giao bài" (ADR-0036 Amendment 1.11, D12.1) is the menu item of the registrations section and opens Lượt giao. */
+    private const MENU_PATHS = ['registrations' => 'assignments'];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,11 +42,9 @@ class AssessmentNavigationTest extends TestCase
         $sidebar = $this->sidebar($html);
 
         $this->assertStringContainsString('aria-label="'.e(__('lf.LF_navigation_group_assessment')).'"', $sidebar);
-        // Lịch hỏi thi (ADR-0038 D4) closes the group.
-        $this->assertSame(
-            [...self::ADMIN_SECTIONS, 'interviews'],
-            $this->childSections($sidebar, 'admin'),
-        );
+        // Lịch hỏi thi (ADR-0038 D4) closes the group once the centre uses chặng Nói hẹn giờ (Amendment 1.11, D12.2): not yet.
+        $this->assertSame($this->menuPaths(self::ADMIN_SECTIONS), $this->childSections($sidebar, 'admin'));
+        $this->assertSame(__('lf.LF_navigation_menu_assessment_registrations'), 'Giao bài');
         // A standalone product: the last group of the sidebar, after learning frameworks (Owner 2026-11-06).
         $this->assertLessThan(strpos($sidebar, '/admin/assessments/'), strpos($sidebar, '/admin/course-cohorts'));
         $this->assertLessThan(strpos($sidebar, '/admin/assessments/'), strpos($sidebar, '/admin/learning-frameworks'));
@@ -55,8 +56,9 @@ class AssessmentNavigationTest extends TestCase
 
         $html = $this->actingAs($teacher)->get('https://tenant-a.localhost/teacher')->assertOk()->getContent();
 
-        $this->assertSame([...self::TEACHER_SECTIONS, 'interviews'], $this->childSections($this->sidebar($html), 'teacher'));
+        $this->assertSame($this->menuPaths(self::TEACHER_SECTIONS), $this->childSections($this->sidebar($html), 'teacher'));
         $this->actingAs($teacher)->get('https://tenant-a.localhost/teacher/assessments/categories')->assertNotFound();
+        $this->actingAs($teacher)->get('https://tenant-a.localhost/teacher/assessments/categories/frameworks')->assertNotFound();
     }
 
     public function test_each_section_page_renders_and_marks_its_menu_item_active(): void
@@ -79,13 +81,16 @@ class AssessmentNavigationTest extends TestCase
 
                 $this->assertMatchesRegularExpression('/<button[^>]+aria-label="'.$group.'"[^>]+data-active-parent="true"/', $html);
                 $this->assertMatchesRegularExpression(
-                    '/class="admin-nav__child" href="[^"]+\/'.$area.'\/assessments\/'.$section.'"[^>]*aria-current="page"/',
+                '/class="admin-nav__child" href="[^"]+\/'.$area.'\/assessments\/'.(self::MENU_PATHS[$section] ?? $section).'"[^>]*aria-current="page"/',
                     $html,
                 );
             }
-            $html = $this->actingAs($user)->get("https://tenant-a.localhost/{$area}/assessments/interviews")->assertOk()
-                ->assertSee('data-assessment-section="interviews"', false)->getContent();
-            $this->assertMatchesRegularExpression('/class="admin-nav__child" href="[^"]+\/'.$area.'\/assessments\/interviews"[^>]*aria-current="page"/', $html);
+            // Giao bài opens Lượt giao, the first tab.
+            $this->actingAs($user)->get("https://tenant-a.localhost/{$area}/assessments/assignments")->assertOk()
+                ->assertSeeInOrder([__('lf.LF_assessment_assignment_tab_assignments'), __('lf.LF_assessment_assignment_tab_registrations')]);
+            // Out of the menu until the centre uses it, Lịch hỏi thi still opens by its address.
+            $this->actingAs($user)->get("https://tenant-a.localhost/{$area}/assessments/interviews")->assertOk()
+                ->assertSee('data-assessment-section="interviews"', false);
         }
     }
 
@@ -165,6 +170,12 @@ class AssessmentNavigationTest extends TestCase
     }
 
     /** @return list<string> */
+    /** @param  list<string>  $sections */
+    private function menuPaths(array $sections): array
+    {
+        return array_map(fn (string $section) => self::MENU_PATHS[$section] ?? $section, $sections);
+    }
+
     private function childSections(string $sidebar, string $area): array
     {
         preg_match_all('/class="admin-nav__child" href="[^"]+\/'.$area.'\/assessments\/([a-z-]+)"/', $sidebar, $matches);

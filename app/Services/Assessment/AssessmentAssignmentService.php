@@ -15,8 +15,10 @@ use Illuminate\Validation\ValidationException;
  * by hand, with a start time and a due / closing time. Every student of an assignment holds a registration with
  * `source = assigned`; taking, grading and statistics go through that registration as before.
  *
- * Admins assign any quiz to any active class and student; teachers assign the quizzes they made to the classes they
- * teach (primary_teacher or teacher) and their students. A student who joins a class later gets the registration when
+ * Admins assign any quiz to any active class and student; teachers assign the quizzes they made, and the published
+ * ones an admin made (đề chung, ADR-0036 Amendment 1.12 D4.13), to the classes they teach (primary_teacher or teacher)
+ * and their students. A teacher sees the assignments of their quizzes, the ones they made and the ones given to a
+ * class they teach (D4.12); only the one who made it and the admins change or cancel it (D4.14). A student who joins a class later gets the registration when
  * they open their pages (syncStudent()), so Course never calls into Assessment.
  */
 final class AssessmentAssignmentService
@@ -33,7 +35,10 @@ final class AssessmentAssignmentService
         private readonly AssessmentRegistrationService $registrations,
     ) {}
 
-    /** Assignments this user may see, joined to their quiz as `z`: admins the tenant, teachers their own quizzes'. */
+    /**
+     * Assignments this user may see, joined to their quiz as `z`: admins the tenant; a teacher those of their quizzes,
+     * those they made and those given to a class they teach (D4.12, D4.14.2).
+     */
     public function scoped(int $customerId, User $user, string $alias = 'qa'): Builder
     {
         return DB::table(self::TABLE.' as '.$alias)
@@ -41,7 +46,26 @@ final class AssessmentAssignmentService
                 $join->on('z.id', '=', $alias.'.quiz_id')->on('z.customer_id', '=', $alias.'.customer_id');
             })
             ->where($alias.'.customer_id', $customerId)
-            ->when($user->role !== 'customer_admin', fn ($query) => $query->where('z.created_by', $user->id));
+            ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
+                ->where('z.created_by', $user->id)
+                ->orWhere($alias.'.assigned_by', $user->id)
+                ->orWhereIn($alias.'.cohort_id', self::taughtCohorts($customerId, (int) $user->id))));
+    }
+
+    /**
+     * The classes a teacher teaches now (primary_teacher or teacher, active), as a subquery of ids: who sees a class's
+     * assignments and their attempts (ADR-0036 Amendment 1.12, D4.12).
+     */
+    public static function taughtCohorts(int $customerId, int $teacherId): Builder
+    {
+        return DB::table('core_course_cohort_teachers')->select('cohort_id')->where('customer_id', $customerId)
+            ->where('teacher_id', $teacherId)->where('status', 'active')->whereIn('role', self::TEACHING_ROLES);
+    }
+
+    /** D4.14.1: changing the times, adding students and cancelling are the one who made it and the admins'. */
+    public static function manages(User $user, object $assignment): bool
+    {
+        return $user->role === 'customer_admin' || (int) $assignment->assigned_by === (int) $user->id;
     }
 
     public function find(int $customerId, User $user, int $id, bool $lock = false): object
@@ -97,7 +121,8 @@ final class AssessmentAssignmentService
     public function create(int $customerId, User $user, array $data): array
     {
         return DB::transaction(function () use ($customerId, $user, $data): array {
-            $quiz = $this->quizzes->find($customerId, $user, $data['quiz_id'], true);
+            // Their own quizzes, and the đề chung of an admin for a teacher (D4.13).
+            $quiz = $this->quizzes->findAssignable($customerId, $user, $data['quiz_id'], true);
             if ($quiz->status !== 'published' || $quiz->current_version_id === null) {
                 throw ValidationException::withMessages(['quiz_id' => __('lf.LF_assessment_registration_error_quiz_not_published')]);
             }
@@ -184,6 +209,10 @@ final class AssessmentAssignmentService
             $assignment = $this->lockActive($customerId, $user, $id);
             $version = $this->version($customerId, $assignment);
             $this->assertWindow($version->assessment_type, $data['opens_at'], $data['due_at'], $data['lock_after_due'], $assignment->due_at !== null);
+            // Given again (open, or reopened by a later due time) while open for registration: D4.10.
+            if ($data['due_at'] === null || $data['due_at']->gt(now())) {
+                $this->assertExamNotOpen($customerId, $assignment, $version, 'due_at');
+            }
 
             $now = now();
             // Nhắc (ADR-0037 D4.6): an opening moved to the future is announced again then; a changed due time is
@@ -201,6 +230,7 @@ final class AssessmentAssignmentService
                 'updated_at' => $now,
             ]);
 
+            $before = clone $assignment;
             $assignment->due_at = $data['due_at'];
             $assignment->lock_after_due = $data['lock_after_due'];
             DB::table(AssessmentAttemptService::TABLE.' as a')
@@ -208,40 +238,149 @@ final class AssessmentAssignmentService
                     $join->on('r.id', '=', 'a.quiz_registration_id')->on('r.customer_id', '=', 'a.customer_id');
                 })
                 ->where('a.customer_id', $customerId)->where('r.assignment_id', $id)->where('a.status', 'in_progress')
-                ->lockForUpdate()->get(['a.id', 'a.started_at'])
-                ->each(fn (object $attempt) => DB::table(AssessmentAttemptService::TABLE)->where('id', $attempt->id)->update([
-                    'deadline_at' => $this->deadline($assignment, $version, Carbon::parse($attempt->started_at)),
-                    'updated_at' => $now,
-                ]));
+                ->lockForUpdate()->get(['a.id', 'a.started_at', 'a.deadline_at', 'r.personal_due_at'])
+                ->each(function (object $attempt) use ($assignment, $before, $version, $now): void {
+                    $startedAt = Carbon::parse($attempt->started_at);
+                    $deadline = $this->deadline($assignment, $version, $startedAt, $attempt->personal_due_at);
+                    // Cộng giờ (D4.16.1) lives only in deadline_at: what it holds beyond the old rule stays on top of the new one.
+                    $old = $this->deadline($before, $version, $startedAt, $attempt->personal_due_at);
+                    $added = $old !== null && $attempt->deadline_at !== null ? max(0, Carbon::parse($attempt->deadline_at)->getTimestamp() - $old->getTimestamp()) : 0;
+                    DB::table(AssessmentAttemptService::TABLE)->where('id', $attempt->id)->update([
+                        'deadline_at' => $deadline?->copy()->addSeconds($added),
+                        'updated_at' => $now,
+                    ]);
+                });
         });
     }
 
-    /** Cancels the assignment and its active registrations; attempts already made stay as they are. */
+    /**
+     * Cancels the assignment and its active registrations; attempts handed in stay as they are, open ones end at once
+     * and a chặng Nói hẹn giờ still waiting closes (ADR-0036 Amendment 1.13 D4.15, ADR-0038 D5.4).
+     */
     public function cancel(int $customerId, User $user, int $id): void
     {
-        DB::transaction(function () use ($customerId, $user, $id): void {
+        $cancelled = DB::transaction(function () use ($customerId, $user, $id): array {
             $this->lockActive($customerId, $user, $id);
             $now = now();
             DB::table(self::TABLE)->where('customer_id', $customerId)->where('id', $id)->update([
                 'status' => 'cancelled', 'cancelled_at' => $now, 'cancelled_by' => $user->id, 'updated_at' => $now,
             ]);
-            DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)->where('assignment_id', $id)
-                ->where('status', 'active')->update([
-                    'status' => 'cancelled', 'cancelled_at' => $now, 'cancelled_by' => $user->id, 'updated_at' => $now,
-                ]);
+            $registrations = DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)->where('assignment_id', $id)
+                ->where('status', 'active');
+            $ids = (clone $registrations)->lockForUpdate()->pluck('id')->map(fn ($registrationId) => (int) $registrationId)->all();
+            $registrations->update([
+                'status' => 'cancelled', 'cancelled_at' => $now, 'cancelled_by' => $user->id, 'updated_at' => $now,
+            ]);
+            // A Bài thi tổ hợp whose timed stages are done has its registration exhausted, yet its chặng Nói may still
+            // wait: that closes too (ADR-0038 D5.4); the registration and the work handed in stay as they are.
+            $finished = DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)->where('assignment_id', $id)
+                ->where('status', 'exhausted')->pluck('id')->map(fn ($registrationId) => (int) $registrationId)->all();
+
+            return [...$ids, ...$finished];
+        });
+        // After the commit, as AssessmentRegistrationService::cancel().
+        app(AssessmentAttemptService::class)->closeForCancelledRegistrations($customerId, $cancelled);
+    }
+
+    /**
+     * Cộng giờ (ADR-0036 Amendment 1.15, D4.16.1): the open, timed attempt of one student gets more minutes, counted
+     * from its deadline or from now when that has just passed. Not for a Bài thi tổ hợp. Returns the new deadline.
+     */
+    public function extendTime(int $customerId, User $user, int $id, int $studentId, int $minutes): Carbon
+    {
+        return DB::transaction(function () use ($customerId, $user, $id, $studentId, $minutes): Carbon {
+            $assignment = $this->lockActive($customerId, $user, $id);
+            abort_if(DB::table(AssessmentQuizService::TABLE)->where('customer_id', $customerId)->where('id', $assignment->quiz_id)
+                ->value('quiz_kind') === 'composite', 404);
+            $registrationId = DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)
+                ->where('assignment_id', $id)->where('student_id', $studentId)->where('status', '!=', 'cancelled')->value('id');
+            $attempt = $registrationId ? DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)
+                ->where('quiz_registration_id', $registrationId)->where('status', 'in_progress')->lockForUpdate()->first() : null;
+            if (! $attempt || $attempt->deadline_at === null) {
+                throw ValidationException::withMessages(['minutes' => __('lf.LF_assessment_assignment_extend_error_closed')]);
+            }
+            $now = now();
+            $deadline = Carbon::parse($attempt->deadline_at);
+            $deadline = ($deadline->lt($now) ? $now->copy() : $deadline)->addMinutes($minutes)->startOfSecond();
+            DB::table(AssessmentAttemptService::TABLE)->where('id', $attempt->id)->update(['deadline_at' => $deadline, 'updated_at' => $now]);
+
+            return $deadline;
         });
     }
 
     /**
+     * Cho làm lại (D4.16.3): one student who has no attempt left, or for whom the assignment has closed, may start one
+     * more attempt, until `$until` when the assignment has a due / closing time. A class member who never opened their
+     * pages gets their registration now. Earlier attempts stay; the best graded one is the official score (D9.7).
+     */
+    public function allowRetake(int $customerId, User $user, int $id, int $studentId, ?Carbon $until): void
+    {
+        DB::transaction(function () use ($customerId, $user, $id, $studentId, $until): void {
+            $assignment = $this->lockActive($customerId, $user, $id);
+            if ($assignment->due_at !== null && ($until === null || $until->lte(now()))) {
+                throw ValidationException::withMessages(['until' => __('lf.LF_assessment_assignment_retake_error_until')]);
+            }
+            $this->assertExamNotOpen($customerId, $assignment, $this->version($customerId, $assignment), 'until');
+            $find = fn () => DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)
+                ->where('assignment_id', $id)->where('student_id', $studentId)->orderByDesc('id')->lockForUpdate()->first();
+            $registration = $find();
+            if ($assignment->target_type === 'cohort' && ! $this->isMember($customerId, (int) $assignment->cohort_id, $studentId)) {
+                abort_if(! $registration, 404);
+                throw ValidationException::withMessages(['until' => __('lf.LF_assessment_assignment_retake_error_left_class')]);
+            }
+            if (! $registration) {
+                abort_unless($assignment->target_type === 'cohort', 404);
+                $this->register($customerId, $id, (int) $assignment->quiz_id, [$studentId], now());
+                $registration = $find();
+            }
+            if ($registration->status === 'cancelled') {
+                throw ValidationException::withMessages(['until' => __('lf.LF_assessment_assignment_retake_error_cancelled')]);
+            }
+            if (DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)
+                ->where('quiz_registration_id', $registration->id)->where('status', 'in_progress')->exists()) {
+                throw ValidationException::withMessages(['until' => __('lf.LF_assessment_assignment_retake_error_open')]);
+            }
+            $max = $this->version($customerId, $assignment)->max_attempts;
+            // Exactly one attempt left: more only when none is.
+            $extra = $max === null ? (int) $registration->extra_attempts
+                : max((int) $registration->extra_attempts, (int) $registration->attempts_used - (int) $max + 1);
+            DB::table(AssessmentRegistrationService::TABLE)->where('id', $registration->id)->update([
+                'status' => 'active',
+                'extra_attempts' => $extra,
+                'personal_due_at' => $assignment->due_at !== null ? $until : null,
+                'updated_at' => now(),
+            ]);
+        });
+    }
+
+    /**
+     * D4.10 (Amendment 1.7): an exam open for anyone to register is not given at the same time, so a lượt giao of it is
+     * neither reopened nor given one more attempt meanwhile. The quiz row is locked as setRegistration() locks it.
+     */
+    private function assertExamNotOpen(int $customerId, object $assignment, object $version, string $field): void
+    {
+        if ($version->assessment_type === 'exam' && (bool) DB::table(AssessmentQuizService::TABLE)->where('customer_id', $customerId)
+            ->where('id', $assignment->quiz_id)->lockForUpdate()->value('registration_open')) {
+            throw ValidationException::withMessages([$field => __('lf.LF_assessment_assignment_error_exam_open')]);
+        }
+    }
+
+    /**
      * D4.1: a student who joined a class after it was given a quiz receives it while the assignment is active and not
-     * past its due time. Runs when the student opens their pages; the unique key keeps two requests from doubling it.
+     * closed: before its due time, or after it for a Bài tập not locked at its due time, which the class may still hand
+     * in late (D4.3) and which counts and reminds them as it does the class. Runs when the student opens their pages;
+     * the unique key keeps two requests from doubling it.
      */
     public function syncStudent(int $customerId, int $studentId): void
     {
         $now = now();
         $missing = DB::table(self::TABLE.' as qa')
+            ->join(AssessmentQuizService::VERSIONS_TABLE.' as v', function ($join): void {
+                $join->on('v.id', '=', 'qa.quiz_version_id')->on('v.customer_id', '=', 'qa.customer_id');
+            })
             ->where('qa.customer_id', $customerId)->where('qa.status', 'active')->where('qa.target_type', 'cohort')
-            ->where(fn ($query) => $query->whereNull('qa.due_at')->orWhere('qa.due_at', '>', $now))
+            ->where(fn ($query) => $query->whereNull('qa.due_at')->orWhere('qa.due_at', '>', $now)
+                ->orWhere(fn ($query) => $query->where('qa.lock_after_due', false)->where('v.assessment_type', '<>', 'exam')))
             ->whereIn('qa.cohort_id', fn ($query) => $query->select('m.cohort_id')->from('core_course_cohort_students as m')
                 ->where('m.customer_id', $customerId)->where('m.student_id', $studentId)->where('m.status', 'active')->whereNull('m.left_at'))
             ->whereNotExists(fn ($query) => $query->selectRaw('1')->from(AssessmentRegistrationService::TABLE.' as r')
@@ -264,10 +403,10 @@ final class AssessmentAssignmentService
      *
      * @return array{reason: string, at: Carbon|null}|null
      */
-    public function startIssue(int $customerId, object $assignment, string $assessmentType, int $studentId): ?array
+    public function startIssue(int $customerId, object $assignment, string $assessmentType, int $studentId, ?string $personalDueAt = null): ?array
     {
         $now = now();
-        $dueAt = $assignment->due_at ? Carbon::parse($assignment->due_at) : null;
+        $dueAt = ($due = self::dueFor($assignment->due_at, $personalDueAt)) ? Carbon::parse($due) : null;
 
         return match (true) {
             $assignment->status !== 'active' => ['reason' => 'cancelled', 'at' => null],
@@ -282,13 +421,13 @@ final class AssessmentAssignmentService
      * deadline_at of a new attempt: the version's duration as always; a Bài tập locked at its due time also stops there.
      * Đề thi runs its full duration past its closing time (D4.3).
      */
-    public function deadline(object $assignment, object $version, Carbon $startedAt): ?Carbon
+    public function deadline(object $assignment, object $version, Carbon $startedAt, ?string $personalDueAt = null): ?Carbon
     {
         $deadline = $version->duration_minutes ? $startedAt->copy()->addMinutes((int) $version->duration_minutes) : null;
         if ($version->assessment_type !== 'exercise' || ! $assignment->lock_after_due || ! $assignment->due_at) {
             return $deadline;
         }
-        $dueAt = Carbon::parse($assignment->due_at);
+        $dueAt = Carbon::parse(self::dueFor($assignment->due_at, $personalDueAt));
 
         return $deadline === null || $dueAt->lt($deadline) ? $dueAt : $deadline;
     }
@@ -297,6 +436,19 @@ final class AssessmentAssignmentService
      * "Nộp muộn" (D4.2): a Bài tập attempt of an assigned registration submitted after the assignment's due time. An
      * Đề thi may run past its closing time (D4.3), so it is never late.
      */
+    /**
+     * The due / closing time of an assignment for one student (ADR-0036 Amendment 1.15, D4.16): the later of the
+     * assignment's and the student's own hạn riêng; none when the assignment has none.
+     */
+    public static function dueFor(?string $dueAt, ?string $personalDueAt): ?string
+    {
+        if ($dueAt === null || $personalDueAt === null) {
+            return $dueAt;
+        }
+
+        return strtotime($personalDueAt) > strtotime($dueAt) ? $personalDueAt : $dueAt;
+    }
+
     public static function isLate(?string $assessmentType, ?string $dueAt, ?string $submittedAt): bool
     {
         return $assessmentType === 'exercise' && $dueAt !== null && $submittedAt !== null && strtotime($submittedAt) > strtotime($dueAt);
@@ -320,17 +472,33 @@ final class AssessmentAssignmentService
             ->join('users as s', 's.id', '=', 'r.student_id')
             ->where('r.customer_id', $customerId)->where('r.assignment_id', $assignment->id)
             ->orderBy('s.name')
-            ->get(['r.id as registration_id', 'r.status as registration_status', 'r.attempts_used', 's.id as student_id', 's.name', 's.email']);
+            ->get(['r.id as registration_id', 'r.status as registration_status', 'r.attempts_used', 'r.extra_attempts', 'r.personal_due_at',
+                's.id as student_id', 's.name', 's.email']);
         $attempts = DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)
             ->whereIn('quiz_registration_id', $rows->pluck('registration_id'))->orderBy('attempt_no')
-            ->get(['id', 'quiz_registration_id', 'status', 'grading_status', 'score', 'max_score', 'submitted_at'])
+            ->get(['id', 'quiz_registration_id', 'status', 'grading_status', 'score', 'max_score', 'score_percentage', 'started_at', 'deadline_at', 'submitted_at'])
             ->groupBy('quiz_registration_id');
-        $type = $this->version($customerId, $assignment)->assessment_type;
-        $rows->each(function (object $row) use ($attempts, $assignment, $type): void {
+        $version = $this->version($customerId, $assignment);
+        $type = $version->assessment_type;
+        // Cộng giờ / Cho làm lại (ADR-0036 Amendment 1.15, D4.16): Cộng giờ is not for a Bài thi tổ hợp (its stages keep
+        // their own times).
+        $single = DB::table(AssessmentQuizService::TABLE)->where('customer_id', $customerId)->where('id', $assignment->quiz_id)
+            ->value('quiz_kind') !== 'composite';
+        $now = now();
+        $closedFor = fn (?string $personalDueAt): bool => ($due = self::dueFor($assignment->due_at, $personalDueAt)) !== null
+            && $now->gte(Carbon::parse($due)) && ($type === 'exam' || $assignment->lock_after_due);
+        $rows->each(function (object $row) use ($attempts, $assignment, $type, $version, $single, $closedFor): void {
             $row->attempts = $attempts->get($row->registration_id, collect())->values();
             $last = $row->attempts->last();
             $row->last = $last;
-            $row->late = $last !== null && self::isLate($type, $assignment->due_at, $last->submitted_at);
+            // Điểm chính thức of the student in this assignment (ADR-0036 Amendment 1.14, D9.7.4).
+            $row->official = AssessmentAttemptService::official($row->attempts);
+            $row->late = $last !== null && self::isLate($type, self::dueFor($assignment->due_at, $row->personal_due_at), $last->submitted_at);
+            $open = $last !== null && $last->status === 'in_progress';
+            $row->can_extend = $assignment->status === 'active' && $single && $open && $last->deadline_at !== null;
+            $row->can_retake = $assignment->status === 'active' && ! $open && $row->registration_status !== 'cancelled'
+                && ($closedFor($row->personal_due_at)
+                    || ! AssessmentQuizService::attemptsLeft($version->max_attempts, (int) $row->attempts_used, (int) $row->extra_attempts));
         });
 
         if ($assignment->target_type === 'cohort') {
@@ -342,10 +510,16 @@ final class AssessmentAssignmentService
                         $row->registration_id = null;
                         $row->registration_status = null;
                         $row->attempts_used = 0;
+                        $row->extra_attempts = 0;
+                        $row->personal_due_at = null;
+                        $row->can_extend = false;
                         $row->attempts = collect();
                         $row->last = null;
+                        $row->official = null;
                         $row->late = false;
                     }));
+                // Never opened their pages: Cho làm lại once the assignment has closed for them.
+                $rows->whereNull('registration_id')->each(fn (object $row) => $row->can_retake = $assignment->status === 'active' && $closedFor(null));
             }
         }
 
@@ -364,6 +538,7 @@ final class AssessmentAssignmentService
     private function lockActive(int $customerId, User $user, int $id): object
     {
         $assignment = $this->find($customerId, $user, $id, true);
+        abort_unless(self::manages($user, $assignment), 403);
         if ($assignment->status !== 'active') {
             throw ValidationException::withMessages(['assignment' => __('lf.LF_assessment_assignment_error_cancelled')]);
         }

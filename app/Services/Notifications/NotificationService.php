@@ -75,7 +75,7 @@ final class NotificationService
                     'id' => (int) $row->id,
                     'read' => $row->read_at !== null,
                     // "5 phút trước"; past a week the date itself (D3.2).
-                    'time' => $created->gt($now->copy()->subDays(7)) ? $created->diffForHumans($now) : $created->format('H:i d/m/Y'),
+                    'time' => $created->gt($now->copy()->subDays(7)) ? $created->diffForHumans($now) : $created->format('d/m/Y H:i'),
                     'at' => $created->toIso8601String(),
                 ];
             })->all();

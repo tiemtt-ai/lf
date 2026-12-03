@@ -8,10 +8,10 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Thống kê of one quiz, read-only: totals of the submitted attempts this user may see (AssessmentGradingService
- * scope) and, per source question, how often it was answered correctly (objective) or the average score (essay /
- * speaking, graded answers only). A quiz has many versions and registrations, so everything is gathered across both
- * (ADR-0025 Consequences); a question is identified by its source question across versions.
+ * Thống kê of one quiz, read-only, over the attempts this user may see (AssessmentGradingService scope). Each student
+ * counts once, with their điểm chính thức (ADR-0036 Amendment 1.14, D9.7): the best graded attempt across every
+ * registration and version of the quiz. Per source question, how often it was answered correctly (objective) or the
+ * average score (essay / speaking) in those attempts. A question is identified by its source question across versions.
  */
 final class AssessmentStatisticsService
 {
@@ -39,9 +39,10 @@ final class AssessmentStatisticsService
             ->whereIn('a.status', ['submitted', 'graded'])
             // Not the attempts of a Bài thi tổ hợp's stages: another clock (ADR-0036 D5, Owner 2026-11-27).
             ->whereNull('a.attempt_stage_id')
-            ->get(['a.id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed']);
+            ->get(['a.id', 'a.user_id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed', 'a.submitted_at']);
+        $official = $this->officials($attempts);
 
-        return ['summary' => $this->summary($attempts), 'questions' => $this->questions($customerId, $quizId, $attempts->pluck('id'))];
+        return ['summary' => $this->summary($attempts, $official), 'questions' => $this->questions($customerId, $quizId, $official->pluck('id'))];
     }
 
     /**
@@ -55,32 +56,47 @@ final class AssessmentStatisticsService
     {
         $attempts = $this->grading->scoped($customerId, $user)
             ->where('a.quiz_id', $quizId)->whereIn('a.status', ['submitted', 'graded'])->whereNull('a.attempt_stage_id')
-            ->get(['a.id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed']);
-        $final = $attempts->filter(fn ($attempt) => $attempt->grading_status !== 'pending');
+            ->get(['a.id', 'a.user_id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed', 'a.submitted_at']);
+        $official = $this->officials($attempts);
 
         $distribution = array_fill(0, self::BANDS, 0);
-        foreach ($final as $attempt) {
+        foreach ($official as $attempt) {
             $distribution[min(self::BANDS - 1, (int) floor((float) $attempt->score_percentage / (100 / self::BANDS)))]++;
         }
 
-        return ['summary' => $this->summary($attempts), 'distribution' => $distribution, 'stages' => $this->stages($customerId, $quizId, $final->pluck('id'))];
+        return ['summary' => $this->summary($attempts, $official), 'distribution' => $distribution, 'stages' => $this->stages($customerId, $quizId, $official->pluck('id'))];
     }
 
     /**
+     * Each student's điểm chính thức (D9.7): their best graded attempt; a student with none graded yet has none.
+     *
      * @param  Collection<int, object>  $attempts
+     * @return Collection<int, object>
+     */
+    private function officials(Collection $attempts): Collection
+    {
+        return $attempts->groupBy('user_id')->map(fn (Collection $mine) => AssessmentAttemptService::official($mine))->filter()->values();
+    }
+
+    /**
+     * Students, not attempts (D9.7.5): `submitted` students with a handed-in attempt, `graded` those with a điểm chính
+     * thức, `pending` those still waiting for grading only; `attempts` every attempt handed in. The score figures come
+     * from the official attempts.
+     *
+     * @param  Collection<int, object>  $attempts
+     * @param  Collection<int, object>  $final  the official attempts
      * @return array<string, int|float|null>
      */
-    private function summary(Collection $attempts): array
+    private function summary(Collection $attempts, Collection $final): array
     {
-        // An attempt with answers still waiting for grading has a provisional score (ungraded answers count 0), so
-        // the score figures use only attempts whose grading is done.
-        $final = $attempts->filter(fn ($attempt) => $attempt->grading_status !== 'pending');
         $percentages = $final->pluck('score_percentage')->map(fn ($value) => (float) $value);
         $judged = $final->filter(fn ($attempt) => $attempt->passed !== null);
+        $students = $attempts->pluck('user_id')->unique()->count();
 
         return [
-            'submitted' => $attempts->count(),
-            'pending' => $attempts->count() - $final->count(),
+            'submitted' => $students,
+            'attempts' => $attempts->count(),
+            'pending' => $students - $final->count(),
             'graded' => $final->count(),
             'average' => $final->isEmpty() ? null : round($percentages->avg(), 1),
             'highest' => $final->isEmpty() ? null : round($percentages->max(), 1),

@@ -1,22 +1,31 @@
 # Table: core_assessment_categories
 
-Version: 2.0
+Version: 2.3
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-06
+Last Updated: 2026-12-02
 
 Document Path: database/assessment/core_assessment_categories.md
+
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D6, 2026-11-27: cột
+>   `framework` ở danh mục gốc, migration `2026_11_27_000400_add_assessment_modes_frameworks_and_templates`.
+> * ADR-0036 Amendment 1.10, 2026-12-02 (thay Amendment 1.9): bộ khung theo danh
+>   mục, form tự đổi; bỏ "Đang soạn cho" và bộ khung mặc định; migration
+>   `2026_12_02_000100_drop_assessment_user_preferences`. Không đổi cột.
+>   Amendment 1.16, 2026-12-02: **bỏ Bộ khung**. Cột `framework` không còn được
+>   đọc và không còn trong form; service ghi `general` cho danh mục gốc, NULL cho
+>   danh mục con để giữ hai CHECK bên dưới. Không đổi cột; bỏ cột là một đợt
+>   schema sau, cần duyệt riêng. Các mục về bộ khung bên dưới chỉ còn là lịch sử.
 
 > **Liên quan — [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D2 (Approved 2026-11-07):** giáo viên chấm theo danh mục
 > nằm ở [core_assessment_grader_scopes](core_assessment_grader_scopes.md), kế
 > thừa xuống danh mục con. Bảng này không đổi schema.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D6 (đợt 3, Approved — Owner 2026-11-27):** danh mục gốc mang bộ
-> khung (cột `framework`); danh mục con kế thừa. Xem mục Amendment 2026-11-27
-> (D3–D11) bên dưới.
 
 ## Purpose
 
@@ -110,16 +119,8 @@ các bộ khung khác: Chia đều, như đợt 2).
 
 * **Một danh mục gốc một bộ khung** (D6.3); danh mục con không có giá trị riêng
   và thuộc bộ khung của gốc. Câu hỏi, ngữ liệu, đề thuộc bộ khung của gốc chứa
-  danh mục của chúng; không có danh mục thì thuộc Tổng quát và hiện ở mọi lựa
-  chọn "Đang soạn cho" (D6.5).
-* **Bộ khung đang bật** của tenant là các giá trị `framework` của danh mục gốc
-  `active`; không thêm bảng cài đặt. Không có danh mục gốc nào thì chỉ có Tổng
-  quát. Chỉ một bộ khung thì ô "Đang soạn cho" không hiện. Lựa chọn của từng
-  người lưu ở [core_assessment_user_preferences](core_assessment_user_preferences.md).
-* **Lần đầu vào module** (tenant chưa có danh mục nào), `customer_admin` thấy màn
-  "Trung tâm dạy gì?", chọn một hay nhiều bộ khung; hệ thống tạo mỗi bộ khung một
-  danh mục gốc mang tên bộ khung (sửa tên được). Bỏ qua thì không tạo gì và mọi
-  thứ thuộc Tổng quát. Giáo viên không thấy màn này (D6.7).
+  danh mục của chúng; không có danh mục thì thuộc Tổng quát. Xem Amendment
+  2026-12-02 bên dưới.
 * **Danh mục gốc đã có** nhận `general` khi chạy migration; admin đổi trong form
   danh mục. Đổi bộ khung của danh mục đã có câu hỏi được phép; câu, ngữ liệu, đề
   giữ nguyên mọi giá trị, kể cả trường bị ẩn (D6.6).
@@ -129,6 +130,22 @@ các bộ khung khác: Chia đều, như đợt 2).
   bộ khung khác (D6.4). Luôn có lối "hiện tất cả dạng".
 * Lõi không đọc cột này (D1 quy tắc 1): làm bài, chấm, thống kê, phiên bản đề
   không có nhánh theo bộ khung.
+
+## Amendment 2026-12-02 (D6.10–D6.11, Approved — ADR-0036 Amendment 1.10, Owner 2026-12-02)
+
+Không đổi schema của bảng này. Thay Amendment 2026-12-01 (Amendment 1.9), chưa
+từng phát hành.
+
+* Bộ khung chọn một lần ở danh mục gốc; form danh mục mới mở ở Tổng quát. Câu
+  hỏi, ngữ liệu, đề soạn theo bộ khung của danh mục của chính nó; form đổi ngay
+  khi chọn hoặc đổi danh mục.
+* Mọi danh mục `active` đều được đưa ra để chọn ở form và bộ lọc; danh sách không
+  lọc theo bộ khung. Không có "Đang soạn cho", "Trung tâm dạy gì?" hay bộ khung
+  mặc định.
+* Bảng `core_assessment_user_preferences` (lựa chọn "Đang soạn cho" của từng
+  người) bị xoá trong migration `2026_12_02_000100_drop_assessment_user_preferences`.
+  Không có bảng cài đặt bộ khung của tenant.
+* Trang Danh mục có hai tab: Danh mục và Bộ khung; tab Bộ khung chỉ để xem.
 
 ## Sample Data
 

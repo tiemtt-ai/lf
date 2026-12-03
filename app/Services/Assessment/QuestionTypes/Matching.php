@@ -117,19 +117,30 @@ final class Matching extends StructuredType
         return ['options' => ['left' => $left, 'right' => $right], 'correct' => ['pairs' => (object) $correct]];
     }
 
-    /** Each left-hand item to one right-hand item; a right-hand item matched twice keeps the later match. */
+    /**
+     * Each left-hand item to one right-hand item. A right-hand item matched twice takes a free item with the same text
+     * when there is one ("động vật" twice on the right is one item to the learner); otherwise the later match wins.
+     */
     public function answerValues(object $versionQuestion, array $answer): array
     {
         $options = self::decode($versionQuestion->options_snapshot);
         $leftKeys = collect($options['left'] ?? [])->pluck('key')->map(fn ($k) => (string) $k);
-        $rightKeys = collect($options['right'] ?? [])->pluck('key')->map(fn ($k) => (int) $k);
+        $texts = collect($options['right'] ?? [])->mapWithKeys(fn (array $item) => [(int) $item['key'] => (string) $item['text']]);
         $response = [];
         foreach ((array) ($answer['response'] ?? []) as $left => $right) {
             $right = filter_var($right, FILTER_VALIDATE_INT);
-            if ($right === false || ! $leftKeys->contains((string) $left) || ! $rightKeys->contains($right)) {
+            if ($right === false || ! $leftKeys->contains((string) $left) || ! $texts->has($right)) {
                 continue;
             }
-            $response = array_filter($response, fn (int $used) => $used !== $right);
+            unset($response[(string) $left]);
+            if (in_array($right, $response, true)) {
+                $twin = $texts->keys()->first(fn (int $key) => $key !== $right && $texts[$key] === $texts[$right] && ! in_array($key, $response, true));
+                if ($twin !== null) {
+                    $right = $twin;
+                } else {
+                    $response = array_filter($response, fn (int $used) => $used !== $right);
+                }
+            }
             $response[(string) $left] = $right;
         }
         ksort($response, SORT_NUMERIC);

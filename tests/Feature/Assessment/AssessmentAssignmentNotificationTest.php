@@ -85,7 +85,7 @@ class AssessmentAssignmentNotificationTest extends TestCase
             ->assertSee('data-notification-bell', false)->assertSee('id="assignment-'.$assignment.'"', false)
             ->assertSee(__('lf.LF_notification_unread', ['count' => 1]));
         $list = $this->actingAs($this->student)->getJson(self::SITE.'/notifications', self::AJAX)->assertOk()
-            ->assertJson(['unread' => 1, 'items' => [['text' => __('lf.LF_notification_assignment_opened_due', ['quiz' => $title, 'time' => '17:00 05/12/2026']), 'icon' => 'open', 'read' => false]]]);
+            ->assertJson(['unread' => 1, 'items' => [['text' => __('lf.LF_notification_assignment_opened_due', ['quiz' => $title, 'time' => '05/12/2026 17:00']), 'icon' => 'open', 'read' => false]]]);
         $id = $list->json('items.0.id');
         $this->actingAs($this->student)->postJson(self::SITE.'/notifications/'.$id.'/open', [], self::AJAX)->assertOk()
             ->assertJson(['url' => route('student.assessments.mine').'#assignment-'.$assignment, 'unread' => 0]);
@@ -121,7 +121,7 @@ class AssessmentAssignmentNotificationTest extends TestCase
         $this->assertSame(['asm_open:'.$assignment.':2026-12-02 09:00', 'asm_open:'.$assignment.':2026-12-03 09:00'],
             DB::table(self::INBOX)->orderBy('id')->pluck('dedupe_key')->all());
         $this->assertSame(__('lf.LF_notification_assignment_opened_closes', [
-            'quiz' => DB::table('core_assessment_quiz_versions')->where('quiz_id', $exam)->value('title'), 'time' => '11:00 03/12/2026',
+            'quiz' => DB::table('core_assessment_quiz_versions')->where('quiz_id', $exam)->value('title'), 'time' => '03/12/2026 11:00',
         ]), $this->actingAs($this->student)->getJson(self::SITE.'/notifications', self::AJAX)->json('items.0.text'));
         // Due within 24 hours of opening: "Bài đã mở" already said it, no "Sắp hết hạn".
         $this->assertNotNull(DB::table(self::ASSIGNMENTS)->value('due_notified_at'));
@@ -181,11 +181,11 @@ class AssessmentAssignmentNotificationTest extends TestCase
         $row = DB::table(self::INBOX)->where('type', NotificationTypes::ASSIGNMENT_REMINDER)->first();
         $this->assertSame([$this->student->id, $this->teacher->id, null], [(int) $row->user_id, (int) $row->actor_id, $row->dedupe_key]);
         $title = DB::table('core_assessment_quiz_versions')->where('quiz_id', $mine)->value('title');
-        $this->assertSame(__('lf.LF_notification_assignment_reminder', ['actor' => 'Cô Lan', 'quiz' => $title]).' '.__('lf.LF_notification_due_at', ['time' => '17:00 03/12/2026']),
+        $this->assertSame(__('lf.LF_notification_assignment_reminder', ['actor' => 'Cô Lan', 'quiz' => $title]).' '.__('lf.LF_notification_due_at', ['time' => '03/12/2026 17:00']),
             $this->actingAs($this->student)->getJson(self::SITE.'/notifications', self::AJAX)->json('items.0.text'));
 
         $this->actingAs($this->teacher)->postJson(self::TEACHER.'/assignments/'.$assignment.'/remind', [], self::AJAX)
-            ->assertUnprocessable()->assertJsonValidationErrors(['remind' => __('lf.LF_assessment_assignment_remind_issue_too_soon', ['time' => '20:00 01/12/2026'])]);
+            ->assertUnprocessable()->assertJsonValidationErrors(['remind' => __('lf.LF_assessment_assignment_remind_issue_too_soon', ['time' => '01/12/2026 20:00'])]);
         $this->actingAs($this->teacher)->get(self::TEACHER.'/assignments/'.$assignment)->assertOk()
             ->assertSeeText(__('lf.LF_assessment_assignment_remind_last', ['time' => '01/12/2026 08:00', 'name' => 'Cô Lan']));
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$later.'/remind', [], self::AJAX)
@@ -198,6 +198,83 @@ class AssessmentAssignmentNotificationTest extends TestCase
         // Another teacher's quiz is not theirs to remind about.
         $other = $this->createUser('teacher');
         $this->actingAs($other)->postJson(self::TEACHER.'/assignments/'.$assignment.'/remind', [], self::AJAX)->assertNotFound();
+    }
+
+    public function test_a_class_member_taken_off_the_assignment_is_not_told_about_it(): void
+    {
+        // Cancelled one by one on the Ghi danh page: still in the class, but cannot start it, so no notice and not
+        // counted by Nhắc.
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '', 'max_attempts' => '2']);
+        $removed = $this->createUser('student', 'Đã gỡ');
+        $cohort = $this->teachingCohort($this->teacher, [$this->student, $removed]);
+        $this->give($exercise, $cohort, ['opens_at' => '2026-12-01T09:00', 'due_at' => '2026-12-05T17:00'])->assertCreated();
+        $assignment = (int) DB::table(self::ASSIGNMENTS)->max('id');
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $removed->id)->value('id');
+        $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/registrations', ['ids' => [$registration]], self::AJAX)->assertOk();
+
+        Carbon::setTestNow('2026-12-01 09:00:00');
+        $this->assertSame(1, $this->runNotifier());
+        Carbon::setTestNow('2026-12-04 17:00:00');
+        $this->assertSame(1, $this->runNotifier());
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.$assignment)->assertOk()
+            ->assertSeeText(trans_choice('lf.LF_assessment_assignment_remind_pending', 1, ['count' => 1]));
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/remind', [], self::AJAX)->assertOk()
+            ->assertJson(['message' => trans_choice('lf.LF_assessment_assignment_reminded', 1, ['count' => 1])]);
+        $this->assertSame([$this->student->id], DB::table(self::INBOX)->distinct()->pluck('user_id')->map(fn ($id) => (int) $id)->all());
+    }
+
+    public function test_a_retake_keeps_its_student_reminded_until_their_own_time(): void
+    {
+        // ADR-0036 Amendment 1.15, D4.16.5: after the shared closing time, Nhắc stays on for a student given a retake
+        // they have not used, both read their own time, and "Sắp hết hạn" comes 24 hours before it.
+        $exam = $this->quiz($this->admin);
+        $other = $this->createUser('student', 'Học viên Bình');
+        $cohort = $this->teachingCohort($this->teacher, [$this->student, $other]);
+        $this->give($exam, $cohort, ['opens_at' => '2026-12-01T08:00', 'due_at' => '2026-12-01T12:00'])->assertCreated();
+        $assignment = (int) DB::table(self::ASSIGNMENTS)->max('id');
+        $this->assertSame(2, $this->runNotifier());
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk();
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $this->student->id)->value('id');
+        $start = fn () => $this->actingAs($this->student)->post(self::SITE.'/assessments/registrations/'.$registration.'/start')->assertSessionHasNoErrors();
+        $submit = function () use ($registration): void {
+            $attempt = (int) DB::table('core_assessment_attempts')->where('quiz_registration_id', $registration)->max('id');
+            $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => []])->assertRedirect();
+        };
+        Carbon::setTestNow('2026-12-01 09:00:00');
+        $start();
+        $submit();
+
+        // Closed for everyone: Nhắc is off.
+        Carbon::setTestNow('2026-12-01 13:00:00');
+        $remind = fn () => $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/remind', [], self::AJAX);
+        $remind()->assertUnprocessable()->assertJsonValidationErrors(['remind' => __('lf.LF_assessment_assignment_remind_issue_closed')]);
+
+        // A retake until 12:00 on the 3rd: An only, with her own time.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/students/'.$this->student->id.'/retake',
+            ['until' => '2026-12-03T12:00'], self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.$assignment)->assertOk()
+            ->assertSeeText(trans_choice('lf.LF_assessment_assignment_remind_pending', 1, ['count' => 1]));
+        $remind()->assertOk()->assertJson(['message' => trans_choice('lf.LF_assessment_assignment_reminded', 1, ['count' => 1])]);
+        $title = DB::table('core_assessment_quiz_versions')->where('quiz_id', $exam)->value('title');
+        $this->assertSame(__('lf.LF_notification_assignment_reminder', ['actor' => $this->admin->name, 'quiz' => $title]).' '
+            .__('lf.LF_notification_closes_at', ['time' => '03/12/2026 12:00']),
+            $this->actingAs($this->student)->getJson(self::SITE.'/notifications', self::AJAX)->json('items.0.text'));
+        $this->assertSame(0, DB::table(self::INBOX)->where('user_id', $other->id)->where('type', NotificationTypes::ASSIGNMENT_REMINDER)->count());
+
+        // Her own "Sắp hết hạn": not yet a day before, then once.
+        Carbon::setTestNow('2026-12-02 11:00:00');
+        $this->assertSame(0, $this->runNotifier());
+        Carbon::setTestNow('2026-12-02 12:30:00');
+        $this->assertSame(1, $this->runNotifier());
+        $this->assertSame(0, $this->runNotifier());
+        $this->assertSame(__('lf.LF_notification_assignment_due_soon_closes', ['quiz' => $title, 'time' => '03/12/2026 12:00']),
+            $this->actingAs($this->student)->getJson(self::SITE.'/notifications', self::AJAX)->json('items.0.text'));
+
+        // Used: closed again for everyone.
+        $start();
+        $submit();
+        Carbon::setTestNow('2026-12-02 22:00:00');
+        $remind()->assertUnprocessable()->assertJsonValidationErrors(['remind' => __('lf.LF_assessment_assignment_remind_issue_closed')]);
     }
 
     public function test_old_notifications_are_pruned_after_ninety_days(): void

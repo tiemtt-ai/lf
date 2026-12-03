@@ -37,6 +37,8 @@ D3–D5). Giữ cả lịch đã huỷ, đã hỏi, vắng làm lịch sử.
   hẹn lại tạo lịch mới (ADR-0038 D5.3).
 * Huỷ: `status = cancelled`, `cancelled_at`, `cancel_reason`
   (`student`, `staff`, `slot_cancelled`, `enrollment_cancelled`).
+  `enrollment_cancelled` dùng cho cả huỷ Enrollment, huỷ ghi danh và huỷ Lượt
+  giao. Ghi danh đã huỷ không đặt ca mới.
 * `reminded_at`: đã gửi "Sắp đến giờ thi Nói" (ADR-0038 D6.1), hoặc đã bỏ qua vì
   đặt trong vòng 24 giờ; tác vụ nhắc không quét lại.
 * Allowed `status`: `booked`, `cancelled`, `done`, `absent`.

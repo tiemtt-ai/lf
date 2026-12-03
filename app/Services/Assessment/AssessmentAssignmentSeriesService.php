@@ -40,7 +40,10 @@ final class AssessmentAssignmentSeriesService
         private readonly AssessmentQuizService $quizzes,
     ) {}
 
-    /** Series this user may see, joined to their quiz as `z`: admins the tenant's, teachers their own quizzes'. */
+    /**
+     * Series this user may see, joined to their quiz as `z`: admins the tenant's; a teacher those of their quizzes and
+     * those they made, a đề chung included (ADR-0036 Amendment 1.12, D4.13, D4.14.3).
+     */
     public function scoped(int $customerId, User $user, string $alias = 's'): Builder
     {
         return DB::table(self::TABLE.' as '.$alias)
@@ -48,7 +51,8 @@ final class AssessmentAssignmentSeriesService
                 $join->on('z.id', '=', $alias.'.quiz_id')->on('z.customer_id', '=', $alias.'.customer_id');
             })
             ->where($alias.'.customer_id', $customerId)
-            ->when($user->role !== 'customer_admin', fn ($query) => $query->where('z.created_by', $user->id));
+            ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
+                ->where('z.created_by', $user->id)->orWhere($alias.'.created_by', $user->id)));
     }
 
     /** The series of the list, newest first, with their class and creator. */
@@ -73,7 +77,7 @@ final class AssessmentAssignmentSeriesService
     public function create(int $customerId, User $user, array $data): object
     {
         return DB::transaction(function () use ($customerId, $user, $data): object {
-            $quiz = $this->quizzes->find($customerId, $user, $data['quiz_id'], true);
+            $quiz = $this->quizzes->findAssignable($customerId, $user, $data['quiz_id'], true);
             if ($quiz->status !== 'published' || $quiz->current_version_id === null) {
                 throw ValidationException::withMessages(['quiz_id' => __('lf.LF_assessment_registration_error_quiz_not_published')]);
             }

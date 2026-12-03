@@ -1,30 +1,29 @@
 # Table: core_assessment_quiz_versions
 
-Version: 1.0
+Version: 1.1
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-28
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_quiz_versions.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8–D10.9 (đợt 3B, Approved — Owner 2026-11-28; đã làm 2026-11-28):** chụp "Chỉ ghi âm một
-> lần". Xem mục Amendment D10.8–D10.9 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.2, D10.6–D10.7 (đợt 3A, Approved — Owner 2026-11-27):** chụp hai cài đặt trộn thứ
-> tự. Xem mục Amendment D10.6 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D5 (đợt 5, Approved — Owner 2026-11-27):** phiên bản
-> của Bài thi tổ hợp. Xem mục Amendment D5 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7 (Approved — Owner 2026-11-27):** `passages_snapshot` mang `content_format`; không đổi schema.
-> Xem mục Amendment 2026-11-27 (D7) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D3, D10 (đợt 3, Approved — Owner 2026-11-27):** chụp chế độ
-> `practice`, số lượt không giới hạn và `listen_limit`; `passages_snapshot` mang
-> lời thoại. Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7, 2026-11-27:
+>   `passages_snapshot` mang `content_format`. Không đổi cột.
+> * ADR-0036 D3, D10, 2026-11-27: chụp chế độ `practice`, `max_attempts` NULL,
+>   `listen_limit`; `passages_snapshot` mang lời thoại, migration
+>   `2026_11_27_000400_add_assessment_modes_frameworks_and_templates`.
+> * ADR-0036 D5, 2026-11-27: phiên bản Bài thi tổ hợp (bảng chặng ở migration
+>   `2026_11_27_000600_create_assessment_composite_exams`). Không đổi cột.
+> * ADR-0036 Amendment 1.2, D10.6, 2026-11-27: chụp `shuffle_questions`,
+>   `shuffle_options`, migration `2026_11_27_000700_add_assessment_shuffle_and_leaves`.
+> * ADR-0036 Amendment 1.3, D10.8–D10.9, 2026-11-28: chụp `record_once`, migration
+>   `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`.
 
 ## Purpose
 
@@ -53,7 +52,8 @@ bấm *Xuất bản* tạo một dòng mới. Lần làm bài khoá vào một p
 * Media được snapshot (câu hỏi và ngữ liệu) được ghi `media_file_usages` với
   `owner_type = assessment_quiz_version` để không bị xoá khi tác giả gỡ khỏi câu
   hỏi.
-* Allowed `assessment_type`: `exercise`, `exam`. Allowed `show_result_mode`:
+* Allowed `assessment_type`: `exercise`, `exam`, `practice` (Amendment D3–D11
+  bên dưới). Allowed `show_result_mode`:
   `immediately`, `after_grading`, `score_only`, `hidden`.
 
 ## Fields
@@ -178,8 +178,9 @@ CHECK (shuffle_options IN (0,1));
 ```
 
 * Phiên bản đã có nhận 0: lượt làm mới của chúng vẫn theo thứ tự phiên bản.
-* `question_snapshot` của câu trắc nghiệm thêm khoá `keep_option_order`
-  (true / false) khi xuất bản; snapshot cũ không có khoá coi là false. Không đổi
+* `question_snapshot` của câu trắc nghiệm thêm khoá `keep_option_order: true`
+  khi xuất bản nếu câu giữ nguyên thứ tự lựa chọn; không có khoá (kể cả snapshot
+  cũ) coi là false. Không đổi
   cột của [core_assessment_quiz_version_questions](core_assessment_quiz_version_questions.md).
 * Thứ tự của từng lượt làm nằm ở `core_assessment_attempts.paper_order`
   ([core_assessment_attempts](core_assessment_attempts.md) Amendment D10.6–D10.7).

@@ -31,15 +31,23 @@ class LearnerCourseQuizService
         $lessonId = DB::table('core_course_template_version_activities')->where('customer_id', $customerId)
             ->where('id', $versionActivityId)->where('activity_type', 'quiz')->value('version_lesson_id');
         abort_if($lessonId === null, 404);
-        if (! $this->activityAccess->decide($studentId, $enrollmentId, $versionActivityId)->allowed
-            || ! $this->lessonAccess->decide($studentId, $enrollmentId, (int) $lessonId)->allowed) {
+        // The learner's own Enrollment, not cancelled: a cancelled one takes no answer, even to an open attempt (ADR-0032 D2).
+        $enrollmentStatus = DB::table('core_course_enrollments')->where('customer_id', $customerId)
+            ->where('id', $enrollmentId)->where('student_id', $studentId)->value('status');
+        if ($enrollmentStatus === null || $enrollmentStatus === 'cancelled') {
             return null;
         }
         $this->learner->closeOverdue($customerId, $studentId);
         $open = DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)->where('user_id', $studentId)
             ->where('enrollment_id', $enrollmentId)->where('version_activity_id', $versionActivityId)
             ->where('status', 'in_progress')->exists();
+        // An attempt already open may always be finished (ADR-0032): access that closed meanwhile (a lesson or
+        // Activity locked again, a date passed) only stops a new one.
         if (! $open) {
+            if (! $this->activityAccess->decide($studentId, $enrollmentId, $versionActivityId)->allowed
+                || ! $this->lessonAccess->decide($studentId, $enrollmentId, (int) $lessonId)->allowed) {
+                return null;
+            }
             // A class that has ended starts no new attempt; one already open may still be finished (Amendment 1.4).
             if (CourseClassReview::only($customerId, $enrollmentId)) {
                 return null;

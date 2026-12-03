@@ -58,13 +58,13 @@
             @endif
             {{-- An exam being given keeps its answers until its assignment has closed for everyone (ADR-0036 D4.8). --}}
             @if ($visible['answers_at'] ?? null)
-                <p class="lf-exam-score__meta" data-answers-at>{{ __('lf.LF_assessment_learner_answers_at', ['time' => $visible['answers_at']->format('H:i d/m/Y')]) }}</p>
+                <p class="lf-exam-score__meta" data-answers-at>{{ __('lf.LF_assessment_learner_answers_at', ['time' => $visible['answers_at']->format('d/m/Y H:i')]) }}</p>
             @endif
         </div>
 
         <dl class="tenant-detail-grid lf-exam-result__facts">
             <div><dt>{{ __('lf.LF_assessment_result_started_at') }}</dt><dd>{{ $date($attempt->started_at) }}</dd></div>
-            <div><dt>{{ __('lf.LF_assessment_result_submitted_at') }}</dt><dd>{{ $date($attempt->submitted_at) }}@if (in_array($attempt->submit_reason, ['timeout', 'enrollment_cancelled'], true)) · {{ __('lf.LF_assessment_result_reason_'.$attempt->submit_reason) }}@endif</dd></div>
+            <div><dt>{{ __('lf.LF_assessment_result_submitted_at') }}</dt><dd>{{ $date($attempt->submitted_at) }}@if (in_array($attempt->submit_reason, ['timeout', 'enrollment_cancelled', 'registration_cancelled'], true)) · {{ __('lf.LF_assessment_result_reason_'.$attempt->submit_reason) }}@endif</dd></div>
             <div><dt>{{ __('lf.LF_assessment_learner_time_spent') }}</dt><dd>{{ __('lf.LF_assessment_learner_duration', ['minutes' => intdiv((int) $attempt->time_spent_seconds, 60), 'seconds' => (int) $attempt->time_spent_seconds % 60]) }}</dd></div>
         </dl>
 

@@ -1,30 +1,31 @@
 # Table: core_assessment_gradings
 
-Version: 2.3
+Version: 2.4
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-30
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_gradings.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8.5 (Approved — Owner 2026-11-27):** giáo viên sửa điểm
-> câu tự chấm dạng gõ chữ, có lịch sử; không đổi cột.
-> Xem mục Amendment 2026-11-27 (D8–D9) bên dưới.
-
-> **ADR-0036 Amendment 1.8, D9.6 (Approved — Owner 2026-11-30, đã làm 2026-11-30, migration `2026_11_30_000100_create_assessment_version_question_corrections`):**
-> loại `key_correction` và cột `correction_id` cho điểm đổi do sửa đáp án của
-> phiên bản. Xem mục Amendment 2026-11-30 (D9.6) bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8.5, 2026-11-27:
+>   giáo viên sửa điểm câu tự chấm dạng gõ chữ, có lịch sử. Không đổi cột.
+> * ADR-0036 Amendment 1.8, D9.6, 2026-11-30: loại `key_correction`, cột
+>   `correction_id` (điểm đổi do sửa đáp án), migration
+>   `2026_11_30_000100_create_assessment_version_question_corrections`.
 
 ## Purpose
 
 Lịch sử chấm tay theo từng câu trả lời, theo
 [ADR-0025](../../adr/ADR-0025-Assessment-Simple-Administration.md) D11. Mỗi lần
 chấm hoặc chấm lại là một dòng. Cột `rubric_result` theo
-[ADR-0026](../../adr/ADR-0026-Assessment-Rubric.md) D5 (Review, chưa có
-migration).
+[ADR-0026](../../adr/ADR-0026-Assessment-Rubric.md) D5, migration
+`2026_11_06_000400_create_assessment_rubric_tables`.
 
 ## Relationships
 
@@ -38,7 +39,11 @@ migration).
   `system_auto`, điểm 0, không có người chấm, ngay khi nộp (ADR-0025 D11,
   2026-11-07). Câu tự chấm lưu điểm thẳng trên Answer, không tạo grading.
 * Người chấm được: `customer_admin`; người tạo đề; người đã cấp ghi danh của
-  Attempt (khi `source = granted`). Kiểm ở server.
+  Attempt (khi `source = granted`); giáo viên được giao chấm đề
+  ([core_assessment_grader_scopes](core_assessment_grader_scopes.md), ADR-0027).
+  Một bài chỉ một giáo viên giữ tại một thời điểm
+  ([core_assessment_grading_assignments](core_assessment_grading_assignments.md)).
+  Kiểm ở server.
 * `0 ≤ score ≤ answers.max_score`, kiểm ở server.
 * Ghi một grading mới trong transaction: đặt grading cũ của Answer
   `is_current = false`, thêm dòng mới `is_current = true`, chép `score`,
@@ -49,7 +54,8 @@ migration).
   mọi `key` của snapshot, mỗi điểm `0 ≤ score ≤ max_points` của tiêu chí; `score`
   = round(tổng điểm tiêu chí ÷ `total_points` × `answers.max_score`, 2). Câu
   không có snapshot: `rubric_result` NULL. Kiểm ở server.
-* Không có AI hay phân công chấm.
+* Không có AI chấm. Phân công chấm theo ADR-0027, ở các bảng trên; bảng này không
+  có cột phân công.
 
 ## Fields
 
@@ -60,7 +66,7 @@ migration).
 | attempt_id | BIGINT UNSIGNED NOT NULL | Lần làm bài. |
 | answer_id | BIGINT UNSIGNED NOT NULL | Câu trả lời được chấm. |
 | grader_user_id | BIGINT UNSIGNED NULL | Người chấm; NULL cho `system_auto`. |
-| grading_type | VARCHAR(20) NOT NULL | `teacher`, `system_auto`. |
+| grading_type | VARCHAR(20) NOT NULL | `teacher`, `system_auto`, `key_correction` (Amendment D9.6). |
 | score | DECIMAL(10,2) NOT NULL | Điểm. |
 | feedback | TEXT NULL | Nhận xét. |
 | rubric_result | JSON NULL | Điểm từng tiêu chí: `[{"key":1,"score":10}]`. |

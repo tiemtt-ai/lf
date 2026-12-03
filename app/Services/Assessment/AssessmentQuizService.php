@@ -55,7 +55,7 @@ final class AssessmentQuizService
      *     duration_minutes: int|null, max_attempts: int|null, listen_limit?: int|null, pass_score_percentage: string|null,
      *     show_result_mode: string, quiz_kind?: string, shuffle_questions?: bool, shuffle_options?: bool,
      *     record_once?: bool}  $data
-     * @param  list<array<string, mixed>>  $sections  a new quiz's sections (a template's), instead of the default one
+     * @param  list<array<string, mixed>>  $sections  a new quiz's sections, instead of the default one
      */
     public function save(int $customerId, User $user, ?int $quizId, array $data, array $sections = []): int
     {
@@ -152,6 +152,30 @@ final class AssessmentQuizService
         return DB::table(self::TABLE.($alias === '' ? '' : ' as '.$alias))
             ->where($prefix.'customer_id', $customerId)
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where($prefix.'created_by', $user->id));
+    }
+
+    /**
+     * Quizzes a user may give or try (ADR-0036 Amendment 1.12, D4.13): an admin every quiz; a teacher their own and the
+     * published ones an admin made (đề chung). Nothing else follows from it: editing stays scoped().
+     */
+    public function assignable(int $customerId, User $user, string $alias = ''): Builder
+    {
+        $prefix = $alias === '' ? '' : $alias.'.';
+
+        return DB::table(self::TABLE.($alias === '' ? '' : ' as '.$alias))
+            ->where($prefix.'customer_id', $customerId)
+            ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
+                ->where($prefix.'created_by', $user->id)
+                ->orWhere(fn ($query) => $query->where($prefix.'status', 'published')
+                    ->whereIn($prefix.'created_by', DB::table('users')->select('id')->where('customer_id', $customerId)->where('role', 'customer_admin')))));
+    }
+
+    public function findAssignable(int $customerId, User $user, int $quizId, bool $lock = false): object
+    {
+        $quiz = $this->assignable($customerId, $user)->where('id', $quizId)->when($lock, fn ($query) => $query->lockForUpdate())->first();
+        abort_if(! $quiz, 404);
+
+        return $quiz;
     }
 
     public function find(int $customerId, User $user, int $quizId, bool $lock = false): object
@@ -292,10 +316,13 @@ final class AssessmentQuizService
         return DB::table(self::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)->count();
     }
 
-    /** Unlimited attempts or none left: `max_attempts` null on a version means any number (ADR-0036 D3). */
-    public static function attemptsLeft(mixed $maxAttempts, int $used): bool
+    /**
+     * Unlimited attempts or none left: `max_attempts` null on a version means any number (ADR-0036 D3). `$extra` are the
+     * attempts Cho làm lại added to one registration (Amendment 1.15, D4.16).
+     */
+    public static function attemptsLeft(mixed $maxAttempts, int $used, int $extra = 0): bool
     {
-        return $maxAttempts === null || $used < (int) $maxAttempts;
+        return $maxAttempts === null || $used < (int) $maxAttempts + $extra;
     }
 
     /**

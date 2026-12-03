@@ -1,17 +1,21 @@
 # Table: core_assessment_quiz_sections
 
-Version: 2.0
+Version: 2.1
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-06
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_quiz_sections.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D11 (đợt 3, Approved — Owner 2026-11-27):** mỗi phần có chỉ
-> tiêu từ mẫu đề (cột `quota_*`). Xem mục Amendment 2026-11-27 (D3–D11) bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D11, 2026-11-27: chỉ
+>   tiêu của phần từ mẫu đề (cột `quota_*`), migration
+>   `2026_11_27_000400_add_assessment_modes_frameworks_and_templates`.
 
 ## Purpose
 
@@ -25,8 +29,10 @@ Các phần của bản nháp đề, ví dụ Nghe, Đọc, Viết, theo
 ## Business Rules
 
 * Section và Quiz phải cùng tenant.
-* Mỗi đề có ít nhất một phần. Đề mới tạo kèm một phần mặc định; khi đề chỉ có
-  một phần, giao diện ẩn khái niệm phần.
+* Mỗi đề có ít nhất một phần, trừ Bài thi tổ hợp (không có phần, xem
+  [core_assessment_quizzes](core_assessment_quizzes.md) Amendment D5). Đề trống
+  mới tạo kèm một phần mặc định; đề tạo từ mẫu nhận các phần của mẫu (Amendment
+  D3–D11 bên dưới); khi đề chỉ có một phần, giao diện ẩn khái niệm phần.
 * `sort_order` duy nhất trong đề.
 * Đây là cấu trúc soạn thảo, sửa được. Khi xuất bản, phần được chép vào
   `core_assessment_quiz_versions.sections_snapshot`.

@@ -138,12 +138,16 @@
                     @forelse ($registrations as $registration)
                         <tr>
                             <td class="ui-check-cell" data-label="{{ __('lf.LF_assessment_registration_select') }}">
-                                @if ($registration->status === 'active')
+                                @php
+                                    $cancelBlocked = $registration->status !== 'active' ? __('lf.LF_assessment_registration_cancel_blocked')
+                                        : (\App\Services\Assessment\AssessmentRegistrationService::mayCancel(auth()->user(), $registration) ? null : __('lf.LF_assessment_registration_cancel_not_assigner'));
+                                @endphp
+                                @if ($cancelBlocked === null)
                                     <input type="checkbox" class="ui-bulk-box" data-ui-bulk-item value="{{ $registration->id }}"
                                            aria-label="{{ __('lf.LF_assessment_registration_select') }}: {{ $registration->student_name }} · {{ $registration->quiz_title }}">
                                 @else
-                                    <span class="ui-bulk-lock" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_registration_cancel_blocked') }}" data-tooltip-align="start">
-                                        <input type="checkbox" class="ui-bulk-box" disabled aria-label="{{ __('lf.LF_assessment_registration_cancel_blocked') }}">
+                                    <span class="ui-bulk-lock" tabindex="0" data-tooltip="{{ $cancelBlocked }}" data-tooltip-align="start">
+                                        <input type="checkbox" class="ui-bulk-box" disabled aria-label="{{ $cancelBlocked }}">
                                     </span>
                                 @endif
                             </td>

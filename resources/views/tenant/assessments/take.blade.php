@@ -17,15 +17,25 @@
     <a class="lf-exam-back" href="{{ route('student.assessments.attempts.show', $composite->attempt->id) }}" data-exam-own-link>← {{ $composite->version->title }}</a>
 @endif
 @php
+    // Xem thử (ADR-0036 Amendment 1.11, D12.4): the draft as a student sees it; nothing is sent or saved.
+    $preview ??= false;
     $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
     $lastSection = null;
     $lastPassage = null;
     $answeredCount = $questions->where('answered', true)->count();
 @endphp
 <div class="lf-exam-take" data-exam-attempt
+     @if ($preview)
+         data-exam-preview
+     @else
      data-save-url="{{ route('student.assessments.attempts.save', $attempt->id) }}"
      data-check-url="{{ route('student.assessments.attempts.check', $attempt->id) }}"
      data-play-url="{{ route('student.assessments.attempts.play', [$attempt->id, '__MEDIA__']) }}"
+     data-media-url="{{ route('student.assessments.attempts.media', $attempt->id) }}"
+     data-record-url="{{ route('student.assessments.attempts.record', [$attempt->id, '__QUESTION__']) }}"
+     data-prepare-url="{{ route('student.assessments.attempts.prepare', [$attempt->id, '__QUESTION__']) }}"
+     data-files-url="{{ route('student.assessments.attempts.files.store', [$attempt->id, '__QUESTION__']) }}"
+     @endif
      @if ($watchLeaves)
          data-leave-url="{{ route('student.assessments.attempts.leave', $attempt->id) }}"
          data-back-url="{{ route('student.assessments.attempts.back', $attempt->id) }}"
@@ -40,13 +50,9 @@
      data-label-length-short="{{ __('lf.LF_assessment_learner_length_short') }}"
      data-label-length-long="{{ __('lf.LF_assessment_learner_length_long') }}"
      data-label-record-left="{{ __('lf.LF_assessment_learner_record_left') }}"
-     data-media-url="{{ route('student.assessments.attempts.media', $attempt->id) }}"
-     data-record-url="{{ route('student.assessments.attempts.record', [$attempt->id, '__QUESTION__']) }}"
-     data-prepare-url="{{ route('student.assessments.attempts.prepare', [$attempt->id, '__QUESTION__']) }}"
      data-label-prepare-left="{{ __('lf.LF_assessment_learner_prepare_left') }}"
      data-label-preparing="{{ __('lf.LF_assessment_learner_preparing') }}"
      data-label-record-retry="{{ __('lf.LF_assessment_learner_record_retry') }}"
-     data-files-url="{{ route('student.assessments.attempts.files.store', [$attempt->id, '__QUESTION__']) }}"
      data-label-files-remove="{{ __('lf.LF_assessment_learner_files_remove') }}"
      data-label-files-remove-label="{{ __('lf.LF_assessment_learner_files_remove_label') }}"
      data-label-files-full="{{ __('lf.LF_assessment_learner_files_full', ['max' => $maxAttachments]) }}"
@@ -73,7 +79,9 @@
     <header class="lf-exam-take__head">
         <div>
             <p class="student-eyebrow">
-                @if ($composite)
+                @if ($preview)
+                    {{ __('lf.LF_assessment_quiz_type_'.$version->assessment_type) }} · {{ __('lf.LF_assessment_preview') }}
+                @elseif ($composite)
                     {{ __('lf.LF_assessment_composite_stage_number', ['number' => $composite->stage->stage_no]) }}: {{ $composite->stage->title }} · {{ $composite->version->title }}
                 @else
                     {{ __('lf.LF_assessment_quiz_type_'.$version->assessment_type) }} · {{ __('lf.LF_assessment_result_attempt_no', ['number' => $attempt->attempt_no]) }}
@@ -83,17 +91,25 @@
             <p class="student-section-copy">
                 {{ __('lf.LF_assessment_learner_fact_questions', ['count' => $questions->count()]) }} ·
                 {{ __('lf.LF_assessment_learner_fact_points', ['points' => $trim($version->total_points)]) }}
-                · {{ __('lf.LF_assessment_learner_autosave_note') }}
+                @unless ($preview)
+                    · {{ __('lf.LF_assessment_learner_autosave_note') }}
+                @endunless
             </p>
         </div>
     </header>
+    @if ($preview)
+        <div class="student-alert lf-exam-preview" role="note">
+            <span>{{ __(($previewPublished ?? false) ? 'lf.LF_assessment_preview_note_published' : 'lf.LF_assessment_preview_note') }}</span>
+            <label class="lf-exam-preview__toggle"><input type="checkbox" data-preview-toggle> {{ __('lf.LF_assessment_preview_show_answers') }}</label>
+        </div>
+    @endif
 
     @if ($errors->any())
         <div class="student-alert is-danger" role="alert">{{ $errors->first() }}</div>
     @endif
 
     <div class="lf-exam-take__layout">
-        <form id="exam-form" class="lf-exam-paper" method="POST" action="{{ route('student.assessments.attempts.submit', $attempt->id) }}" novalidate>
+        <form id="exam-form" class="lf-exam-paper" method="POST" action="{{ $preview ? '#' : route('student.assessments.attempts.submit', $attempt->id) }}" novalidate>
             @csrf
             @foreach ($questions as $question)
                 @include('tenant.assessments.partials.passage-and-section')
@@ -117,7 +133,7 @@
                     @php
                         $figures = \App\Services\Assessment\AssessmentMarkup::figures($question->media, $mediaUrls);
                         $unplaced = \App\Services\Assessment\AssessmentMarkup::unplaced($question->media, $question->prompt, $question->format);
-                        $unplacedBelow = $question->draws_prompt && ! $question->checked;
+                        $unplacedBelow = $question->draws_prompt;
                     @endphp
                     @unless ($question->draws_prompt)
                         <div class="lf-exam-text lf-exam-question__prompt">{{ \App\Services\Assessment\AssessmentMarkup::html($question->prompt, $question->format, null, $figures) }}</div>
@@ -140,10 +156,27 @@
 
                             @include($question->answer_view)
                         </div>
-                        @if ($unplacedBelow)
-                            @foreach ($unplaced as $media)
-                                @include('tenant.assessments.partials.media', ['media' => $media, 'url' => $mediaUrls[$media['media_file_id']] ?? null])
-                            @endforeach
+                    @endif
+                    {{-- A checked Điền chỗ trống keeps its sentence (partials.checked), so these stay below it too. --}}
+                    @if ($unplacedBelow)
+                        @foreach ($unplaced as $media)
+                            @include('tenant.assessments.partials.media', ['media' => $media, 'url' => $mediaUrls[$media['media_file_id']] ?? null])
+                        @endforeach
+                    @endif
+                    @unless ($question->checked)
+                        @if ($preview)
+                            {{-- Hiện đáp án (D12.4.4): the right answer and the explanation, as the result page shows them. --}}
+                            @php
+                                $chosen = collect();
+                                $right = collect($question->correct['option_keys'] ?? [])->map(fn ($k) => (int) $k);
+                            @endphp
+                            {{-- A question graded by hand has no key to show; its explanation, if any, still shows. --}}
+                            <div class="lf-exam-preview__answer" data-preview-answer>
+                                @unless ($question->manual)
+                                    @include('tenant.assessments.partials.answer-review')
+                                @endunless
+                                @include('tenant.assessments.partials.answer-explain')
+                            </div>
                         @endif
                         @if ($question->checkable)
                             {{-- Luyện tập (ADR-0036 D10.5): the answer is graded at once and then locked. --}}
@@ -152,7 +185,7 @@
                                 <span class="student-section-copy" data-check-status role="status"></span>
                             </div>
                         @endif
-                    @endif
+                    @endunless
                 </fieldset>
             @endforeach
         </form>
@@ -175,7 +208,9 @@
                     @endforeach
                 </nav>
                 <p class="lf-exam-save" data-exam-save role="status" aria-live="polite"></p>
-                <button type="submit" form="exam-form" class="student-button lf-exam-submit" data-exam-submit>{{ __('lf.LF_assessment_learner_submit') }}</button>
+                @unless ($preview)
+                    <button type="submit" form="exam-form" class="student-button lf-exam-submit" data-exam-submit>{{ __('lf.LF_assessment_learner_submit') }}</button>
+                @endunless
             </div>
         </aside>
     </div>

@@ -34,9 +34,7 @@
         </div>
     @endif
 
-    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_quizzes')" :text="__('lf.LF_assessment_quizzes_help')">
-        <x-assessment-framework-bar :framework="$framework" />
-    </x-ui-list-head>
+    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_quizzes')" :text="__('lf.LF_assessment_quizzes_help')" />
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters">

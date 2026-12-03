@@ -132,12 +132,12 @@ final class AssessmentAttemptService
             if (! $version || $quiz->status === 'archived') {
                 throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_attempt_error_quiz')]);
             }
-            if ($assignment && ($issue = $this->assignments->startIssue($customerId, $assignment, $version->assessment_type, (int) $registration->student_id))) {
+            if ($assignment && ($issue = $this->assignments->startIssue($customerId, $assignment, $version->assessment_type, (int) $registration->student_id, $registration->personal_due_at))) {
                 throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_assignment_issue_'.$issue['reason'], [
                     'time' => $issue['at']?->format('d/m/Y H:i'),
                 ])]);
             }
-            if (! AssessmentQuizService::attemptsLeft($version->max_attempts, (int) $registration->attempts_used)) {
+            if (! AssessmentQuizService::attemptsLeft($version->max_attempts, (int) $registration->attempts_used, (int) $registration->extra_attempts)) {
                 throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_attempt_error_no_attempts')]);
             }
 
@@ -153,7 +153,7 @@ final class AssessmentAttemptService
                 'grading_status' => 'not_required',
                 'started_at' => $now,
                 'deadline_at' => $assignment
-                    ? $this->assignments->deadline($assignment, $version, $now)
+                    ? $this->assignments->deadline($assignment, $version, $now, $registration->personal_due_at)
                     : ($version->duration_minutes ? $now->copy()->addMinutes((int) $version->duration_minutes) : null),
                 'max_score' => $version->total_points,
                 'paper_order' => $this->drawPaperOrder($customerId, $version),
@@ -558,6 +558,7 @@ final class AssessmentAttemptService
             }
             if ($reason === 'student') {
                 $this->assertEnrollmentKept($customerId, $attempt);
+                $this->assertRegistrationKept($customerId, $attempt);
             }
             $now = now();
             // As the student saw them (D10.6), so the chosen options are recorded with the labels on their paper.
@@ -650,6 +651,11 @@ final class AssessmentAttemptService
             ->each(function (object $attempt): void {
                 $this->closeQuietly((int) $attempt->customer_id, (int) $attempt->id, 'enrollment_cancelled');
             });
+        // Left behind by a cancelled registration or Lượt giao (ADR-0036 Amendment 1.13, D4.15): a close that failed.
+        $this->openOfCancelledRegistrations($customerId)->limit($limit)->get(['a.customer_id', 'a.quiz_registration_id'])
+            ->groupBy('customer_id')->each(function ($rows, $tenant): void {
+                $this->closeForCancelledRegistrations((int) $tenant, $rows->pluck('quiz_registration_id')->map(fn ($id) => (int) $id)->unique()->values()->all());
+            });
 
         return $closed;
     }
@@ -668,6 +674,47 @@ final class AssessmentAttemptService
         }
         $this->openOfCancelledEnrollments($customerId)->whereIn('a.enrollment_id', $enrollmentIds)->get(['a.id'])
             ->each(fn (object $attempt) => $this->closeQuietly($customerId, (int) $attempt->id, 'enrollment_cancelled'));
+    }
+
+    /**
+     * Huỷ ghi danh / huỷ Lượt giao (ADR-0036 Amendment 1.13, D4.15): every attempt still open on these registrations
+     * ends now, graded from what was saved, `registration_cancelled`; a Bài thi tổ hợp through its stages, and one only
+     * waiting for its chặng Nói hẹn giờ has that stage closed. Attempts already handed in stay as they are. Call after
+     * the cancellation has committed (composite, then child, then registration is the lock order); each attempt in a
+     * transaction of its own, one failing reported and left to assessment:close-overdue.
+     *
+     * @param  list<int>  $registrationIds
+     */
+    public function closeForCancelledRegistrations(int $customerId, array $registrationIds): void
+    {
+        if ($registrationIds === []) {
+            return;
+        }
+        DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn('quiz_registration_id', $registrationIds)
+            ->whereNull('attempt_stage_id')->where('status', 'in_progress')->orderBy('id')->pluck('id')
+            ->each(fn ($id) => $this->closeQuietly($customerId, (int) $id, 'registration_cancelled'));
+        app(AssessmentCompositeAttemptService::class)->closeInterviewsOfCancelled($customerId, $registrationIds);
+    }
+
+    /**
+     * Attempts of a cancelled registration (or of a cancelled Lượt giao, whose used-up registrations stay as they were)
+     * still open, or a Bài thi tổ hợp of one whose chặng Nói hẹn giờ still waits.
+     */
+    private function openOfCancelledRegistrations(?int $customerId)
+    {
+        return DB::table(self::TABLE.' as a')->join(AssessmentRegistrationService::TABLE.' as r', function ($join): void {
+            $join->on('r.id', '=', 'a.quiz_registration_id')->on('r.customer_id', '=', 'a.customer_id');
+        })
+            ->leftJoin(AssessmentAssignmentService::TABLE.' as qa', function ($join): void {
+                $join->on('qa.id', '=', 'r.assignment_id')->on('qa.customer_id', '=', 'r.customer_id');
+            })
+            ->where(fn ($query) => $query->where('r.status', 'cancelled')->orWhere('qa.status', 'cancelled'))->whereNull('a.attempt_stage_id')
+            ->where(fn ($query) => $query->where('a.status', 'in_progress')
+                ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentCompositeAttemptService::STAGES_TABLE.' as rst')
+                    ->whereColumn('rst.attempt_id', 'a.id')->whereColumn('rst.customer_id', 'a.customer_id')
+                    ->whereNotNull('rst.interview_due_at')->where('rst.status', '<>', 'submitted')))
+            ->when($customerId !== null, fn ($query) => $query->where('a.customer_id', $customerId))
+            ->orderBy('a.id');
     }
 
     private function openOfCancelledEnrollments(?int $customerId)
@@ -689,10 +736,11 @@ final class AssessmentAttemptService
     private function closeQuietly(int $customerId, int $attemptId, string $reason): bool
     {
         try {
-            // A Bài thi tổ hợp ends through its stages (ADR-0032 Amendment 1.3); only a cancelled Enrollment closes it here.
-            if ($reason === 'enrollment_cancelled' && DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)
+            // A Bài thi tổ hợp ends through its stages (ADR-0032 Amendment 1.3); only a cancelled Enrollment or
+            // registration (ADR-0036 Amendment 1.13) closes it here.
+            if (in_array($reason, ['enrollment_cancelled', 'registration_cancelled'], true) && DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)
                 ->where('customer_id', $customerId)->where('attempt_id', $attemptId)->exists()) {
-                return app(AssessmentCompositeAttemptService::class)->closeCancelled($customerId, $attemptId);
+                return app(AssessmentCompositeAttemptService::class)->closeCancelled($customerId, $attemptId, $reason);
             }
             $this->submit($customerId, $attemptId, $reason);
 
@@ -812,6 +860,8 @@ final class AssessmentAttemptService
         }
         if ($checkDeadline) {
             $this->assertEnrollmentKept($customerId, $attempt);
+            // ADR-0036 Amendment 1.13 (D4.15): a cancelled registration takes no answer while its close is on the way.
+            $this->assertRegistrationKept($customerId, $attempt);
             // The speaking quiz of a chặng Nói hẹn giờ is the examiner's to score, never answered by the student (ADR-0038 D4.4).
             if ($attempt->attempt_stage_id && DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)->where('id', $attempt->attempt_stage_id)
                 ->whereNotNull('interview_due_at')->exists()) {
@@ -827,6 +877,26 @@ final class AssessmentAttemptService
     {
         if ($attempt->enrollment_id && DB::table('core_course_enrollments')->where('customer_id', $customerId)
             ->where('id', $attempt->enrollment_id)->value('status') === 'cancelled') {
+            throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_attempt_error_registration')]);
+        }
+    }
+
+    /**
+     * The registration of the attempt, or of the Bài thi tổ hợp a stage's attempt belongs to, is not cancelled (D4.15);
+     * a cancelled one's attempts are closed right after (closeForCancelledRegistrations()).
+     */
+    private function assertRegistrationKept(int $customerId, object $attempt): void
+    {
+        $registrationId = $attempt->quiz_registration_id ?? null;
+        if (! $registrationId && $attempt->attempt_stage_id) {
+            $registrationId = DB::table(AssessmentCompositeAttemptService::STAGES_TABLE.' as s')
+                ->join(self::TABLE.' as p', function ($join): void {
+                    $join->on('p.id', '=', 's.attempt_id')->on('p.customer_id', '=', 's.customer_id');
+                })
+                ->where('s.customer_id', $customerId)->where('s.id', $attempt->attempt_stage_id)->value('p.quiz_registration_id');
+        }
+        if ($registrationId && DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)
+            ->where('id', $registrationId)->value('status') === 'cancelled') {
             throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_attempt_error_registration')]);
         }
     }
@@ -851,6 +921,20 @@ final class AssessmentAttemptService
         ]);
     }
 
+    /**
+     * Điểm chính thức (ADR-0036 Amendment 1.14, D9.7): of the attempts given, the graded one with the highest
+     * percentage, the one handed in first on a tie; null while none is graded.
+     *
+     * @param  iterable<object>  $attempts  each with status, score_percentage, submitted_at
+     */
+    public static function official(iterable $attempts): ?object
+    {
+        return collect($attempts)->where('status', 'graded')
+            ->sort(fn (object $a, object $b): int => [(float) $b->score_percentage, (string) $a->submitted_at, (int) $a->id]
+                <=> [(float) $a->score_percentage, (string) $b->submitted_at, (int) $b->id])
+            ->first();
+    }
+
     /** The registration has used every attempt and none is open: exhausted (a composite attempt ends outside submit()). */
     public function exhaustIfUsedUp(int $customerId, int $registrationId): void
     {
@@ -866,7 +950,7 @@ final class AssessmentAttemptService
             : DB::table(AssessmentQuizService::TABLE)->where('id', $registration->quiz_id)->value('current_version_id');
         $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('id', $versionId)->first();
 
-        if ($registration->status === 'active' && $version && ! AssessmentQuizService::attemptsLeft($version->max_attempts, (int) $registration->attempts_used)) {
+        if ($registration->status === 'active' && $version && ! AssessmentQuizService::attemptsLeft($version->max_attempts, (int) $registration->attempts_used, (int) $registration->extra_attempts)) {
             DB::table(AssessmentRegistrationService::TABLE)->where('id', $registrationId)->update(['status' => 'exhausted', 'updated_at' => now()]);
         }
     }

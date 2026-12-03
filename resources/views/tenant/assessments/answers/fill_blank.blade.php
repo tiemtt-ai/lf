@@ -1,8 +1,11 @@
 {{-- Điền chỗ trống (ADR-0036 D8.3): the prompt drawn with its blanks in place, each typed or picked from a list. --}}
 @php
     $blanks = collect($question->structure['blanks'] ?? [])->keyBy('no');
-    $draw = function (int $no) use ($blanks, $question, $name): string {
-        $blank = $blanks->get($no);
+    // A number used twice (a version published before that was refused) gets one field; the others read "(n) ____".
+    $drawn = [];
+    $draw = function (int $no) use ($blanks, $question, $name, &$drawn): string {
+        $blank = isset($drawn[$no]) ? null : $blanks->get($no);
+        $drawn[$no] = true;
         $label = e(__('lf.LF_assessment_question_blank_label', ['no' => $no]));
         $value = $question->response[(string) $no] ?? null;
         if ($blank === null) {

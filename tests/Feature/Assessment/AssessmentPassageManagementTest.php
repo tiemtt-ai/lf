@@ -357,7 +357,7 @@ class AssessmentPassageManagementTest extends TestCase
     private function category(string $name, string $status = 'active'): int
     {
         return DB::table('core_assessment_categories')->insertGetId([
-            'customer_id' => $this->customerId, 'name' => $name, 'slug' => strtolower($name).'-'.uniqid(),
+            'customer_id' => $this->customerId, 'framework' => 'general', 'name' => $name, 'slug' => strtolower($name).'-'.uniqid(),
             'status' => $status, 'created_at' => now(), 'updated_at' => now(),
         ]);
     }

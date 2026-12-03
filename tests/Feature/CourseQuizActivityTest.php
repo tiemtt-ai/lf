@@ -134,6 +134,10 @@ class CourseQuizActivityTest extends TestCase
         $this->assertSame(['completed', 'submitted'], [$this->progress($enrollment, $activity)->status, $this->progress($enrollment, $activity)->completion_rule]);
 
         $open = $this->startAttempt($start);
+        // Access closed meanwhile: the open attempt is still resumed (ADR-0032), only a new one is refused.
+        DB::table('core_course_enrollments')->where('id', $enrollment)->update(['access_starts_at' => now()->subDays(30), 'access_ends_at' => now()->subMinute()]);
+        $this->actingAs($this->student)->post($start)->assertRedirect(self::HOST.'/assessments/attempts/'.$open->id);
+        DB::table('core_course_enrollments')->where('id', $enrollment)->update(['access_starts_at' => null, 'access_ends_at' => null]);
         DB::table('core_course_enrollments')->where('id', $enrollment)->update(['status' => 'cancelled']);
         $question = $this->singleQuestion($open);
         $this->actingAs($this->student)->postJson(self::HOST.'/assessments/attempts/'.$open->id.'/answers',

@@ -100,8 +100,12 @@ final class FillBlank extends StructuredType
             return $problem;
         }
         $groups = self::byBlank($options);
-        $prompt = AssessmentMarkup::blanks($question['prompt'] ?? '', $question['content_format'] ?? AssessmentMarkup::MARKUP);
-        $numbers = $prompt;
+        $marks = AssessmentMarkup::blankMarks($question['prompt'] ?? '', $question['content_format'] ?? AssessmentMarkup::MARKUP);
+        // One field per number: a number used twice would draw two fields of one answer, the later one winning.
+        if (count($marks) !== count(array_unique($marks))) {
+            return 'fill_blank_repeat';
+        }
+        $numbers = array_values(array_unique($marks));
         sort($numbers);
         if ($numbers === [] || $numbers !== range(1, count($numbers)) || array_keys($groups) !== $numbers) {
             return 'fill_blank';

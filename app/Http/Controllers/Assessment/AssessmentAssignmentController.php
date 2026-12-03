@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentAssignmentNotifier as Notifier;
 use App\Services\Assessment\AssessmentAssignmentSeriesService as Series;
 use App\Services\Assessment\AssessmentAssignmentService as Assignments;
+use App\Services\Assessment\AssessmentCompositeAttemptService as CompositeAttempts;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\AssessmentRegistrationService as Registrations;
 use App\Support\TenantContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,6 +72,15 @@ final class AssessmentAssignmentController extends Controller
                 ->whereExists(fn ($query) => $query->selectRaw('1')->from('core_assessment_attempts as a')
                     ->whereColumn('a.quiz_registration_id', 'r.id')->whereColumn('a.customer_id', 'r.customer_id')->where('a.status', '!=', 'in_progress')),
                 'submitted_count')
+            // Bài đang làm a cancellation would stop (ADR-0036 Amendment 1.13, D4.15).
+            ->selectSub(fn ($query) => $query->from('core_assessment_attempts as oa')->selectRaw('COUNT(*)')
+                ->join(Registrations::TABLE.' as orr', function ($join): void {
+                    $join->on('orr.id', '=', 'oa.quiz_registration_id')->on('orr.customer_id', '=', 'oa.customer_id');
+                })
+                ->whereColumn('orr.assignment_id', 'qa.id')->whereColumn('orr.customer_id', 'qa.customer_id')
+                ->where('orr.status', 'active')->where('oa.status', 'in_progress'), 'open_count')
+            ->selectSub(fn ($query) => $this->waitingInterviews($query)
+                ->whereColumn('wr.assignment_id', 'qa.id')->whereColumn('wr.customer_id', 'qa.customer_id'), 'interview_count')
             ->orderByDesc('qa.created_at')
             ->orderByDesc('qa.id')
             ->paginate(10)
@@ -80,7 +91,7 @@ final class AssessmentAssignmentController extends Controller
             // Giao lặp lại (D4.7): the weekly series, active first.
             'series' => $this->series->list($customerId, $user),
             'filters' => $filters,
-            'quizzes' => $this->quizzes->scoped($customerId, $user)->whereNotNull('current_version_id')->orderBy('title')->get(['id', 'title']),
+            'quizzes' => $this->quizzes->assignable($customerId, $user)->whereNotNull('current_version_id')->orderBy('title')->get(['id', 'title']),
             'routePrefix' => $this->routePrefix($request),
             'quizRoute' => $this->area($request).'.assessments.quizzes',
             'registrationRoute' => $this->area($request).'.assessments.registrations',
@@ -99,8 +110,18 @@ final class AssessmentAssignmentController extends Controller
             'cohort' => $assignment->cohort_id ? DB::table('core_course_cohorts')->where('customer_id', $customerId)->where('id', $assignment->cohort_id)->value('name') : null,
             'assigner' => DB::table('users')->where('id', $assignment->assigned_by)->value('name'),
             'students' => $this->assignments->progress($customerId, $assignment),
+            // Bài đang làm a cancellation would stop (ADR-0036 Amendment 1.13, D4.15).
+            'openCount' => DB::table('core_assessment_attempts as oa')->join(Registrations::TABLE.' as orr', function ($join): void {
+                $join->on('orr.id', '=', 'oa.quiz_registration_id')->on('orr.customer_id', '=', 'oa.customer_id');
+            })->where('orr.customer_id', $customerId)->where('orr.assignment_id', $assignment->id)->where('orr.status', 'active')
+                ->where('oa.status', 'in_progress')->count(),
+            'interviewCount' => $this->waitingInterviews(DB::query())->where('wr.customer_id', $customerId)
+                ->where('wr.assignment_id', $assignment->id)->count(),
             // "Nhắc học viên chưa nộp" (ADR-0037 D4.3).
             'reminder' => $this->notifier->reminderState($customerId, $assignment),
+            // Xem thử (ADR-0036 D12.4) for whoever may give the quiz: its author, an admin, a teacher for a đề chung (D4.13).
+            'previewUrl' => $this->quizzes->assignable($customerId, $request->user())->where('id', $assignment->quiz_id)->where('quiz_kind', 'single')->exists()
+                ? route($this->area($request).'.assessments.quizzes.preview', $assignment->quiz_id) : null,
             'routePrefix' => $this->routePrefix($request),
             'resultRoute' => $this->area($request).'.assessments.results',
         ]);
@@ -115,12 +136,17 @@ final class AssessmentAssignmentController extends Controller
         return view('assessments.assignments.dialog', [
             'assignment' => null,
             // The mode of each quiz's current version sets which times the form offers (D4.2, D4.3, D3).
-            'quizzes' => $this->quizzes->scoped($customerId, $user, 'z')->where('z.status', 'published')
+            // A teacher's own quizzes, then the đề chung of the admins (ADR-0036 Amendment 1.12, D4.13).
+            'quizzes' => $this->quizzes->assignable($customerId, $user, 'z')->where('z.status', 'published')
                 ->join(Quizzes::VERSIONS_TABLE.' as v', function ($join): void {
                     $join->on('v.id', '=', 'z.current_version_id')->on('v.customer_id', '=', 'z.customer_id');
                 })
+                ->orderByRaw('CASE WHEN z.created_by = ? THEN 0 ELSE 1 END', [$user->id])
                 ->orderBy('z.title')
-                ->get(['z.id', 'z.title', 'v.assessment_type']),
+                ->get(['z.id', 'z.title', 'z.created_by', 'v.assessment_type'])
+                ->each(function (object $quiz) use ($user): void {
+                    $quiz->shared = $user->role !== 'customer_admin' && (int) $quiz->created_by !== (int) $user->id;
+                }),
             'quizId' => (int) $request->query('quiz_id'),
             'cohorts' => $this->assignments->cohorts($customerId, $user),
             'students' => $this->assignments->students($customerId, $user)->orderBy('name')->limit(2000)->get(['id', 'name', 'email']),
@@ -161,6 +187,7 @@ final class AssessmentAssignmentController extends Controller
         $customerId = $this->customerId();
         $assignment = $this->assignments->find($customerId, $request->user(), $id);
         abort_if($assignment->status !== 'active', 404);
+        abort_unless(Assignments::manages($request->user(), $assignment), 403);
         $version = $this->assignments->version($customerId, $assignment);
         $assignment->assessment_type = $version->assessment_type;
         $assignment->version_no = $version->version_no;
@@ -190,6 +217,7 @@ final class AssessmentAssignmentController extends Controller
         $customerId = $this->customerId();
         $assignment = $this->assignments->find($customerId, $request->user(), $id);
         abort_if($assignment->status !== 'active' || $assignment->target_type !== 'students', 404);
+        abort_unless(Assignments::manages($request->user(), $assignment), 403);
         $holding = DB::table(Registrations::TABLE)->where('customer_id', $customerId)->where('assignment_id', $id)
             ->where('status', 'active')->pluck('student_id')->map(fn ($studentId) => (int) $studentId)->all();
 
@@ -216,6 +244,82 @@ final class AssessmentAssignmentController extends Controller
         return $request->expectsJson()
             ? response()->json(['message' => $message], 201)
             : back()->with('success', $message);
+    }
+
+    /** Minutes Cộng giờ offers (ADR-0036 Amendment 1.15, D4.16.1). */
+    public const EXTEND_MINUTES = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+
+    /** Cộng giờ (D4.16.1): the student's open, timed attempt. */
+    public function extendDialog(Request $request, int $id, int $studentId): View
+    {
+        abort_unless($request->ajax(), 404);
+        [$assignment, $student] = $this->studentRow($request, $id, $studentId);
+        abort_unless($student->can_extend, 404);
+
+        return view('assessments.assignments.student-action-dialog', [
+            'action' => 'extend',
+            'assignment' => $assignment,
+            'student' => $student,
+            'minutes' => self::EXTEND_MINUTES,
+            'routePrefix' => $this->routePrefix($request),
+        ]);
+    }
+
+    public function extend(Request $request, int $id, int $studentId): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate(['minutes' => ['required', 'integer', Rule::in(self::EXTEND_MINUTES)]]);
+        $deadline = $this->assignments->extendTime($this->customerId(), $request->user(), $id, $studentId, (int) $validated['minutes']);
+        $message = __('lf.LF_assessment_assignment_extended', ['time' => $deadline->format('d/m/Y H:i')]);
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : back()->with('success', $message);
+    }
+
+    /** Cho làm lại (D4.16.3): one more attempt, until a time of the student's own when the assignment has a due time. */
+    public function retakeDialog(Request $request, int $id, int $studentId): View
+    {
+        abort_unless($request->ajax(), 404);
+        [$assignment, $student] = $this->studentRow($request, $id, $studentId);
+        abort_unless($student->can_retake, 404);
+        $due = $assignment->due_at ? Carbon::parse($assignment->due_at) : null;
+
+        return view('assessments.assignments.student-action-dialog', [
+            'action' => 'retake',
+            'assignment' => $assignment,
+            'student' => $student,
+            // The assignment's own due time while it is ahead, else a day from now.
+            'until' => $due === null ? null : ($due->isFuture() ? $due : now()->addDay()->startOfHour()),
+            'routePrefix' => $this->routePrefix($request),
+        ]);
+    }
+
+    public function retake(Request $request, int $id, int $studentId): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate(['until' => ['nullable', 'date']]);
+        $until = filled($validated['until'] ?? null) ? Carbon::parse($validated['until'])->startOfMinute() : null;
+        $this->assignments->allowRetake($this->customerId(), $request->user(), $id, $studentId, $until);
+        $message = __('lf.LF_assessment_assignment_retake_allowed', ['name' => (string) DB::table('users')->where('id', $studentId)->value('name')]);
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : back()->with('success', $message);
+    }
+
+    /**
+     * The assignment (which the user must manage, D4.14) and the student's row of its progress.
+     *
+     * @return array{0: object, 1: object}
+     */
+    private function studentRow(Request $request, int $id, int $studentId): array
+    {
+        $customerId = $this->customerId();
+        $assignment = $this->assignments->find($customerId, $request->user(), $id);
+        abort_unless(Assignments::manages($request->user(), $assignment), 403);
+        $student = $this->assignments->progress($customerId, $assignment)->firstWhere('student_id', $studentId);
+        abort_if($student === null, 404);
+
+        return [$assignment, $student];
     }
 
     /**
@@ -257,7 +361,7 @@ final class AssessmentAssignmentController extends Controller
             'ends_on' => $validated['ends_on'],
             'note' => $note === '' ? null : $note,
         ]);
-        $message = __('lf.LF_assessment_series_created', ['time' => $created->next_opens_at->format('H:i d/m/Y')]);
+        $message = __('lf.LF_assessment_series_created', ['time' => $created->next_opens_at->format('d/m/Y H:i')]);
 
         return $request->expectsJson()
             ? response()->json(['message' => $message], 201)
@@ -326,6 +430,22 @@ final class AssessmentAssignmentController extends Controller
             'lock_after_due' => (bool) ($validated['lock_after_due'] ?? false),
             'note' => $note === '' ? null : $note,
         ];
+    }
+
+    /**
+     * Bài thi tổ hợp done with its timed stages whose chặng Nói hẹn giờ still waits or is being asked: a cancellation
+     * closes that stage and cancels its booking, the registration active or already exhausted (ADR-0038 D5.4).
+     */
+    private function waitingInterviews(Builder $query): Builder
+    {
+        return $query->from('core_assessment_attempts as wa')->selectRaw('COUNT(*)')
+            ->join(Registrations::TABLE.' as wr', function ($join): void {
+                $join->on('wr.id', '=', 'wa.quiz_registration_id')->on('wr.customer_id', '=', 'wa.customer_id');
+            })
+            ->whereIn('wr.status', ['active', 'exhausted'])->whereNull('wa.attempt_stage_id')->where('wa.status', '<>', 'in_progress')
+            ->whereExists(fn ($stage) => $stage->selectRaw('1')->from(CompositeAttempts::STAGES_TABLE.' as wst')
+                ->whereColumn('wst.attempt_id', 'wa.id')->whereColumn('wst.customer_id', 'wa.customer_id')
+                ->whereNotNull('wst.interview_due_at')->where('wst.status', '<>', 'submitted'));
     }
 
     private function routePrefix(Request $request): string

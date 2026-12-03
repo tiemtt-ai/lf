@@ -401,7 +401,7 @@ class AssessmentGraderAssignmentTest extends TestCase
     private function category(string $name, ?int $parentId = null): int
     {
         return DB::table('core_assessment_categories')->insertGetId([
-            'customer_id' => $this->customerId, 'parent_id' => $parentId, 'name' => $name, 'slug' => str()->slug($name).'-'.uniqid(),
+            'customer_id' => $this->customerId, 'parent_id' => $parentId, 'framework' => $parentId === null ? 'general' : null, 'name' => $name, 'slug' => str()->slug($name).'-'.uniqid(),
             'sort_order' => 1, 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
         ]);
     }

@@ -119,7 +119,7 @@ class AssessmentInterviewStageTest extends TestCase
         $this->artisan('assessment:notify-interviews')->assertSuccessful();
         $this->assertSame(2, DB::table('notification_inbox')->where('type', NotificationTypes::INTERVIEW_REMINDER)->count());
         $row = DB::table('notification_inbox')->where('user_id', $this->student->id)->first();
-        $this->assertStringContainsString('09:15 02/12/2026', NotificationTypes::present($row)['text']);
+        $this->assertStringContainsString('02/12/2026 09:15', NotificationTypes::present($row)['text']);
         $this->assertStringEndsWith('/assessments/attempts/'.$attempt, NotificationTypes::url($row));
 
         // The timed part ends; the exam waits for the interview.
@@ -253,6 +253,159 @@ class AssessmentInterviewStageTest extends TestCase
         $this->assertSame(['cancelled', 'enrollment_cancelled'], array_values((array) DB::table('core_assessment_interview_bookings')
             ->where('attempt_stage_id', $stage->id)->first(['status', 'cancel_reason'])));
         $this->assertSame('graded', $this->stateOf($attempt)[0]);
+    }
+
+    public function test_a_cancelled_registration_or_assignment_ends_the_exam_and_frees_its_ca(): void
+    {
+        [$exam] = $this->examWithInterview();
+        $this->openSlots($exam, ['date' => '2026-12-02', 'from' => '09:00', 'to' => '09:30'])->assertCreated();
+        $slots = DB::table('core_assessment_interview_slots')->where('quiz_id', $exam)->orderBy('starts_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $attempt = $this->start($exam);
+        $this->book($attempt, $slots[0])->assertSessionHasNoErrors();
+        $registration = (int) DB::table(AssessmentAttemptService::TABLE)->where('id', $attempt)->value('quiz_registration_id');
+        $timed = DB::table('core_assessment_attempt_stages')->where('attempt_id', $attempt)->whereNull('interview_due_at')->first();
+
+        // Huỷ ghi danh while the timed stage runs (ADR-0036 Amendment 1.13 D4.15, ADR-0038 D5.4): the exam ends at once,
+        // the running stage with what was saved, and the interview frees its ca.
+        $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/registrations', ['ids' => [$registration]], self::AJAX)->assertOk();
+        $stage = $this->interviewStage($attempt);
+        $this->assertSame(['submitted', 'registration_cancelled'], [$stage->status, $stage->submit_reason]);
+        $this->assertSame(['cancelled', 'enrollment_cancelled'], array_values((array) DB::table('core_assessment_interview_bookings')
+            ->where('attempt_stage_id', $stage->id)->first(['status', 'cancel_reason'])));
+        $this->assertSame(['submitted', 'registration_cancelled'], array_values((array) DB::table('core_assessment_attempt_stages')
+            ->where('id', $timed->id)->first(['status', 'submit_reason'])));
+        $this->assertNotSame('in_progress', $this->stateOf($attempt)[0]);
+        $this->assertSame('registration_cancelled', DB::table(AssessmentAttemptService::TABLE)->where('id', $attempt)->value('submit_reason'));
+        $this->assertSame(0, DB::table(AssessmentAttemptService::TABLE)->where('attempt_stage_id', $timed->id)->where('status', 'in_progress')->count());
+        $this->actingAs($this->admin)->post(self::ADMIN.'/results/'.$attempt.'/interview', ['slot_id' => $slots[1]])->assertSessionHasErrors('slot_id');
+
+        // Huỷ Lượt giao does the same for each of its registrations.
+        $other = $this->createUser('student');
+        $otherAttempt = $this->start($exam, $other);
+        $assignment = (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $other->id)->value('assignment_id');
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/cancel', [], self::AJAX)->assertOk();
+        $this->assertSame(['submitted', 'registration_cancelled'], [$this->interviewStage($otherAttempt)->status, $this->interviewStage($otherAttempt)->submit_reason]);
+        $this->assertSame('registration_cancelled', DB::table(AssessmentAttemptService::TABLE)->where('id', $otherAttempt)->value('submit_reason'));
+
+        // Should that close have failed, the cancelled registration takes no ca, and the exam ends when it is next opened.
+        $third = $this->createUser('student');
+        $thirdAttempt = $this->start($exam, $third);
+        $thirdRegistration = (int) DB::table(AssessmentAttemptService::TABLE)->where('id', $thirdAttempt)->value('quiz_registration_id');
+        DB::table('core_assessment_quiz_registrations')->where('id', $thirdRegistration)->update(['status' => 'cancelled', 'cancelled_at' => now()]);
+        $this->book($thirdAttempt, $slots[1], $third)->assertSessionHasErrors('slot_id');
+        $this->assertSame(0, DB::table('core_assessment_interview_bookings')->where('attempt_stage_id', $this->interviewStage($thirdAttempt)->id)->count());
+        $this->actingAs($third)->get(self::SITE.'/assessments/attempts/'.$thirdAttempt)->assertRedirect();
+        $this->assertSame('registration_cancelled', DB::table(AssessmentAttemptService::TABLE)->where('id', $thirdAttempt)->value('submit_reason'));
+        $this->assertSame('registration_cancelled', $this->interviewStage($thirdAttempt)->submit_reason);
+        $this->actingAs($this->admin)->post(self::ADMIN.'/results/'.$thirdAttempt.'/interview/reopen')->assertSessionHasErrors('stage');
+    }
+
+    public function test_cancelling_after_the_timed_part_closes_the_interview_and_a_ca_under_way_is_not_cancelled(): void
+    {
+        [$exam] = $this->examWithInterview();
+        $this->openSlots($exam, ['date' => '2026-12-02', 'from' => '09:00', 'to' => '09:30'])->assertCreated();
+        $slots = DB::table('core_assessment_interview_slots')->where('quiz_id', $exam)->orderBy('starts_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $finishTimed = function (int $attempt, User $student): void {
+            $timed = DB::table('core_assessment_attempt_stages')->where('attempt_id', $attempt)->whereNull('interview_due_at')->value('id');
+            $this->actingAs($student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/stages/'.$timed.'/submit')->assertRedirect();
+        };
+        $attempt = $this->start($exam);
+        $this->book($attempt, $slots[0])->assertSessionHasNoErrors();
+        $finishTimed($attempt, $this->student);
+        $other = $this->createUser('student');
+        $otherAttempt = $this->start($exam, $other);
+        $this->book($otherAttempt, $slots[1], $other)->assertSessionHasNoErrors();
+        $finishTimed($otherAttempt, $other);
+        $registration = DB::table('core_assessment_quiz_registrations')->where('student_id', $other->id)->first();
+        $this->assertSame('exhausted', $registration->status);
+
+        // The timed part done, the registration is used up; cancelling the assignment still closes the chặng Nói and
+        // frees the ca (ADR-0038 D5.4). The registration and the work handed in stay. The confirmation counts those exams.
+        $waiting = DB::table('core_assessment_quiz_registrations')->where('assignment_id', $registration->assignment_id)->count();
+        $message = e(trans_choice('lf.LF_assessment_assignment_cancel_interviews', $waiting, ['count' => $waiting]));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.$registration->assignment_id)->assertOk()->assertSee($message, false)
+            ->assertSee(e(trans_choice('lf.LF_assessment_assignment_cancel_open', 0)), false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments')->assertOk()->assertSee($message, false);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$registration->assignment_id.'/cancel', [], self::AJAX)->assertOk();
+        $stage = $this->interviewStage($otherAttempt);
+        $this->assertSame(['submitted', 'registration_cancelled'], [$stage->status, $stage->submit_reason]);
+        $this->assertSame('cancelled', DB::table('core_assessment_interview_bookings')->where('attempt_stage_id', $stage->id)->value('status'));
+        $this->assertSame('exhausted', DB::table('core_assessment_quiz_registrations')->where('id', $registration->id)->value('status'));
+        $this->assertSame('pending', $this->interviewStage($attempt)->status);
+
+        // A ca with an interview under way is not cancelled: its examiner could no longer record it (D4.2).
+        $this->travelTo(Carbon::parse('2026-12-02 09:01:00', config('app.timezone')));
+        $booking = (int) DB::table('core_assessment_interview_bookings')->where('attempt_stage_id', $this->interviewStage($attempt)->id)->value('id');
+        $this->actingAs($this->teacher)->post(self::TEACHER.'/interviews/'.$booking.'/start')->assertRedirect(self::TEACHER.'/interviews/'.$booking);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$exam.'/interview-slots/'.$slots[0].'/cancel', [], self::AJAX)
+            ->assertStatus(409)->assertJson(['message' => __('lf.LF_assessment_interview_error_cancel_running')]);
+        $this->assertSame(['open', 'booked'], [DB::table('core_assessment_interview_slots')->where('id', $slots[0])->value('status'),
+            DB::table('core_assessment_interview_bookings')->where('id', $booking)->value('status')]);
+    }
+
+    public function test_a_heard_ca_keeps_its_time_and_examiner_and_a_cancelled_assignment_is_not_reopened(): void
+    {
+        [$exam] = $this->examWithInterview();
+        $this->openSlots($exam, ['date' => '2026-12-02', 'from' => '09:00', 'to' => '09:30'])->assertCreated();
+        $slots = DB::table('core_assessment_interview_slots')->where('quiz_id', $exam)->orderBy('starts_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $finishTimed = function (int $attempt, User $student): void {
+            $timed = DB::table('core_assessment_attempt_stages')->where('attempt_id', $attempt)->whereNull('interview_due_at')->value('id');
+            $this->actingAs($student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/stages/'.$timed.'/submit')->assertRedirect();
+        };
+        $attempt = $this->start($exam);
+        $this->book($attempt, $slots[0])->assertSessionHasNoErrors();
+        $finishTimed($attempt, $this->student);
+        $other = $this->createUser('student');
+        $otherAttempt = $this->start($exam, $other);
+        $this->book($otherAttempt, $slots[1], $other)->assertSessionHasNoErrors();
+        $finishTimed($otherAttempt, $other);
+        $edit = fn (int $slot, array $data) => $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/'.$exam.'/interview-slots/'.$slot, $data + [
+            'date' => '2026-12-02', 'length' => '15', 'examiner_id' => $this->teacher->id, 'capacity' => '1', 'place_type' => 'center', 'place' => 'Phòng 203',
+        ], self::AJAX);
+
+        // An interview under way keeps its examiner: they are the one who records it (D4.2).
+        $this->travelTo(Carbon::parse('2026-12-02 09:01:00', config('app.timezone')));
+        $booking = (int) DB::table('core_assessment_interview_bookings')->where('slot_id', $slots[0])->value('id');
+        $this->actingAs($this->teacher)->post(self::TEACHER.'/interviews/'.$booking.'/start')->assertRedirect(self::TEACHER.'/interviews/'.$booking);
+        $edit($slots[0], ['from' => '09:00', 'examiner_id' => $this->admin->id])->assertUnprocessable()
+            ->assertJsonValidationErrors(['examiner_id' => __('lf.LF_assessment_interview_error_examiner_running')]);
+        $edit($slots[0], ['from' => '09:00', 'place' => 'Phòng 204'])->assertOk();
+
+        // A ca already heard (Vắng here) keeps its time, its booking no longer standing.
+        $this->travelTo(Carbon::parse('2026-12-02 09:16:00', config('app.timezone')));
+        $absent = (int) DB::table('core_assessment_interview_bookings')->where('slot_id', $slots[1])->value('id');
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/interviews/'.$absent.'/absent', [], self::AJAX)->assertOk();
+        $edit($slots[1], ['date' => '2026-12-03', 'from' => '10:00'])->assertUnprocessable()
+            ->assertJsonValidationErrors(['from' => __('lf.LF_assessment_interview_error_time_booked')]);
+
+        // Its Lượt giao cancelled, the used-up registration stays as it was; Hẹn lại is refused all the same (D5.3).
+        $registration = DB::table('core_assessment_quiz_registrations')->where('student_id', $other->id)->first();
+        $this->assertSame('exhausted', $registration->status);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$registration->assignment_id.'/cancel', [], self::AJAX)->assertOk();
+        $this->assertSame('exhausted', DB::table('core_assessment_quiz_registrations')->where('id', $registration->id)->value('status'));
+        $this->actingAs($this->admin)->post(self::ADMIN.'/results/'.$otherAttempt.'/interview/reopen')->assertSessionHasErrors('stage');
+        $this->assertSame(['submitted', 'absent'], [$this->interviewStage($otherAttempt)->status, $this->interviewStage($otherAttempt)->submit_reason]);
+    }
+
+    public function test_published_again_without_the_interview_its_waiting_students_still_get_ca(): void
+    {
+        [$exam] = $this->examWithInterview();
+        $attempt = $this->start($exam);
+        $draftInterview = (int) DB::table('core_assessment_quiz_stages')->where('quiz_id', $exam)->where('stage_mode', 'interview')->value('id');
+        $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/quizzes/'.$exam.'/stages/'.$draftInterview, [], self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/publish')->assertSessionHasNoErrors();
+        $this->assertSame(2, (int) DB::table('core_assessment_quiz_versions')->where('quiz_id', $exam)->count());
+
+        // The new version has no chặng Nói; the student of the old one still waits for theirs: the tab and the ca stay.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam.'?tab=interviews')->assertOk()->assertSee('assessment-quiz-tab-interviews', false);
+        $this->openSlots($exam, ['date' => '2026-12-02', 'from' => '09:00'])->assertCreated();
+        $this->book($attempt, (int) DB::table('core_assessment_interview_slots')->where('quiz_id', $exam)->value('id'))->assertSessionHasNoErrors();
+
+        // Once nobody waits, there is nothing to open a ca for.
+        DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)->where('id', $this->interviewStage($attempt)->id)
+            ->update(['status' => 'submitted', 'started_at' => now(), 'deadline_at' => now(), 'submitted_at' => now(), 'submit_reason' => 'absent']);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam.'?tab=interviews')->assertOk()->assertDontSee('assessment-quiz-tab-interviews', false);
+        $this->openSlots($exam, ['date' => '2026-12-03', 'from' => '09:00'])->assertNotFound();
     }
 
     /** @return array{0: int, 1: list<int>} the published exam and its speaking questions */

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCategoryService;
-use App\Services\Assessment\AssessmentFrameworkService;
 use App\Services\Assessment\AssessmentMarkup;
 use App\Services\Assessment\AssessmentPassageService as Passages;
 use App\Services\Assessment\AssessmentPromptMediaService;
@@ -33,7 +32,7 @@ final class AssessmentPassageController extends Controller
         private readonly AssessmentPromptMediaService $promptMedia,
         private readonly MediaService $mediaService,
         private readonly MediaThumbnailPresenter $thumbnails,
-        private readonly AssessmentFrameworkService $frameworks,
+        private readonly AssessmentCategoryService $categories,
     ) {}
 
     public function index(Request $request): View
@@ -52,7 +51,6 @@ final class AssessmentPassageController extends Controller
             'skill_type' => in_array($validated['skill_type'] ?? null, Questions::SKILLS, true) ? $validated['skill_type'] : null,
             'status' => in_array($validated['status'] ?? null, Passages::STATUSES, true) ? $validated['status'] : null,
         ];
-        $framework = $this->frameworks->current($customerId, $user);
         $children = fn ($query) => $query->from(Questions::TABLE.' as child')->whereColumn('child.passage_id', 'p.id')
             ->where('child.customer_id', $customerId);
 
@@ -67,7 +65,6 @@ final class AssessmentPassageController extends Controller
             ->when($filters['category_id'], fn ($query, $id) => $query->where('p.category_id', $id))
             ->when($filters['skill_type'], fn ($query, $skill) => $query->where('p.skill_type', $skill))
             ->when($filters['status'], fn ($query, $status) => $query->where('p.status', $status))
-            ->tap(fn ($query) => $this->frameworks->scope($query, 'p.category_id', $customerId, $framework))
             ->select('p.*', 'cat.name as category_name', 'author.name as author_name')
             ->selectSub(fn ($query) => $children($query)->selectRaw('count(*)'), 'question_count')
             ->selectSub(fn ($query) => $query->from(AssessmentPromptMediaService::TABLE.' as pm')->selectRaw('count(*)')
@@ -84,8 +81,7 @@ final class AssessmentPassageController extends Controller
         return view('assessments.passages.index', [
             'passages' => $passages,
             'filters' => $filters,
-            'framework' => $framework,
-            'categories' => $this->frameworks->categoryOptions($customerId, $framework),
+            'categories' => $this->categories->options($customerId),
             'routePrefix' => $this->routePrefix($request),
             'showAuthor' => $user->role === 'customer_admin',
         ]);
@@ -195,19 +191,20 @@ final class AssessmentPassageController extends Controller
 
     private function dialog(Request $request, ?object $passage): View
     {
-        $framework = $this->frameworks->forForm($this->customerId(), $request->user(), $passage?->category_id);
+        $promptMedia = $this->mediaSlots($passage);
+        // The editor saves markup: plain content opens with its signs escaped, so it still reads the same (D7.7).
+        $contentText = ($passage?->content_format ?? AssessmentMarkup::PLAIN) === AssessmentMarkup::MARKUP
+            ? $passage->content : ($passage?->content === null ? null : AssessmentMarkup::fromPlain($passage->content));
 
         return view('assessments.passages.dialog', [
-            'framework' => $framework,
             'passage' => $passage,
-            // The editor saves markup: plain content opens with its signs escaped, so it still reads the same (D7.7).
-            'contentText' => ($passage?->content_format ?? AssessmentMarkup::PLAIN) === AssessmentMarkup::MARKUP
-                ? $passage->content : ($passage?->content === null ? null : AssessmentMarkup::fromPlain($passage->content)),
+            // Images are placed with the Ảnh tool only: a saved image not in the text opens as a line at its end.
+            'contentText' => $passage ? AssessmentMarkup::withImageLines($contentText, AssessmentPromptMediaService::filledImageNumbers('passage', $promptMedia)) : $contentText,
             // Lời thoại (ADR-0036 D10.2) has the content's format.
             'transcriptText' => ($passage?->content_format ?? AssessmentMarkup::PLAIN) === AssessmentMarkup::MARKUP
                 ? ($passage->transcript ?? null) : (($passage?->transcript ?? null) === null ? null : AssessmentMarkup::fromPlain($passage->transcript)),
-            'categories' => $this->frameworks->categoryOptions($this->customerId(), $framework, $passage?->category_id),
-            'promptMedia' => $this->mediaSlots($passage),
+            'categories' => $this->categories->options($this->customerId(), $passage?->category_id),
+            'promptMedia' => $promptMedia,
             'routePrefix' => $this->routePrefix($request),
         ]);
     }

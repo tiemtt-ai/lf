@@ -400,13 +400,13 @@ class AssessmentLearnerTest extends TestCase
         $page = $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=results&view=exams')->assertOk()
             ->assertSee('data-results-summary="exams"', false)->getContent();
         $this->assertMatchesRegularExpression('#'.preg_quote(__('lf.LF_my_learning_results_exams_submitted')).'</dt>\s*<dd><strong>2/2</strong>#', $page);
-        // Only the published score counts in the average.
-        $this->assertMatchesRegularExpression('#'.preg_quote(__('lf.LF_my_learning_results_average_latest')).'</dt>\s*<dd><strong>20%</strong>#', $page);
+        // The average takes each quiz's điểm chính thức (ADR-0036 Amendment 1.14, D9.7): a graded attempt only, so none yet.
+        $this->assertMatchesRegularExpression('#'.preg_quote(__('lf.LF_my_learning_results_average_latest')).'</dt>\s*<dd><strong>—</strong>#', $page);
         $this->assertStringContainsString('/assessments/attempts/'.$shownAttempt.'/result">2 / 10 (20%)</a>', $page);
         $this->assertMatchesRegularExpression('#/assessments/attempts/'.$hiddenAttempt.'/result" class="student-results__note">'
             .preg_quote(__('lf.LF_my_learning_results_not_published'), '#').'#', $page);
-        // Latest and best of the shown test; the hidden test's row carries no score at all.
-        $this->assertSame(2, substr_count($page, '2 / 10 (20%)'));
+        // The latest of the shown test, no điểm chính thức while its essay waits; the hidden test's row carries no score.
+        $this->assertSame(1, substr_count($page, '2 / 10 (20%)'));
         $hiddenRegistration = (int) DB::table('core_assessment_quiz_registrations')->where('quiz_id', $hidden)->value('id');
         $this->assertMatchesRegularExpression('#data-results-row="'.$hiddenRegistration.'">((?!</tr>).)*</tr>#s', $page);
         preg_match('#data-results-row="'.$hiddenRegistration.'">((?!</tr>).)*</tr>#s', $page, $row);

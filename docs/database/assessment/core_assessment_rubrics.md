@@ -6,7 +6,7 @@ Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-11-06
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_rubrics.md
 
@@ -25,7 +25,9 @@ soạn thảo; chấm và xem lại đọc `quiz_version_questions.rubric_snapsh
 
 * Rubric, Item và người tạo cùng tenant.
 * Allowed `status`: `active`, `archived`. Chỉ rubric `active` gắn mới được vào
-  câu hỏi; câu đã gắn rubric `archived` vẫn giữ và vẫn xuất bản được.
+  câu hỏi; câu đã gắn rubric `archived` vẫn giữ và vẫn xuất bản được. Form câu
+  hỏi luôn giữ rubric đang gắn, kể cả khi người sửa không được chọn rubric đó
+  (rubric của giáo viên khác do admin gắn, hoặc người tạo không còn là admin).
 * Lưu rubric phải có ít nhất một tiêu chí; `total_points` = tổng `max_points`
   của các tiêu chí, service tính lại mỗi lần lưu trong cùng transaction.
 * Admin (`customer_admin`) xem, sửa, lưu trữ mọi rubric của tenant. Giáo viên

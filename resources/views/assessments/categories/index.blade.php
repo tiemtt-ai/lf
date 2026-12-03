@@ -138,9 +138,6 @@
                             </td>
                             <td @class(['mk-text-cell', 'mk-na' => ! $category->parent_name]) data-label="{{ __('lf.LF_assessment_category_parent') }}">
                                 {{ $category->parent_name ?? __('lf.LF_assessment_category_root') }}
-                                @if ($category->framework)
-                                    <p class="ui-caption">{{ \App\Services\Assessment\Frameworks::label($category->framework) }}</p>
-                                @endif
                             </td>
                             <td @class(['mk-count-cell', 'mk-na' => (int) $category->question_count === 0]) data-label="{{ __('lf.LF_assessment_category_question_count') }}">
                                 {{ number_format((int) $category->question_count) }}

@@ -45,7 +45,7 @@ class AssessmentShuffleAndLeavesTest extends TestCase
     public function test_the_settings_follow_the_mode_and_are_frozen_with_the_version(): void
     {
         // An exam opens with both on, an exercise with both off; the author may change them.
-        $form = $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create?template=blank', self::AJAX)->assertOk()
+        $form = $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create', self::AJAX)->assertOk()
             ->assertSee('name="shuffle_questions"', false)->assertSee('name="shuffle_options"', false);
         $this->assertStringContainsString('\\u0022exam\\u0022:{\\u0022duration_minutes\\u0022:60,\\u0022max_attempts\\u0022:1,\\u0022show_result_mode\\u0022:\\u0022after_grading\\u0022,\\u0022listen_limit\\u0022:2,\\u0022shuffle_questions\\u0022:true,\\u0022shuffle_options\\u0022:true,', $form->getContent());
 

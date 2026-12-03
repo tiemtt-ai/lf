@@ -38,6 +38,22 @@ class SimpleXlsxTest extends TestCase
         $this->assertSame(['A', 'Z', 'AA', 'AZ', 'BA'], array_map([SimpleXlsx::class, 'columnName'], [0, 25, 26, 51, 52]));
     }
 
+    public function test_a_part_that_unpacks_past_the_limit_is_refused(): void
+    {
+        // A few hundred KB on disk that would unpack to 51 MB of shared strings.
+        $path = $this->zip([
+            'xl/workbook.xml' => '<workbook xmlns:r="r"><sheets><sheet r:id="rId1"/></sheets></workbook>',
+            'xl/_rels/workbook.xml.rels' => '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+            'xl/sharedStrings.xml' => str_repeat(' ', 51 * 1024 * 1024),
+            'xl/worksheets/sheet1.xml' => '<worksheet><sheetData/></worksheet>',
+        ]);
+        $this->assertLessThan(1024 * 1024, filesize($path));
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('part too large');
+        SimpleXlsx::read($path);
+    }
+
     /** @param  array<string, string>  $files */
     private function zip(array $files): string
     {

@@ -81,13 +81,14 @@ final class AssessmentCompositeAttemptService
     }
 
     /**
-     * The Enrollment of a course attempt was cancelled (ADR-0032 Amendment 1.3): the stages are caught up, then the one
-     * running ends now with its open quizzes and the ones not started end unstarted, worth 0; so does the exam. Returns
-     * whether it was still open.
+     * The Enrollment of a course attempt (ADR-0032 Amendment 1.3), or the registration of any other one (ADR-0036
+     * Amendment 1.13, D4.15: `registration_cancelled`), was cancelled: the stages are caught up, then the one running
+     * ends now with its open quizzes and the ones not started end unstarted, worth 0; so does the exam. A booked ca is
+     * let go as `enrollment_cancelled` (ADR-0038 D5.4). Returns whether it was still open.
      */
-    public function closeCancelled(int $customerId, int $attemptId): bool
+    public function closeCancelled(int $customerId, int $attemptId, string $reason = 'enrollment_cancelled'): bool
     {
-        return DB::transaction(function () use ($customerId, $attemptId): bool {
+        return DB::transaction(function () use ($customerId, $attemptId, $reason): bool {
             $attempt = $this->lockComposite($customerId, $attemptId);
             if ($attempt->status === 'in_progress') {
                 $this->advance($customerId, $attempt);
@@ -101,7 +102,7 @@ final class AssessmentCompositeAttemptService
             $now = now();
             $last = null;
             foreach ($open as $stage) {
-                $last = $this->closeStage($customerId, $this->begun($stage, $now), 'enrollment_cancelled', $now);
+                $last = $this->closeStage($customerId, $this->begun($stage, $now), $reason, $now);
                 // Its booked ca is let go (ADR-0038 D5.4).
                 if ($stage->interview_due_at !== null) {
                     app(AssessmentInterviewService::class)->releaseBooking($customerId, (int) $stage->id, 'enrollment_cancelled');
@@ -387,6 +388,48 @@ final class AssessmentCompositeAttemptService
     }
 
     /**
+     * Huỷ ghi danh / huỷ Lượt giao (ADR-0038 D5.4): the chặng Nói hẹn giờ not finished of the exams taken on these
+     * registrations ends `registration_cancelled` (ADR-0036 Amendment 1.13), worth 0, and its booked ca is let go. An
+     * exam still in its timed stages is closed whole first (AssessmentAttemptService::closeForCancelledRegistrations).
+     *
+     * Call after the cancellation has committed: every stage change locks the composite before the registration
+     * (finish() exhausts it), so doing this under the registration's lock could deadlock. One that fails is reported;
+     * the stage cannot be booked any more (AssessmentInterviewService::book) and ends at its due time.
+     *
+     * @param  list<int>  $registrationIds
+     */
+    public function closeInterviewsOfCancelled(int $customerId, array $registrationIds): void
+    {
+        if ($registrationIds === []) {
+            return;
+        }
+        $stageIds = DB::table(self::STAGES_TABLE.' as s')
+            ->join(AssessmentAttemptService::TABLE.' as a', function ($join): void {
+                $join->on('a.id', '=', 's.attempt_id')->on('a.customer_id', '=', 's.customer_id');
+            })
+            ->where('s.customer_id', $customerId)->whereIn('a.quiz_registration_id', $registrationIds)
+            ->whereNotNull('s.interview_due_at')->where('s.status', '<>', 'submitted')
+            ->orderBy('s.id')->pluck('s.id');
+        foreach ($stageIds as $stageId) {
+            try {
+                DB::transaction(function () use ($customerId, $stageId): void {
+                    [$attempt, $stage] = $this->lockInterview($customerId, (int) $stageId);
+                    if ($stage->status === 'submitted') {
+                        return;
+                    }
+                    $now = now();
+                    // An interview under way ends too: its paper is handed in with what the examiner had (closeStage).
+                    $this->closeStage($customerId, $this->begun($stage, $now), 'registration_cancelled', $now);
+                    app(AssessmentInterviewService::class)->releaseBooking($customerId, (int) $stageId, 'enrollment_cancelled');
+                    $this->refresh($customerId, (int) $attempt->id);
+                });
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+    }
+
+    /**
      * "Hẹn lại" (ADR-0038 D5.3): a chặng Nói hẹn giờ that ended absent or past its due time waits again, with a new due
      * time; the exam goes back to waiting for it.
      */
@@ -397,8 +440,8 @@ final class AssessmentCompositeAttemptService
             if ($stage->status !== 'submitted' || ! in_array($stage->submit_reason, ['absent', 'timeout'], true)) {
                 throw ValidationException::withMessages(['stage' => __('lf.LF_assessment_interview_error_reopen')]);
             }
-            if ($attempt->enrollment_id && DB::table('core_course_enrollments')->where('customer_id', $customerId)
-                ->where('id', $attempt->enrollment_id)->value('status') === 'cancelled') {
+            // Only while the student may still sit it: the Enrollment or registration is not cancelled (D5.3).
+            if (self::cancelledFor($customerId, $attempt)) {
                 throw ValidationException::withMessages(['stage' => __('lf.LF_assessment_interview_error_reopen')]);
             }
             $days = (int) DB::table(AssessmentCompositeService::VERSION_STAGES_TABLE)->where('id', $stage->version_stage_id)->value('interview_due_days');
@@ -409,6 +452,26 @@ final class AssessmentCompositeAttemptService
             ]);
             $this->refresh($customerId, (int) $attempt->id);
         });
+    }
+
+    /**
+     * The attempt's Enrollment, registration or Lượt giao was cancelled: its chặng Nói hẹn giờ is neither booked nor
+     * reopened. A cancelled Lượt giao leaves a registration whose attempts were used up as it was (D4.15), so it counts.
+     */
+    public static function cancelledFor(int $customerId, object $attempt): bool
+    {
+        if ($attempt->enrollment_id && DB::table('core_course_enrollments')->where('customer_id', $customerId)
+            ->where('id', $attempt->enrollment_id)->value('status') === 'cancelled') {
+            return true;
+        }
+        $registration = $attempt->quiz_registration_id ? DB::table(AssessmentRegistrationService::TABLE.' as r')
+            ->leftJoin(AssessmentAssignmentService::TABLE.' as qa', function ($join): void {
+                $join->on('qa.id', '=', 'r.assignment_id')->on('qa.customer_id', '=', 'r.customer_id');
+            })
+            ->where('r.customer_id', $customerId)->where('r.id', $attempt->quiz_registration_id)
+            ->first(['r.status', 'qa.status as assignment_status']) : null;
+
+        return $registration !== null && ($registration->status === 'cancelled' || $registration->assignment_status === 'cancelled');
     }
 
     /**

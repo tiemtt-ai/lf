@@ -72,6 +72,20 @@ final class AssessmentPromptMediaService
         return array_keys(self::KINDS[$kind]['slots']);
     }
 
+    /**
+     * The numbers ([[image:n]], D7.11) of the image slots that hold a saved image: image n is the n-th image slot.
+     *
+     * @param  array<string, mixed>  $saved  slot => saved media or null
+     * @return list<int>
+     */
+    public static function filledImageNumbers(string $kind, array $saved): array
+    {
+        $images = array_values(array_filter(self::roles($kind), fn (string $slot): bool => self::fileType($kind, $slot) === 'image'));
+
+        return array_values(array_map(fn (int $i): int => $i + 1,
+            array_keys(array_filter($images, fn (string $slot): bool => ($saved[$slot] ?? null) !== null))));
+    }
+
     /** The file type a slot takes: image, audio or video. */
     public static function fileType(string $kind, string $slot): string
     {

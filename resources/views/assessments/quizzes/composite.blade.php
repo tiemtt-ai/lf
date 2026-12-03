@@ -32,7 +32,6 @@
     // The sitting: timed stages and the breaks between them; a chặng Nói hẹn giờ is outside the clock (ADR-0038 D1.4).
     $timedStages = $stages->where('stage_mode', 'timed')->values();
     $minutes = (int) $timedStages->sum('duration_minutes') + (int) $timedStages->slice(0, -1)->sum('break_minutes');
-    $interviewStage = $stages->firstWhere('stage_mode', 'interview');
     $stageMax = fn ($stage) => $stage->converted_points !== null ? (float) $stage->converted_points : (float) ($stage->items->first()->total_points ?? 0);
 @endphp
 <div id="assessment-quiz-page" class="lf-admin-ui lf-admin-ui--list" data-ui-dialog-form-scope data-ui-row-actions
@@ -297,8 +296,8 @@
                                 <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_registration_quiz') }}">
                                     <span class="mk-name-line"><a class="mk-name-text" href="{{ route($routePrefix.'.show', $item->component_quiz_id) }}">{{ $item->title }}</a></span>
                                     <p class="ui-caption">
-                                        {{ __('lf.LF_assessment_quiz_type_'.$item->assessment_type) }}
-                                        @if ($item->version_no) · {{ __('lf.LF_assessment_quiz_version_number', ['number' => $item->version_no]) }} · {{ trans_choice('lf.LF_assessment_quiz_totals', (int) $item->question_count, ['count' => $item->question_count, 'points' => $trim($item->total_points)]) }} @endif
+                                        @if ($item->assessment_type){{ __('lf.LF_assessment_quiz_type_'.$item->assessment_type) }}@endif
+                                        @if ($item->version_no) ·{{ __('lf.LF_assessment_quiz_version_number', ['number' => $item->version_no]) }} · {{ trans_choice('lf.LF_assessment_quiz_totals', (int) $item->question_count, ['count' => $item->question_count, 'points' => $trim($item->total_points)]) }} @endif
                                     </p>
                                 </td>
                                 <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_question_points') }}">{{ $item->total_points !== null ? $trim($item->total_points) : '—' }}</td>

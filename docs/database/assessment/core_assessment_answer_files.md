@@ -1,31 +1,27 @@
 # Table: core_assessment_answer_files
 
-Version: 2.0
+Version: 2.1
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-06
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_answer_files.md
 
-> **Thay đổi đề xuất — [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D5 (Approved 2026-11-07, migration
-> `2026_11_07_000100`):**
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết đã đưa vào Business Rules, Constraints và Indexes bên dưới:
 >
-> * `file_role` thêm `essay_attachment`:
->   `CHECK (file_role IN ('speaking_recording','essay_attachment'))`.
-> * Bỏ `UNIQUE (customer_id, answer_id, file_role)`, thay bằng
->   `UNIQUE (customer_id, answer_id, media_file_id)`. Service giữ: tối đa một
->   `speaking_recording` mỗi câu nói; tối đa 3 `essay_attachment` mỗi câu tự
->   luận, chỉ khi `question_snapshot.allow_file_answer = true`.
-> * `essay_attachment` ghi `media_file_usages` với `usage_type = attachment`;
->   ảnh (JPG, PNG, WEBP, HEIC), PDF, DOCX; không OCR / trích xuất / AI
->   (ADR-0018). Học viên xoá được tệp khi Attempt còn `in_progress`.
+> * [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D5,
+>   2026-11-07: `file_role` thêm `essay_attachment` (tệp đính kèm câu tự luận),
+>   khoá duy nhất theo `media_file_id`, migration
+>   `2026_11_07_000100_create_assessment_grader_assignment_tables`.
 
 ## Purpose
 
-Liên kết file bài làm của học viên (ghi âm Speaking) với câu trả lời.
+Liên kết file bài làm của học viên (ghi âm Speaking, tệp đính kèm câu tự luận)
+với câu trả lời.
 
 ## Relationships
 
@@ -37,13 +33,19 @@ Liên kết file bài làm của học viên (ghi âm Speaking) với câu trả
   lên trong lúc Attempt `in_progress`.
 * File gắn theo `answer_id`, không theo thứ tự câu (tránh lỗi lệch file của
   question_bank).
-* Allowed `file_role` giai đoạn 1: `speaking_recording`. `uploaded_answer`,
-  `essay_attachment`, `evidence` để sau (`file_upload`).
+* Allowed `file_role`: `speaking_recording`, `essay_attachment` (ADR-0027 D5).
+  `uploaded_answer`, `evidence` để sau (`file_upload`).
 * Giai đoạn 1 mỗi câu Speaking có tối đa một bản ghi âm; ghi lại thì thay bản cũ
   trong lúc làm bài.
-* Ghi `media_file_usages` với `owner_type = assessment_answer`, `usage_type = recording`. Binary, storage,
-  delivery, retention thuộc Media Domain; giáo viên nghe file qua quyền đọc của
-  Attempt, không qua thư viện Media.
+* `essay_attachment` (ADR-0027 D5): chỉ cho câu tự luận có
+  `question_snapshot.allow_file_answer = true`; tối đa 3 tệp mỗi câu trả lời
+  (service kiểm); cùng một tệp gửi hai lần chỉ giữ một. Ảnh (JPG, PNG, WEBP,
+  HEIC), PDF, DOCX; không OCR / trích xuất / AI (ADR-0018). Học viên xoá được
+  tệp khi Attempt còn `in_progress`.
+* Ghi `media_file_usages` với `owner_type = assessment_answer`, `usage_type = recording`
+  (ghi âm) hoặc `usage_type = attachment` (`essay_attachment`). Binary, storage,
+  delivery, retention thuộc Media Domain; giáo viên nghe / xem file qua quyền đọc
+  của Attempt, không qua thư viện Media.
 
 ## Fields
 
@@ -61,7 +63,7 @@ Liên kết file bài làm của học viên (ghi âm Speaking) với câu trả
 ## Constraints
 
 ```sql
-CHECK (file_role IN ('speaking_recording'));
+CHECK (file_role IN ('speaking_recording','essay_attachment'));
 ```
 
 ## Indexes
@@ -69,8 +71,12 @@ CHECK (file_role IN ('speaking_recording'));
 ```sql
 INDEX (customer_id, answer_id);
 INDEX (customer_id, media_file_id);
-UNIQUE (customer_id, answer_id, file_role);
+UNIQUE (customer_id, answer_id, media_file_id);
 ```
+
+`UNIQUE (customer_id, answer_id, media_file_id)` thay
+`UNIQUE (customer_id, answer_id, file_role)` từ ADR-0027 D5 để một câu tự luận có
+nhiều tệp; giới hạn một bản ghi âm mỗi câu nói do service giữ.
 
 ## Foreign Keys
 
@@ -86,6 +92,6 @@ FOREIGN KEY (media_file_id, customer_id) REFERENCES media_files(id, customer_id)
 
 ## Design Notes
 
-Unique `(answer_id, file_role)` thay cho unique theo `media_file_id` của ADR-0003
-vì giai đoạn 1 chỉ một bản ghi âm mỗi câu; mở rộng nhiều file khi làm
-`file_upload`.
+Bảng gốc dùng unique `(answer_id, file_role)` thay cho unique theo
+`media_file_id` của ADR-0003 vì giai đoạn 1 chỉ một bản ghi âm mỗi câu; ADR-0027
+D5 quay lại unique theo `media_file_id` khi câu tự luận có nhiều tệp.

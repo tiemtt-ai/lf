@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Assessment\AssessmentAttemptService;
 use App\Services\Assessment\AssessmentLearnerService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -98,17 +99,19 @@ class LearnerResultsService
             $registration->submitted = $done;
             $registration->latest = $done->last();
             $registration->latest_shown = $registration->latest && $registration->latest->visible['score'];
-            $registration->best = $shown->sortByDesc(fn (object $attempt): float => (float) $attempt->score_percentage)->first();
+            // Điểm chính thức (ADR-0036 Amendment 1.14, D9.7): the best graded attempt whose score the learner may see.
+            $registration->best = AssessmentAttemptService::official($shown);
             $registration->last_submitted_at = $done->pluck('submitted_at')->filter()->max();
         });
-        $latest = $rows->filter(fn (object $registration): bool => $registration->latest_shown)
-            ->map(fn (object $registration): float => (float) $registration->latest->score_percentage);
+        // The average takes each quiz's điểm chính thức (D9.7.3), no longer its latest attempt.
+        $official = $rows->filter(fn (object $registration): bool => $registration->best !== null)
+            ->map(fn (object $registration): float => (float) $registration->best->score_percentage);
 
         return ['rows' => $rows, 'summary' => [
             'total' => $rows->count(),
             'submitted' => $rows->filter(fn (object $registration): bool => $registration->submitted->isNotEmpty())->count(),
             'attempts' => (int) $rows->sum(fn (object $registration): int => $registration->submitted->count()),
-            'average' => $latest->isNotEmpty() ? round($latest->avg(), 1) : null,
+            'average' => $official->isNotEmpty() ? round($official->avg(), 1) : null,
         ]];
     }
 

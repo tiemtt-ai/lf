@@ -74,11 +74,16 @@ giao); `Cohort 1 → N Assignments`; `Assignment 1 → N Registrations`.
 * **Số lượt (D4.5).** Theo `max_attempts` của phiên bản chốt; mỗi lượt giao
   chưa đặt riêng.
 * **Ai được giao (D4.6).** `customer_admin` giao mọi đề cho mọi lớp và mọi học
-  viên `student` đang hoạt động của tenant. Giáo viên chỉ giao đề mình tạo, cho
-  lớp mình dạy (phân công `active` vai trò `primary_teacher` hoặc `teacher` ở
+  viên `student` đang hoạt động của tenant. Giáo viên giao đề mình tạo và đề
+  chung (đề do `customer_admin` tạo, `published`; ADR-0036 Amendment 1.12, D4.13),
+  cho lớp mình dạy (phân công `active` vai trò `primary_teacher` hoặc `teacher` ở
   [core_course_cohort_teachers](../course/core_course_cohort_teachers.md)), và
   chọn tay trong các học viên `active` của những lớp đó. Kiểm lại trong
   transaction.
+* **Ai thấy, ai sửa (D4.12, D4.14, Amendment 1.12).** Thấy lượt giao và lượt làm
+  của nó: admin, người tạo đề, `assigned_by`, giáo viên `active` vai trò
+  `primary_teacher` / `teacher` của `cohort_id`. Sửa, thêm học viên, huỷ: chỉ
+  `assigned_by` và admin.
 * **Sửa.** Đổi được `opens_at`, `due_at`, `lock_after_due`, `note` khi lượt
   giao `active`; không đổi đề, phiên bản, đối tượng giao. Đổi `due_at` của lượt
   giao khoá khi hết hạn thì cập nhật `deadline_at` của các lượt làm đang làm
@@ -212,7 +217,8 @@ Không đổi cột, khoá hay CHECK. Quy tắc ứng dụng:
   đổi theo. Dòng `due_at` NULL không giữ đáp án.
 * **Không giao Đề thi đang mở đăng ký (D4.10).** Tạo lượt giao (và tạo chuỗi giao
   lặp) bị từ chối khi phiên bản hiện hành là `exam` và đề đang
-  `registration_open`.
+  `registration_open`. Ngược lại, Đề thi có chuỗi giao lặp `active` không bật
+  được `registration_open` (2026-12-02).
 * **Đã làm trước đó (D4.11).** Trang lượt giao đếm lượt đã nộp của `quiz_id` đó
   theo từng học viên, không tính lượt thuộc ghi danh của chính lượt giao này. Chỉ
   đọc.

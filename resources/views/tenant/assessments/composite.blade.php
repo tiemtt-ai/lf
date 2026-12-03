@@ -10,7 +10,7 @@
 @section('content')
 @php
     $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
-    $date = fn ($value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('H:i d/m/Y') : '—';
+    $date = fn ($value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i') : '—';
     // The chặng Nói hẹn giờ is outside the clock (ADR-0038 D1): the last timed stage ends the timed part.
     $lastTimedId = (int) $stages->whereNull('interview_due_at')->last()?->id;
     $hasInterview = $stages->whereNotNull('interview_due_at')->isNotEmpty();
@@ -133,7 +133,7 @@
                     </form>
                 @elseif ($stage->status === 'submitted')
                     <p class="student-section-copy">
-                        {{ __('lf.LF_assessment_composite_learner_ended_at', ['time' => $date($stage->submitted_at)]) }}@if ($stage->submit_reason === 'timeout') · {{ __('lf.LF_assessment_result_reason_timeout') }}@endif
+                        {{ __('lf.LF_assessment_composite_learner_ended_at', ['time' => $date($stage->submitted_at)]) }}@if (in_array($stage->submit_reason, ['timeout', 'registration_cancelled'], true)) · {{ __('lf.LF_assessment_result_reason_'.$stage->submit_reason) }}@endif
                     </p>
                 @endif
             </li>

@@ -148,7 +148,7 @@
                             </td>
                             <td class="mk-text-cell ui-asm-nowrap" data-label="{{ __('lf.LF_assessment_result_submitted_at') }}">
                                 {{ $attempt->submitted_at ? \Illuminate\Support\Carbon::parse($attempt->submitted_at)->format('d/m/Y H:i') : '—' }}
-                                @if (\App\Services\Assessment\AssessmentAssignmentService::isLate($attempt->assessment_type, $attempt->assignment_due_at, $attempt->submitted_at))
+                                @if (\App\Services\Assessment\AssessmentAssignmentService::isLate($attempt->assessment_type, \App\Services\Assessment\AssessmentAssignmentService::dueFor($attempt->assignment_due_at, $attempt->personal_due_at ?? null), $attempt->submitted_at))
                                     <p class="ui-caption ui-asm-late">{{ __('lf.LF_assessment_assignment_late') }}</p>
                                 @endif
                             </td>

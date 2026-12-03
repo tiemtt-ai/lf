@@ -1,12 +1,12 @@
 # ADR-0036 — Assessment Universal Platform
 
-Version: 1.8
+Version: 1.16
 
 Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-11-30
+Last Updated: 2026-12-02
 
 Proposal Date: 2026-11-27
 
@@ -206,6 +206,8 @@ riêng cho tổ hợp.
 
 ## D6 — Bộ khung
 
+> Bỏ bởi Amendment 1.16 (2026-12-02): không còn bộ khung, form luôn như Tổng quát.
+
 Bộ khung là bộ cấu hình cho một nhóm đối tượng. Nó quyết định bốn thứ: dạng câu
 đưa ra trước, trường phân loại hiển thị (và trục của "Ghép tự động"), công cụ
 soạn bật sẵn, mẫu đề gợi ý.
@@ -330,6 +332,8 @@ Trộn thứ tự câu và lựa chọn, rời trang khi thi: Amendment 1.2 (D10
 D10.9).
 
 ## D11 — Mẫu cấu trúc đề
+
+> D11.1–D11.3 bỏ bởi Amendment 1.16 (2026-12-02); giữ D11.4 và chỉ tiêu của phần.
 
 Một mẫu chứa bộ khung, chế độ mặc định, thời lượng và danh sách phần; mỗi phần
 có **chỉ tiêu**: số câu, dạng câu, điểm mỗi câu, cách tính điểm. Mẫu của bài thi
@@ -891,6 +895,534 @@ các tài liệu bảng (Amendment 2026-11-30, D9.6).
 1. Đổi đáp án đúng của câu gõ chữ chỉ thêm đáp án chấp nhận, không bỏ đáp án cũ.
 2. Điểm người chấm đã sửa tay cho câu đó được giữ, không bị chấm lại đè lên.
 3. Không có nút hoàn tác: quay về đáp án gốc bằng một bản sửa mang đáp án gốc.
+
+# Amendment 1.9 — Tab Bộ khung, bộ khung mặc định (Approved 2026-12-01)
+
+> Được thay bởi Amendment 1.10 (2026-12-02): bỏ bộ khung mặc định, "Đang soạn
+> cho" và màn hình lần đầu; tab Bộ khung chỉ để xem.
+
+Rà soát phần 1 của module Kiểm tra (Danh mục, Bộ khung) ngày 2026-12-01. Owner
+chốt trong hội thoại: trang Danh mục có hai tab, Danh mục (mở sẵn) và Bộ khung;
+tab Bộ khung chỉ để xem và chọn bộ khung mặc định; "Đang soạn cho" luôn mở ở bộ
+khung mặc định; nội dung của bộ khung không còn dùng vẫn hiện. Thiết lập bên
+trong mỗi bộ khung chỉ để xem vì hệ thống chạy theo registry trong code (D1 quy
+tắc 5 giữ nguyên). Sửa D6.1 và D6.7.
+
+Lý do: quản trị không có chỗ thấy bộ khung quyết định những gì; lưu trữ danh
+mục gốc làm câu hỏi, ngữ liệu, đề bên trong biến mất khỏi mọi danh sách khi
+tenant còn từ hai bộ khung khác (đã chạy thử xác nhận ngày 2026-12-01).
+
+## D6.8 — Tab Bộ khung của Danh mục
+
+1. **Trang Danh mục có hai tab**: Danh mục (mở sẵn) và Bộ khung. Chỉ
+   `customer_admin`; không thêm mục menu.
+2. Tab Bộ khung có câu hỏi **"Bạn muốn thêm kiểm tra cho đối tượng nào?"**: chọn
+   một trong năm bộ khung làm **mặc định**, bấm Lưu.
+3. Bảng năm bộ khung, **chỉ xem**: tên, ý nghĩa, nhãn Mặc định, bộ khung có đang
+   trong "Đang soạn cho" không; những gì bộ khung quyết định (dạng câu đưa ra
+   trước, trường phân loại, công cụ bật sẵn, trục Ghép tự động, mẫu đề gợi ý,
+   cách tính điểm câu mới), đọc thẳng từ registry `Frameworks` và
+   `QuizTemplates`; số danh mục gốc, câu hỏi, ngữ liệu, đề thuộc bộ khung.
+4. **Bộ khung đang dùng** (các lựa chọn của "Đang soạn cho") là bộ khung của các
+   danh mục gốc `active` **cộng bộ khung mặc định**. Không có gì thì chỉ Tổng
+   quát. Không có nút bật / tắt: thêm bộ khung bằng danh mục gốc hoặc bằng cách
+   chọn nó làm mặc định.
+5. **Lần đầu vào module** (D6.7 sửa): tenant chưa lưu bộ khung mặc định thì
+   quản trị được dẫn tới tab Bộ khung ở dạng "Trung tâm dạy gì?": chọn các bộ
+   khung và một bộ khung mặc định; mỗi bộ khung chọn có một danh mục gốc mang tên
+   bộ khung như trước. Bỏ qua thì Tổng quát là mặc định và không tạo danh mục.
+
+## D6.1 sửa — "Đang soạn cho" mở ở bộ khung mặc định
+
+1. Mỗi lần đăng nhập, "Đang soạn cho" ở Câu hỏi, Ngữ liệu, Đề / Bài tập mở ở bộ
+   khung mặc định của trung tâm.
+2. Người soạn đổi được; lựa chọn giữ trong phiên đăng nhập (session), không nhớ
+   sang lần đăng nhập sau và không nhớ trên thiết bị khác.
+3. Lựa chọn trong session không còn là bộ khung đang dùng thì mở bộ khung mặc
+   định.
+4. Chỉ một bộ khung đang dùng thì ô không hiện, như trước.
+
+## D6.9 — Nội dung của bộ khung không còn dùng
+
+1. Câu hỏi, ngữ liệu, đề có danh mục thuộc một bộ khung không còn dùng (mọi
+   danh mục gốc của nó đã lưu trữ và nó không phải mặc định) **hiện ở mọi lựa
+   chọn "Đang soạn cho"**, như nội dung không có danh mục (D6.5). Nội dung không
+   bao giờ bị ẩn vì bộ khung.
+2. Form của các bản ghi đó vẫn mở theo bộ khung của danh mục gốc.
+3. Danh mục thuộc bộ khung không còn dùng không được đưa ra để chọn cho nội dung
+   mới; bản ghi đang mang danh mục đó giữ nguyên khi lưu.
+
+## Dữ liệu
+
+Bảng mới `core_assessment_settings` (cài đặt module Kiểm tra của tenant, một
+dòng; cột `default_framework`). Migration điền dòng cho tenant đã dùng module:
+mặc định là bộ khung đầu tiên (thứ tự registry) của các danh mục gốc `active`,
+không có thì Tổng quát. Bảng `core_assessment_user_preferences` không còn dùng
+và bị xoá trong cùng migration. Chi tiết ở tài liệu bảng (Amendment 2026-12-01).
+
+## Điểm Owner chốt
+
+Owner duyệt bản đầu ("Duyệt, làm tiếp") rồi đổi ý cùng ngày 2026-12-01: không
+thêm mục menu, bộ khung là tab thứ hai của Danh mục, chỉ xem và chọn mặc định;
+bộ khung đang dùng theo danh mục gốc cộng mặc định.
+
+1. Lựa chọn "Đang soạn cho" giữ trong phiên đăng nhập; đăng nhập lại mở bộ khung
+   mặc định.
+2. Không có bật / tắt bộ khung; danh mục gốc vẫn chọn được cả năm bộ khung.
+3. Xoá bảng `core_assessment_user_preferences`.
+
+---
+
+# Amendment 1.10 — Bộ khung theo danh mục, form tự đổi (Approved 2026-12-02)
+
+> Được thay bởi Amendment 1.16 (2026-12-02): bỏ bộ khung.
+
+Owner xem lại phần Bộ khung ngày 2026-12-01 và 2026-12-02: luồng hiện tại cứng
+nhắc. Quản trị phải chọn bộ khung ngay lần đầu vào module; ô "Đang soạn cho" lọc
+mọi danh sách; form chỉ cho chọn danh mục của bộ khung đang chọn. Owner chốt:
+gỡ luồng đó, bộ khung đặt ngầm qua danh mục, form câu hỏi tự đổi theo danh mục
+được chọn; các phần khác (Đề, Lượt giao, làm bài, chấm, kết quả) không đổi.
+
+Thay D6.1, D6.5, D6.7 và toàn bộ Amendment 1.9 (D6.8, D6.1 sửa, D6.9). Giữ D6.2
+(năm bộ khung), D6.3 (một danh mục gốc một bộ khung), D6.4 (không giới hạn nội
+dung), D6.6 (đổi bộ khung giữ dữ liệu), bảng của D6, câu "hiện tất cả dạng", và
+D1 quy tắc 1 (bộ khung chỉ ảnh hưởng lúc soạn; làm bài, chấm, thống kê không rẽ
+nhánh theo nó). Registry `Frameworks` và `QuizTemplates` giữ nguyên.
+
+## D6.10 — Bộ khung lấy từ danh mục
+
+1. **Đặt ở danh mục gốc**, trong form danh mục (ô "Bộ khung", mặc định Tổng
+   quát); danh mục con kế thừa. Quản trị đặt; giáo viên chỉ dùng.
+2. **Form câu hỏi liệt kê mọi danh mục `active`** của trung tâm. Chọn hoặc đổi
+   danh mục thì form đổi ngay, không tải lại trang, theo bộ khung của danh mục
+   gốc: dạng câu đưa ra trước, trường phân loại, công cụ soạn bật sẵn.
+3. **Không chọn danh mục thì Tổng quát**: hiện đủ dạng câu, đủ trường, đủ công
+   cụ. Không bắt buộc danh mục, như trước.
+4. **Trường đã có giá trị luôn hiện**, kể cả khi bộ khung đang chọn không hiện
+   trường đó; người soạn thấy và xoá được. Lưu không đổi giá trị của trường
+   người soạn không động tới (D6.6).
+5. **Cách tính điểm mặc định** (Thang THPT cho Đúng / Sai ở THPT) chỉ áp cho câu
+   mới khi người soạn chưa tự chọn cách tính; đổi danh mục sau khi đã chọn tay
+   không ghi đè.
+6. **Ngữ liệu** theo cùng cách: ô Kỹ năng hiện theo bộ khung của danh mục đã
+   chọn, hoặc khi đã có giá trị.
+7. **Đề**: công cụ Số lần nghe và Ghi âm một lần ở form đề theo bộ khung của danh
+   mục đề, đổi ngay khi đổi danh mục; đề đang có giá trị thì vẫn hiện (như
+   trước). Ghép tự động lấy trục theo bộ khung của danh mục đề (như trước).
+8. **Tạo đề từ mẫu**: hiện mọi mẫu, chia nhóm theo bộ khung (Đề trống đứng đầu).
+   Không còn lọc mẫu theo "Đang soạn cho".
+9. **Nhập câu hỏi từ Excel**: tệp mẫu có cột theo bộ khung của danh mục chọn ở
+   trang nhập; chưa chọn danh mục thì tệp mẫu Tổng quát (đủ cột). Đọc tệp vẫn
+   theo tên cột như trước.
+
+## D6.11 — Gỡ bỏ
+
+1. **Ô "Đang soạn cho"** ở đầu các trang Kiểm tra và lựa chọn lưu trong session.
+2. **Lọc danh sách theo bộ khung.** Danh sách Câu hỏi, Ngữ liệu, Đề hiện mọi bản
+   ghi người dùng được xem, lọc bằng danh mục như trước. Bộ lọc dạng câu và
+   trường phân loại ở danh sách hiện đủ.
+3. **Màn hình "Trung tâm dạy gì?"** lần đầu vào module, và việc tự tạo danh mục
+   gốc theo bộ khung.
+4. **Bộ khung mặc định** và khái niệm "bộ khung đang dùng". Mọi danh mục gốc
+   `active` đều chọn được; nội dung không bao giờ bị ẩn vì bộ khung.
+5. **Tab Bộ khung** của trang Danh mục: xem điểm Owner cần chốt số 1.
+
+## Dữ liệu
+
+Không đổi cột của bảng đang dùng. `core_assessment_categories.framework` và hai
+CHECK của nó giữ nguyên (danh mục gốc luôn có bộ khung, mặc định `general`).
+
+Bảng `core_assessment_settings` (Amendment 1.9) chỉ giữ bộ khung mặc định nên
+không còn dùng. Migration `2026_12_01_000100_create_assessment_settings` chưa
+commit, mới chạy trên DB dev: xem điểm Owner cần chốt số 2.
+
+## Điểm Owner chốt
+
+Owner duyệt ngày 2026-12-02 ("Duyệt"), cùng hai đề xuất:
+
+1. **Tab Bộ khung giữ, chỉ để xem**: bảng năm bộ khung và những gì mỗi bộ khung
+   quyết định, số danh mục gốc và nội dung thuộc bộ khung; bỏ câu hỏi chọn mặc
+   định và cột "đang dùng".
+2. **Không có bảng `core_assessment_settings`**: migration
+   `2026_12_01_000100_create_assessment_settings` (chưa commit) được rollback trên
+   DB dev sau khi backup và viết lại thành
+   `2026_12_02_000100_drop_assessment_user_preferences`, chỉ xoá
+   `core_assessment_user_preferences`.
+
+Bộ khung chọn một lần ở danh mục gốc (đổi được về sau); câu hỏi, ngữ liệu, đề
+theo danh mục của chính nó; không danh mục là Tổng quát.
+
+---
+
+# Amendment 1.11 — Gọn module cho người mới (Approved 2026-12-02)
+
+> Đã làm 2026-12-02 (không đổi schema; test `AssessmentAuthoringShortcutsTest`). Xem thử dựng từ
+> `AssessmentQuizPublishService::draftSnapshot()`, phần chụp bản nháp tách ra từ xuất bản.
+
+Báo cáo rà soát ngày 2026-11-30 (mục 4) chỉ ra người mới chỉ cần năm bước:
+**Câu hỏi → Đề → Giao bài → Làm bài → Chấm và xem điểm**, nhưng đang gặp nhiều
+mục menu, nhiều đường tới đề và các tính năng chuyên sâu luôn hiện. Owner duyệt
+nhóm đề xuất gọn module ngày 2026-12-02 và chốt bốn điểm thiết kế (cuối mục
+này). Thêm D12. Không đổi schema.
+
+Múi giờ theo từng trung tâm (cũng nêu trong báo cáo) là thay đổi nền tảng SaaS,
+đụng mọi module: **không thuộc Amendment này**, để ADR riêng.
+
+## D12.1 — Menu "Giao bài"
+
+1. Mục menu "Ghi danh" đổi tên thành **"Giao bài"** (quản trị và giáo viên), mở
+   thẳng danh sách Lượt giao.
+2. Hai tab đổi thứ tự: **Lượt giao** (mở sẵn) | **Ghi danh**. Route và quyền giữ
+   nguyên; chỉ đổi nhãn, đích của mục menu và thứ tự tab.
+
+## D12.2 — Bài thi tổ hợp và Lịch hỏi thi hiện khi cần
+
+Không có công tắc, không lưu cài đặt:
+
+1. Nút **"Tạo bài thi tổ hợp"** rời thanh nút của trang Đề / Bài tập; bài thi tổ
+   hợp được tạo từ hộp **Chọn mẫu đề**, ở nhóm cuối "Bài thi nhiều chặng" (một
+   thẻ, kèm mô tả ngắn: nhiều chặng giờ riêng, chặng tự chọn, chặng Nói hẹn giờ).
+   Bộ lọc "Bài thi tổ hợp" ở danh sách đề giữ nguyên.
+2. Mục menu **"Lịch hỏi thi"** chỉ hiện khi trung tâm đã có ít nhất một bài thi
+   tổ hợp có chặng Nói hẹn giờ (bản nháp hoặc đã xuất bản), hoặc đã có ca hỏi
+   thi. Với giáo viên giữ điều kiện hiện có (soạn đề, hoặc là giám khảo của một
+   ca) cộng điều kiện trên. Route không đổi: mở thẳng địa chỉ vẫn vào được theo
+   quyền như trước.
+
+## D12.3 — Chữ phía học viên và chữ "cấp"
+
+1. Trang của học viên: **"Đề thi của tôi"** đổi thành **"Bài kiểm tra của tôi"**,
+   vì trang chứa cả Bài tập, Đề thi, Luyện tập. Các câu nhắc tới trang này đổi
+   theo.
+2. Chữ **"cấp đề" / "Được cấp"** (ghi danh `granted` có trước Lượt giao) đổi theo
+   cách gọi "giao": **"Được giao (trước Lượt giao)"** ở nguồn ghi danh,
+   **"Người giao đề (cũ)"** ở vai trò người chấm. Dữ liệu `granted` giữ nguyên.
+
+## D12.4 — Xem thử đề như học viên
+
+1. Trang đề (đề đơn) có nút **"Xem thử"** cho người soạn được đề đó (quản trị;
+   giáo viên với đề mình tạo, cần `assessment.authoring`).
+2. Xem thử mở trang làm bài **từ bản nháp đang soạn**, dựng như lúc xuất bản sẽ
+   chụp (thứ tự phần, câu, ngữ liệu, media, định dạng), trong vỏ trang học viên.
+3. Chọn, gõ, kéo thả, nghe, xem được như học viên; **không đồng hồ, không lưu,
+   không tạo lượt làm, không đếm lượt, không ghi rời trang**; không áp số lần
+   nghe và "chỉ ghi âm một lần" (ghi âm thử không gửi lên server).
+4. Nút **"Hiện đáp án"** bật / tắt đáp án đúng và giải thích ngay trên trang,
+   theo cách trang kết quả hiện. Đáp án mẫu của câu tự luận / Nói không hiện.
+5. Bài thi tổ hợp không có Xem thử riêng: xem thử từng đề thành phần.
+
+## D12.5 — Tạo câu hỏi ngay trong đề
+
+1. Hộp **"Thêm câu"** của trang ghép đề có thêm nút **"Tạo câu mới"**, mở form
+   câu hỏi như ở Ngân hàng câu hỏi (mọi dạng câu, ngữ liệu, media, rubric), bộ
+   khung theo danh mục của đề (D6.10).
+2. Lưu xong: câu ở trạng thái **Sẵn sàng**, danh mục mặc định là danh mục của đề
+   (đổi được trong form), rồi **tự thêm vào phần đang chọn** với điểm mặc định của
+   câu, như "Thêm câu" từ ngân hàng. Câu vẫn nằm trong ngân hàng để dùng lại.
+3. Câu chưa đủ điều kiện Sẵn sàng (đáp án, lựa chọn…) bị form báo lỗi như khi lưu
+   Sẵn sàng ở ngân hàng; không lưu nháp ngầm.
+4. Chỉ đề đơn còn bản nháp sửa được; người dùng cần quyền soạn câu và quyền sửa
+   đề đó, như hai thao tác riêng hiện nay. Lưu câu và thêm vào đề là **một
+   transaction**: lỗi khi thêm thì câu cũng không được tạo.
+
+## Dữ liệu
+
+Không đổi bảng, cột hay CHECK. Không có bảng cài đặt mới.
+
+## Điểm Owner chốt (2026-12-02, khi duyệt nhóm đề xuất; Owner duyệt toàn văn cùng ngày: "Duyệt, làm đi")
+
+1. Bài thi tổ hợp và Lịch hỏi thi **hiện tự động** theo dữ liệu (D12.2), không
+   có công tắc bật / tắt.
+2. Múi giờ theo trung tâm **tách ADR riêng**.
+3. Xem thử từ **bản nháp, bấm thử được**, không lưu (D12.4).
+4. Câu tạo trong đề lưu **Sẵn sàng**, tự vào phần đang chọn (D12.5).
+
+---
+
+# Amendment 1.12 — Giáo viên theo lớp, đề chung (Approved 2026-12-02)
+
+> Đã làm 2026-12-02 (không đổi schema; test `AssessmentClassTeachersTest`).
+
+Báo cáo rà soát 2026-11-30, mục 4 (mức vừa): giáo viên thấy bài theo người tạo đề,
+không theo lớp. Quản trị tạo đề chung và giao cho 10A thì giáo viên dạy 10A không
+xem được kết quả lớp mình, cũng không tự giao được đề chung đó. Owner chốt ba điểm
+ngày 2026-12-02 (cuối mục này). Sửa D4.6; thêm D4.12–D4.14. Không đổi schema.
+
+"Giáo viên của lớp" ở mục này là giáo viên có vai trò giáo viên chính hoặc giáo
+viên, còn `active` ở lớp (không gồm trợ giảng), như D4.6 và Owner 2026-11-27.
+
+## D4.12 — Giáo viên của lớp thấy và chấm bài của lớp
+
+1. Giáo viên của lớp thấy **lượt giao cho lớp đó** (trang Giao bài, trang chi tiết
+   lượt giao, tiến độ từng học viên) và **mọi lượt làm thuộc các ghi danh của lượt
+   giao đó** (Kết quả & Chấm bài, Thống kê, xuất Excel), dù đề do ai tạo.
+2. Có quyền chấm bài (`assessment.grading`) thì chấm được các lượt làm đó như người
+   được giao chấm (ADR-0027): nhận chấm, giữ bài, trả lại theo luật hiện có.
+3. Học viên đã rời lớp vẫn tính theo lượt giao: bài họ làm trong lượt giao đó vẫn
+   hiện với giáo viên của lớp.
+4. Thôi dạy lớp (không còn `active` ở lớp) thì mất quyền xem theo lớp; quyền theo
+   các đường khác (tạo đề, được giao chấm, đang giữ bài) giữ nguyên.
+5. Người tạo lượt giao (`assigned_by`) thấy lượt giao đó và các lượt làm của nó, kể
+   cả lượt giao chọn tay học viên.
+
+## D4.13 — Đề chung
+
+1. **Đề chung** là đề (đơn hoặc bài thi tổ hợp) do quản trị tạo. Giáo viên có quyền
+   soạn và giao đề (`assessment.authoring`) chọn được đề chung **đã xuất bản** khi
+   Giao bài và khi tạo Giao lặp lại, cho lớp mình dạy hoặc học viên các lớp đó.
+2. Giáo viên **xem thử** được đề chung (D12.4), nhưng không sửa, không xuất bản,
+   không lưu trữ, không mở đăng ký, không nhân bản, không sửa đáp án (D9.6) đề chung.
+   Danh sách Đề / Bài tập của giáo viên vẫn chỉ gồm đề mình tạo; đề chung hiện ở ô
+   chọn đề của hộp Giao bài, nhóm riêng "Đề chung".
+3. Đề do giáo viên khác tạo vẫn không dùng được.
+4. Mọi luật của lượt giao giữ nguyên (D4.1–D4.11), kể cả D4.10: đề thi đang mở đăng
+   ký thì không giao được.
+
+## D4.14 — Ai sửa, huỷ, nhắc một lượt giao
+
+1. **Sửa giờ, thêm học viên, huỷ** lượt giao: người tạo lượt giao và quản trị.
+2. **Xem, Nhắc học viên** (ADR-0037): thêm người tạo đề và giáo viên của lớp (lượt
+   giao cho lớp).
+3. Giao lặp lại (D4.7): dừng chuỗi vẫn là người tạo chuỗi và quản trị như hiện nay.
+   Mỗi ngày của chuỗi tạo lượt giao với người tạo chuỗi là người giao, kể cả khi
+   chuỗi dùng đề chung.
+
+## D4.6 sửa — Ai được giao
+
+Quản trị giao mọi đề cho mọi lớp và học viên. Giáo viên giao đề mình tạo và đề
+chung đã xuất bản (D4.13) cho lớp mình dạy và học viên các lớp đó.
+
+## Dữ liệu
+
+Không đổi bảng hay cột. Quyền xem lượt làm thêm hai đường đọc theo dữ liệu có sẵn:
+`core_assessment_quiz_assignments.assigned_by` và `cohort_id` với
+`core_course_cohort_teachers` (vai trò, trạng thái).
+
+## Điểm Owner chốt (2026-12-02; Owner duyệt toàn văn cùng ngày: "Duyệt, làm đi")
+
+1. Giáo viên của lớp **thấy và chấm được** bài của lượt giao cho lớp mình (D4.12).
+2. Giáo viên **được giao đề chung** của quản trị, chỉ giao và xem thử (D4.13).
+3. **Người giao và quản trị** sửa / huỷ lượt giao; giáo viên của lớp và người tạo
+   đề xem và nhắc (D4.14).
+
+---
+
+# Amendment 1.13 — Huỷ lượt giao dừng bài đang làm (Approved 2026-12-02)
+
+> Đã làm 2026-12-02 (migration `2026_12_02_000200_allow_registration_cancelled_submit_reason`, đã chạy trên DB dev;
+> test `AssessmentAssignmentTest`, `AssessmentInterviewStageTest`).
+
+Báo cáo rà soát 2026-11-30, mục 5 (mức vừa): huỷ lượt giao không dừng bài đang làm.
+Giao nhầm, huỷ lúc 8:10 thì học viên đang làm vẫn "Làm tiếp", nộp và có điểm. Owner
+chốt ba điểm ngày 2026-12-02 (cuối mục này). Thêm D4.15. Sửa một phần nguyên tắc
+"huỷ ghi danh không đổi lượt làm đã có" của ADR-0025 cho lượt làm **đang làm**;
+lượt làm đã nộp giữ nguyên.
+
+## D4.15 — Huỷ ghi danh, huỷ lượt giao
+
+1. **Bài đang làm dừng ngay.** Huỷ lượt giao (huỷ mọi ghi danh của nó) hoặc huỷ
+   riêng một ghi danh ở trang Ghi danh (mọi nguồn: tự đăng ký, được giao, cấp cũ):
+   mọi lượt làm `in_progress` của các ghi danh đó kết thúc lúc huỷ, chấm từ câu đã
+   lưu như một lần nộp, `submit_reason = registration_cancelled`. Câu tự luận / Nói
+   có bài thì vào Chờ chấm như mọi lần nộp.
+2. **Bài thi tổ hợp:** chặng đang chạy kết thúc cùng lượt làm con của nó, chặng
+   chưa bắt đầu kết thúc không làm (0 điểm), bài thi kết thúc; chặng Nói hẹn giờ
+   chưa xong đóng và lịch huỷ như ADR-0038 D5.4. Cùng lý do
+   `registration_cancelled` cho lượt làm và chặng; lịch hỏi thi vẫn ghi
+   `cancel_reason = enrollment_cancelled`.
+3. **Thứ tự khoá:** việc dừng chạy sau khi lệnh huỷ commit, từng lượt làm một
+   transaction (như Enrollment bị huỷ, Amendment 2026-11-27 của lượt làm). Trong
+   lúc chờ, lượt làm của ghi danh đã huỷ không nhận câu trả lời và không nộp được;
+   tác vụ `assessment:close-overdue` đóng nốt lượt làm còn sót.
+4. **Hộp xác nhận huỷ** (lượt giao, ghi danh) báo trước số bài đang làm sẽ bị dừng.
+5. **Bài đã nộp, kể cả bài bị dừng, giữ và tính như thường:** vẫn chấm, vẫn ở Kết
+   quả & Chấm bài, Thống kê, học viên vẫn xem kết quả theo cách hiện kết quả của
+   đề. Trang kết quả và trang bài làm có nhãn **"Lượt giao đã huỷ"** khi lượt giao
+   của nó đã huỷ; lượt làm bị dừng ghi "Dừng vì huỷ ghi danh / lượt giao".
+6. Lượt làm trong khoá học (Enrollment) giữ luật cũ (`enrollment_cancelled`).
+
+## Dữ liệu
+
+Mở rộng hai CHECK, không thêm cột:
+
+* `core_assessment_attempts.chk_asm_att_reason` thêm `registration_cancelled`;
+  cột `submit_reason` nới từ VARCHAR(20) lên VARCHAR(30) để chứa giá trị 22 ký tự
+  (Owner duyệt 2026-12-02 khi MariaDB tạm bắt được).
+* `core_assessment_attempt_stages.chk_asm_ats_reason` thêm `registration_cancelled`.
+
+Chi tiết ở tài liệu hai bảng (Amendment 2026-12-02). Migration chỉ viết sau khi
+Owner duyệt tài liệu.
+
+## Điểm Owner chốt (2026-12-02; Owner duyệt toàn văn và tài liệu hai bảng cùng ngày: "Duyệt, làm đi")
+
+1. Bài đang làm **dừng ngay**, chấm từ câu đã lưu; hộp xác nhận báo trước số bài.
+2. Bài đã nộp của lượt giao bị huỷ **giữ và tính như thường**, có nhãn.
+3. **Lý do nộp mới**, phân biệt với huỷ ghi danh khoá học. Tên giá trị là
+   `registration_cancelled` vì huỷ lượt giao là huỷ mọi ghi danh của nó, và huỷ
+   riêng một ghi danh cũng dùng lý do này.
+
+---
+
+# Amendment 1.14 — Điểm chính thức khi làm nhiều lượt (Approved 2026-12-02)
+
+> Đã làm 2026-12-02 (không đổi schema; `AssessmentAttemptService::official()`; test `AssessmentStatisticsTest`).
+> Sửa ADR-0031 D3: điểm trung bình của Kết quả học tập lấy điểm chính thức thay lần nộp gần nhất.
+
+Báo cáo rà soát 2026-11-30, mục 6 (mức vừa): "điểm của học viên" khi làm nhiều lượt
+có ba cách tính. Tiến độ khoá học lấy lượt cao nhất, Kết quả học tập lấy lượt mới
+nhất cho điểm trung bình, Thống kê tính mọi lượt (em làm 3 lần nặng gấp 3). Owner
+chốt hai điểm ngày 2026-12-02 (cuối mục này). Thêm D9.7. Không đổi schema.
+
+## D9.7 — Điểm chính thức
+
+1. **Điểm chính thức** của một học viên là **lượt cao nhất** (theo % điểm) trong các
+   lượt đã chấm xong (`graded`), trong phạm vi đang xét:
+   * một ghi danh: thẻ đề ở Bài kiểm tra của tôi, Kết quả học tập;
+   * một lượt giao: trang chi tiết lượt giao;
+   * một hoạt động Quiz của khoá học: tiến độ khoá học (đã làm như vậy, ADR-0032);
+   * một đề: Thống kê của đề (mọi ghi danh, mọi phiên bản của đề).
+   Hai lượt bằng điểm thì lấy lượt nộp trước. Chưa có lượt chấm xong thì chưa có
+   điểm chính thức ("Chờ chấm" nếu có lượt đang chờ).
+2. Học viên chỉ thấy điểm chính thức trong các lượt mà cách hiện kết quả của đề cho
+   xem điểm (ADR-0025 D12, D4.8).
+3. **Kết quả học tập** (ADR-0031): điểm trung bình lấy điểm chính thức của mỗi đề,
+   thay cho lượt mới nhất.
+4. **Trang lượt giao:** mỗi học viên hiện điểm chính thức kèm số lượt đã nộp; lượt
+   cuối vẫn xem được trong danh sách lượt.
+5. **Thống kê của đề:** mỗi học viên một lượt, là lượt chính thức của họ. Điểm
+   trung bình, cao nhất, thấp nhất, tỉ lệ đạt, phân bố điểm và độ khó từng câu chỉ
+   tính các lượt đó. Đầu tab ghi rõ số học viên và tổng số lượt đã nộp. Học viên
+   chưa có lượt chấm xong chỉ vào số "Chờ chấm".
+6. **Kết quả & Chấm bài** vẫn liệt kê mọi lượt (đây là danh sách việc chấm). Xuất
+   Excel kết quả thêm cột **"Tính điểm"**, đánh dấu lượt chính thức của học viên
+   trong đề đó.
+7. Lượt làm con của bài thi tổ hợp không có điểm chính thức riêng; bài thi tổ hợp
+   theo cùng luật ở tầng lượt làm tổ hợp. Luyện tập không có điểm chính thức (không
+   vào Kết quả học tập, như D3).
+
+## Dữ liệu
+
+Không đổi bảng, cột hay chỉ mục. Điểm chính thức tính khi đọc từ
+`core_assessment_attempts` (`status`, `score_percentage`, `submitted_at`).
+
+## Điểm Owner chốt (2026-12-02; Owner duyệt toàn văn cùng ngày: "Duyệt, làm đi")
+
+1. Điểm chính thức là **lượt cao nhất**, dùng thống nhất ở mọi nơi trên.
+2. Thống kê của đề tính **mỗi học viên một lượt**.
+
+# Amendment 1.15 — Thao tác cho từng học viên (Approved 2026-12-02)
+
+Báo cáo rà soát 2026-11-30, mục 7 (mức vừa): trang lượt giao không có thao tác cho
+riêng một học viên. Mất điện giữa giờ thì không gia hạn được, bài đã tự nộp thì không
+cho làm lại được, học viên vắng hôm thi thì không mở lại được. Owner chọn phương án
+gọn nhất ngày 2026-12-02 (cuối mục này). Thêm D4.16.
+
+## D4.16 — Cộng giờ, Cho làm lại
+
+Trên trang chi tiết lượt giao, mỗi dòng học viên có thêm hai nút. Chỉ người giao và
+quản trị dùng được (D4.14), chỉ khi lượt giao còn `active` và ghi danh của học viên
+không bị huỷ.
+
+1. **Cộng giờ.** Hiện khi học viên đang có lượt làm `in_progress` có giới hạn giờ
+   (`deadline_at`), không phải bài thi tổ hợp. Người giao chọn số phút (5–120);
+   hạn của lượt đó thành `max(deadline_at, now) + số phút`. Chỉ đổi lượt đang làm,
+   không đổi lượt giao hay học viên khác. Lượt đã tự nộp vì hết giờ thì dùng Cho làm
+   lại.
+2. **Trang làm bài theo hạn mới.** Mỗi lần lưu câu trả lời, trang nhận lại số giây
+   còn lại và chỉnh đồng hồ. Đồng hồ về 0 mà hạn trên máy chủ đã được cộng thì không
+   nộp bài: câu trả lời được lưu, trang mở lại với giờ mới.
+3. **Cho làm lại.** Hiện khi học viên không còn bắt đầu được lượt mới và không có
+   lượt đang làm: đã hết lượt, hoặc lượt giao đã đóng với học viên (Đề thi qua giờ
+   đóng, Bài tập khoá khi hết hạn). Học viên của lớp chưa mở trang (chưa có ghi danh)
+   cũng được, khi đó ghi danh được tạo.
+   * Học viên được **đúng một lượt mới**: số lượt cộng thêm của ghi danh tăng vừa đủ
+     để còn một lượt (không tăng khi vẫn còn lượt). Ghi danh `exhausted` trở lại
+     `active`.
+   * Lượt giao có hạn nộp / giờ đóng thì người giao chọn **hạn riêng** ("Làm đến",
+     sau thời điểm hiện tại). Với học viên đó, hạn của lượt giao là thời điểm muộn
+     hơn giữa hạn chung và hạn riêng: dùng khi kiểm bắt đầu lượt mới (D4.2, D4.3),
+     khi tính hạn của lượt Bài tập khoá khi hết hạn và khi đánh dấu "Nộp muộn".
+     Lượt giao không có hạn thì không có hạn riêng.
+   * Lượt cũ giữ nguyên; điểm chính thức vẫn là lượt cao nhất (D9.7).
+   * Đề thi: đáp án của lượt giao chờ đến khi lượt giao đóng với **mọi** học viên
+     (D4.8), tức là sau hạn riêng muộn nhất.
+4. **Không làm:** nộp hộ (bài có giờ tự nộp khi hết giờ; Bài tập không giờ vẫn nộp
+   muộn được), tự nộp Bài tập không giờ khi đến hạn. Bài đang làm hiện "Đang làm từ
+   …" trên trang lượt giao để người giao biết.
+5. **Nhắc theo hạn riêng** (Owner duyệt 2026-12-02 khi rà lại phần 6). Học viên
+   được Cho làm lại mà chưa dùng lượt đó (chưa bắt đầu, hoặc đang làm) tính là
+   "chưa nộp" tới hạn riêng: nút Nhắc đếm và gửi cho họ, không tắt vì lượt giao đã
+   đóng khi còn người như vậy; thông báo Nhắc ghi hạn riêng của họ. Hạn riêng muộn
+   hơn hạn chung thì "Sắp hết hạn" gửi riêng 24 giờ trước hạn riêng (một lần cho mỗi
+   học viên và mốc), không gửi theo hạn chung. Đề không giới hạn lượt: lượt nộp sau
+   hạn chung là lượt làm lại.
+
+## Dữ liệu
+
+[core_assessment_quiz_registrations](../database/assessment/core_assessment_quiz_registrations.md)
+thêm hai cột, migration `2026_12_02_000300_add_retake_to_assessment_quiz_registrations`:
+
+* `extra_attempts` SMALLINT UNSIGNED NOT NULL DEFAULT 0: số lượt cộng thêm; số lượt
+  được làm là `max_attempts + extra_attempts` (bỏ qua khi `max_attempts` NULL).
+* `personal_due_at` TIMESTAMP NULL: hạn riêng, chỉ cho ghi danh của lượt giao
+  (`CHECK (personal_due_at IS NULL OR assignment_id IS NOT NULL)`).
+
+Cộng giờ chỉ đổi `deadline_at` của lượt làm, không thêm cột.
+
+## Điểm Owner chốt (2026-12-02; Owner duyệt phương án "2 nút": "Duyệt, làm đi")
+
+1. Chỉ thêm **Cộng giờ** và **Cho làm lại**; không nộp hộ.
+2. Cho làm lại giữ lượt cũ, điểm chính thức lấy lượt cao nhất.
+3. Bài tập không giờ đang làm để nguyên, chỉ hiện "Đang làm từ …".
+
+---
+
+# Amendment 1.16 — Bỏ Bộ khung và Mẫu đề (Approved 2026-12-02)
+
+Owner xem lại module ngày 2026-12-02: với người dùng không chuyên, Kiểm tra đang
+quá phức tạp. Owner chốt: giữ mọi tính năng, giao diện soạn gọn như trước đợt 1
+(2026-11-26); không còn Bộ khung, form luôn như Tổng quát, đủ lựa chọn cho người
+dùng tự chọn; không cần mẫu đề. Không đổi schema.
+
+Thay D6 (cả bảng), D6.10, D6.11, D11.1–D11.3, D12.2 mục 1 và các chỗ còn lại của
+Amendment 1.9, 1.10 nói về bộ khung. Giữ D11.4 (Nhân bản đề) và chỉ tiêu của phần
+(người soạn đặt trong form Phần).
+
+## D13.1 — Không còn Bộ khung
+
+1. **Form câu hỏi** luôn đưa đủ chín dạng câu (bỏ nút "Hiện tất cả dạng"), đủ ba
+   trường phân loại (Kỹ năng, Độ khó, Mức độ nhận thức), đủ công cụ soạn (công
+   thức, âm thanh của đề bài, ảnh trong lựa chọn). Không còn dòng "Bộ khung: …".
+   Các trường phân loại vẫn không bắt buộc.
+2. **Cách tính điểm của câu mới** theo dạng câu; Thang THPT vẫn chọn tay được.
+   Nhập Excel cũng vậy.
+3. **Form ngữ liệu** luôn có ô Kỹ năng. **Form đề** luôn có Số lần nghe và Chỉ
+   ghi âm một lần.
+4. **Danh mục** không còn ô Bộ khung; trang Danh mục không còn tab Bộ khung
+   (route `admin.assessments.categories.frameworks` bị gỡ).
+5. **Excel**: tệp mẫu và tệp xuất luôn đủ cột.
+6. **Ghép tự động** dùng một bảng Kỹ năng × Độ khó cho mọi đề, thêm hàng "Chưa ghi
+   kỹ năng" và cột "Chưa ghi độ khó" để câu bỏ trống trường vẫn được bốc.
+7. Làm bài, chấm, thống kê không đổi (chưa bao giờ đọc bộ khung, D1 quy tắc 1).
+
+## D13.2 — Không còn Mẫu đề
+
+1. **"Tạo đề"** mở thẳng form đề: chế độ Bài tập, một phần, như trước đợt 1.
+2. **"Tạo bài thi tổ hợp"** trở lại thành nút cạnh "Tạo đề" trên trang Đề / Bài
+   tập (thay D12.2 mục 1).
+3. Đề đã tạo từ mẫu giữ nguyên phần và chỉ tiêu; chỉ tiêu vẫn sửa trong form Phần.
+
+## Dữ liệu
+
+Không migration. `core_assessment_categories.framework` không còn được đọc; để
+giữ hai CHECK của cột, service ghi `general` cho danh mục gốc mới hoặc vừa sửa và
+NULL cho danh mục con. Gỡ cột để một migration sau, theo quy trình Database.
+
+## Điểm Owner chốt (2026-12-02)
+
+Owner: "giữ tính năng những giao diện đơn giản như ngày 26 tháng 11, không muốn
+bộ khung nữa, luôn là dạng tổng quát hiện các lựa chọn cho người dùng chọn, không
+cần bộ đề mẫu"; chọn phương án B (giữ tính năng, gọn giao diện).
 
 ---
 

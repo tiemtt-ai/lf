@@ -75,8 +75,13 @@
                 <span class="ui-caption">{{ trans_choice('lf.LF_assessment_registration_active_count', $activeRegistrations, ['count' => $activeRegistrations]) }}</span>
             </div>
         </div>
+        <div class="ui-enroll-head__actions">
+            {{-- Xem thử (ADR-0036 Amendment 1.11, D12.4): the draft as a student sees it, in a new tab; nothing is saved. --}}
+            <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($routePrefix.'.preview', $quiz->id) }}" target="_blank" rel="noopener">
+                <x-backend-icon name="eye" class="ui-icon" />
+                {{ __('lf.LF_assessment_preview') }}
+            </a>
         @if ($quiz->status !== 'draft')
-            <div class="ui-enroll-head__actions">
                 @if ($quiz->status === 'published')
                     <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
                             data-ui-dialog-form-for="assessment-quiz-page"
@@ -101,8 +106,8 @@
                         <button type="submit" class="ui-button ui-button--outline cursor-interaction">{{ __('lf.LF_assessment_quiz_restore') }}</button>
                     </form>
                 @endif
-            </div>
         @endif
+        </div>
     </section>
 
     {{-- Always present, so a dialog save can show or hide the notice. --}}
@@ -231,6 +236,13 @@
                             data-url="{{ route($routePrefix.'.questions.pick', $quiz->id) }}" aria-haspopup="dialog">
                         <x-backend-icon name="plus" class="ui-icon" />
                         {{ __('lf.LF_assessment_quiz_add_questions') }}
+                    </button>
+                    {{-- Tạo câu mới (ADR-0036 Amendment 1.11, D12.5): the question form; saved Sẵn sàng and added to a section. --}}
+                    <button type="button" class="ui-button ui-button--outline cursor-interaction"
+                            data-ui-dialog-form-open data-ui-dialog-form-for="assessment-quiz-page"
+                            data-url="{{ route(\Illuminate\Support\Str::beforeLast($routePrefix, '.').'.questions.create', ['quiz_id' => $quiz->id]) }}" aria-haspopup="dialog">
+                        <x-backend-icon name="plus" class="ui-icon" />
+                        {{ __('lf.LF_assessment_quiz_create_question') }}
                     </button>
                     <button type="button" class="ui-button ui-button--outline cursor-interaction"
                             data-ui-dialog-form-open data-ui-dialog-form-for="assessment-quiz-page"

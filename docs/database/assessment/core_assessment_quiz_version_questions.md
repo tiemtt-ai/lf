@@ -1,33 +1,28 @@
 # Table: core_assessment_quiz_version_questions
 
-Version: 1.1
+Version: 1.2
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-28
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_quiz_version_questions.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.3, D10.8–D10.9 (đợt 3B, Approved — Owner 2026-11-28; đã làm 2026-11-28):** `question_snapshot` của câu Nói
-> thêm `prepare_seconds`; không đổi cột. Xem mục Amendment D10.9 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D5 (Approved 2026-11-07):** `question_snapshot`
-> thêm khoá `allow_file_answer` (true / false) khi xuất bản; snapshot cũ không
-> có khoá coi là `false`. Không đổi schema của bảng này.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7 (Approved — Owner 2026-11-27):** snapshot mang định dạng và ảnh lựa chọn;
-> không đổi schema.
-> Xem mục Amendment 2026-11-27 (D7) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8, D9 (Approved — Owner 2026-11-27):** thêm ba dạng câu và
-> cột `scoring_method`; snapshot của Đúng / Sai nhiều ý, Đáp án số và ba dạng mới.
-> Xem mục Amendment 2026-11-27 (D8–D9) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10 (đợt 3, Approved — Owner 2026-11-27):** `question_snapshot` mang
-> lời thoại, giới hạn độ dài tự luận và thời gian ghi âm; không đổi schema. Xem
-> mục Amendment 2026-11-27 (D3–D11) bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment và Business Rules bên dưới:
+>
+> * [ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md) D5,
+>   2026-11-07: `question_snapshot` mang `allow_file_answer`. Không đổi cột.
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7, 2026-11-27:
+>   snapshot mang định dạng và ảnh lựa chọn. Không đổi cột.
+> * ADR-0036 D8, D9, 2026-11-27: ba dạng câu mới, cột `scoring_method`, migration
+>   `2026_11_27_000300_add_assessment_question_types_and_partial_scoring`.
+> * ADR-0036 D10, 2026-11-27: `question_snapshot` mang lời thoại, giới hạn độ dài
+>   tự luận và thời gian ghi âm. Không đổi cột.
+> * ADR-0036 Amendment 1.3, D10.9, 2026-11-28: `question_snapshot` của câu Nói mang
+>   `prepare_seconds`. Không đổi cột.
 
 ## Purpose
 
@@ -56,7 +51,13 @@ nguồn duy nhất để hiển thị đề cho học viên, chấm và xem lạ
   trước khi lần làm bài kết thúc, sau đó chỉ theo `show_result_mode`.
 * `requires_manual_grading = true` khi `question_type` là `essay` hoặc
   `speaking`.
-* Thứ tự lựa chọn hiển thị theo `options_snapshot`; không trộn ở giai đoạn 1.
+* Thứ tự lựa chọn hiển thị theo `options_snapshot`. Từ ADR-0036 Amendment 1.2
+  (D10.6), phiên bản bật `shuffle_options` thì mỗi lượt làm trộn lựa chọn của câu
+  một / nhiều đáp án, trừ câu có `keep_option_order: true` trong
+  `question_snapshot`; thứ tự lưu ở `core_assessment_attempts.paper_order`.
+* `question_snapshot` có khoá `allow_file_answer` (ADR-0027 D5, true / false) khi
+  xuất bản: true chỉ với câu `essay` bật "Cho nộp tệp". Snapshot cũ không có khoá
+  coi là false.
 * `rubric_snapshot` chụp rubric của câu nguồn trong transaction xuất bản (kể cả
   rubric đã lưu trữ); NULL khi câu không gắn rubric. Chỉ có ở câu chấm tay.
   `key` của tiêu chí là thứ tự 1..n trong snapshot. Gửi cho học viên được

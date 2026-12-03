@@ -109,9 +109,11 @@ class AssessmentKeyCorrectionTest extends TestCase
         // Staff see the note with its reason, on the attempt and in Thống kê.
         $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$binh->id)->assertOk()
             ->assertSee('data-key-correction="answer_key"', false)->assertSeeText('Đánh nhầm đáp án B')
-            ->assertSee('/results/corrections/'.$vq->id, false);
+            ->assertSee('/results/corrections/'.$vq->id, false)->assertSee('data-ui-dialog-form', false);
+        // Both pages hold the dialog the form opens in.
         $this->actingAs($this->admin)->get(self::ADMIN.'/results/statistics?quiz_id='.$quiz)->assertOk()
-            ->assertSee('data-key-corrected', false)->assertSee('/results/corrections/'.$vq->id, false);
+            ->assertSee('data-key-corrected', false)->assertSee('/results/corrections/'.$vq->id, false)
+            ->assertSee('<dialog class="ui-modal" data-columns="3" aria-labelledby="assessment-correction-title" data-ui-dialog-form', false);
         $rows = app(AssessmentStatisticsService::class)->forQuiz($this->customerId, $this->admin, $quiz)['questions']->keyBy('question_id');
         $this->assertSame([50.0, true, (int) $vq->id], [$rows[$question]['rate'], $rows[$question]['corrected'], $rows[$question]['correctable']]);
 
@@ -173,6 +175,20 @@ class AssessmentKeyCorrectionTest extends TestCase
         $this->assertSame('teacher', DB::table('core_assessment_gradings')->where('answer_id', $binhShort)->where('is_current', true)->value('grading_type'));
         // The essay still waits: the totals are sums of what is graded.
         $this->assertSame(['2.00', '1.50'], [$this->state($an)[0], $this->state($binh)[0]]);
+
+        // "Cho điểm tất cả" over the corrected key, then ended with that key as it is: the correction is not lost.
+        // Saved, the page it was opened from loads again with the scores graded again.
+        $this->actingAs($this->admin)->from(self::ADMIN.'/results/'.$an->id)
+            ->postJson(self::ADMIN.'/results/corrections/'.$vqShort->id, ['correction_type' => 'full_credit', 'reason' => 'Tạm cho điểm'], self::AJAX)
+            ->assertCreated()->assertJson(['redirect' => self::ADMIN.'/results/'.$an->id]);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results/corrections/'.$vqShort->id, self::AJAX)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_correction_accepted_now', ['answers' => 'Hà Nội / Ha Noi / Hanoi']));
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/results/corrections/'.$vqShort->id, ['correction_type' => 'answer_key', 'extra_answers' => '', 'reason' => 'Thôi cho điểm'], self::AJAX)->assertCreated();
+        $this->assertSame('{"accepted":["Hà Nội","Ha Noi","Hanoi"]}', DB::table(self::CORRECTIONS)->where('quiz_version_question_id', $vqShort->id)->where('is_current', true)->value('correct_answer'));
+        $this->assertSame('1.00', $score($an, $vqShort));
+        // Not under "Cho điểm tất cả", the same key changes nothing.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/results/corrections/'.$vqShort->id, ['correction_type' => 'answer_key', 'extra_answers' => '', 'reason' => 'Lần nữa'], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors('answer');
     }
 
     public function test_only_an_admin_or_the_author_corrects_and_only_in_their_tenant(): void

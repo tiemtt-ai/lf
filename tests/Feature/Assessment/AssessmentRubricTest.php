@@ -115,6 +115,30 @@ class AssessmentRubricTest extends TestCase
         $this->actingAs($this->student)->get(self::TEACHER.'/rubrics')->assertForbidden();
     }
 
+    public function test_the_form_keeps_a_rubric_the_teacher_may_not_choose(): void
+    {
+        $other = $this->rubric($this->otherTeacher, self::TEACHER, 'Của người khác');
+        $this->question($this->teacher, [])->assertCreated();
+        $questionId = (int) DB::table('core_assessment_questions')->max('id');
+
+        // An admin may pick any rubric of the tenant, here another teacher's, on this teacher's question.
+        $this->actingAs($this->admin)->putJson(self::ADMIN.'/questions/'.$questionId, $this->questionPayload(['rubric_id' => $other]), self::AJAX)->assertOk();
+
+        // The owner's form still offers it, selected; saving untouched keeps it, and it stays out of new questions.
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/questions/'.$questionId.'/edit', self::AJAX)->assertOk()
+            ->assertSee('<option value="'.$other.'" selected', false);
+        $this->actingAs($this->teacher)->putJson(self::TEACHER.'/questions/'.$questionId, $this->questionPayload(['rubric_id' => $other]), self::AJAX)->assertOk();
+        $this->assertSame($other, (int) DB::table('core_assessment_questions')->where('id', $questionId)->value('rubric_id'));
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/questions/create', self::AJAX)->assertOk()->assertDontSee('Của người khác');
+
+        // Its creator no longer counts as an admin: the same holds for an admin's rubric.
+        $adminRubric = $this->rubric($this->admin, self::ADMIN, 'Chuẩn cũ');
+        $this->actingAs($this->teacher)->putJson(self::TEACHER.'/questions/'.$questionId, $this->questionPayload(['rubric_id' => $adminRubric]), self::AJAX)->assertOk();
+        DB::table('users')->where('id', $this->admin->id)->update(['role' => 'teacher']);
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/questions/'.$questionId.'/edit', self::AJAX)->assertOk()
+            ->assertSee('<option value="'.$adminRubric.'" selected', false);
+    }
+
     public function test_question_keeps_its_rubric_only_for_essay_and_speaking_and_blocks_deleting_it(): void
     {
         $rubric = $this->rubric($this->teacher, self::TEACHER, 'Nói');

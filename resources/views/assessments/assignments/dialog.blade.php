@@ -43,7 +43,7 @@
                             @change="quiz = $event.target.value; if (type !== 'exercise') lock = false">
                         <option value="">{{ __('lf.LF_assessment_registration_choose_quiz') }}</option>
                         @foreach ($quizzes as $quiz)
-                            <option value="{{ $quiz->id }}" @selected($quizValue === (string) $quiz->id)>{{ $quiz->title }} · {{ __('lf.LF_assessment_quiz_type_'.$quiz->assessment_type) }}</option>
+                            <option value="{{ $quiz->id }}" @selected($quizValue === (string) $quiz->id)>{{ $quiz->title }} · {{ __('lf.LF_assessment_quiz_type_'.$quiz->assessment_type) }}@if ($quiz->shared ?? false) · {{ __('lf.LF_assessment_quiz_shared') }}@endif</option>
                         @endforeach
                     </select>
                     @if ($quizzes->isEmpty())

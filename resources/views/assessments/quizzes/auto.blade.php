@@ -3,9 +3,8 @@
     $chosenSection = $sections->firstWhere('id', $sectionId) ?? $sections->first();
 @endphp
 {{--
-    Ghép tự động (ADR-0025 D6a): pick a category and how many questions per cell; the table follows the quiz's
-    framework (ADR-0036 D6: kỹ năng × độ khó, độ khó or mức độ nhận thức), and a section with a quota type only takes
-    that type (D11.2). "Bốc câu" asks the server for a random preview (nothing saved), the user unticks what they do
+    Ghép tự động (ADR-0025 D6a): pick a category and how many questions per cell of the kỹ năng × độ khó table, each
+    with a "Chưa ghi" line (ADR-0036 Amendment 1.16 D13.1.6); a section with a quota type only takes that type (D11.2). "Bốc câu" asks the server for a random preview (nothing saved), the user unticks what they do
     not want, and the form adds the rest through the same route as "Thêm câu hỏi".
 --}}
 <form class="ui-modal__form" method="POST" novalidate data-modal-columns="3"
@@ -102,12 +101,12 @@
             </div>
 
             <div class="ui-field ui-field--full" data-ui-error-for="counts">
-                <span class="ui-field__label" id="assessment-quiz-auto-table">{{ $axes['rows'] === null ? __('lf.LF_assessment_quiz_auto_table_'.$axes['columns']) : __('lf.LF_assessment_quiz_auto_table') }}</span>
+                <span class="ui-field__label" id="assessment-quiz-auto-table">{{ __('lf.LF_assessment_quiz_auto_table') }}</span>
                 <div class="ui-table-wrap">
                     <table class="ui-table ui-auto-table" aria-labelledby="assessment-quiz-auto-table">
                         <thead>
                             <tr>
-                                <th scope="col">@if ($axes['rows'] === 'skill_type'){{ __('lf.LF_assessment_question_skill') }}@endif</th>
+                                <th scope="col">{{ __('lf.LF_assessment_question_skill') }}</th>
                                 @foreach ($columns as $column => $columnLabel)
                                     <th scope="col">{{ $columnLabel }}</th>
                                 @endforeach
@@ -121,7 +120,7 @@
                                         <td>
                                             <input type="number" min="0" max="{{ $max }}" step="1" inputmode="numeric" placeholder="0"
                                                    name="counts[{{ $row }}][{{ $column }}]" data-auto-count @input="count()"
-                                                   aria-label="{{ $axes['rows'] === null ? $columnLabel : $rowLabel.' · '.$columnLabel }}">
+                                                   aria-label="{{ $rowLabel.' · '.$columnLabel }}">
                                         </td>
                                     @endforeach
                                 </tr>

@@ -1,20 +1,23 @@
 # Table: core_assessment_question_media
 
-Version: 2.0
+Version: 2.1
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-06
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_question_media.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7 (Approved — Owner 2026-11-27):** câu hỏi có tối đa 5 ảnh `prompt_image`, theo `sort_order`.
-> Xem mục Amendment 2026-11-27 (D7) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.6 (đợt 3E, Approved — Owner 2026-11-28; đã làm 2026-11-28):** ngữ liệu cũng có tối đa 5 ảnh
-> `prompt_image`; không đổi schema. Xem mục Amendment 2026-11-28 (3E) bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7, 2026-11-27: câu hỏi
+>   có tối đa 5 ảnh `prompt_image`; unique `uk_asm_qm_question_order`,
+>   `uk_asm_qm_passage_order`, migration `2026_11_27_000200_add_assessment_formatted_content_and_images`.
+> * ADR-0036 Amendment 1.6, 2026-11-28: ngữ liệu cũng có tối đa 5 ảnh
+>   `prompt_image`. Không đổi cột.
 
 ## Purpose
 
@@ -88,7 +91,8 @@ FOREIGN KEY (media_file_id, customer_id) REFERENCES media_files(id, customer_id)
 
 * Câu hỏi có tối đa 5 dòng `prompt_image`, `sort_order` 1–5, hiện dưới đề bài
   theo thứ tự (D7.5). Âm thanh vẫn một dòng `prompt_audio`. Ngữ liệu giữ một
-  dòng mỗi vai trò. Ảnh không chèn giữa dòng chữ.
+  dòng mỗi vai trò (ảnh ngữ liệu: xem Amendment 2026-11-28). Ảnh không chèn giữa
+  dòng chữ; từ Amendment 2026-11-28 ảnh đặt được trên dòng riêng (`[[image:n]]`).
 * Giới hạn 5 kiểm ở service; schema giữ thứ tự không trùng:
 
 ```sql

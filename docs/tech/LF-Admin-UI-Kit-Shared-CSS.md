@@ -831,8 +831,8 @@ violation is reported as "in use". JSON for XHR (200 / 409), redirect with flash
 List UI: a trash button (lucide `trash-2`, `ux-row-delete`) beside edit; disabled with a tooltip giving the reason when
 the counts (`product_count`, `template_count`, `child_count`, computed per row in the index query) are not zero.
 Clicking asks through the shared `window.LFConfirm` (danger tone, Cancel focused), then
-`admin-ui-kit-row-actions.js` sends the request; success shows the toast and refetches the list, a refusal shows the
-reason in the error toast. Verification: PHP delete tests (empty delete + usage detach, blocked by product/template/
+`admin-ui-kit-row-actions.js` sends the request; success shows the toast and refetches the list, a refusal (409, or a
+422 with its first error, e.g. "Nhắc lại được sau …") shows the reason in the error toast. Verification: PHP delete tests (empty delete + usage detach, blocked by product/template/
 child with counts, tenant isolation, teacher ownership, guest 401, non-JSON redirect, index button states); Node 5 row
 action tests (6 mutations killed). Not verified: the race-condition path (FK violation after the check) and a real
 browser delete against a live server.

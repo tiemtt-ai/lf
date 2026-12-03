@@ -1,23 +1,22 @@
 # Table: core_assessment_question_options
 
-Version: 2.0
+Version: 2.1
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-06
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_question_options.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7 (Approved — Owner 2026-11-27):** thêm cột `media_file_id` (ảnh của lựa chọn); `option_text`
-> đọc theo `content_format` của câu.
-> Xem mục Amendment 2026-11-27 (D7) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8 (Approved — Owner 2026-11-27):** thêm cột `option_role` và
-> `group_no` để một bảng giữ đáp án của mọi dạng câu (ý Đúng / Sai, đáp án số, ô
-> trống, cặp nối, mục sắp xếp); đổi dữ liệu Đúng / Sai cũ sang dạng ý.
-> Xem mục Amendment 2026-11-27 (D8–D9) bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7, 2026-11-27: cột
+>   `media_file_id` (ảnh của lựa chọn), migration `2026_11_27_000200_add_assessment_formatted_content_and_images`.
+> * ADR-0036 D8, 2026-11-27: cột `option_role`, `group_no`; Đúng / Sai cũ đổi sang
+>   dạng ý, migration `2026_11_27_000300_add_assessment_question_types_and_partial_scoring`.
 
 ## Purpose
 
@@ -38,12 +37,12 @@ Lựa chọn của câu trắc nghiệm / đúng-sai và danh sách đáp án ch
   |---|---|
   | `single_choice` | ≥ 2 lựa chọn, đúng 1 `is_correct` |
   | `multiple_choice` | ≥ 2 lựa chọn, ≥ 1 `is_correct` |
-  | `true_false` | đúng 2 lựa chọn (Đúng / Sai), đúng 1 `is_correct` |
+  | `true_false` | 1–6 ý `statement` (Amendment 2026-11-27, D8–D9) |
   | `short_answer` | ≥ 1 dòng, tất cả `is_correct = true`; mỗi dòng là một đáp án chấp nhận, không hiện cho học viên |
   | `essay`, `speaking` | không có option |
 
-* `option_text` của lựa chọn là HTML làm sạch ở server; của `short_answer` là
-  văn bản thuần.
+* `option_text` của lựa chọn đọc theo `content_format` của content cùng câu;
+  đáp án chấp nhận là văn bản thuần (Amendment 2026-11-27, D7).
 * `sort_order` duy nhất theo câu và locale; nhãn A/B/C do giao diện sinh theo
   thứ tự nếu `option_label` trống.
 * `is_correct` là đáp án soạn thảo, không bao giờ gửi cho học viên; bài đã làm
@@ -198,10 +197,10 @@ câu bị bỏ qua.
 
 ## Sample Data
 
-`id=1201, customer_id=1, question_id=100, locale=vi, option_text=<p>Thời tiết mùa thu</p>, is_correct=true, sort_order=1`
-`id=1210, customer_id=1, question_id=102, locale=vi, option_text=서울, is_correct=true, sort_order=1` (short_answer)
+`id=1201, customer_id=1, question_id=100, locale=vi, option_role=choice, option_text=Thời tiết mùa thu, is_correct=true, sort_order=1`
+`id=1210, customer_id=1, question_id=102, locale=vi, option_role=accepted, option_text=서울, is_correct=true, sort_order=1` (short_answer)
 
 ## Design Notes
 
 Dùng chung bảng cho đáp án chấp nhận của `short_answer` để mọi đáp án tự chấm
-đi một đường snapshot. Ảnh trong lựa chọn để giai đoạn sau.
+đi một đường snapshot. Ảnh trong lựa chọn có từ Amendment 2026-11-27 (D7).

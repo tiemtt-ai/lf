@@ -113,6 +113,11 @@ class AssessmentPartialScoringTest extends TestCase
         $this->assertSame('per_part', $blank->scoring_method);
         $this->saveQuestion(['question_type' => 'fill_blank', 'prompt' => 'Thiếu ô [[2]]', 'blanks' => [['no' => 2, 'kind' => 'input', 'accepted' => ['x']]]])
             ->assertUnprocessable()->assertJsonFragment([__('lf.LF_assessment_question_error_publish_fill_blank')]);
+        // A blank placed twice would draw two fields of one answer: refused, a draft keeps it.
+        $this->saveQuestion(['question_type' => 'fill_blank', 'prompt' => '[[1]] và lại [[1]]', 'blanks' => [['no' => 1, 'kind' => 'input', 'accepted' => ['x']]]])
+            ->assertUnprocessable()->assertJsonFragment([__('lf.LF_assessment_question_error_publish_fill_blank_repeat')]);
+        $this->saveQuestion(['question_type' => 'fill_blank', 'prompt' => '[[1]] và lại [[1]]', 'status' => 'draft', 'blanks' => [['no' => 1, 'kind' => 'input', 'accepted' => ['x']]]])
+            ->assertCreated();
 
         // Nối cặp and Sắp xếp.
         $match = $this->question(['question_type' => 'matching', 'prompt' => 'Nối', 'pairs' => [['left' => 'H2O', 'right' => 'nước'], ['left' => 'NaCl', 'right' => 'muối']], 'distractors' => ['đường']]);
@@ -190,6 +195,15 @@ class AssessmentPartialScoringTest extends TestCase
         $vq = DB::table('core_assessment_quiz_version_questions')->where('quiz_version_id', $attempt->quiz_version_id)->get()->keyBy('question_id');
         $save = fn (string $key, array $body) => $this->actingAs($this->student)
             ->postJson(self::SITE.'/assessments/attempts/'.$attempt->id.'/answers', ['question' => $vq[$ids[$key]]->id] + $body)->assertOk();
+
+        // A version frozen with a blank placed twice draws one field for it; the other reads "(1) ____".
+        $snapshot = json_decode((string) $vq[$ids['blank']]->question_snapshot, true);
+        DB::table('core_assessment_quiz_version_questions')->where('id', $vq[$ids['blank']]->id)
+            ->update(['question_snapshot' => json_encode(['prompt' => $snapshot['prompt'].', lại [[1]]'] + $snapshot)]);
+        $html = $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt->id)->assertOk()->getContent();
+        $this->assertSame(2, substr_count($html, 'name="answers['.$vq[$ids['blank']]->id.'][response]['));
+        $this->assertStringContainsString('lại (1) ____', $html);
+        DB::table('core_assessment_quiz_version_questions')->where('id', $vq[$ids['blank']]->id)->update(['question_snapshot' => json_encode($snapshot)]);
 
         // The take page draws each new type.
         $page = $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt->id)->assertOk();
@@ -270,6 +284,10 @@ class AssessmentPartialScoringTest extends TestCase
 
         // "động vật" stands twice on the right: either one is right for chó and for mèo, never for hoa.
         $pairs = json_decode((string) $vq[$ids['match']]->correct_answer_snapshot, true)['pairs'];
+        // The same "động vật" picked for both: the second takes its twin, so both stay matched.
+        $save('match', ['response' => ['1' => (string) $pairs['1'], '2' => (string) $pairs['1'], '3' => (string) $pairs['3']]]);
+        $this->assertEqualsCanonicalizing([$pairs['1'], $pairs['2']], array_slice(array_values(json_decode((string) DB::table('core_assessment_answers')
+            ->where('question_id', $ids['match'])->value('response_data'), true)), 0, 2));
         $save('match', ['response' => ['1' => (string) $pairs['2'], '2' => (string) $pairs['1'], '3' => (string) $pairs['3']]]);
         $pairs = json_decode((string) $vq[$ids['wrong']]->correct_answer_snapshot, true)['pairs'];
         $save('wrong', ['response' => ['1' => (string) $pairs['2'], '2' => (string) $pairs['3'], '3' => (string) $pairs['1']]]);   // chó right, mèo and hoa wrong

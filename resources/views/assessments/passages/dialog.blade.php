@@ -1,18 +1,25 @@
 @php
     $isEdit = $passage !== null;
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_selection')).'"';
-    // Up to five images (ADR-0036 Amendment 1.6); "Thêm ảnh" shows the next slot.
+    // Up to five images (ADR-0036 Amendment 1.6), put in with the toolbar's Ảnh tool only.
     $imageSlots = collect(\App\Services\Assessment\AssessmentPromptMediaService::roles('passage'))
         ->filter(fn (string $slot) => str_starts_with($slot, 'prompt_image'))->values();
-    $shownImages = max(1, $imageSlots->filter(fn (string $slot) => ($promptMedia[$slot] ?? null) !== null)->keys()->map(fn ($i) => $i + 1)->max() ?? 1);
     $slots = [
-        'prompt_audio' => ['audio', '.mp3,.wav,.m4a,.aac,.ogg', ['MP3', 'WAV', 'M4A', 'AAC', 'OGG']],
-        'prompt_video' => ['video', '.mp4,.webm,.mov', ['MP4', 'WEBM', 'MOV']],
+        'prompt_audio' => ['audio', '.mp3,.wav,.m4a,.aac,.ogg', ['MP3', 'WAV', 'M4A', 'AAC', 'OGG'], __('lf.LF_assessment_question_prompt_audio_tile')],
+        'prompt_video' => ['video', '.mp4,.webm,.mov', ['MP4', 'WEBM', 'MOV'], __('lf.LF_assessment_passage_prompt_video')],
     ];
 @endphp
 <form class="ui-modal__form" method="POST" enctype="multipart/form-data" novalidate data-modal-columns="3"
       action="{{ $isEdit ? route($routePrefix.'.update', $passage->id) : route($routePrefix.'.store') }}"
-      x-data="{ hasAudio: @js(($promptMedia['prompt_audio'] ?? null) !== null), imageSlots: @js($shownImages) }">
+      x-data="{
+          hasAudio: @js(($promptMedia['prompt_audio'] ?? null) !== null),
+          watchSlot(item, set) {
+              const slot = item.querySelector('[data-ui-media-slot]');
+              const read = () => set(slot.dataset.state === 'filled');
+              read();
+              new MutationObserver(read).observe(slot, { attributes: true, attributeFilter: ['data-state'] });
+          },
+      }">
     @csrf
     @if ($isEdit)
         @method('PUT')
@@ -43,8 +50,7 @@
                     @endforeach
                 </select>
             </div>
-            {{-- Hidden outside the frameworks that classify by skill, still sent so the value stays (ADR-0036 D6.6). --}}
-            <div class="ui-field" @if (! in_array('skill_type', \App\Services\Assessment\Frameworks::fields($framework), true)) hidden @endif>
+            <div class="ui-field">
                 <label class="ui-field__label" for="assessment-passage-form-skill">{{ __('lf.LF_assessment_question_skill') }}</label>
                 <select id="assessment-passage-form-skill" name="skill_type" data-ui-kit-select {!! $selectLabels !!}>
                     <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
@@ -77,48 +83,42 @@
                           placeholder="{{ __('lf.LF_assessment_passage_content_placeholder') }}">{{ $contentText }}</textarea>
             </div>
 
-            <div class="ui-field ui-field--full">
-                <p class="ui-field__label" id="assessment-passage-image-label">{{ __('lf.LF_assessment_passage_prompt_images') }}</p>
-                <div class="ui-question-images">
-                    @foreach ($imageSlots as $i => $slot)
-                        <div x-show="imageSlots >= {{ $i + 1 }}" @if ($i > 0 && $i >= $shownImages) x-cloak @endif>
-                            <x-ui-media-slot :id="$slot.'_file'" :name="$slot.'_file'" accept="image/*" kind="image"
+            {{-- Images go in only with the toolbar's Ảnh tool (rà UI 2026-12-03): their five slots stay in the form, out of sight;
+                 a slot the text no longer places is dropped on saving (assessment-markup.js). Tệp của ngữ liệu is the
+                 audio and the video. --}}
+            <div class="ui-markup-image-store" data-markup-image-store hidden>
+                @foreach ($imageSlots as $i => $slot)
+                    <x-ui-media-slot :id="$slot.'_file'" :name="$slot.'_file'" accept="image/*" kind="image"
+                        :presentation="$promptMedia[$slot]['presentation'] ?? null"
+                        :display-name="$promptMedia[$slot]['name'] ?? null"
+                        :preview-url="$promptMedia[$slot]['url'] ?? null"
+                        :remove-name="'remove_'.$slot"
+                        :library-name="$slot.'_library_id'" :library-caption="__('lf.LF_assessment_markup_image_alt', ['number' => $i + 1])" />
+                @endforeach
+            </div>
+            <div class="ui-field ui-field--full ui-question-media">
+                <p class="ui-field__label" id="assessment-passage-image-label">
+                    {{ __('lf.LF_assessment_passage_prompt_files') }}
+                    <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_passage_prompt_files_help') }}"
+                            aria-label="{{ __('lf.LF_assessment_passage_prompt_files_help') }}">i</button>
+                </p>
+                <div class="ui-question-media__row">
+                    @foreach ($slots as $role => [$kind, $accept, $formats, $tile])
+                        <div class="ui-question-media__item" @if ($role === 'prompt_audio') x-init="watchSlot($el, filled => hasAudio = filled)" @endif>
+                            <x-ui-media-slot :id="$role.'_file'" :name="$role.'_file'" :accept="$accept" :kind="$kind"
                                 labelledby="assessment-passage-image-label"
-                                :presentation="$promptMedia[$slot]['presentation'] ?? null"
-                                :display-name="$promptMedia[$slot]['name'] ?? null"
-                                :preview-url="$promptMedia[$slot]['url'] ?? null"
-                                :remove-name="'remove_'.$slot"
-                                :library-name="$slot.'_library_id'" :library-caption="__('lf.LF_assessment_markup_image_alt', ['number' => $i + 1])">
-                                @if ($i === 0)
-                                    <x-upload-hint ui-kit :formats="['JPG', 'PNG', 'GIF', 'WEBP']" />
-                                @endif
+                                :presentation="$promptMedia[$role]['presentation'] ?? null"
+                                :display-name="$promptMedia[$role]['name'] ?? null"
+                                :preview-url="$promptMedia[$role]['url'] ?? null"
+                                :remove-name="'remove_'.$role"
+                                :upload-label="$tile" :empty-icon="$kind" library-compact
+                                :library-name="$role.'_library_id'" :library-caption="__('lf.LF_assessment_passage_'.$role)">
+                                <x-upload-hint ui-kit :formats="$formats" />
                             </x-ui-media-slot>
                         </div>
                     @endforeach
                 </div>
-                <div x-show="imageSlots < {{ $imageSlots->count() }}">
-                    <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="imageSlots++">
-                        <x-backend-icon name="plus" class="ui-icon" />
-                        {{ __('lf.LF_assessment_question_prompt_image_add') }}
-                    </button>
-                </div>
             </div>
-            @foreach ($slots as $role => [$kind, $accept, $formats])
-                <div class="ui-field"
-                     @if ($role === 'prompt_audio') x-init="const slot = $el.querySelector('[data-ui-media-slot]'); hasAudio = slot.dataset.state === 'filled';
-                         new MutationObserver(() => { hasAudio = slot.dataset.state === 'filled'; }).observe(slot, { attributes: true, attributeFilter: ['data-state'] })" @endif>
-                    <p class="ui-field__label" id="assessment-passage-{{ $role }}-label">{{ __('lf.LF_assessment_passage_'.$role) }}</p>
-                    <x-ui-media-slot :id="$role.'_file'" :name="$role.'_file'" :accept="$accept" :kind="$kind"
-                        :labelledby="'assessment-passage-'.$role.'-label'"
-                        :presentation="$promptMedia[$role]['presentation'] ?? null"
-                        :display-name="$promptMedia[$role]['name'] ?? null"
-                        :preview-url="$promptMedia[$role]['url'] ?? null"
-                        :remove-name="'remove_'.$role"
-                        :library-name="$role.'_library_id'" :library-caption="__('lf.LF_assessment_passage_'.$role)">
-                        <x-upload-hint ui-kit :formats="$formats" />
-                    </x-ui-media-slot>
-                </div>
-            @endforeach
             {{-- Lời thoại (ADR-0036 D10.2): with an audio only; learners see it with the answers, after submitting. --}}
             <div class="ui-field ui-field--full" x-show="hasAudio" @if (($promptMedia['prompt_audio'] ?? null) === null) x-cloak @endif>
                 <label class="ui-field__label" for="assessment-passage-form-transcript">{{ __('lf.LF_assessment_question_transcript') }}</label>

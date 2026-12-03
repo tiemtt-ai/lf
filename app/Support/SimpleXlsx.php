@@ -14,6 +14,9 @@ final class SimpleXlsx
 {
     private const MAIN_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 
+    /** Largest unpacked size of one part read into memory: a tiny upload must not unpack into a memory exhaustion. */
+    private const MAX_ENTRY_BYTES = 50 * 1024 * 1024;
+
     /**
      * Rows of the first worksheet, each a list of strings indexed from column A (gaps filled with '').
      *
@@ -29,7 +32,7 @@ final class SimpleXlsx
         try {
             $sheetPath = self::firstSheetPath($zip);
             $shared = self::sharedStrings($zip);
-            $xml = $zip->getFromName($sheetPath);
+            $xml = self::entry($zip, $sheetPath);
             if ($xml === false) {
                 throw new RuntimeException('worksheet missing');
             }
@@ -126,10 +129,30 @@ final class SimpleXlsx
         return $index - 1;
     }
 
+    /** The unpacked part, false when absent; refuses a part whose declared or actual size is over MAX_ENTRY_BYTES. */
+    private static function entry(ZipArchive $zip, string $name): string|false
+    {
+        $stat = $zip->statName($name);
+        if ($stat === false) {
+            return false;
+        }
+        if ($stat['size'] > self::MAX_ENTRY_BYTES) {
+            throw new RuntimeException('part too large');
+        }
+
+        // The declared size comes from the archive itself, so the read is capped as well.
+        $content = $zip->getFromName($name, self::MAX_ENTRY_BYTES + 1);
+        if ($content !== false && strlen($content) > self::MAX_ENTRY_BYTES) {
+            throw new RuntimeException('part too large');
+        }
+
+        return $content;
+    }
+
     private static function firstSheetPath(ZipArchive $zip): string
     {
-        $workbook = $zip->getFromName('xl/workbook.xml');
-        $rels = $zip->getFromName('xl/_rels/workbook.xml.rels');
+        $workbook = self::entry($zip, 'xl/workbook.xml');
+        $rels = self::entry($zip, 'xl/_rels/workbook.xml.rels');
         if ($workbook === false || $rels === false) {
             throw new RuntimeException('workbook missing');
         }
@@ -148,7 +171,7 @@ final class SimpleXlsx
     /** @return list<string> */
     private static function sharedStrings(ZipArchive $zip): array
     {
-        $xml = $zip->getFromName('xl/sharedStrings.xml');
+        $xml = self::entry($zip, 'xl/sharedStrings.xml');
         if ($xml === false) {
             return [];
         }

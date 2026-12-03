@@ -1,29 +1,27 @@
 # Table: core_assessment_question_contents
 
-Version: 2.0
+Version: 2.1
 
 Document Status: Approved
 
-Implementation Status: Partial
+Implementation Status: Implemented
 
-Last Updated: 2026-11-06
+Last Updated: 2026-12-01
 
 Document Path: database/assessment/core_assessment_question_contents.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7 (Approved — Owner 2026-11-27):** thêm cột `content_format`;
-> nội dung có định dạng và công thức lưu dạng văn bản có đánh dấu, không lưu HTML.
-> Xem mục Amendment 2026-11-27 (D7) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D8.3 (Approved — Owner 2026-11-27):** đề bài của câu
-> Điền chỗ trống chứa ô `[[1]]`, `[[2]]`…; không đổi cột.
-> Xem mục Amendment 2026-11-27 (D8–D9) bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10.2 (đợt 3, Approved — Owner 2026-11-27):** thêm cột `transcript`
-> (lời thoại của audio trong câu). Xem mục Amendment 2026-11-27 (D3–D11) bên
-> dưới.
-
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.6 (đợt 3E, Approved — Owner 2026-11-28; đã làm 2026-11-28):** cú pháp `markup`
-> thêm bảng và ảnh xen giữa chữ; không đổi cột. Xem mục Amendment 2026-11-28 (3E) bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D7, 2026-11-27: cột
+>   `content_format`, migration `2026_11_27_000200_add_assessment_formatted_content_and_images`.
+> * ADR-0036 D8.3, 2026-11-27: ô trống `[[n]]` trong đề bài câu Điền chỗ trống,
+>   cùng migration `2026_11_27_000300_add_assessment_question_types_and_partial_scoring`.
+>   Không đổi cột.
+> * ADR-0036 D10.2, 2026-11-27: cột `transcript` (lời thoại), migration
+>   `2026_11_27_000400_add_assessment_modes_frameworks_and_templates`.
+> * ADR-0036 Amendment 1.6, 2026-11-28: bảng và ảnh xen giữa chữ trong nội dung
+>   `markup`. Không đổi cột.
 
 ## Purpose
 
@@ -39,8 +37,8 @@ Nội dung soạn thảo của câu hỏi: đề bài, giải thích và đáp �
 * Giai đoạn 1 ([ADR-0025](../../adr/ADR-0025-Assessment-Simple-Administration.md)
   D5): mỗi câu có đúng một content, `locale` = locale mặc định của tenant; giao
   diện không hiện chọn ngôn ngữ. Cột `locale` giữ để mở rộng.
-* `prompt` và `explanation` là HTML từ editor, được làm sạch ở server trước khi
-  lưu.
+* `prompt`, `explanation`, `reference_answer` là văn bản đọc theo
+  `content_format` (`plain` / `markup`), không lưu HTML (Amendment 2026-11-27, D7).
 * `reference_answer` là đáp án mẫu cho người chấm `essay` / `speaking`; không
   dùng để tự chấm. Đáp án chấp nhận của `short_answer` nằm ở
   `core_assessment_question_options`.
@@ -207,7 +205,7 @@ Bảng — các dòng liền nhau, mỗi dòng bắt đầu và kết thúc bằ
 
 ## Sample Data
 
-`id=1001, customer_id=1, question_id=100, locale=vi, title=Ý chính đoạn văn, prompt=<p>Ý chính của đoạn văn là gì?</p>, explanation=<p>...</p>`
+`id=1001, customer_id=1, question_id=100, locale=vi, title=Ý chính đoạn văn, prompt=Ý chính của đoạn văn là gì?, explanation=..., content_format=plain`
 
 ## Design Notes
 

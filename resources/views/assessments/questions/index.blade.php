@@ -33,9 +33,7 @@
         </div>
     @endif
 
-    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_questions')" :text="__('lf.LF_assessment_questions_help')">
-        <x-assessment-framework-bar :framework="$framework" />
-    </x-ui-list-head>
+    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_questions')" :text="__('lf.LF_assessment_questions_help')" />
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters">
@@ -69,14 +67,13 @@
                             data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
                             data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_filters') }}">
                         <option value="">{{ __('lf.LF_assessment_question_all_types') }}</option>
-                        @foreach (\App\Services\Assessment\Frameworks::types($framework)['order'] as $type)
+                        @foreach (\App\Services\Assessment\QuestionTypes\QuestionTypes::keys() as $type)
                             <option value="{{ $type }}" @selected($filters['question_type'] === $type)>{{ __('lf.LF_assessment_question_type_'.$type) }}</option>
                         @endforeach
                     </select>
                 </div>
 
-                {{-- Mức độ nhận thức shows where the framework classifies by it (ADR-0036 D6); a filter already set stays. --}}
-                <div class="ui-field mk-search" @if (! in_array('cognitive_level', \App\Services\Assessment\Frameworks::fields($framework), true) && ! $filters['cognitive_level']) hidden @endif>
+                <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-question-cognitive">{{ __('lf.LF_assessment_question_cognitive') }}</label>
                     <select id="assessment-question-cognitive" name="cognitive_level" data-ui-kit-select
                             data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"

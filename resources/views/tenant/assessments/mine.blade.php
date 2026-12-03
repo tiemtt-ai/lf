@@ -34,7 +34,7 @@
                 @php
                     $open = $registration->attempts->firstWhere('status', 'in_progress');
                     // No limit (ADR-0036 D3): attempts never run out.
-                    $left = $registration->max_attempts === null ? PHP_INT_MAX : max(0, (int) $registration->max_attempts - (int) $registration->attempts_used);
+                    $left = $registration->max_attempts === null ? PHP_INT_MAX : max(0, ((int) $registration->max_attempts + (int) ($registration->extra_attempts ?? 0)) - (int) $registration->attempts_used);
                     // Lượt giao (ADR-0036 D4): not open yet, closed, or no longer in the class.
                     $issue = $registration->assignment_issue;
                     $canStart = $registration->status === 'active' && $registration->quiz_status !== 'archived' && $registration->title !== null && $left > 0 && ! $issue;
@@ -58,7 +58,7 @@
                                 <li>{{ __('lf.LF_assessment_learner_fact_questions', ['count' => (int) $registration->question_count]) }}</li>
                             @endif
                             <li>{{ $registration->duration_minutes ? __('lf.LF_assessment_learner_fact_minutes', ['minutes' => $registration->duration_minutes]) : __('lf.LF_assessment_learner_fact_untimed') }}</li>
-                            <li>{{ $registration->max_attempts === null ? __('lf.LF_assessment_learner_attempts_used_unlimited', ['used' => $registration->attempts_used]) : __('lf.LF_assessment_learner_attempts_used', ['used' => $registration->attempts_used, 'max' => (int) $registration->max_attempts]) }}</li>
+                            <li>{{ $registration->max_attempts === null ? __('lf.LF_assessment_learner_attempts_used_unlimited', ['used' => $registration->attempts_used]) : __('lf.LF_assessment_learner_attempts_used', ['used' => $registration->attempts_used, 'max' => ((int) $registration->max_attempts + (int) ($registration->extra_attempts ?? 0))]) }}</li>
                             <li>{{ __('lf.LF_assessment_learner_source_'.$registration->source) }} · {{ $date($registration->registered_at) }}</li>
                             @if ($registration->assignment_id && $registration->assignment_due_at)
                                 <li>{{ __($registration->assessment_type === 'exam' ? 'lf.LF_assessment_learner_closes_at' : 'lf.LF_assessment_learner_due_at', ['time' => $date($registration->assignment_due_at)]) }}</li>

@@ -1,20 +1,24 @@
 # Table: core_assessment_attempt_stages
 
-Version: 1.0
+Version: 1.1
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-11-28
+Last Updated: 2026-12-02
 
 Document Path: database/assessment/core_assessment_attempt_stages.md
 
-> **Thay đổi đề xuất — [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.5, D5.9 (đợt 3D-1, Owner duyệt 2026-11-28, đã làm 2026-11-28):**
-> giờ nghỉ giữa chặng, migration `2026_11_28_000400_add_assessment_stage_break_minutes`. Xem mục Amendment D5.9 bên dưới.
-
-> **Thay đổi đề xuất — [ADR-0038](../../adr/ADR-0038-Assessment-Speaking-Interview-Stage.md) (đợt 3D-3, Owner duyệt 2026-11-28):**
-> chặng Nói hẹn giờ. Xem mục Amendment ADR-0038 bên dưới.
+> **Đã triển khai.** Các thay đổi sau bảng gốc đều đã có migration và code; chi
+> tiết ở các mục Amendment bên dưới:
+>
+> * [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.5, D5.9,
+>   2026-11-28: giờ nghỉ giữa chặng, migration
+>   `2026_11_28_000400_add_assessment_stage_break_minutes`. Bảng này không đổi cột.
+> * [ADR-0038](../../adr/ADR-0038-Assessment-Speaking-Interview-Stage.md) D3–D5, 2026-11-28:
+>   chặng Nói hẹn giờ, cột `interview_due_at`, lý do kết thúc `examiner`, `absent`,
+>   migration `2026_11_28_000500_create_assessment_interview_stage`.
 
 ## Purpose
 
@@ -35,13 +39,16 @@ nằm trong lượt làm con của từng đề thành phần
   `composite`; mọi chặng của phiên bản có một dòng, tạo cùng lúc với lượt làm:
   chặng 1 `in_progress`, các chặng sau `pending`.
 * **Đồng hồ liên tục (D5.2, D5.3).** Chặng bắt đầu khi chặng trước kết thúc:
-  `started_at` = `submitted_at` của chặng trước (chặng 1: `started_at` của lượt
-  làm), `deadline_at = started_at + duration_minutes`. Nộp sớm thì chặng sau bắt
-  đầu ngay; giờ thừa không cộng dồn. Hết giờ thì chặng kết thúc ở `deadline_at`
-  (`submit_reason = timeout`) và chặng sau bắt đầu ở đúng lúc đó, dù thí sinh có
+  `started_at` = `submitted_at` của chặng trước cộng giờ nghỉ (Amendment D5.9;
+  chặng 1: `started_at` của lượt làm), `deadline_at = started_at +
+  duration_minutes`. Chặng Nói hẹn giờ nằm ngoài chuỗi này (Amendment
+  ADR-0038). Nộp sớm thì chặng sau (hoặc giờ nghỉ) bắt đầu ngay; giờ thừa không
+  cộng dồn. Hết giờ thì chặng kết thúc ở `deadline_at` (`submit_reason =
+  timeout`) và chặng sau bắt đầu ở đúng lúc đó cộng giờ nghỉ, dù thí sinh có
   mặt hay không. Server tính dồn khi thí sinh quay lại hoặc khi
   `assessment:close-overdue` quét, trong transaction khoá lượt làm tổ hợp.
-* Chặng đã `submitted` không mở lại. Thí sinh chỉ làm chặng `in_progress`.
+* Chặng đã `submitted` không mở lại, trừ Hẹn lại chặng Nói (Amendment ADR-0038).
+  Thí sinh chỉ làm chặng `in_progress`.
 * **Lượt làm con.** Chặng cố định: lượt làm con của đề thành phần tạo khi chặng
   bắt đầu. Chặng tự chọn: thí sinh chọn K đề trong chặng đang `in_progress`, tạo
   K lượt làm con cùng lúc; chọn rồi không đổi. Mọi lượt làm con có
@@ -57,7 +64,9 @@ nằm trong lượt làm con của từng đề thành phần
   `max_points` của chặng phiên bản. Chấm lại lượt làm con tính lại chặng và lượt
   làm tổ hợp.
 * Allowed `status`: `pending`, `in_progress`, `submitted`. Allowed
-  `submit_reason`: `student`, `timeout`, `enrollment_cancelled`.
+  `submit_reason`: `student`, `timeout`, `enrollment_cancelled`, `examiner`,
+  `absent` (hai giá trị này từ Amendment ADR-0038), `registration_cancelled`
+  (Amendment 2026-12-02).
 
 ## Fields
 
@@ -153,7 +162,30 @@ INDEX idx_asm_ats_interview_due (customer_id, status, interview_due_at);
   `started_at`, `deadline_at`, `submitted_at`, `submit_reason`, điểm;
   `interview_due_at` = lúc hẹn lại + `interview_due_days`. Chặng `absent` /
   `timeout` không có lượt làm con nên không có gì phải bỏ.
+* **Huỷ Enrollment** (ADR-0038 D5.4): chặng Nói chưa `submitted` đóng
+  `enrollment_cancelled` (đang hỏi thì nộp lượt làm con), lịch `booked` huỷ cùng
+  lý do. **Huỷ ghi danh / huỷ Lượt giao**: cả bài thi kết thúc với
+  `registration_cancelled` (Amendment 2026-12-02 bên dưới), lịch huỷ với
+  `enrollment_cancelled`. Việc đóng chạy sau khi lệnh huỷ commit. Ghi danh đã huỷ
+  không đặt ca và không Hẹn lại được.
 * Lịch đặt: [core_assessment_interview_bookings](core_assessment_interview_bookings.md).
+
+## Amendment 2026-12-02 (ADR-0036 Amendment 1.13, D4.15, Approved — Owner 2026-12-02, Đã làm 2026-12-02) — dừng khi huỷ ghi danh / lượt giao
+
+Không đổi cột; mở rộng `chk_asm_ats_reason`:
+
+```sql
+CHECK chk_asm_ats_reason (submit_reason IS NULL
+    OR submit_reason IN ('student','timeout','enrollment_cancelled','examiner','absent','registration_cancelled'));
+```
+
+* Ghi danh của lượt làm tổ hợp chuyển `cancelled`: sau khi lệnh huỷ commit, các
+  chặng được bắt kịp đồng hồ, rồi chặng đang chạy kết thúc lúc đóng cùng lượt làm
+  con đang mở, chặng chưa bắt đầu kết thúc không làm (0 điểm), mọi chặng ghi
+  `submit_reason = registration_cancelled`; lượt làm tổ hợp kết thúc cùng lý do.
+* Chặng Nói hẹn giờ chưa xong đóng cùng lý do `registration_cancelled` (thay
+  `enrollment_cancelled` dùng từ 2026-12-01 cho trường hợp này); lịch `booked` huỷ
+  với `cancel_reason = enrollment_cancelled` như ADR-0038 D5.4.
 
 ## Sample Data
 

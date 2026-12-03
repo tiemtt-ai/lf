@@ -150,8 +150,14 @@ final class AssessmentRubricService
      */
     public function options(int $customerId, User $user, mixed $keepId = null): Collection
     {
-        return $this->usable($customerId, $user)
-            ->where(fn ($query) => $query->where('r.status', 'active')->when($keepId, fn ($query, $id) => $query->orWhere('r.id', $id)))
+        // The current rubric is kept even when the user may not choose it: another teacher's that an admin picked, or one
+        // whose creator is no longer an admin. Left out, the select would fall back to "none" and an untouched save
+        // would drop it.
+        return DB::table(self::TABLE.' as r')
+            ->where('r.customer_id', $customerId)
+            ->where(fn ($query) => $query
+                ->whereIn('r.id', $this->usable($customerId, $user, 'u')->where('u.status', 'active')->select('u.id'))
+                ->when($keepId, fn ($query, $id) => $query->orWhere('r.id', (int) $id)))
             ->orderBy('r.title')
             ->get(['r.id', 'r.title', 'r.total_points', 'r.status']);
     }

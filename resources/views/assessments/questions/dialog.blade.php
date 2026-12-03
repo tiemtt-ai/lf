@@ -4,39 +4,40 @@
     $types = \App\Services\Assessment\QuestionTypes\QuestionTypes::class;
     $selectedType = $question?->question_type ?? 'single_choice';
     $selectedStatus = $question?->status ?? 'draft';
+    // Tạo câu mới from a quiz (ADR-0036 Amendment 1.11, D12.5): saved Sẵn sàng in the quiz's category, then added to a section.
+    $selectedCategory = (string) ($question?->category_id ?? $target?->quiz->category_id ?? '');
     $points = $question ? rtrim(rtrim(number_format((float) $question->default_points, 2, '.', ''), '0'), '.') : '1';
     $imageSlots = collect(\App\Services\Assessment\AssessmentPromptMediaService::roles('question'))
         ->filter(fn (string $slot) => str_starts_with($slot, 'prompt_image'))->values();
-    // Image slots shown at first: up to the last one that holds a saved image, at least one.
-    $shownImages = max(1, $imageSlots->filter(fn (string $slot) => ($promptMedia[$slot] ?? null) !== null)->keys()->map(fn ($i) => $i + 1)->max() ?? 1);
-    // Bộ khung (ADR-0036 D6): its question types first, the others behind "Hiện tất cả dạng"; its classification
-    // fields shown, the others hidden but still sent, so their values stay (D6.6).
-    $frameworks = \App\Services\Assessment\Frameworks::class;
-    $frameworkTypes = $frameworks::types($framework);
-    $frameworkFields = $frameworks::fields($framework);
+    $hasAudio = ($promptMedia['prompt_audio'] ?? null) !== null;
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_selection')).'"';
+    // Tùy chọn thêm opens by itself when one of its settings holds a value.
+    $moreOpen = $question && ($question->keep_option_order || $question->rubric_id || $question->answer_length_unit || $question->recording_max_seconds
+        || $question->prepare_seconds || $question->allow_file_answer || filled($content?->reference_answer));
 @endphp
-<form class="ui-modal__form" method="POST" enctype="multipart/form-data" novalidate data-modal-columns="3"
+<form class="ui-modal__form ui-question-form" method="POST" enctype="multipart/form-data" novalidate data-modal-columns="3"
       action="{{ $isEdit ? route($routePrefix.'.update', $question->id) : route($routePrefix.'.store') }}"
       x-data="{
           type: @js($selectedType),
           {{-- Choices keep a stable key: a picked image file stays with its row when another row is removed. --}}
           options: @js($choiceOptions->values()).map((option, i) => ({ ...option, preview: null, uid: i })),
           nextUid: 100,
-          imageSlots: @js($shownImages),
+          watchSlot(item, set) {
+              const slot = item.querySelector('[data-ui-media-slot]');
+              const read = () => set(slot.dataset.state === 'filled');
+              read();
+              new MutationObserver(read).observe(slot, { attributes: true, attributeFilter: ['data-state'] });
+          },
           answers: @js($acceptedAnswers),
           answerKind: @js($answerKind),
-          {{-- Cách tính điểm (ADR-0036 D9): each type's choices, the first one for a new question. --}}
+          {{-- Cách tính điểm (ADR-0036 D9): the saved or picked one, else the type's first choice. --}}
           methods: @js($scoringMethods),
-          scoring: @js($question?->scoring_method ?? $frameworks::defaultScoring($framework)),
-          featured: @js($frameworkTypes['featured']),
-          allTypes: false,
-          offered(key) { return this.allTypes || this.featured.includes(key) || this.type === key; },
+          scoring: @js($question?->scoring_method),
           get scoringChoices() { return this.methods[this.type] ?? ['all_or_nothing']; },
           get scoringValue() { return this.scoringChoices.includes(this.scoring) ? this.scoring : this.scoringChoices[0]; },
           {{-- What the type allows, from the question type registry: a rubric and reference answer, Cho nộp tệp. --}}
           {{-- Lời thoại shows while the question has an audio prompt (ADR-0036 D10.2). --}}
-          hasAudio: @js(($promptMedia['prompt_audio'] ?? null) !== null),
+          hasAudio: @js($hasAudio),
           handGraded: @js($types::gradedByHand()),
           fileTypes: @js($types::allowingFiles()),
           get gradedByHand() { return this.handGraded.includes(this.type); },
@@ -48,15 +49,17 @@
               else this.options[index].correct = ! this.options[index].correct;
           },
           optionImage(option) { return option.preview || option.image_url; },
+          hasOptionImage(option) { return Boolean(option.preview || option.media_id); },
           pickOptionImage(option, event) {
               const file = event.target.files[0];
               if (option.preview) URL.revokeObjectURL(option.preview);
               option.preview = file ? URL.createObjectURL(file) : null;
-              if (file) { option.media_id = null; option.image_url = null; }
+              // The saved image (media_id) still goes with the form: the server swaps it once the new one is stored.
+              if (file) { option.image_url = null; option.image_state = null; }
           },
           clearOptionImage(option, button) {
               if (option.preview) URL.revokeObjectURL(option.preview);
-              option.preview = null; option.media_id = null; option.image_url = null;
+              option.preview = null; option.media_id = null; option.image_url = null; option.image_state = null;
               const input = button.closest('.ui-question-answers__row').querySelector('input[type=file]');
               if (input) input.value = '';
           },
@@ -81,72 +84,112 @@
             @endunless
             <p class="ui-caption ui-question-passage-note">{{ __('lf.LF_assessment_question_in_passage', ['title' => $passage->title]) }}</p>
         @endif
+        @if ($target)
+            <input type="hidden" name="target_quiz_id" value="{{ $target->quiz->id }}">
+            <input type="hidden" name="status" value="published">
+            <p class="ui-caption ui-question-passage-note">{{ __('lf.LF_assessment_question_in_quiz', ['title' => $target->quiz->title]) }}</p>
+        @endif
         <div class="ui-modal__grid">
-            <div class="ui-field">
-                <label class="ui-field__label" for="assessment-question-form-type"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_type') }}</label>
-                <select id="assessment-question-form-type" name="question_type" data-ui-kit-select required x-model="type" {!! $selectLabels !!}>
-                    @foreach ($frameworkTypes['order'] as $type)
-                        <option value="{{ $type }}" @selected($selectedType === $type) x-bind:disabled="! offered(@js($type))">{{ __('lf.LF_assessment_question_type_'.$type) }}</option>
-                    @endforeach
-                </select>
-                @if (count($frameworkTypes['featured']) < count($frameworkTypes['order']))
-                    <button type="button" class="ui-link-button ui-caption cursor-interaction" x-show="! allTypes" x-on:click="allTypes = true">
-                        {{ __('lf.LF_assessment_framework_all_types') }}
-                    </button>
+            {{-- Dạng câu | Danh mục | Trạng thái (or the quiz section) | Điểm, then the classification and Cách tính điểm. --}}
+            <div class="ui-field--full ui-question-head">
+                <div class="ui-field">
+                    <label class="ui-field__label" for="assessment-question-form-type"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_type') }}</label>
+                    <select id="assessment-question-form-type" name="question_type" data-ui-kit-select required x-model="type" {!! $selectLabels !!}>
+                        @foreach ($types::keys() as $type)
+                            <option value="{{ $type }}" @selected($selectedType === $type)>{{ __('lf.LF_assessment_question_type_'.$type) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="ui-field">
+                    <label class="ui-field__label" for="assessment-question-form-category">{{ __('lf.LF_assessment_question_category') }}</label>
+                    <select id="assessment-question-form-category" name="category_id" data-ui-kit-select {!! $selectLabels !!}>
+                        <option value="">{{ __('lf.LF_assessment_question_no_category') }}</option>
+                        @foreach ($categories as $category)
+                            <option value="{{ $category->id }}" @selected($selectedCategory === (string) $category->id)>{{ $category->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @if ($target)
+                    {{-- The section of the quiz it goes into; the question itself is saved Sẵn sàng (D12.5). --}}
+                    @if ($target->sections->count() > 1)
+                        <div class="ui-field">
+                            <label class="ui-field__label" for="assessment-question-form-section"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_section') }}</label>
+                            <select id="assessment-question-form-section" name="target_section_id" data-ui-kit-select required {!! $selectLabels !!}>
+                                @foreach ($target->sections as $section)
+                                    <option value="{{ $section->id }}" @selected((int) $target->section->id === (int) $section->id)>{{ $section->title }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @else
+                        <input type="hidden" name="target_section_id" value="{{ $target->section->id }}">
+                    @endif
+                @else
+                <div class="ui-field">
+                    <label class="ui-field__label" for="assessment-question-form-status"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</label>
+                    <select id="assessment-question-form-status" name="status" data-ui-kit-select required {!! $selectLabels !!}>
+                        @foreach ($service::STATUSES as $statusOption)
+                            <option value="{{ $statusOption }}" @selected($selectedStatus === $statusOption)>{{ __('lf.LF_assessment_question_status_'.$statusOption) }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 @endif
+                <div class="ui-field">
+                    <label class="ui-field__label" for="assessment-question-form-points"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_points') }}</label>
+                    <input id="assessment-question-form-points" type="number" name="default_points" value="{{ $points }}" min="0" max="999999.99" step="0.01" required>
+                </div>
             </div>
-            <div class="ui-field">
-                <label class="ui-field__label" for="assessment-question-form-category">{{ __('lf.LF_assessment_question_category') }}</label>
-                <select id="assessment-question-form-category" name="category_id" data-ui-kit-select {!! $selectLabels !!}>
-                    <option value="">{{ __('lf.LF_assessment_question_no_category') }}</option>
-                    @foreach ($categories as $category)
-                        <option value="{{ $category->id }}" @selected((string) $question?->category_id === (string) $category->id)>{{ $category->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="ui-field">
-                <label class="ui-field__label" for="assessment-question-form-status"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</label>
-                <select id="assessment-question-form-status" name="status" data-ui-kit-select required {!! $selectLabels !!}>
-                    @foreach ($service::STATUSES as $statusOption)
-                        <option value="{{ $statusOption }}" @selected($selectedStatus === $statusOption)>{{ __('lf.LF_assessment_question_status_'.$statusOption) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="ui-field" @if (! in_array('skill_type', $frameworkFields, true)) hidden @endif>
-                <label class="ui-field__label" for="assessment-question-form-skill">{{ __('lf.LF_assessment_question_skill') }}</label>
-                <select id="assessment-question-form-skill" name="skill_type" data-ui-kit-select {!! $selectLabels !!}>
-                    <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
-                    @foreach ($service::SKILLS as $skill)
-                        <option value="{{ $skill }}" @selected($question?->skill_type === $skill)>{{ __('lf.LF_assessment_question_skill_'.$skill) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="ui-field" @if (! in_array('difficulty_level', $frameworkFields, true)) hidden @endif>
-                <label class="ui-field__label" for="assessment-question-form-level">{{ __('lf.LF_assessment_question_level') }}</label>
-                <select id="assessment-question-form-level" name="difficulty_level" data-ui-kit-select {!! $selectLabels !!}>
-                    <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
-                    @foreach ($service::LEVELS as $level)
-                        <option value="{{ $level }}" @selected($question?->difficulty_level === $level)>{{ __('lf.LF_assessment_question_level_'.$level) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="ui-field" @if (! in_array('cognitive_level', $frameworkFields, true)) hidden @endif>
-                <label class="ui-field__label" for="assessment-question-form-cognitive">{{ __('lf.LF_assessment_question_cognitive') }}</label>
-                <select id="assessment-question-form-cognitive" name="cognitive_level" data-ui-kit-select {!! $selectLabels !!}>
-                    <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
-                    @foreach ($service::COGNITIVE_LEVELS as $cognitive)
-                        <option value="{{ $cognitive }}" @selected($question?->cognitive_level === $cognitive)>{{ __('lf.LF_assessment_question_cognitive_'.$cognitive) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="ui-field">
-                <label class="ui-field__label" for="assessment-question-form-points"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_points') }}</label>
-                <input id="assessment-question-form-points" type="number" name="default_points" value="{{ $points }}" min="0" max="999999.99" step="0.01" required>
+            <div class="ui-field--full ui-question-head">
+                <div class="ui-field">
+                    <label class="ui-field__label" for="assessment-question-form-skill">{{ __('lf.LF_assessment_question_skill') }}</label>
+                    <select id="assessment-question-form-skill" name="skill_type" data-ui-kit-select {!! $selectLabels !!}>
+                        <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
+                        @foreach ($service::SKILLS as $skill)
+                            <option value="{{ $skill }}" @selected($question?->skill_type === $skill)>{{ __('lf.LF_assessment_question_skill_'.$skill) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="ui-field">
+                    <label class="ui-field__label" for="assessment-question-form-level">{{ __('lf.LF_assessment_question_level') }}</label>
+                    <select id="assessment-question-form-level" name="difficulty_level" data-ui-kit-select {!! $selectLabels !!}>
+                        <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
+                        @foreach ($service::LEVELS as $level)
+                            <option value="{{ $level }}" @selected($question?->difficulty_level === $level)>{{ __('lf.LF_assessment_question_level_'.$level) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="ui-field">
+                    <label class="ui-field__label" for="assessment-question-form-cognitive">{{ __('lf.LF_assessment_question_cognitive') }}</label>
+                    <select id="assessment-question-form-cognitive" name="cognitive_level" data-ui-kit-select {!! $selectLabels !!}>
+                        <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
+                        @foreach ($service::COGNITIVE_LEVELS as $cognitive)
+                            <option value="{{ $cognitive }}" @selected($question?->cognitive_level === $cognitive)>{{ __('lf.LF_assessment_question_cognitive_'.$cognitive) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                {{-- Cách tính điểm: only for types that offer a choice; any other type is all or nothing. --}}
+                <fieldset class="ui-field ui-question-scoring" x-show="scoringChoices.length > 1" x-cloak>
+                    <legend class="ui-field__label">{{ __('lf.LF_assessment_question_scoring') }}</legend>
+                    <div class="ui-radio-group__options">
+                        @foreach (\App\Services\Assessment\QuestionTypes\Scoring::METHODS as $method)
+                            <label class="ui-check" x-show="scoringChoices.includes(@js($method))">
+                                <input type="radio" name="scoring_method" value="{{ $method }}" :checked="scoringValue === @js($method)"
+                                       x-on:change="scoring = @js($method)" :disabled="scoringChoices.length <= 1 || ! scoringChoices.includes(@js($method))">
+                                {{ __('lf.LF_assessment_question_scoring_'.$method) }}
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="ui-caption" x-text="{
+                        all_or_nothing: @js(__('lf.LF_assessment_question_scoring_hint_all_or_nothing')),
+                        per_part: type === 'multiple_choice' ? @js(__('lf.LF_assessment_question_scoring_hint_per_part_multiple')) : @js(__('lf.LF_assessment_question_scoring_hint_per_part')),
+                        thpt_true_false: @js(__('lf.LF_assessment_question_scoring_hint_thpt_true_false')),
+                    }[scoringValue]"></p>
+                </fieldset>
             </div>
 
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label" for="assessment-question-form-prompt"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_prompt') }}</label>
-                <x-assessment-markup-toolbar :preview-url="route(\Illuminate\Support\Str::beforeLast($routePrefix, '.').'.markup-preview')">
+                <x-assessment-markup-toolbar :preview-url="route(\Illuminate\Support\Str::beforeLast($routePrefix, '.').'.markup-preview')"
+                    compact>
                     {{-- Điền chỗ trống (D8.3): a blank [[n]] at the caret, and its row in the answers below. --}}
                     <button type="button" class="ui-markup-toolbar__button cursor-interaction" x-show="type === 'fill_blank'" x-cloak
                             x-on:click.stop="$dispatch('lf-insert-blank')">{{ __('lf.LF_assessment_question_blank_insert') }}</button>
@@ -155,46 +198,39 @@
                           placeholder="{{ __('lf.LF_assessment_question_prompt_placeholder') }}">{{ $content?->prompt }}</textarea>
             </div>
 
-            {{-- Up to five images under the prompt, in this order (ADR-0036 D7.5); "Thêm ảnh" shows the next slot. --}}
-            <div class="ui-field ui-field--full">
-                <p class="ui-field__label" id="assessment-question-image-label">{{ __('lf.LF_assessment_question_prompt_images') }}</p>
-                <div class="ui-question-images">
-                    @foreach ($imageSlots as $i => $slot)
-                        <div x-show="imageSlots >= {{ $i + 1 }}" @if ($i > 0 && $i >= $shownImages) x-cloak @endif>
-                            <x-ui-media-slot :id="$slot.'_file'" :name="$slot.'_file'" accept="image/*" kind="image"
-                                labelledby="assessment-question-image-label"
-                                :presentation="$promptMedia[$slot]['presentation'] ?? null"
-                                :display-name="$promptMedia[$slot]['name'] ?? null"
-                                :preview-url="$promptMedia[$slot]['url'] ?? null"
-                                :remove-name="'remove_'.$slot"
-                                :library-name="$slot.'_library_id'" :library-caption="__('lf.LF_assessment_question_prompt_image').' '.($i + 1)">
-                                @if ($i === 0)
-                                    <x-upload-hint ui-kit :formats="['JPG', 'PNG', 'GIF', 'WEBP']" />
-                                @endif
-                            </x-ui-media-slot>
-                        </div>
-                    @endforeach
-                </div>
-                <div x-show="imageSlots < {{ $imageSlots->count() }}">
-                    <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="imageSlots++">
-                        <x-backend-icon name="plus" class="ui-icon" />
-                        {{ __('lf.LF_assessment_question_prompt_image_add') }}
-                    </button>
-                </div>
+            {{-- Images go in only with the toolbar's Ảnh tool (rà UI 2026-12-03): their five slots (D7.5) stay in the form, out of
+                 sight, and the tool fills, lists and picks them; a slot the text no longer places is dropped on saving
+                 (assessment-markup.js). Tệp của đề bài is the audio. --}}
+            <div class="ui-markup-image-store" data-markup-image-store hidden>
+                @foreach ($imageSlots as $i => $slot)
+                    <x-ui-media-slot :id="$slot.'_file'" :name="$slot.'_file'" accept="image/*" kind="image"
+                        :presentation="$promptMedia[$slot]['presentation'] ?? null"
+                        :display-name="$promptMedia[$slot]['name'] ?? null"
+                        :preview-url="$promptMedia[$slot]['url'] ?? null"
+                        :remove-name="'remove_'.$slot"
+                        :library-name="$slot.'_library_id'" :library-caption="__('lf.LF_assessment_markup_image_alt', ['number' => $i + 1])" />
+                @endforeach
             </div>
-            <div class="ui-field"
-                 x-init="const slot = $el.querySelector('[data-ui-media-slot]'); hasAudio = slot.dataset.state === 'filled';
-                         new MutationObserver(() => { hasAudio = slot.dataset.state === 'filled'; }).observe(slot, { attributes: true, attributeFilter: ['data-state'] })">
-                <p class="ui-field__label" id="assessment-question-audio-label">{{ __('lf.LF_assessment_question_prompt_audio') }}</p>
-                <x-ui-media-slot id="prompt_audio_file" name="prompt_audio_file" accept=".mp3,.wav,.m4a,.aac,.ogg" kind="audio"
-                    labelledby="assessment-question-audio-label"
-                    :presentation="$promptMedia['prompt_audio']['presentation'] ?? null"
-                    :display-name="$promptMedia['prompt_audio']['name'] ?? null"
-                    :preview-url="$promptMedia['prompt_audio']['url'] ?? null"
-                    remove-name="remove_prompt_audio"
-                    library-name="prompt_audio_library_id" :library-caption="__('lf.LF_assessment_question_prompt_audio')">
-                    <x-upload-hint ui-kit :formats="['MP3', 'WAV', 'M4A', 'AAC', 'OGG']" />
-                </x-ui-media-slot>
+            <div class="ui-field ui-field--full ui-question-media">
+                <p class="ui-field__label" id="assessment-question-image-label">
+                    {{ __('lf.LF_assessment_question_prompt_files') }}
+                    <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_prompt_files_help') }}"
+                            aria-label="{{ __('lf.LF_assessment_question_prompt_files_help') }}">i</button>
+                </p>
+                <div class="ui-question-media__row">
+                    <div class="ui-question-media__item" x-init="watchSlot($el, filled => hasAudio = filled)">
+                        <x-ui-media-slot id="prompt_audio_file" name="prompt_audio_file" accept=".mp3,.wav,.m4a,.aac,.ogg" kind="audio"
+                            labelledby="assessment-question-image-label"
+                            :presentation="$promptMedia['prompt_audio']['presentation'] ?? null"
+                            :display-name="$promptMedia['prompt_audio']['name'] ?? null"
+                            :preview-url="$promptMedia['prompt_audio']['url'] ?? null"
+                            remove-name="remove_prompt_audio"
+                            :upload-label="__('lf.LF_assessment_question_prompt_audio_tile')" empty-icon="audio" library-compact
+                            library-name="prompt_audio_library_id" :library-caption="__('lf.LF_assessment_question_prompt_audio')">
+                            <x-upload-hint ui-kit :formats="['MP3', 'WAV', 'M4A', 'AAC', 'OGG']" />
+                        </x-ui-media-slot>
+                    </div>
+                </div>
             </div>
             <div class="ui-field ui-field--full" x-show="hasAudio" @if (($promptMedia['prompt_audio'] ?? null) === null) x-cloak @endif>
                 <label class="ui-field__label" for="assessment-question-form-transcript">{{ __('lf.LF_assessment_question_transcript') }}</label>
@@ -226,19 +262,28 @@
                                 <template x-if="optionImage(option)">
                                     <img class="ui-question-answers__thumb" :src="optionImage(option)" :alt="@js(__('lf.LF_assessment_question_choice_image')) + ' ' + letter(index)">
                                 </template>
-                                <label class="ui-question-answers__image-pick cursor-interaction" x-show="! optionImage(option)"
+                                {{-- A saved image that is not ready yet has no link: the box keeps its place, the line below says why. --}}
+                                <span class="ui-question-answers__image-state" :class="{ 'is-failed': option.image_state === 'failed' }"
+                                      x-show="! option.preview && option.image_state" x-cloak aria-hidden="true">
+                                    <span x-show="option.image_state === 'failed'"><x-backend-icon name="circle-alert" class="ui-icon" /></span>
+                                    <span x-show="option.image_state !== 'failed'"><x-backend-icon name="clock" class="ui-icon" /></span>
+                                </span>
+                                <label class="ui-question-answers__image-pick cursor-interaction" x-show="! hasOptionImage(option)"
                                        :title="@js(__('lf.LF_assessment_question_choice_image_add')) + ' ' + letter(index)">
                                     <x-backend-icon name="image" class="ui-icon" />
                                     <input type="file" accept="image/*" class="sr-only" :name="'option_image_files[' + index + ']'" :disabled="! isChoice"
                                            x-on:change="pickOptionImage(option, $event)" :aria-label="@js(__('lf.LF_assessment_question_choice_image_add')) + ' ' + letter(index)">
                                 </label>
-                                <button type="button" class="ui-question-answers__image-remove cursor-interaction" x-show="optionImage(option)" x-cloak
+                                <button type="button" class="ui-question-answers__image-remove cursor-interaction" x-show="hasOptionImage(option)" x-cloak
                                         x-on:click="clearOptionImage(option, $el)" :aria-label="@js(__('lf.LF_assessment_question_choice_image_remove')) + ' ' + letter(index)">×</button>
                             </div>
                             <button type="button" class="ux-row-delete cursor-interaction" x-on:click="options.splice(index, 1)" :disabled="options.length <= 2"
                                     :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + letter(index)">
                                 <x-backend-icon name="trash" class="ui-icon" />
                             </button>
+                            <p class="ui-caption ui-question-answers__image-note" :class="{ 'is-failed': option.image_state === 'failed' }"
+                               x-show="! option.preview && option.image_state" x-cloak
+                               x-text="option.image_state === 'failed' ? @js(__('lf.LF_assessment_question_choice_image_failed')) : @js(__('lf.LF_assessment_question_choice_image_processing'))"></p>
                         </div>
                     </template>
                 </div>
@@ -249,21 +294,6 @@
                     </button>
                 </div>
             </div>
-            {{-- Giữ nguyên thứ tự lựa chọn (ADR-0036 D10.6.3): a quiz that shuffles choices leaves this question's alone. --}}
-            <div class="ui-field ui-field--full" x-show="isChoice" x-cloak>
-                <label class="ui-switch-row" for="assessment-question-form-keep-order">
-                    <span class="ui-switch-row__text">
-                        <b>{{ __('lf.LF_assessment_question_keep_option_order') }}</b>
-                        <small>{{ __('lf.LF_assessment_question_keep_option_order_help') }}</small>
-                    </span>
-                    <span class="ui-switch">
-                        <input id="assessment-question-form-keep-order" type="checkbox" role="switch" name="keep_option_order" value="1"
-                               :disabled="! isChoice" @checked($question?->keep_option_order)>
-                        <span></span>
-                    </span>
-                </label>
-            </div>
-
 @include('assessments.questions.partials.answers-parts')
 
             <div class="ui-field ui-field--full" :data-ui-error-for="type === 'short_answer' ? 'options' : null" x-show="type === 'short_answer'">
@@ -300,97 +330,98 @@
                 </div>
             </div>
 
-            {{-- Cách tính điểm: only for types that offer a choice; any other type is all or nothing. --}}
-            <fieldset class="ui-field ui-field--full" x-show="scoringChoices.length > 1" x-cloak>
-                <legend class="ui-field__label">{{ __('lf.LF_assessment_question_scoring') }}</legend>
-                <div class="ui-radio-group__options">
-                    @foreach (\App\Services\Assessment\QuestionTypes\Scoring::METHODS as $method)
-                        <label class="ui-check" x-show="scoringChoices.includes(@js($method))">
-                            <input type="radio" name="scoring_method" value="{{ $method }}" :checked="scoringValue === @js($method)"
-                                   x-on:change="scoring = @js($method)" :disabled="scoringChoices.length <= 1 || ! scoringChoices.includes(@js($method))">
-                            {{ __('lf.LF_assessment_question_scoring_'.$method) }}
+            {{-- Tùy chọn thêm: what a type allows beyond its answers, folded; open when one of them holds a value. --}}
+            <details class="ui-field--full ui-question-more" x-show="isChoice || gradedByHand" @if ($moreOpen) open @endif>
+                <summary class="ui-question-more__summary cursor-interaction">{{ __('lf.LF_assessment_question_more') }}</summary>
+                <div class="ui-question-more__grid">
+                    {{-- Giữ nguyên thứ tự lựa chọn (ADR-0036 D10.6.3): a quiz that shuffles choices leaves this question's alone. --}}
+                    <div class="ui-field ui-question-more__wide" x-show="isChoice" x-cloak>
+                        <label class="ui-switch-row" for="assessment-question-form-keep-order">
+                            <span class="ui-switch-row__text">
+                                <b>{{ __('lf.LF_assessment_question_keep_option_order') }}</b>
+                                <small>{{ __('lf.LF_assessment_question_keep_option_order_help') }}</small>
+                            </span>
+                            <span class="ui-switch">
+                                <input id="assessment-question-form-keep-order" type="checkbox" role="switch" name="keep_option_order" value="1"
+                                       :disabled="! isChoice" @checked($question?->keep_option_order)>
+                                <span></span>
+                            </span>
                         </label>
-                    @endforeach
+                    </div>
+                    <div class="ui-field ui-question-more__wide" x-show="gradedByHand">
+                        <label class="ui-field__label" for="assessment-question-form-rubric">{{ __('lf.LF_assessment_question_rubric') }}</label>
+                        <select id="assessment-question-form-rubric" name="rubric_id" data-ui-kit-select {!! $selectLabels !!}
+                                :disabled="! gradedByHand">
+                            <option value="">{{ __('lf.LF_assessment_question_rubric_none') }}</option>
+                            @foreach ($rubrics as $rubric)
+                                <option value="{{ $rubric->id }}" @selected((string) $question?->rubric_id === (string) $rubric->id)>{{ $rubric->title }} · {{ __('lf.LF_assessment_rubric_points', ['points' => \App\Services\Assessment\AssessmentRubricService::points((float) $rubric->total_points)]) }}@if ($rubric->status === 'archived') ({{ __('lf.LF_assessment_rubric_status_label_archived') }})@endif</option>
+                            @endforeach
+                        </select>
+                        <p class="ui-caption">{{ __('lf.LF_assessment_question_rubric_help') }}</p>
+                    </div>
+
+                    {{-- Giới hạn độ dài (ADR-0036 D10.3): a warning on the take page, never a block. --}}
+                    <div class="ui-field" x-show="type === 'essay'" x-cloak>
+                        <label class="ui-field__label" for="assessment-question-form-length-unit">{{ __('lf.LF_assessment_question_length') }}</label>
+                        <select id="assessment-question-form-length-unit" name="answer_length_unit" data-ui-kit-select {!! $selectLabels !!} :disabled="type !== 'essay'">
+                            <option value="">{{ __('lf.LF_assessment_question_length_none') }}</option>
+                            @foreach (\App\Services\Assessment\AnswerLength::UNITS as $unit)
+                                <option value="{{ $unit }}" @selected($question?->answer_length_unit === $unit)>{{ __('lf.LF_assessment_question_length_by_'.$unit) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="ui-field" x-show="type === 'essay'" x-cloak>
+                        <label class="ui-field__label" for="assessment-question-form-length-min">{{ __('lf.LF_assessment_question_length_min_label') }}</label>
+                        <input id="assessment-question-form-length-min" type="number" name="answer_min_length" min="0" max="100000" step="1" inputmode="numeric"
+                               value="{{ $question?->answer_min_length }}" :disabled="type !== 'essay'">
+                    </div>
+                    <div class="ui-field" x-show="type === 'essay'" x-cloak>
+                        <label class="ui-field__label" for="assessment-question-form-length-max">{{ __('lf.LF_assessment_question_length_max_label') }}</label>
+                        <input id="assessment-question-form-length-max" type="number" name="answer_max_length" min="1" max="100000" step="1" inputmode="numeric"
+                               value="{{ $question?->answer_max_length }}" :disabled="type !== 'essay'">
+                    </div>
+                    {{-- Thời gian ghi âm tối đa (D10.4): the take page stops the recording and saves it. --}}
+                    <div class="ui-field" x-show="type === 'speaking'" x-cloak>
+                        <label class="ui-field__label" for="assessment-question-form-recording">{{ __('lf.LF_assessment_question_recording_max') }}</label>
+                        <input id="assessment-question-form-recording" type="number" name="recording_max_seconds" min="10" max="1800" step="1" inputmode="numeric"
+                               value="{{ $question?->recording_max_seconds }}" placeholder="{{ __('lf.LF_assessment_quiz_no_time_limit') }}" :disabled="type !== 'speaking'">
+                        <p class="ui-caption">{{ __('lf.LF_assessment_question_recording_max_help') }}</p>
+                    </div>
+                    {{-- Thời gian chuẩn bị (Amendment 1.3, D10.9): a countdown before the recording starts by itself. --}}
+                    <div class="ui-field" x-show="type === 'speaking'" x-cloak>
+                        <label class="ui-field__label" for="assessment-question-form-prepare">{{ __('lf.LF_assessment_question_prepare') }}</label>
+                        <input id="assessment-question-form-prepare" type="number" name="prepare_seconds" min="5" max="600" step="1" inputmode="numeric"
+                               value="{{ $question?->prepare_seconds }}" placeholder="{{ __('lf.LF_assessment_question_prepare_none') }}" :disabled="type !== 'speaking'">
+                        <p class="ui-caption">{{ __('lf.LF_assessment_question_prepare_help') }}</p>
+                    </div>
+
+                    <div class="ui-field ui-question-more__wide" x-show="gradedByHand">
+                        <label class="ui-field__label" for="assessment-question-form-reference">{{ __('lf.LF_assessment_question_reference_answer') }}</label>
+                        <textarea id="assessment-question-form-reference" name="reference_answer" rows="3" maxlength="20000" data-markup-field data-markup-blocks="table"
+                                  :disabled="! gradedByHand"
+                                  placeholder="{{ __('lf.LF_assessment_question_reference_answer_placeholder') }}">{{ $content?->reference_answer }}</textarea>
+                    </div>
+
+                    {{-- Cho nộp tệp (ADR-0027 D5): only types that take files (essay); another type sends nothing, so the flag is cleared. --}}
+                    <div class="ui-field ui-question-more__wide" x-show="takesFiles" x-cloak>
+                        <label class="ui-switch-row" for="assessment-question-form-file-answer">
+                            <span class="ui-switch-row__text">
+                                <b>{{ __('lf.LF_assessment_question_allow_file_answer') }}</b>
+                                <small>{{ __('lf.LF_assessment_question_allow_file_answer_help') }}</small>
+                            </span>
+                            <span class="ui-switch">
+                                <input id="assessment-question-form-file-answer" type="checkbox" role="switch" name="allow_file_answer" value="1"
+                                       :disabled="! takesFiles" @checked($question?->allow_file_answer)>
+                                <span></span>
+                            </span>
+                        </label>
+                    </div>
                 </div>
-                <p class="ui-caption" x-text="{
-                    all_or_nothing: @js(__('lf.LF_assessment_question_scoring_hint_all_or_nothing')),
-                    per_part: type === 'multiple_choice' ? @js(__('lf.LF_assessment_question_scoring_hint_per_part_multiple')) : @js(__('lf.LF_assessment_question_scoring_hint_per_part')),
-                    thpt_true_false: @js(__('lf.LF_assessment_question_scoring_hint_thpt_true_false')),
-                }[scoringValue]"></p>
-            </fieldset>
-
-            <div class="ui-field ui-field--full" x-show="gradedByHand">
-                <label class="ui-field__label" for="assessment-question-form-rubric">{{ __('lf.LF_assessment_question_rubric') }}</label>
-                <select id="assessment-question-form-rubric" name="rubric_id" data-ui-kit-select {!! $selectLabels !!}
-                        :disabled="! gradedByHand">
-                    <option value="">{{ __('lf.LF_assessment_question_rubric_none') }}</option>
-                    @foreach ($rubrics as $rubric)
-                        <option value="{{ $rubric->id }}" @selected((string) $question?->rubric_id === (string) $rubric->id)>{{ $rubric->title }} · {{ __('lf.LF_assessment_rubric_points', ['points' => \App\Services\Assessment\AssessmentRubricService::points((float) $rubric->total_points)]) }}@if ($rubric->status === 'archived') ({{ __('lf.LF_assessment_rubric_status_label_archived') }})@endif</option>
-                    @endforeach
-                </select>
-                <p class="ui-caption">{{ __('lf.LF_assessment_question_rubric_help') }}</p>
-            </div>
-
-            {{-- Giới hạn độ dài (ADR-0036 D10.3): a warning on the take page, never a block. --}}
-            <div class="ui-field" x-show="type === 'essay'" x-cloak>
-                <label class="ui-field__label" for="assessment-question-form-length-unit">{{ __('lf.LF_assessment_question_length') }}</label>
-                <select id="assessment-question-form-length-unit" name="answer_length_unit" data-ui-kit-select {!! $selectLabels !!} :disabled="type !== 'essay'">
-                    <option value="">{{ __('lf.LF_assessment_question_length_none') }}</option>
-                    @foreach (\App\Services\Assessment\AnswerLength::UNITS as $unit)
-                        <option value="{{ $unit }}" @selected($question?->answer_length_unit === $unit)>{{ __('lf.LF_assessment_question_length_by_'.$unit) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="ui-field" x-show="type === 'essay'" x-cloak>
-                <label class="ui-field__label" for="assessment-question-form-length-min">{{ __('lf.LF_assessment_question_length_min_label') }}</label>
-                <input id="assessment-question-form-length-min" type="number" name="answer_min_length" min="0" max="100000" step="1" inputmode="numeric"
-                       value="{{ $question?->answer_min_length }}" :disabled="type !== 'essay'">
-            </div>
-            <div class="ui-field" x-show="type === 'essay'" x-cloak>
-                <label class="ui-field__label" for="assessment-question-form-length-max">{{ __('lf.LF_assessment_question_length_max_label') }}</label>
-                <input id="assessment-question-form-length-max" type="number" name="answer_max_length" min="1" max="100000" step="1" inputmode="numeric"
-                       value="{{ $question?->answer_max_length }}" :disabled="type !== 'essay'">
-            </div>
-            {{-- Thời gian ghi âm tối đa (D10.4): the take page stops the recording and saves it. --}}
-            <div class="ui-field" x-show="type === 'speaking'" x-cloak>
-                <label class="ui-field__label" for="assessment-question-form-recording">{{ __('lf.LF_assessment_question_recording_max') }}</label>
-                <input id="assessment-question-form-recording" type="number" name="recording_max_seconds" min="10" max="1800" step="1" inputmode="numeric"
-                       value="{{ $question?->recording_max_seconds }}" placeholder="{{ __('lf.LF_assessment_quiz_no_time_limit') }}" :disabled="type !== 'speaking'">
-                <p class="ui-caption">{{ __('lf.LF_assessment_question_recording_max_help') }}</p>
-            </div>
-            {{-- Thời gian chuẩn bị (Amendment 1.3, D10.9): a countdown before the recording starts by itself. --}}
-            <div class="ui-field" x-show="type === 'speaking'" x-cloak>
-                <label class="ui-field__label" for="assessment-question-form-prepare">{{ __('lf.LF_assessment_question_prepare') }}</label>
-                <input id="assessment-question-form-prepare" type="number" name="prepare_seconds" min="5" max="600" step="1" inputmode="numeric"
-                       value="{{ $question?->prepare_seconds }}" placeholder="{{ __('lf.LF_assessment_question_prepare_none') }}" :disabled="type !== 'speaking'">
-                <p class="ui-caption">{{ __('lf.LF_assessment_question_prepare_help') }}</p>
-            </div>
-
-            <div class="ui-field ui-field--full" x-show="gradedByHand">
-                <label class="ui-field__label" for="assessment-question-form-reference">{{ __('lf.LF_assessment_question_reference_answer') }}</label>
-                <textarea id="assessment-question-form-reference" name="reference_answer" rows="3" maxlength="20000" data-markup-field data-markup-blocks="table"
-                          :disabled="! gradedByHand"
-                          placeholder="{{ __('lf.LF_assessment_question_reference_answer_placeholder') }}">{{ $content?->reference_answer }}</textarea>
-            </div>
-
-            {{-- Cho nộp tệp (ADR-0027 D5): only types that take files (essay); another type sends nothing, so the flag is cleared. --}}
-            <div class="ui-field ui-field--full" x-show="takesFiles" x-cloak>
-                <label class="ui-switch-row" for="assessment-question-form-file-answer">
-                    <span class="ui-switch-row__text">
-                        <b>{{ __('lf.LF_assessment_question_allow_file_answer') }}</b>
-                        <small>{{ __('lf.LF_assessment_question_allow_file_answer_help') }}</small>
-                    </span>
-                    <span class="ui-switch">
-                        <input id="assessment-question-form-file-answer" type="checkbox" role="switch" name="allow_file_answer" value="1"
-                               :disabled="! takesFiles" @checked($question?->allow_file_answer)>
-                        <span></span>
-                    </span>
-                </label>
-            </div>
+            </details>
 
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label" for="assessment-question-form-explanation">{{ __('lf.LF_assessment_question_explanation') }}</label>
-                <textarea id="assessment-question-form-explanation" name="explanation" rows="3" maxlength="20000" data-markup-field data-markup-blocks="table"
+                <textarea id="assessment-question-form-explanation" name="explanation" rows="2" maxlength="20000" data-markup-field data-markup-blocks="table"
                           placeholder="{{ __('lf.LF_assessment_question_explanation_placeholder') }}">{{ $content?->explanation }}</textarea>
             </div>
         </div>

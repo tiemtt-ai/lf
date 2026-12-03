@@ -99,6 +99,15 @@ test('a refusal shows the server reason and still refreshes the list', async () 
     assert.deepEqual(t.events.map(e => e.type), ['ui-dialog-form-saved']);
 });
 
+test('a 422 shows its first error, not the page\'s generic error', async () => {
+    const t = setup();
+    t.click(); await t.tick();
+    t.pending[0].resolve(t.json(422, { message: 'Too soon (and 1 more error)', errors: { remind: ['Nhắc lại được sau 03/12/2026 04:32.'], other: ['x'] } }));
+    await t.tick(); await t.tick();
+    assert.equal(t.pageError.textContent, 'Nhắc lại được sau 03/12/2026 04:32.');
+    assert.deepEqual(t.events.map(e => e.type), ['ui-dialog-form-saved']);
+});
+
 test('expired session, server errors and network failures show a message and do not refresh', async () => {
     for (const [status, expected] of [[419, 'SESSION'], [500, 'DELETE-ERROR']]) {
         const t = setup();

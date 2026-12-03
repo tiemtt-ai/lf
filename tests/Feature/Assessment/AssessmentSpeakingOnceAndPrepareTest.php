@@ -46,7 +46,7 @@ class AssessmentSpeakingOnceAndPrepareTest extends TestCase
     public function test_the_settings_follow_the_mode_and_are_frozen_with_the_version(): void
     {
         // An exam opens with "Chỉ ghi âm một lần" on, an exercise with it off.
-        $form = $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create?template=blank', self::AJAX)->assertOk()
+        $form = $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create', self::AJAX)->assertOk()
             ->assertSee('name="record_once"', false);
         $this->assertStringContainsString('\\u0022shuffle_options\\u0022:true,\\u0022record_once\\u0022:true}', $form->getContent());
         $this->assertStringContainsString('\\u0022shuffle_options\\u0022:false,\\u0022record_once\\u0022:false}', $form->getContent());

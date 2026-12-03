@@ -5676,7 +5676,7 @@
           "expression": "`max_score` >= 0 and (`score` is null or `score` >= 0) and (`raw_score` is null or `raw_score` >= 0) and (`raw_max_score` is null or `raw_max_score` >= 0)"
         },
         {
-          "expression": "`submit_reason` is null or `submit_reason` in ('student','timeout','enrollment_cancelled','examiner','absent')"
+          "expression": "`submit_reason` is null or `submit_reason` in ('student','timeout','enrollment_cancelled','examiner','absent','registration_cancelled')"
         }
       ],
       "triggers": [],
@@ -6277,7 +6277,7 @@
           "expression": "`quiz_registration_id` is null or `product_id` is null and `template_version_id` is null and `version_activity_id` is null"
         },
         {
-          "expression": "`submit_reason` is null or `submit_reason` in ('student','timeout','enrollment_cancelled')"
+          "expression": "`submit_reason` is null or `submit_reason` in ('student','timeout','enrollment_cancelled','registration_cancelled')"
         },
         {
           "expression": "(`quiz_registration_id` is not null) + (`enrollment_id` is not null) + (`attempt_stage_id` is not null) = 1"
@@ -10058,6 +10058,24 @@
           "generated": null
         },
         {
+          "name": "extra_attempts",
+          "type": "smallint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "personal_due_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "registered_at",
           "type": "timestamp",
           "nullable": false,
@@ -10319,6 +10337,9 @@
         },
         {
           "expression": "`source` = 'assigned' = (`assignment_id` is not null)"
+        },
+        {
+          "expression": "`personal_due_at` is null or `assignment_id` is not null"
         }
       ],
       "triggers": [],
@@ -12771,118 +12792,6 @@
       "indexes": [],
       "foreign_keys": [],
       "checks": [],
-      "triggers": [],
-      "views": []
-    },
-    {
-      "name": "core_assessment_user_preferences",
-      "documentation": "database/assessment/core_assessment_user_preferences.md",
-      "implementation_status": "implemented",
-      "columns": [
-        {
-          "name": "id",
-          "type": "bigint",
-          "nullable": false,
-          "default": null,
-          "unsigned": true,
-          "auto_increment": true,
-          "generated": null
-        },
-        {
-          "name": "customer_id",
-          "type": "bigint",
-          "nullable": false,
-          "default": null,
-          "unsigned": true,
-          "auto_increment": false,
-          "generated": null
-        },
-        {
-          "name": "user_id",
-          "type": "bigint",
-          "nullable": false,
-          "default": null,
-          "unsigned": true,
-          "auto_increment": false,
-          "generated": null
-        },
-        {
-          "name": "current_framework",
-          "type": "varchar",
-          "nullable": false,
-          "default": null,
-          "unsigned": false,
-          "auto_increment": false,
-          "generated": null
-        },
-        {
-          "name": "created_at",
-          "type": "timestamp",
-          "nullable": true,
-          "default": "NULL",
-          "unsigned": false,
-          "auto_increment": false,
-          "generated": null
-        },
-        {
-          "name": "updated_at",
-          "type": "timestamp",
-          "nullable": true,
-          "default": "NULL",
-          "unsigned": false,
-          "auto_increment": false,
-          "generated": null
-        }
-      ],
-      "primary_key": [
-        "id"
-      ],
-      "indexes": [
-        {
-          "columns": [
-            "user_id"
-          ],
-          "unique": false,
-          "type": "btree"
-        },
-        {
-          "columns": [
-            "customer_id",
-            "user_id"
-          ],
-          "unique": true,
-          "type": "btree"
-        }
-      ],
-      "foreign_keys": [
-        {
-          "columns": [
-            "customer_id"
-          ],
-          "foreign_table": "saas_customers",
-          "foreign_columns": [
-            "id"
-          ],
-          "on_update": "restrict",
-          "on_delete": "restrict"
-        },
-        {
-          "columns": [
-            "user_id"
-          ],
-          "foreign_table": "users",
-          "foreign_columns": [
-            "id"
-          ],
-          "on_update": "restrict",
-          "on_delete": "cascade"
-        }
-      ],
-      "checks": [
-        {
-          "expression": "`current_framework` in ('language','primary','lower_secondary','upper_secondary','general')"
-        }
-      ],
       "triggers": [],
       "views": []
     },
