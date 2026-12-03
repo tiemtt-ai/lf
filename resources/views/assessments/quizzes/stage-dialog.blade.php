@@ -31,14 +31,17 @@
                        placeholder="{{ __('lf.LF_assessment_composite_stage_title_placeholder') }}">
             </div>
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-composite-stage-duration"><span class="ui-field__required" aria-hidden="true">*</span><span x-text="type === 'interview' ? @js(__('lf.LF_assessment_composite_interview_minutes')) : @js(__('lf.LF_assessment_composite_stage_duration'))">{{ __($type === 'interview' ? 'lf.LF_assessment_composite_interview_minutes' : 'lf.LF_assessment_composite_stage_duration') }}</span></label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-duration"><span><span class="ui-field__required" aria-hidden="true">*</span><span x-text="type === 'interview' ? @js(__('lf.LF_assessment_composite_interview_minutes')) : @js(__('lf.LF_assessment_composite_stage_duration'))">{{ __($type === 'interview' ? 'lf.LF_assessment_composite_interview_minutes' : 'lf.LF_assessment_composite_stage_duration') }}</span></span>
+                    <x-info-tip :text="$type === 'interview' ? __('lf.LF_assessment_composite_interview_minutes_help', ['max' => $composites::MAX_INTERVIEW_MINUTES]) : __('lf.LF_assessment_composite_stage_duration_help')"
+                                :expr="'type === \'interview\' ? '.\Illuminate\Support\Js::from(__('lf.LF_assessment_composite_interview_minutes_help', ['max' => $composites::MAX_INTERVIEW_MINUTES])).' : '.\Illuminate\Support\Js::from(__('lf.LF_assessment_composite_stage_duration_help'))" /></label>
                 <input id="assessment-composite-stage-duration" type="number" name="duration_minutes" min="1" max="{{ $composites::MAX_STAGE_MINUTES }}"
                        x-bind:max="type === 'interview' ? {{ $composites::MAX_INTERVIEW_MINUTES }} : {{ $composites::MAX_STAGE_MINUTES }}"
                        step="1" inputmode="numeric" required value="{{ $stage?->duration_minutes ?? ($type === 'interview' ? $composites::DEFAULT_INTERVIEW_MINUTES : '') }}">
-                <p class="ui-caption" x-text="type === 'interview' ? @js(__('lf.LF_assessment_composite_interview_minutes_help', ['max' => $composites::MAX_INTERVIEW_MINUTES])) : @js(__('lf.LF_assessment_composite_stage_duration_help'))">{{ $type === 'interview' ? __('lf.LF_assessment_composite_interview_minutes_help', ['max' => $composites::MAX_INTERVIEW_MINUTES]) : __('lf.LF_assessment_composite_stage_duration_help') }}</p>
             </div>
             <div class="ui-field ui-field--full">
-                <span class="ui-field__label" id="assessment-composite-stage-type">{{ __('lf.LF_assessment_composite_stage_type') }}</span>
+                <span class="ui-field__label ui-field__label--tip"><span id="assessment-composite-stage-type">{{ __('lf.LF_assessment_composite_stage_type') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_composite_stage_type_'.$type.'_help')"
+                                :expr="'('.\Illuminate\Support\Js::from(collect(['fixed', 'elective', 'interview'])->mapWithKeys(fn ($option) => [$option => __('lf.LF_assessment_composite_stage_type_'.$option.'_help')])).')[type]'" /></span>
                 <div class="ui-chip-list" role="radiogroup" aria-labelledby="assessment-composite-stage-type">
                     @foreach (['fixed', 'elective', 'interview'] as $option)
                         <label class="ui-chip cursor-interaction">
@@ -48,35 +51,31 @@
                         </label>
                     @endforeach
                 </div>
-                <p class="ui-caption" x-text="({ fixed: @js(__('lf.LF_assessment_composite_stage_type_fixed_help')), elective: @js(__('lf.LF_assessment_composite_stage_type_elective_help')), interview: @js(__('lf.LF_assessment_composite_stage_type_interview_help')) })[type]">
-                    {{ __('lf.LF_assessment_composite_stage_type_'.$type.'_help') }}
-                </p>
             </div>
             <div class="ui-field" x-show="type === 'elective'" @if ($type !== 'elective') x-cloak @endif>
-                <label class="ui-field__label" for="assessment-composite-stage-choose"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_composite_stage_choose') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-choose"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_composite_stage_choose') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_composite_stage_choose_help')" /></label>
                 <input id="assessment-composite-stage-choose" type="number" name="choose_count" min="1" max="{{ \App\Services\Assessment\AssessmentCompositeService::MAX_ELECTIVE - 1 }}"
                        step="1" inputmode="numeric" value="{{ $stage?->choose_count }}" x-bind:disabled="type !== 'elective'">
-                <p class="ui-caption">{{ __('lf.LF_assessment_composite_stage_choose_help') }}</p>
             </div>
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-composite-stage-points"><span class="ui-field__required" aria-hidden="true" x-show="type === 'elective'" @if ($type !== 'elective') x-cloak @endif>*</span>{{ __('lf.LF_assessment_composite_stage_points') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-points"><span><span class="ui-field__required" aria-hidden="true" x-show="type === 'elective'" @if ($type !== 'elective') x-cloak @endif>*</span>{{ __('lf.LF_assessment_composite_stage_points') }}</span>
+                    <x-info-tip :text="__($type === 'elective' ? 'lf.LF_assessment_composite_stage_points_help_elective' : 'lf.LF_assessment_composite_stage_points_help')"
+                                :expr="'type === \'elective\' ? '.\Illuminate\Support\Js::from(__('lf.LF_assessment_composite_stage_points_help_elective')).' : '.\Illuminate\Support\Js::from(__('lf.LF_assessment_composite_stage_points_help'))" /></label>
                 <input id="assessment-composite-stage-points" type="number" name="converted_points" min="0.01" max="999999" step="0.01" inputmode="decimal"
                        value="{{ $points }}" placeholder="{{ __('lf.LF_assessment_composite_stage_points_raw') }}">
-                <p class="ui-caption" x-text="type === 'elective' ? @js(__('lf.LF_assessment_composite_stage_points_help_elective')) : @js(__('lf.LF_assessment_composite_stage_points_help'))">
-                    {{ __($type === 'elective' ? 'lf.LF_assessment_composite_stage_points_help_elective' : 'lf.LF_assessment_composite_stage_points_help') }}
-                </p>
             </div>
             <div class="ui-field" x-show="type === 'interview'" @if ($type !== 'interview') x-cloak @endif>
-                <label class="ui-field__label" for="assessment-composite-stage-due"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_composite_interview_due') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-due"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_composite_interview_due') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_composite_interview_due_help', ['max' => $composites::MAX_INTERVIEW_DUE_DAYS])" /></label>
                 <input id="assessment-composite-stage-due" type="number" name="interview_due_days" min="1" max="{{ $composites::MAX_INTERVIEW_DUE_DAYS }}"
                        step="1" inputmode="numeric" value="{{ $stage?->interview_due_days ?? $composites::DEFAULT_INTERVIEW_DUE_DAYS }}" x-bind:disabled="type !== 'interview'">
-                <p class="ui-caption">{{ __('lf.LF_assessment_composite_interview_due_help', ['max' => $composites::MAX_INTERVIEW_DUE_DAYS]) }}</p>
             </div>
             <div class="ui-field" x-show="type !== 'interview'" @if ($type === 'interview') x-cloak @endif>
-                <label class="ui-field__label" for="assessment-composite-stage-break">{{ __('lf.LF_assessment_composite_stage_break') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-break"><span>{{ __('lf.LF_assessment_composite_stage_break') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_composite_stage_break_help', ['max' => \App\Services\Assessment\AssessmentCompositeService::MAX_BREAK_MINUTES])" /></label>
                 <input id="assessment-composite-stage-break" type="number" name="break_minutes" min="0" max="{{ \App\Services\Assessment\AssessmentCompositeService::MAX_BREAK_MINUTES }}"
                        step="1" inputmode="numeric" value="{{ $isEdit ? (int) $stage->break_minutes : 0 }}" x-bind:disabled="type === 'interview'">
-                <p class="ui-caption">{{ __('lf.LF_assessment_composite_stage_break_help', ['max' => \App\Services\Assessment\AssessmentCompositeService::MAX_BREAK_MINUTES]) }}</p>
             </div>
         </div>
     </div>

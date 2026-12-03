@@ -25,14 +25,14 @@
             </div>
 
             <fieldset class="ui-field ui-field--full" data-ui-error-for="correction_type">
-                <legend class="ui-field__label"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_correction_kind') }}</legend>
+                <legend class="ui-field__label ui-field__label--tip"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_correction_kind') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_correction_full_credit_help')" x-show="kind === 'full_credit'" :x-cloak="(bool) $keyView" /></legend>
                 <div class="ui-radio-group__options">
                     @if ($keyView)
                         <label class="ui-check"><input type="radio" name="correction_type" value="answer_key" x-model="kind"> {{ __('lf.LF_assessment_correction_kind_answer_key') }}</label>
                     @endif
                     <label class="ui-check"><input type="radio" name="correction_type" value="full_credit" x-model="kind"> {{ __('lf.LF_assessment_correction_kind_full_credit') }}</label>
                 </div>
-                <p class="ui-caption" x-show="kind === 'full_credit'" @if ($keyView) x-cloak @endif>{{ __('lf.LF_assessment_correction_full_credit_help') }}</p>
                 @unless ($keyView)
                     <p class="ui-caption">{{ __('lf.LF_assessment_correction_full_credit_only') }}</p>
                 @endunless
@@ -45,10 +45,10 @@
             @endif
 
             <div class="ui-field ui-field--full" data-ui-error-for="reason">
-                <label class="ui-field__label" for="assessment-correction-reason"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_correction_reason') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-correction-reason"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_correction_reason') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_correction_reason_help')" /></label>
                 <textarea id="assessment-correction-reason" name="reason" rows="2" required minlength="5" maxlength="500"
                           placeholder="{{ __('lf.LF_assessment_correction_reason_placeholder') }}"></textarea>
-                <p class="ui-caption">{{ __('lf.LF_assessment_correction_reason_help') }}</p>
             </div>
 
             <div class="ui-field ui-field--full">

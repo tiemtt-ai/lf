@@ -20,7 +20,8 @@
                 </p>
             </div>
             <div class="ui-field ui-field--full">
-                <label class="ui-field__label" for="assessment-question-import-file"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_import_file') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-question-import-file"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_import_file') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_question_import_file_hint')" /></label>
                 <label class="ui-upload cursor-interaction" x-data="{ name: '' }">
                     <input id="assessment-question-import-file" type="file" name="file" required
                            accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
@@ -29,7 +30,6 @@
                     <span x-show="! name">{{ __('lf.LF_assessment_question_import_file_pick') }}</span>
                     <span x-show="name" x-cloak><b x-text="name"></b></span>
                 </label>
-                <p class="ui-caption">{{ __('lf.LF_assessment_question_import_file_hint') }}</p>
             </div>
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-question-import-category">{{ __('lf.LF_assessment_question_category') }}</label>

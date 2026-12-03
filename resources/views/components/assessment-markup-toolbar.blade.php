@@ -50,8 +50,7 @@
         @endforeach
         {{ $slot }}
         @if ($compact)
-            <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_markup_help') }}"
-                    aria-label="{{ __('lf.LF_assessment_markup_help') }}">i</button>
+            <x-info-tip class="lf-info-tip--lines" :text="__('lf.LF_assessment_markup_help')" />
         @endif
         {{-- Xem trước opens the rendered text below the toolbar; the chevron turns up while it is open. --}}
         <button type="button" class="ui-markup-toolbar__button ui-markup-toolbar__preview cursor-interaction" aria-expanded="false" data-markup-preview-toggle>

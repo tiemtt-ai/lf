@@ -35,11 +35,11 @@
                     </div>
                 @else
                     <div class="ui-field ui-field--full" data-ui-error-for="until">
-                        <label class="ui-field__label" for="assessment-assignment-retake-until">
-                            <span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_assignment_retake_until') }}
+                        <label class="ui-field__label ui-field__label--tip" for="assessment-assignment-retake-until">
+                            <span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_assignment_retake_until') }}</span>
+                            <x-info-tip :text="__('lf.LF_assessment_assignment_retake_until_help')" />
                         </label>
                         <x-ui-date-input time id="assessment-assignment-retake-until" name="until" :value="$until->format('Y-m-d\TH:i')" />
-                        <p class="ui-caption">{{ __('lf.LF_assessment_assignment_retake_until_help') }}</p>
                     </div>
                 @endif
             </div>

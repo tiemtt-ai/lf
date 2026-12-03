@@ -2769,7 +2769,9 @@
 
 /* Help tips inside UI Kit forms: a small "i" (the kit button sizing must not apply) and a bubble that opens towards the
    inside of the popup instead of being cut off by its edge. */
-.lf-admin-ui .lf-info-tip__button { width: 16px; height: 16px; min-width: 0; min-height: 0; padding: 0; border-color: var(--ui-border); color: var(--ui-muted); background: var(--ui-white); font-size: 10px; }
+.lf-admin-ui .lf-info-tip__button { width: 18px; height: 18px; min-width: 0; min-height: 0; padding: 0; border-color: var(--ui-border); color: var(--ui-muted); background: var(--ui-white); font: italic 600 11px/1 Georgia, serif; }
+/* One help icon across the admin (Owner 2026-12-03): the italic "i" in a circle, as the toolbar's help button. */
+.lf-admin-ui .lf-info-tip__button:is(:hover, :focus-visible) { border-color: var(--ui-primary); color: var(--ui-primary); }
 .lf-admin-ui .lf-info-tip__bubble { max-width: min(280px, 70vw); font-size: 12px; font-weight: 400; }
 .lf-admin-ui .ui-field__label--tip .lf-info-tip--end .lf-info-tip__bubble { right: -8px; }
 .lf-admin-ui .ui-activity-section legend.ui-field__label { margin-bottom: 8px; padding: 0; }
@@ -4259,6 +4261,9 @@
 .lf-admin-ui .ui-question-scoring .ui-radio-group__options:hover .ui-question-scoring__option:not(:hover)::after { display: none; }
 .lf-admin-ui .ui-markup-toolbar__help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; align-self: center; padding: 0; border: 1px solid var(--ui-border); border-radius: 50%; background: var(--ui-white); color: var(--ui-muted); font: italic 600 12px/1 Georgia, serif; position: relative; }
 .lf-admin-ui .ui-markup-toolbar__help:is(:hover, :focus-visible) { border-color: var(--ui-primary); color: var(--ui-primary); }
+/* In the toolbar the help tip is as tall as the B · I · U buttons. */
+.lf-admin-ui .ui-markup-toolbar .lf-info-tip { align-self: center; }
+.lf-admin-ui .ui-markup-toolbar .lf-info-tip__button { width: 22px; height: 22px; font-size: 12px; }
 .lf-admin-ui .ui-markup-toolbar__help[data-tooltip]::after { content: attr(data-tooltip); position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; width: max-content; max-width: 420px; white-space: pre-line; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font: 400 12px/1.4 var(--ui-font-family); text-align: left; display: none; pointer-events: none; }
 .lf-admin-ui .ui-markup-toolbar__help[data-tooltip]::before { content: ''; position: absolute; top: calc(100% + 1px); left: 6px; z-index: 6; border: 5px solid transparent; border-top-width: 0; border-bottom-color: var(--ui-dark-surface); display: none; pointer-events: none; }
 .lf-admin-ui .ui-markup-toolbar__help[data-tooltip]:is(:hover, :focus-visible)::before,

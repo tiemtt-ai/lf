@@ -175,7 +175,7 @@ class AssessmentGraderAssignmentTest extends TestCase
         $this->actingAs($creator)->get(self::TEACHER.'/quizzes/'.$mine.'?tab=graders')->assertOk()
             ->assertSee(e(self::TEACHER.'/quizzes/graders?ids%5B0%5D='.$mine.'&from_quiz=1'), false)
             ->assertSeeTextInOrder([__('lf.LF_assessment_grader_teachers'), 'Thầy Nam'])
-            ->assertSee('data-tooltip="'.e(__('lf.LF_assessment_quiz_grader_role_granter_tip')).'"', false);
+            ->assertSee('>'.e(__('lf.LF_assessment_quiz_grader_role_granter_tip')).'</span>', false)->assertSee('lf-info-tip__bubble', false);
         $this->actingAs($creator)->get(self::TEACHER.'/quizzes/graders?ids[]='.$mine.'&from_quiz=1', self::AJAX)->assertOk()
             ->assertSee('name="user_ids[]" value="'.$helper->id.'" checked', false)->assertSee("mode: 'replace'", false)
             ->assertSee('name="return_to" value="'.$mine.'"', false);

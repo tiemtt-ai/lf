@@ -473,19 +473,35 @@ final class AssessmentQuestionController extends Controller
             'rubric_id' => isset($validated['rubric_id']) ? (int) $validated['rubric_id'] : null,
             'allow_file_answer' => (bool) ($validated['allow_file_answer'] ?? false),
             'keep_option_order' => (bool) ($validated['keep_option_order'] ?? false),
-            'transcript' => $nullable($validated['transcript'] ?? null),
-            'answer_length' => $this->answerLength($validated),
+            // Lời thoại belongs to the audio (ADR-0036 D10.2): a question left without one keeps none (rà UI 2026-12-03).
+            'transcript' => $this->keepsAudio($request, $questionId) ? $nullable($validated['transcript'] ?? null) : null,
+            'answer_length' => $this->answerLength($validated, $type),
             'recording_max_seconds' => isset($validated['recording_max_seconds']) ? (int) $validated['recording_max_seconds'] : null,
             'prepare_seconds' => isset($validated['prepare_seconds']) ? (int) $validated['prepare_seconds'] : null,
         ];
     }
 
-    /** @return array{unit: string, min: int|null, max: int|null}|null a unit with at least one bound, or no limit */
-    private function answerLength(array $validated): ?array
+    /** Whether the question has an audio prompt once saved: the one it keeps, or one uploaded or picked now. */
+    private function keepsAudio(Request $request, ?int $questionId): bool
+    {
+        $kept = $questionId !== null && ! $request->boolean('remove_prompt_audio')
+            && $this->promptMedia->forOwner('question', $this->customerId(), $questionId)->get('prompt_audio') !== null;
+
+        return $kept || $request->hasFile('prompt_audio_file') || $request->filled('prompt_audio_library_id');
+    }
+
+    /**
+     * @return array{unit: string, min: int|null, max: int|null}|null a unit with at least one bound, or no limit. An essay
+     *     given a unit but no bound is refused rather than saved as no limit (rà UI 2026-12-03).
+     */
+    private function answerLength(array $validated, string $type): ?array
     {
         $min = isset($validated['answer_min_length']) && (int) $validated['answer_min_length'] > 0 ? (int) $validated['answer_min_length'] : null;
         $max = isset($validated['answer_max_length']) ? (int) $validated['answer_max_length'] : null;
         $unit = $validated['answer_length_unit'] ?? null;
+        if ($type === 'essay' && $unit !== null && $min === null && $max === null) {
+            throw ValidationException::withMessages(['answer_min_length' => __('lf.LF_assessment_question_length_error_empty')]);
+        }
 
         return $unit === null || ($min === null && $max === null) ? null : ['unit' => $unit, 'min' => $min, 'max' => $max];
     }

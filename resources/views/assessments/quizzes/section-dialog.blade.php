@@ -38,8 +38,8 @@
             </div>
             {{-- Chỉ tiêu (ADR-0036 D11): what a template planned for the section; a guide, never a block. --}}
             <div class="ui-field ui-field--full">
-                <p class="ui-field__label">{{ __('lf.LF_assessment_quiz_quota') }}</p>
-                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_quota_help') }}</p>
+                <p class="ui-field__label ui-field__label--tip"><span>{{ __('lf.LF_assessment_quiz_quota') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_quiz_quota_help')" /></p>
             </div>
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-section-quota-count">{{ __('lf.LF_assessment_quiz_quota_count') }}</label>

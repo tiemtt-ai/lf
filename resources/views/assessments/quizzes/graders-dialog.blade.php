@@ -62,7 +62,9 @@
                 </div>
             </div>
             <div class="ui-field ui-field--full">
-                <span class="ui-field__label" id="assessment-quiz-graders-mode">{{ __('lf.LF_assessment_grader_mode') }}</span>
+                <span class="ui-field__label ui-field__label--tip"><span id="assessment-quiz-graders-mode">{{ __('lf.LF_assessment_grader_mode') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_grader_mode_'.$mode.'_help')"
+                                :expr="'mode === \'add\' ? '.\Illuminate\Support\Js::from(__('lf.LF_assessment_grader_mode_add_help')).' : '.\Illuminate\Support\Js::from(__('lf.LF_assessment_grader_mode_replace_help'))" /></span>
                 <div class="ui-chip-list" role="radiogroup" aria-labelledby="assessment-quiz-graders-mode">
                     @foreach (['add', 'replace'] as $option)
                         <label class="ui-chip cursor-interaction">
@@ -72,9 +74,6 @@
                         </label>
                     @endforeach
                 </div>
-                <p class="ui-caption" x-text="mode === 'add' ? @js(__('lf.LF_assessment_grader_mode_add_help')) : @js(__('lf.LF_assessment_grader_mode_replace_help'))">
-                    {{ __('lf.LF_assessment_grader_mode_'.$mode.'_help') }}
-                </p>
             </div>
         </div>
     </div>

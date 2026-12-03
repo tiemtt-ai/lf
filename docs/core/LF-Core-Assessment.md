@@ -287,10 +287,14 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   (`core_assessment_attempt_media_plays`, khoá dòng lượt làm), trang làm bài
   chặn tua khi có giới hạn.
 * **Lời thoại** (`transcript`) của câu hoặc ngữ liệu có audio: chỉ chụp khi có
-  audio, học viên thấy cùng lúc với đáp án.
+  audio, học viên thấy cùng lúc với đáp án. Từ rà UI 2026-12-03 form không gửi
+  lời thoại khi không có Tệp nghe, và server bỏ lời thoại của câu / ngữ liệu
+  không còn audio (`AssessmentQuestionController::keepsAudio`).
 * **Giới hạn độ dài tự luận** (từ hoặc ký tự, tối thiểu / tối đa,
   `AnswerLength`): trang làm bài đếm khi gõ, trang chấm hiện số đếm và tô màu khi
-  lệch; chỉ cảnh báo, không chặn nộp. **Ghi âm tối đa** (10–1800 giây) cho câu
+  lệch; chỉ cảnh báo, không chặn nộp. Form (rà UI 2026-12-03) chỉ hiện Tối
+  thiểu / Tối đa khi đã chọn đơn vị, nhãn kèm đơn vị; chọn đơn vị mà để trống cả
+  hai thì báo lỗi thay vì lưu thành không giới hạn. **Ghi âm tối đa** (10–1800 giây) cho câu
   Nói: hết giờ trang làm bài tự dừng và lưu.
 * **Trộn thứ tự** (ADR-0036 Amendment 1.2, D10.6, đợt 3A): hai cài đặt của đề,
   `shuffle_questions` và `shuffle_options`, chụp vào phiên bản; Đề thi điền sẵn
@@ -394,6 +398,17 @@ dòng "Bộ khung: …", không có tab Bộ khung:
 * Form Danh mục chỉ có tên, danh mục cha, trạng thái, mô tả. Cột
   `categories.framework` không còn được đọc; vì CHECK của cột, danh mục gốc vẫn
   được ghi `general`, danh mục con `NULL` (bỏ cột ở một đợt schema sau).
+* Form câu hỏi (rà UI 2026-12-03): dưới Trạng thái có dòng "Đề chỉ thêm được
+  câu Sẵn sàng"; nhãn Điểm có ⓘ "Điểm mặc định khi thêm vào đề; sửa được trong
+  từng đề".
+* Danh mục (rà UI 2026-12-03): mọi ô chọn danh mục (form và bộ lọc Câu hỏi,
+  Ngữ liệu, Đề, Ghép tự động, Nhập Excel, Danh mục cha) hiện đường dẫn "Tiếng
+  Hàn › TOPIK I", xếp theo cây (`AssessmentCategoryService::options` /
+  `parentOptions`). Cùng một cha (hoặc cùng là gốc) không có hai danh mục trùng
+  tên, không phân biệt hoa thường, khoảng trắng, dạng Unicode; chỉ kiểm khi tên
+  hoặc cha đổi, nên cặp trùng có từ trước vẫn lưu được khi không đổi. Form sửa
+  ghi "Đang dùng: N câu hỏi · N ngữ liệu · N đề · N danh mục con"; dưới Trạng
+  thái có dòng giải thích Lưu trữ.
 * Lõi làm bài, chấm, thống kê, phiên bản đề không đổi.
 
 Dạng câu (ADR-0036 D8, đợt 2 xong 2026-11-27): `single_choice`,

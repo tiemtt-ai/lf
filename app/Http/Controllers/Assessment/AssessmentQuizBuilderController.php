@@ -232,8 +232,7 @@ final class AssessmentQuizBuilderController extends Controller
             // A section with a quota type only takes that type (ADR-0036 D11.2).
             'quotaTypes' => $sections->filter(fn (object $section) => $section->quota_question_type !== null)
                 ->mapWithKeys(fn (object $section) => [(int) $section->id => __('lf.LF_assessment_question_type_'.$section->quota_question_type)]),
-            'categories' => DB::table(AssessmentCategoryService::TABLE)->where('customer_id', $customerId)
-                ->where('status', 'active')->orderBy('name')->get(['id', 'name']),
+            'categories' => app(AssessmentCategoryService::class)->options($customerId),
             'rows' => collect($cells['rows'])->mapWithKeys(fn (string $row) => [$row => $this->autoLabel($axes['rows'], $row)]),
             'columns' => collect($cells['columns'])->mapWithKeys(fn (string $column) => [$column => $this->autoLabel($axes['columns'], $column)]),
             'max' => Drafts::AUTO_MAX,

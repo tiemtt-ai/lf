@@ -183,8 +183,7 @@
                        :disabled="type !== 'fill_blank' || ! rows.some((row) => row.kind === 'select')" @checked($question?->keep_option_order)>
                 <span>{{ __('lf.LF_assessment_question_keep_blank_order') }}</span>
             </label>
-            <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_keep_option_order_help') }}"
-                    aria-label="{{ __('lf.LF_assessment_question_keep_option_order_help') }}">i</button>
+            <x-info-tip :text="__('lf.LF_assessment_question_keep_option_order_help')" />
         </div>
     </div>
 </div>

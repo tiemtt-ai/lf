@@ -1,16 +1,34 @@
 {{-- Accessible help bubble: an "i" button that shows the text on hover, keyboard focus or tap.
-     The text is also the button's description, so screen readers read it without opening. --}}
-@props(['text', 'label' => null, 'align' => 'start'])
+     The text is also the button's description, so screen readers read it without opening.
+     `expr` is an Alpine expression for text that follows the form (the server renders `text` first).
+     `align` is the side the bubble prefers. When shown, the bubble is placed against the window (position: fixed),
+     so a popup's scrolling body neither cuts it off nor grows a scrollbar for it; it moves to the side or above
+     when there is no room, keeping inside the popup (Owner 2026-12-03). --}}
+@props(['text', 'label' => null, 'align' => 'start', 'expr' => null])
 @php($tipId = 'lf-info-tip-'.\Illuminate\Support\Str::random(8))
 <span {{ $attributes->merge(['class' => 'lf-info-tip lf-info-tip--'.$align]) }}
-      x-data="{ open: false }"
+      x-data="{ open: false, place() {
+          const bubble = this.$refs.bubble;
+          if (getComputedStyle(bubble).display === 'none') return;
+          const button = this.$refs.button.getBoundingClientRect(), gap = 8, edge = 8;
+          Object.assign(bubble.style, { position: 'fixed', top: '0px', left: '0px', right: 'auto', bottom: 'auto' });
+          const box = bubble.getBoundingClientRect();
+          const frame = this.$el.closest('.ui-modal')?.getBoundingClientRect() ?? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+          let left = @js($align) === 'end' ? button.right - box.width : button.left;
+          left = Math.max(frame.left + edge, Math.min(left, frame.right - box.width - edge));
+          let top = button.bottom + gap;
+          if (top + box.height > frame.bottom - edge && button.top - gap - box.height >= frame.top + edge) top = button.top - gap - box.height;
+          Object.assign(bubble.style, { top: top + 'px', left: left + 'px' });
+      } }"
       :class="{ 'is-open': open }"
+      x-on:mouseenter="place()" x-on:focusin="place()"
+      x-on:scroll.window.capture.passive="place()" x-on:resize.window="place()"
       x-on:click.outside="open = false"
       x-on:keydown.escape="open = false">
-    <button type="button" class="lf-info-tip__button"
+    <button type="button" class="lf-info-tip__button" x-ref="button"
             aria-label="{{ $label ?? __('lf.LF_common_info_tip_label') }}"
             aria-describedby="{{ $tipId }}"
             x-bind:aria-expanded="open.toString()"
-            x-on:click.prevent="open = ! open">i</button>
-    <span id="{{ $tipId }}" role="tooltip" class="lf-info-tip__bubble">{{ $text }}</span>
+            x-on:click.prevent="open = ! open; $nextTick(() => place())">i</button>
+    <span id="{{ $tipId }}" role="tooltip" class="lf-info-tip__bubble" x-ref="bubble" @if ($expr) x-text="{{ $expr }}" @endif>{{ $text }}</span>
 </span>

@@ -43,9 +43,9 @@
             </div>
             @unless ($editing)
                 <div class="ui-field" data-ui-error-for="to">
-                    <label class="ui-field__label" for="assessment-interview-slot-to">{{ __('lf.LF_assessment_interview_slot_to') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="assessment-interview-slot-to"><span>{{ __('lf.LF_assessment_interview_slot_to') }}</span>
+                        <x-info-tip :text="__('lf.LF_assessment_interview_slot_to_help', ['max' => $interviews::MAX_BATCH])" /></label>
                     <input id="assessment-interview-slot-to" type="time" name="to">
-                    <p class="ui-caption">{{ __('lf.LF_assessment_interview_slot_to_help', ['max' => $interviews::MAX_BATCH]) }}</p>
                 </div>
             @endunless
             <div class="ui-field" data-ui-error-for="examiner_id">
@@ -58,10 +58,10 @@
                 </select>
             </div>
             <div class="ui-field" data-ui-error-for="capacity">
-                <label class="ui-field__label" for="assessment-interview-slot-capacity"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_interview_slot_capacity') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-interview-slot-capacity"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_interview_slot_capacity') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_interview_slot_capacity_help', ['max' => $interviews::MAX_CAPACITY])" /></label>
                 <input id="assessment-interview-slot-capacity" type="number" name="capacity" min="{{ max(1, $booked) }}" max="{{ $interviews::MAX_CAPACITY }}"
                        step="1" inputmode="numeric" required value="{{ $slot->capacity ?? 1 }}">
-                <p class="ui-caption">{{ __('lf.LF_assessment_interview_slot_capacity_help', ['max' => $interviews::MAX_CAPACITY]) }}</p>
             </div>
             <fieldset class="ui-field ui-field--full" data-ui-error-for="place_type">
                 <legend class="ui-field__label"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_interview_place') }}</legend>
@@ -76,10 +76,10 @@
                        placeholder="{{ __('lf.LF_assessment_interview_slot_place_placeholder') }}" x-bind:disabled="place !== 'center'">
             </div>
             <div class="ui-field ui-field--full" data-ui-error-for="meeting_url" x-show="place === 'online'" @if ($placeType !== 'online') x-cloak @endif>
-                <label class="ui-field__label" for="assessment-interview-slot-url"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_interview_slot_url') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-interview-slot-url"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_interview_slot_url') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_interview_slot_url_help', ['minutes' => $interviews::LINK_BEFORE_MINUTES])" /></label>
                 <input id="assessment-interview-slot-url" type="url" name="meeting_url" maxlength="500" value="{{ $slot->meeting_url ?? '' }}"
                        placeholder="https://" x-bind:disabled="place !== 'online'">
-                <p class="ui-caption">{{ __('lf.LF_assessment_interview_slot_url_help', ['minutes' => $interviews::LINK_BEFORE_MINUTES]) }}</p>
             </div>
             <div class="ui-field ui-field--full" data-ui-error-for="note">
                 <label class="ui-field__label" for="assessment-interview-slot-note">{{ __('lf.LF_assessment_interview_slot_note') }}</label>

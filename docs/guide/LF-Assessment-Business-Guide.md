@@ -177,7 +177,11 @@ Học viên dùng mục **Bài thi** trên website của trung tâm, có hai tab
 
 * Danh mục là cây nhiều cấp, có trạng thái bật / tắt. Chỉ quản trị quản lý;
   giáo viên chỉ chọn.
-* Form danh mục gồm tên, danh mục cha, trạng thái, mô tả.
+* Form danh mục gồm tên, danh mục cha, trạng thái, mô tả. Cùng một danh mục
+  cha không có hai danh mục trùng tên. Form sửa ghi danh mục đang được bao
+  nhiêu câu hỏi, ngữ liệu, đề, danh mục con dùng.
+* Ô chọn danh mục ở mọi nơi hiện cả đường dẫn, ví dụ "Tiếng Hàn › TOPIK I".
+* Lưu trữ: danh mục không chọn được cho nội dung mới; nội dung đã gắn vẫn giữ.
 * Danh mục chỉ để sắp xếp và lọc. Form câu hỏi, ngữ liệu, đề không đổi theo
   danh mục: luôn đủ mọi dạng câu, mọi trường phân loại và mọi công cụ (công
   thức, âm thanh, ảnh trong lựa chọn, Số lần nghe, Chỉ ghi âm một lần). Trường
@@ -212,7 +216,10 @@ Thông tin của một câu:
 * Cách tính điểm (xem [mục 11.1](#111-máy-tự-chấm)).
 * Tuỳ chọn theo dạng: Giữ nguyên thứ tự lựa chọn (trắc nghiệm); Cho nộp tệp,
   giới hạn số từ hoặc ký tự (Tự luận); Ghi âm tối đa, Thời gian chuẩn bị (Nói);
-  Tiêu chí chấm (Tự luận, Nói); Lời thoại (câu có audio).
+  Tiêu chí chấm (Tự luận, Nói); Lời thoại (câu có audio; bỏ audio thì lời
+  thoại cũng bị xoá khi lưu).
+* Điểm của câu là điểm mặc định khi thêm vào đề; mỗi đề sửa được điểm riêng.
+* Giới hạn độ dài: chọn đơn vị (từ / ký tự) rồi nhập Tối thiểu hoặc Tối đa.
 
 Nội dung có định dạng:
 

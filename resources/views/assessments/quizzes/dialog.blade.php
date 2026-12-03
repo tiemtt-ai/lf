@@ -70,16 +70,15 @@
             </div>
             @unless ($composite)
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-form-type"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_type') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-form-type"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_type') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_quiz_type_help_'.$mode)"
+                                :expr="'('.\Illuminate\Support\Js::from(collect(\App\Services\Assessment\AssessmentQuizService::TYPES)->mapWithKeys(fn ($type) => [$type => __('lf.LF_assessment_quiz_type_help_'.$type)])).')[mode]'" /></label>
                 <select id="assessment-quiz-form-type" name="assessment_type" data-ui-kit-select required {!! $selectLabels !!}
                         x-on:change="if ($event.target.value !== mode) apply($event.target.value)">
                     @foreach (\App\Services\Assessment\AssessmentQuizService::TYPES as $type)
                         <option value="{{ $type }}" @selected($mode === $type)>{{ __('lf.LF_assessment_quiz_type_'.$type) }}</option>
                     @endforeach
                 </select>
-                @foreach (\App\Services\Assessment\AssessmentQuizService::TYPES as $type)
-                    <p class="ui-caption" x-show="mode === @js($type)" @if ($mode !== $type) x-cloak @endif>{{ __('lf.LF_assessment_quiz_type_help_'.$type) }}</p>
-                @endforeach
             </div>
             @endunless
             <div class="ui-field">
@@ -99,26 +98,26 @@
             <h4 class="ui-modal__section-title">{{ __('lf.LF_assessment_quiz_group_attempt') }}</h4>
             @unless ($composite)
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-form-duration"><span class="ui-field__required" aria-hidden="true" x-show="mode === 'exam'" @if ($mode !== 'exam') x-cloak @endif>*</span>{{ __('lf.LF_assessment_quiz_duration') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-form-duration"><span><span class="ui-field__required" aria-hidden="true" x-show="mode === 'exam'" @if ($mode !== 'exam') x-cloak @endif>*</span>{{ __('lf.LF_assessment_quiz_duration') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_quiz_duration_help_exam')" x-show="mode === 'exam'" :x-cloak="$mode !== 'exam'" /></label>
                 <input id="assessment-quiz-form-duration" type="number" name="duration_minutes" min="1" max="1440" step="1" inputmode="numeric"
                        value="{{ $values['duration_minutes'] }}" placeholder="{{ __('lf.LF_assessment_quiz_no_time_limit') }}" x-bind:required="mode === 'exam'">
-                <p class="ui-caption" x-show="mode === 'exam'" @if ($mode !== 'exam') x-cloak @endif>{{ __('lf.LF_assessment_quiz_duration_help_exam') }}</p>
             </div>
             @endunless
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-form-attempts">{{ __('lf.LF_assessment_quiz_max_attempts') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-form-attempts"><span>{{ __('lf.LF_assessment_quiz_max_attempts') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_quiz_max_attempts_help')" /></label>
                 <input id="assessment-quiz-form-attempts" type="number" name="max_attempts" min="1" max="100" step="1" inputmode="numeric"
                        value="{{ $values['max_attempts'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_attempts') }}"
                        x-on:input="attempts = $event.target.value" x-on:change="attempts = $event.target.value">
-                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_max_attempts_help') }}</p>
             </div>
             @unless ($composite)
             {{-- Số lần nghe sits by the other limits; Chỉ ghi âm một lần follows the shuffles: both are about the audio of the quiz. --}}
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-form-listen">{{ __('lf.LF_assessment_quiz_listen_limit') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-form-listen"><span>{{ __('lf.LF_assessment_quiz_listen_limit') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_quiz_listen_limit_help')" /></label>
                 <input id="assessment-quiz-form-listen" type="number" name="listen_limit" min="1" max="{{ \App\Services\Assessment\AssessmentQuizService::MAX_LISTEN_LIMIT }}" step="1" inputmode="numeric"
                        value="{{ $values['listen_limit'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_listens') }}">
-                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_listen_limit_help') }}</p>
             </div>
             {{-- Trộn thứ tự (ADR-0036 D10.6): each attempt gets its own order; an exam starts with both on. --}}
             <div class="ui-field ui-field--full">

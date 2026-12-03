@@ -72,14 +72,15 @@ class AssessmentCategoryManagementTest extends TestCase
 
     public function test_admin_creates_a_category_with_a_unique_slug(): void
     {
+        $parent = $this->category('Tiếng Hàn');
         $this->actingAs($this->admin)->postJson(self::BASE, ['name' => 'Đọc hiểu', 'status' => 'active', 'framework' => 'language'], self::AJAX)
             ->assertCreated()->assertJson(['message' => __('lf.LF_assessment_category_created')]);
-        $this->actingAs($this->admin)->postJson(self::BASE, ['name' => 'Đọc  hiểu', 'status' => 'active', 'framework' => 'general'], self::AJAX)
+        $this->actingAs($this->admin)->postJson(self::BASE, ['name' => 'Đọc  hiểu', 'status' => 'active', 'parent_id' => $parent], self::AJAX)
             ->assertCreated();
 
         $this->assertSame(
             ['doc-hieu', 'doc-hieu-2'],
-            DB::table('core_assessment_categories')->where('customer_id', $this->customerId)->orderBy('id')->pluck('slug')->all(),
+            DB::table('core_assessment_categories')->where('customer_id', $this->customerId)->where('id', '<>', $parent)->orderBy('id')->pluck('slug')->all(),
         );
     }
 
@@ -148,6 +149,51 @@ class AssessmentCategoryManagementTest extends TestCase
 
         $this->actingAs($this->admin)->get(self::BASE.'/create')->assertNotFound();
         $this->actingAs($this->admin)->get(self::BASE.'/'.$child.'/edit', self::AJAX)->assertOk()->assertSee('>Gốc</option>', false);
+    }
+
+    public function test_choices_show_the_path_and_one_level_refuses_a_repeated_name(): void
+    {
+        // Rà UI 2026-12-03.
+        $korean = $this->category('Tiếng Hàn');
+        $topik2 = $this->category('TOPIK II', $korean);
+        $topik1 = $this->category('TOPIK I', $korean);
+        $reading = $this->category('Đọc', $topik1);
+        $this->category('Đọc', $topik2);
+        $this->category('Âm nhạc');
+
+        $paths = app(\App\Services\Assessment\AssessmentCategoryService::class)->options($this->customerId)->pluck('name')->all();
+        $this->assertSame(['Âm nhạc', 'Tiếng Hàn', 'Tiếng Hàn › TOPIK I', 'Tiếng Hàn › TOPIK I › Đọc', 'Tiếng Hàn › TOPIK II', 'Tiếng Hàn › TOPIK II › Đọc'], $paths);
+        $this->actingAs($this->admin)->get('https://tenant-a.localhost/admin/assessments/questions')->assertOk()
+            ->assertSee('>Tiếng Hàn › TOPIK II › Đọc</option>', false);
+
+        // Same parent, any case or spacing: refused; another parent or the root: fine.
+        $taken = __('lf.LF_assessment_category_error_name_taken', ['name' => 'đọc']);
+        $this->actingAs($this->admin)->postJson(self::BASE, ['name' => ' đọc ', 'status' => 'active', 'parent_id' => $topik1], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors(['name' => $taken]);
+        $this->actingAs($this->admin)->postJson(self::BASE, ['name' => 'Đọc', 'status' => 'active'], self::AJAX)->assertCreated();
+        // Moving one next to its namesake is refused too.
+        $this->actingAs($this->admin)->putJson(self::BASE.'/'.$reading, ['name' => 'Đọc', 'status' => 'active'], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors('name');
+
+        // A pair saved before the rule still saves when neither its name nor its place changes.
+        $older = $this->category('Nghe', $topik1);
+        $this->category('nghe', $topik1);
+        $this->actingAs($this->admin)->putJson(self::BASE.'/'.$older, ['name' => 'Nghe', 'status' => 'active', 'parent_id' => $topik1, 'description' => 'Mới'], self::AJAX)->assertOk();
+    }
+
+    public function test_the_edit_form_says_what_uses_the_category(): void
+    {
+        $root = $this->category('Gốc');
+        $this->category('Con', $root);
+        $this->question($root);
+        $this->question($root);
+
+        $this->actingAs($this->admin)->get(self::BASE.'/'.$root.'/edit', self::AJAX)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_category_usage', ['items' => trans_choice('lf.LF_assessment_category_usage_questions', 2, ['count' => 2])
+                .' · '.trans_choice('lf.LF_assessment_category_usage_children', 1, ['count' => 1])]))
+            ->assertSeeText(__('lf.LF_assessment_category_status_help'));
+        $this->actingAs($this->admin)->get(self::BASE.'/'.$this->category('Trống').'/edit', self::AJAX)->assertOk()
+            ->assertDontSeeText(__('lf.LF_assessment_category_usage', ['items' => '']));
     }
 
     public function test_toggle_status_switches_between_active_and_archived(): void

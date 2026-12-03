@@ -142,6 +142,8 @@ class AssessmentModesFrameworksTest extends TestCase
             'prompt_audio_file' => UploadedFile::fake()->create('nghe.mp3', 32, 'audio/mpeg')], multipart: true);
         $plain = $this->question(['question_type' => 'single_choice', 'prompt' => 'Không nghe', 'transcript' => 'Lời không có audio',
             'options' => [['text' => 'A', 'correct' => 1], ['text' => 'B', 'correct' => 0]]]);
+        // Lời thoại without an audio is not kept (rà UI 2026-12-03).
+        $this->assertNull(DB::table('core_assessment_question_contents')->where('question_id', $plain)->value('transcript'));
         $quiz = $this->quiz([$listening, $plain], ['listen_limit' => '2', 'show_result_mode' => 'immediately']);
 
         // The transcript is frozen only beside an audio.
@@ -167,6 +169,25 @@ class AssessmentModesFrameworksTest extends TestCase
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()->assertSeeText('Lời thoại bí mật');
     }
 
+    public function test_removing_the_audio_drops_the_transcript_and_the_form_explains_status_and_points(): void
+    {
+        // Rà UI 2026-12-03.
+        $payload = ['question_type' => 'single_choice', 'prompt' => 'Nghe', 'transcript' => 'Xin chào',
+            'options' => [['text' => 'A', 'correct' => 1], ['text' => 'B', 'correct' => 0]]];
+        $id = $this->question($payload + ['prompt_audio_file' => UploadedFile::fake()->create('nghe.mp3', 32, 'audio/mpeg')], multipart: true);
+        $transcript = fn () => DB::table('core_assessment_question_contents')->where('question_id', $id)->value('transcript');
+        $this->assertNotNull($transcript());
+
+        // Saved again with its audio: kept; the audio removed: gone, even though the form still sent it.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/'.$id, $payload + ['_method' => 'PUT', 'status' => 'published', 'default_points' => '1', 'scoring_method' => 'all_or_nothing'], self::AJAX)->assertOk();
+        $this->assertNotNull($transcript());
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/'.$id, $payload + ['_method' => 'PUT', 'status' => 'published', 'default_points' => '1', 'scoring_method' => 'all_or_nothing', 'remove_prompt_audio' => 1], self::AJAX)->assertOk();
+        $this->assertNull($transcript());
+
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$id.'/edit', self::AJAX)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_question_status_help'))->assertSee(e(__('lf.LF_assessment_question_points_help')), false);
+    }
+
     public function test_essay_length_and_recording_limit_reach_the_paper_and_the_grader(): void
     {
         $essay = $this->question(['question_type' => 'essay', 'prompt' => 'Viết', 'answer_length_unit' => 'words',
@@ -174,6 +195,9 @@ class AssessmentModesFrameworksTest extends TestCase
         $speaking = $this->question(['question_type' => 'speaking', 'prompt' => 'Nói', 'recording_max_seconds' => '90']);
         $this->postQuestion(['question_type' => 'essay', 'prompt' => 'Sai thứ tự', 'answer_length_unit' => 'words',
             'answer_min_length' => '9', 'answer_max_length' => '5'])->assertUnprocessable();
+        // A unit with no bound is refused, not saved as no limit (rà UI 2026-12-03).
+        $this->postQuestion(['question_type' => 'essay', 'prompt' => 'Chỉ có đơn vị', 'answer_length_unit' => 'words'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['answer_min_length' => __('lf.LF_assessment_question_length_error_empty')]);
         $row = DB::table('core_assessment_questions')->find($essay);
         $this->assertSame(['words', 3, 5], [$row->answer_length_unit, (int) $row->answer_min_length, (int) $row->answer_max_length]);
         $this->assertSame(90, (int) DB::table('core_assessment_questions')->where('id', $speaking)->value('recording_max_seconds'));
@@ -302,7 +326,7 @@ class AssessmentModesFrameworksTest extends TestCase
                 ->assertSee('id="assessment-question-form-cognitive"', false)->assertSee('data-markup-tool="formula"', false)
                 ->assertSee('id="prompt_audio_file"', false)
                 ->assertDontSee('profile.', false)->assertDontSee('moreTools', false)->assertDontSee('x-bind:disabled="! offered', false)
-                ->assertSee('data-tooltip="'.e(__('lf.LF_assessment_markup_help')).'"', false);
+                ->assertSee('>'.e(__('lf.LF_assessment_markup_help')).'</span>', false);
             $this->assertDoesNotMatchRegularExpression('/<div class="ui-field"[^>]*\shidden[\s>]/', $form->getContent());
         }
         // The extra options (graded by hand only) stay folded while none holds a value (rà form 2026-12-02); Giữ nguyên thứ

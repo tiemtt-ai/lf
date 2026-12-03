@@ -17,19 +17,19 @@
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-item-points"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_points') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-item-points"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_points') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_quiz_item_points_help')" /></label>
                 <input id="assessment-quiz-item-points" type="number" name="points" min="0" step="0.01" inputmode="decimal" required value="{{ $points }}">
-                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_item_points_help') }}</p>
             </div>
             @if ($sections->count() > 1)
                 <div class="ui-field">
-                    <label class="ui-field__label" for="assessment-quiz-item-section"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_section') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-item-section"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_section') }}</span>
+                        <x-info-tip :text="__('lf.LF_assessment_quiz_item_section_help')" /></label>
                     <select id="assessment-quiz-item-section" name="quiz_section_id" data-ui-kit-select required {!! $selectLabels !!}>
                         @foreach ($sections as $section)
                             <option value="{{ $section->id }}" @selected((int) $item->quiz_section_id === (int) $section->id)>{{ $section->title }}</option>
                         @endforeach
                     </select>
-                    <p class="ui-caption">{{ __('lf.LF_assessment_quiz_item_section_help') }}</p>
                 </div>
             @else
                 <input type="hidden" name="quiz_section_id" value="{{ $item->quiz_section_id }}">

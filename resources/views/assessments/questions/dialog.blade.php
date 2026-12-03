@@ -55,6 +55,10 @@
           {{-- What the type allows, from the question type registry: a rubric and reference answer, Cho nộp tệp. --}}
           {{-- Lời thoại shows while the question has an audio prompt (ADR-0036 D10.2). --}}
           hasAudio: @js($hasAudio),
+          {{-- Giới hạn độ dài: Tối thiểu / Tối đa only once a unit is picked, named after it (rà UI 2026-12-03). --}}
+          lengthUnit: @js($question?->answer_length_unit ?? ''),
+          lengthUnits: @js(collect(\App\Services\Assessment\AnswerLength::UNITS)->mapWithKeys(fn (string $unit) => [$unit => __('lf.LF_assessment_question_length_unit_'.$unit)])),
+          lengthLabel(label) { return this.lengthUnit ? label + ' (' + (this.lengthUnits[this.lengthUnit] ?? '') + ')' : label; },
           handGraded: @js($types::gradedByHand()),
           fileTypes: @js($types::allowingFiles()),
           get gradedByHand() { return this.handGraded.includes(this.type); },
@@ -163,7 +167,7 @@
                     @endif
                 @else
                 <div class="ui-field">
-                    <label class="ui-field__label" for="assessment-question-form-status"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-status"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_status_help')" /></label>
                     <select id="assessment-question-form-status" name="status" data-ui-kit-select required {!! $selectLabels !!}>
                         @foreach ($service::STATUSES as $statusOption)
                             <option value="{{ $statusOption }}" @selected($selectedStatus === $statusOption)>{{ __('lf.LF_assessment_question_status_'.$statusOption) }}</option>
@@ -172,7 +176,11 @@
                 </div>
                 @endif
                 <div class="ui-field">
-                    <label class="ui-field__label" for="assessment-question-form-points"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_points') }}</label>
+                    {{-- The bank's points are only what a quiz starts from (rà UI 2026-12-03). --}}
+                    <span class="ui-field__label ui-field__label--tip">
+                        <label for="assessment-question-form-points"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_points') }}</label>
+                        <x-info-tip :text="__('lf.LF_assessment_question_points_help')" />
+                    </span>
                     <input id="assessment-question-form-points" type="number" name="default_points" value="{{ $points }}" min="0" max="999999.99" step="0.01" required>
                 </div>
             </div>
@@ -253,10 +261,9 @@
             </div>
             {{-- Tệp nghe: Tải lên | Thư viện, as every file choice of the form (rà UI 2026-12-03). --}}
             <div class="ui-field ui-field--full ui-question-media">
-                <p class="ui-field__label" id="assessment-question-audio-label">
+                <p class="ui-field__label ui-field__label--tip" id="assessment-question-audio-label">
                     {{ __('lf.LF_assessment_question_prompt_audio_tile') }}
-                    <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_prompt_audio_help') }}"
-                            aria-label="{{ __('lf.LF_assessment_question_prompt_audio_help') }}">i</button>
+                    <x-info-tip :text="__('lf.LF_assessment_question_prompt_audio_help')" />
                 </p>
                 <div class="ui-question-media__item" x-init="watchSlot($el, filled => hasAudio = filled)">
                     <x-ui-media-slot id="prompt_audio_file" name="prompt_audio_file" accept=".mp3,.wav,.m4a,.aac,.ogg" kind="audio"
@@ -272,10 +279,9 @@
                 </div>
             </div>
             <div class="ui-field ui-field--full" x-show="hasAudio" @if (($promptMedia['prompt_audio'] ?? null) === null) x-cloak @endif>
-                <label class="ui-field__label" for="assessment-question-form-transcript">{{ __('lf.LF_assessment_question_transcript') }}</label>
-                <textarea id="assessment-question-form-transcript" name="transcript" rows="3" maxlength="50000" data-markup-field
+                <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-transcript"><span>{{ __('lf.LF_assessment_question_transcript') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_transcript_help')" /></label>
+                <textarea id="assessment-question-form-transcript" name="transcript" rows="3" maxlength="50000" data-markup-field :disabled="! hasAudio"
                           placeholder="{{ __('lf.LF_assessment_question_transcript_placeholder') }}">{{ $content?->transcript ?? '' }}</textarea>
-                <p class="ui-caption">{{ __('lf.LF_assessment_question_transcript_help') }}</p>
             </div>
             <div class="ui-modal__row-break" aria-hidden="true"></div>
 
@@ -365,8 +371,7 @@
                                    :disabled="! isChoice" @checked($question?->keep_option_order)>
                             <span x-text="@js(__('lf.LF_assessment_question_keep_option_order', ['labels' => '__L__'])).replace('__L__', [0, 1, 2].map((i) => letter(i)).join(', ') + '…')">{{ __('lf.LF_assessment_question_keep_option_order', ['labels' => 'A, B, C…']) }}</span>
                         </label>
-                        <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_keep_option_order_help') }}"
-                                aria-label="{{ __('lf.LF_assessment_question_keep_option_order_help') }}">i</button>
+                        <x-info-tip :text="__('lf.LF_assessment_question_keep_option_order_help')" />
                     </div>
                 </div>
             </div>
@@ -400,10 +405,9 @@
                     </button>
                 </div>
                 <div class="ui-question-parts__tolerance" x-show="answerKind === 'number'" x-cloak>
-                    <label class="ui-field__label" for="assessment-question-form-tolerance">{{ __('lf.LF_assessment_question_numeric_tolerance') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-tolerance"><span>{{ __('lf.LF_assessment_question_numeric_tolerance') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_numeric_tolerance_hint')" /></label>
                     <input id="assessment-question-form-tolerance" type="text" inputmode="decimal" name="numeric_tolerance" maxlength="20"
                            value="{{ $numericTolerance }}" :disabled="type !== 'short_answer' || answerKind !== 'number'">
-                    <p class="ui-caption">{{ __('lf.LF_assessment_question_numeric_tolerance_hint') }}</p>
                 </div>
             </div>
 
@@ -412,7 +416,7 @@
                 <summary class="ui-question-more__summary cursor-interaction">{{ __('lf.LF_assessment_question_more') }}</summary>
                 <div class="ui-question-more__grid">
                     <div class="ui-field ui-question-more__wide" x-show="gradedByHand">
-                        <label class="ui-field__label" for="assessment-question-form-rubric">{{ __('lf.LF_assessment_question_rubric') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-rubric"><span>{{ __('lf.LF_assessment_question_rubric') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_rubric_help')" /></label>
                         <select id="assessment-question-form-rubric" name="rubric_id" data-ui-kit-select {!! $selectLabels !!}
                                 :disabled="! gradedByHand">
                             <option value="">{{ __('lf.LF_assessment_question_rubric_none') }}</option>
@@ -420,42 +424,40 @@
                                 <option value="{{ $rubric->id }}" @selected((string) $question?->rubric_id === (string) $rubric->id)>{{ $rubric->title }} · {{ __('lf.LF_assessment_rubric_points', ['points' => \App\Services\Assessment\AssessmentRubricService::points((float) $rubric->total_points)]) }}@if ($rubric->status === 'archived') ({{ __('lf.LF_assessment_rubric_status_label_archived') }})@endif</option>
                             @endforeach
                         </select>
-                        <p class="ui-caption">{{ __('lf.LF_assessment_question_rubric_help') }}</p>
                     </div>
 
                     {{-- Giới hạn độ dài (ADR-0036 D10.3): a warning on the take page, never a block. --}}
                     <div class="ui-field" x-show="type === 'essay'" x-cloak>
                         <label class="ui-field__label" for="assessment-question-form-length-unit">{{ __('lf.LF_assessment_question_length') }}</label>
-                        <select id="assessment-question-form-length-unit" name="answer_length_unit" data-ui-kit-select {!! $selectLabels !!} :disabled="type !== 'essay'">
+                        <select id="assessment-question-form-length-unit" name="answer_length_unit" data-ui-kit-select {!! $selectLabels !!} :disabled="type !== 'essay'"
+                                x-on:change="lengthUnit = $event.target.value">
                             <option value="">{{ __('lf.LF_assessment_question_length_none') }}</option>
                             @foreach (\App\Services\Assessment\AnswerLength::UNITS as $unit)
                                 <option value="{{ $unit }}" @selected($question?->answer_length_unit === $unit)>{{ __('lf.LF_assessment_question_length_by_'.$unit) }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="ui-field" x-show="type === 'essay'" x-cloak>
-                        <label class="ui-field__label" for="assessment-question-form-length-min">{{ __('lf.LF_assessment_question_length_min_label') }}</label>
+                    <div class="ui-field" x-show="type === 'essay' && lengthUnit" x-cloak>
+                        <label class="ui-field__label" for="assessment-question-form-length-min" x-text="lengthLabel(@js(__('lf.LF_assessment_question_length_min_label')))">{{ __('lf.LF_assessment_question_length_min_label') }}</label>
                         <input id="assessment-question-form-length-min" type="number" name="answer_min_length" min="0" max="100000" step="1" inputmode="numeric"
-                               value="{{ $question?->answer_min_length }}" :disabled="type !== 'essay'">
+                               value="{{ $question?->answer_min_length }}" :disabled="type !== 'essay' || ! lengthUnit">
                     </div>
-                    <div class="ui-field" x-show="type === 'essay'" x-cloak>
-                        <label class="ui-field__label" for="assessment-question-form-length-max">{{ __('lf.LF_assessment_question_length_max_label') }}</label>
+                    <div class="ui-field" x-show="type === 'essay' && lengthUnit" x-cloak>
+                        <label class="ui-field__label" for="assessment-question-form-length-max" x-text="lengthLabel(@js(__('lf.LF_assessment_question_length_max_label')))">{{ __('lf.LF_assessment_question_length_max_label') }}</label>
                         <input id="assessment-question-form-length-max" type="number" name="answer_max_length" min="1" max="100000" step="1" inputmode="numeric"
-                               value="{{ $question?->answer_max_length }}" :disabled="type !== 'essay'">
+                               value="{{ $question?->answer_max_length }}" :disabled="type !== 'essay' || ! lengthUnit">
                     </div>
                     {{-- Thời gian ghi âm tối đa (D10.4): the take page stops the recording and saves it. --}}
                     <div class="ui-field" x-show="type === 'speaking'" x-cloak>
-                        <label class="ui-field__label" for="assessment-question-form-recording">{{ __('lf.LF_assessment_question_recording_max') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-recording"><span>{{ __('lf.LF_assessment_question_recording_max') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_recording_max_help')" /></label>
                         <input id="assessment-question-form-recording" type="number" name="recording_max_seconds" min="10" max="1800" step="1" inputmode="numeric"
                                value="{{ $question?->recording_max_seconds }}" placeholder="{{ __('lf.LF_assessment_quiz_no_time_limit') }}" :disabled="type !== 'speaking'">
-                        <p class="ui-caption">{{ __('lf.LF_assessment_question_recording_max_help') }}</p>
                     </div>
                     {{-- Thời gian chuẩn bị (Amendment 1.3, D10.9): a countdown before the recording starts by itself. --}}
                     <div class="ui-field" x-show="type === 'speaking'" x-cloak>
-                        <label class="ui-field__label" for="assessment-question-form-prepare">{{ __('lf.LF_assessment_question_prepare') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-prepare"><span>{{ __('lf.LF_assessment_question_prepare') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_prepare_help')" /></label>
                         <input id="assessment-question-form-prepare" type="number" name="prepare_seconds" min="5" max="600" step="1" inputmode="numeric"
                                value="{{ $question?->prepare_seconds }}" placeholder="{{ __('lf.LF_assessment_question_prepare_none') }}" :disabled="type !== 'speaking'">
-                        <p class="ui-caption">{{ __('lf.LF_assessment_question_prepare_help') }}</p>
                     </div>
 
                     <div class="ui-field ui-question-more__wide" x-show="gradedByHand">

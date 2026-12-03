@@ -2,6 +2,10 @@
     $isEdit = $category !== null;
     $selectedParentId = (string) ($category?->parent_id ?? '');
     $selectedStatus = $category?->status ?? 'active';
+    $usageText = collect(['questions', 'passages', 'quizzes', 'children'])
+        ->filter(fn (string $kind) => ($usage[$kind] ?? 0) > 0)
+        ->map(fn (string $kind) => trans_choice('lf.LF_assessment_category_usage_'.$kind, $usage[$kind], ['count' => $usage[$kind]]))
+        ->implode(' · ');
 @endphp
 <form class="ui-modal__form" method="POST" novalidate
       action="{{ $isEdit ? route($routePrefix.'.update', $category->id) : route($routePrefix.'.store') }}">
@@ -14,6 +18,9 @@
             <h3 id="assessment-category-dialog-title">
                 {{ $isEdit ? __('lf.LF_assessment_category_edit') : __('lf.LF_assessment_category_create') }}
             </h3>
+            @if ($usageText !== '')
+                <p class="ui-caption">{{ __('lf.LF_assessment_category_usage', ['items' => $usageText]) }}</p>
+            @endif
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
@@ -37,7 +44,10 @@
             </select>
         </div>
         <div class="ui-field">
-            <label class="ui-field__label" for="assessment-category-form-status"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</label>
+            <label class="ui-field__label ui-field__label--tip" for="assessment-category-form-status">
+                <span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</span>
+                <x-info-tip align="end" :text="__('lf.LF_assessment_category_status_help')" />
+            </label>
             <select id="assessment-category-form-status" name="status" data-ui-kit-select required
                     data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
                     data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_selection') }}">

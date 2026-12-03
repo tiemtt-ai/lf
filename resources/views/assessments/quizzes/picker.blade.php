@@ -59,10 +59,7 @@
             <div class="ui-field">
                 <span class="ui-field__label ui-field__label--tip">
                     <span id="assessment-quiz-picker-source">{{ __('lf.LF_assessment_quiz_picker_source') }}</span>
-                    <span class="ui-source-icon" tabindex="0" role="img" data-tooltip-align="start" data-tooltip-placement="bottom"
-                          data-tooltip="{{ __('lf.LF_assessment_quiz_picker_passages_tip') }}" aria-label="{{ __('lf.LF_assessment_quiz_picker_passages_tip') }}">
-                        <x-backend-icon name="info" class="ui-icon" />
-                    </span>
+                    <x-info-tip :text="__('lf.LF_assessment_quiz_picker_passages_tip')" />
                 </span>
                 <div class="ui-chip-list" role="radiogroup" aria-labelledby="assessment-quiz-picker-source">
                     <label class="ui-chip cursor-interaction">

@@ -28,14 +28,70 @@ final class AssessmentCategoryService
         'quizzes' => 'core_assessment_quizzes',
     ];
 
-    /** Category choices of a form and of the list filters: every active category of the tenant, plus the record's own. */
+    public const PATH_SEPARATOR = ' › ';
+
+    /**
+     * Category choices of a form and of the list filters: every active category of the tenant, plus the record's own.
+     * `name` is the category's path, "Tiếng Hàn › TOPIK I", in tree order (rà UI 2026-12-03).
+     */
     public function options(int $customerId, mixed $keepId = null): Collection
     {
-        return DB::table(self::TABLE)
+        return $this->withPaths($customerId, DB::table(self::TABLE)
             ->where('customer_id', $customerId)
             ->where(fn ($query) => $query->where('status', 'active')->when($keepId, fn ($query, $id) => $query->orWhere('id', $id)))
-            ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get(['id', 'name']));
+    }
+
+    /**
+     * Each category's names from the root down; a broken chain (a cycle the service never writes) stops where it repeats.
+     *
+     * @return array<int, list<string>>
+     */
+    public function paths(int $customerId): array
+    {
+        $rows = DB::table(self::TABLE)->where('customer_id', $customerId)->get(['id', 'name', 'parent_id'])->keyBy('id');
+        $paths = [];
+        foreach ($rows as $id => $row) {
+            $names = [];
+            $seen = [];
+            for ($current = $row; $current !== null && ! isset($seen[$current->id]); $current = $rows[$current->parent_id] ?? null) {
+                $seen[$current->id] = true;
+                array_unshift($names, (string) $current->name);
+            }
+            $paths[(int) $id] = $names;
+        }
+
+        return $paths;
+    }
+
+    /** The rows named by their path and ordered as the tree reads: a parent, then its children, each level by name. */
+    private function withPaths(int $customerId, Collection $rows): Collection
+    {
+        $paths = $this->paths($customerId);
+        $collator = class_exists(\Collator::class) ? new \Collator(app()->getLocale()) : null;
+        $compare = fn (string $a, string $b): int => $collator ? (int) $collator->compare($a, $b) : strnatcasecmp($a, $b);
+        $byPath = function (array $a, array $b) use ($compare): int {
+            foreach ($a as $level => $name) {
+                if (! isset($b[$level])) {
+                    return 1;
+                }
+                if (($order = $compare($name, $b[$level])) !== 0) {
+                    return $order;
+                }
+            }
+
+            return count($a) <=> count($b);
+        };
+
+        return $rows
+            ->map(function (object $row) use ($paths): object {
+                $row->path = $paths[(int) $row->id] ?? [(string) $row->name];
+                $row->name = implode(self::PATH_SEPARATOR, $row->path);
+
+                return $row;
+            })
+            ->sort(fn (object $a, object $b) => $byPath($a->path, $b->path))
+            ->values();
     }
 
     /**
@@ -46,6 +102,7 @@ final class AssessmentCategoryService
         return DB::transaction(function () use ($customerId, $data): int {
             $this->lockTenant($customerId);
             $parentId = $this->checkedParent($customerId, $data['parent_id'] ?? null, null);
+            $this->assertNameFree($customerId, $data['name'], $parentId, null);
             $now = now();
 
             return DB::table(self::TABLE)->insertGetId([
@@ -73,6 +130,10 @@ final class AssessmentCategoryService
             $category = $this->find($customerId, $id);
             $parentId = $this->checkedParent($customerId, $data['parent_id'] ?? null, $id);
             $parentChanged = (int) $category->parent_id !== (int) $parentId;
+            // Checked only when the name or the place changes, so a pair saved before the rule still saves untouched.
+            if ($parentChanged || self::nameKey($category->name) !== self::nameKey($data['name'])) {
+                $this->assertNameFree($customerId, $data['name'], $parentId, $id);
+            }
 
             DB::table(self::TABLE)->where('customer_id', $customerId)->where('id', $id)->update([
                 'parent_id' => $parentId,
@@ -174,13 +235,12 @@ final class AssessmentCategoryService
     {
         $excluded = $editing ? [(int) $editing->id, ...$this->descendantIds($customerId, (int) $editing->id)] : [];
 
-        return DB::table(self::TABLE)
+        return $this->withPaths($customerId, DB::table(self::TABLE)
             ->where('customer_id', $customerId)
             ->where(fn ($query) => $query->where('status', 'active')
                 ->when($editing?->parent_id, fn ($query, $parentId) => $query->orWhere('id', $parentId)))
             ->when($excluded !== [], fn ($query) => $query->whereNotIn('id', $excluded))
-            ->orderBy('name')
-            ->get(['id', 'name', 'status']);
+            ->get(['id', 'name', 'status']));
     }
 
     /** @return list<int> */
@@ -231,6 +291,30 @@ final class AssessmentCategoryService
         }
 
         return $parentId;
+    }
+
+    /**
+     * Two categories of one parent (or two roots) may not share a name, whatever its case, spacing or Unicode form
+     * (rà UI 2026-12-03); the database collation is not relied on, as it also folds accents (Toán = Toan).
+     */
+    private function assertNameFree(int $customerId, string $name, ?int $parentId, ?int $ignoreId): void
+    {
+        $taken = DB::table(self::TABLE)->where('customer_id', $customerId)
+            ->when($parentId, fn ($query) => $query->where('parent_id', $parentId), fn ($query) => $query->whereNull('parent_id'))
+            ->when($ignoreId, fn ($query, $id) => $query->where('id', '<>', $id))
+            ->pluck('name')
+            ->contains(fn (string $other) => self::nameKey($other) === self::nameKey($name));
+
+        if ($taken) {
+            throw ValidationException::withMessages(['name' => __('lf.LF_assessment_category_error_name_taken', ['name' => trim($name)])]);
+        }
+    }
+
+    private static function nameKey(string $name): string
+    {
+        $name = class_exists(\Normalizer::class) ? (\Normalizer::normalize($name, \Normalizer::FORM_C) ?: $name) : $name;
+
+        return mb_strtolower((string) preg_replace('/\s+/u', ' ', trim($name)));
     }
 
     private function uniqueSlug(int $customerId, string $name, ?int $ignoreId): string

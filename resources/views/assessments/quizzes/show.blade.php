@@ -418,11 +418,7 @@
                     @foreach (['admin', 'creator', 'granter', 'assigned'] as $role)
                         <span class="ui-grader-role">
                             {{ __('lf.LF_assessment_quiz_grader_role_'.$role) }}
-                            <span class="ui-source-icon" tabindex="0" role="img" data-tooltip-align="start" data-tooltip-placement="bottom"
-                                  data-tooltip="{{ __('lf.LF_assessment_quiz_grader_role_'.$role.'_tip') }}"
-                                  aria-label="{{ __('lf.LF_assessment_quiz_grader_role_'.$role) }}: {{ __('lf.LF_assessment_quiz_grader_role_'.$role.'_tip') }}">
-                                <x-backend-icon name="info" class="ui-icon" />
-                            </span>
+                            <x-info-tip :text="__('lf.LF_assessment_quiz_grader_role_'.$role.'_tip')" :label="__('lf.LF_assessment_quiz_grader_role_'.$role)" />
                         </span>
                     @endforeach
                 </p>

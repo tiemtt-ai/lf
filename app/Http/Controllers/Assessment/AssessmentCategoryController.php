@@ -72,6 +72,7 @@ final class AssessmentCategoryController extends Controller
 
         return view('assessments.categories.dialog', [
             'category' => null,
+            'usage' => [],
             'parentOptions' => $this->categories->parentOptions($customerId),
             'routePrefix' => self::ROUTE,
         ]);
@@ -93,6 +94,8 @@ final class AssessmentCategoryController extends Controller
 
         return view('assessments.categories.dialog', [
             'category' => $category,
+            // What renaming, moving or archiving it touches (rà UI 2026-12-03).
+            'usage' => $this->categories->usageCounts($customerId, (int) $category->id),
             'parentOptions' => $this->categories->parentOptions($customerId, $category),
             'routePrefix' => self::ROUTE,
         ]);

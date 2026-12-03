@@ -43,13 +43,13 @@
                        placeholder="{{ __('lf.LF_assessment_passage_title_placeholder') }}">
             </div>
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-passage-form-status"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-passage-form-status"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_passage_status_help')" /></label>
                 <select id="assessment-passage-form-status" name="status" data-ui-kit-select required {!! $selectLabels !!}>
                     @foreach (\App\Services\Assessment\AssessmentPassageService::STATUSES as $statusOption)
                         <option value="{{ $statusOption }}" @selected(($passage?->status ?? 'draft') === $statusOption)>{{ __('lf.LF_assessment_question_status_'.$statusOption) }}</option>
                     @endforeach
                 </select>
-                <p class="ui-caption">{{ __('lf.LF_assessment_passage_status_help') }}</p>
             </div>
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-passage-form-category">{{ __('lf.LF_assessment_question_category') }}</label>
@@ -103,10 +103,9 @@
                 <div class="ui-question-media__row ui-question-media__groups">
                     @foreach ($slots as $role => [$kind, $accept, $formats, $tile])
                         <div class="ui-question-media__group" @if ($role === 'prompt_audio') x-init="watchSlot($el, filled => hasAudio = filled)" @endif>
-                            <p class="ui-field__label" id="assessment-passage-{{ $role }}-label">
+                            <p class="ui-field__label ui-field__label--tip" id="assessment-passage-{{ $role }}-label">
                                 {{ $tile }}
-                                <button type="button" class="ui-markup-toolbar__help cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_passage_'.$role.'_help') }}"
-                                        aria-label="{{ __('lf.LF_assessment_passage_'.$role.'_help') }}">i</button>
+                                <x-info-tip :text="__('lf.LF_assessment_passage_'.$role.'_help')" />
                             </p>
                             <x-ui-media-slot :id="$role.'_file'" :name="$role.'_file'" :accept="$accept" :kind="$kind"
                                 :labelledby="'assessment-passage-'.$role.'-label'"
@@ -125,11 +124,11 @@
             {{-- Lời thoại (ADR-0036 D10.2): with an audio only; learners see it with the answers, after submitting. Without an audio it
                  is not sent, and the server drops what was kept (rà UI 2026-12-03). --}}
             <div class="ui-field ui-field--full" x-show="hasAudio" @if (($promptMedia['prompt_audio'] ?? null) === null) x-cloak @endif>
-                <label class="ui-field__label" for="assessment-passage-form-transcript">{{ __('lf.LF_assessment_question_transcript') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-passage-form-transcript"><span>{{ __('lf.LF_assessment_question_transcript') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_passage_transcript_help')" /></label>
                 <textarea id="assessment-passage-form-transcript" name="transcript" rows="5" maxlength="50000" data-markup-field
                           :disabled="! hasAudio"
                           placeholder="{{ __('lf.LF_assessment_question_transcript_placeholder') }}">{{ $transcriptText }}</textarea>
-                <p class="ui-caption">{{ __('lf.LF_assessment_passage_transcript_help') }}</p>
             </div>
         </div>
     </div>

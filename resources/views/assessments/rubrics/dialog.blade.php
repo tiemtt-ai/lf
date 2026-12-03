@@ -60,8 +60,8 @@
             </div>
 
             <div class="ui-field ui-field--full" data-ui-error-for="items">
-                <span class="ui-field__label"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_rubric_items') }}</span>
-                <p class="ui-caption">{{ __('lf.LF_assessment_rubric_items_help') }}</p>
+                <span class="ui-field__label ui-field__label--tip"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_rubric_items') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_rubric_items_help')" /></span>
                 <div class="ui-rubric-items" role="group" aria-label="{{ __('lf.LF_assessment_rubric_items') }}">
                     <template x-for="(item, index) in items" :key="index">
                         <div class="ui-rubric-items__row" data-rubric-row>

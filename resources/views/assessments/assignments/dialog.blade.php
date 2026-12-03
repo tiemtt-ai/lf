@@ -82,14 +82,17 @@
                 </fieldset>
 
                 <div class="ui-field ui-field--full" data-ui-error-for="cohort_id" x-show="target === 'cohort'">
-                    <label class="ui-field__label" for="assessment-assignment-cohort"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_assignment_cohort') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="assessment-assignment-cohort"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_assignment_cohort') }}</span>
+                        @if ($cohorts->isNotEmpty())<x-info-tip :text="__('lf.LF_assessment_assignment_cohort_help')" />@endif</label>
                     <select id="assessment-assignment-cohort" name="cohort_id" data-ui-kit-select {!! $selectLabels !!} :disabled="target !== 'cohort'">
                         <option value="">{{ __('lf.LF_assessment_assignment_choose_cohort') }}</option>
                         @foreach ($cohorts as $cohort)
                             <option value="{{ $cohort->id }}">{{ $cohort->name }}@if (filled($cohort->code)) · {{ $cohort->code }}@endif</option>
                         @endforeach
                     </select>
-                    <p class="ui-caption">{{ $cohorts->isEmpty() ? __('lf.LF_assessment_assignment_no_cohorts') : __('lf.LF_assessment_assignment_cohort_help') }}</p>
+                    @if ($cohorts->isEmpty())
+                        <p class="ui-caption">{{ __('lf.LF_assessment_assignment_no_cohorts') }}</p>
+                    @endif
                 </div>
 
                 {{-- Lặp lại hằng tuần (ADR-0036 Amendment 1.4, D4.7): a class only; each date is given at its opening time. --}}
@@ -120,8 +123,9 @@
                     <input id="assessment-assignment-open-time" type="time" name="open_time" :disabled="!repeat">
                 </div>
                 <div class="ui-field" data-ui-error-for="due_days" x-show="repeat && type !== 'practice'" x-cloak>
-                    <span class="ui-field__label" id="assessment-assignment-due-after"><span class="ui-field__required" aria-hidden="true" x-show="type === 'exam'" x-cloak>*</span><span
-                          x-text="type === 'exam' ? @js(__('lf.LF_assessment_series_closes_after')) : @js(__('lf.LF_assessment_series_due_after_label'))">{{ __('lf.LF_assessment_series_due_after_label') }}</span></span>
+                    <span class="ui-field__label ui-field__label--tip" id="assessment-assignment-due-after"><span class="ui-field__required" aria-hidden="true" x-show="type === 'exam'" x-cloak>*</span><span
+                          x-text="type === 'exam' ? @js(__('lf.LF_assessment_series_closes_after')) : @js(__('lf.LF_assessment_series_due_after_label'))">{{ __('lf.LF_assessment_series_due_after_label') }}</span>
+                        <x-info-tip :text="__('lf.LF_assessment_series_due_help')" x-show="type !== 'exam'" /></span>
                     {{-- Each box carries its unit (rà UI 2026-12-03). --}}
                     <div class="ui-asm-due-after" role="group" aria-labelledby="assessment-assignment-due-after">
                         <span class="ui-asm-due-after__part">
@@ -135,16 +139,15 @@
                             <span aria-hidden="true">{{ __('lf.LF_assessment_series_unit_hours') }}</span>
                         </span>
                     </div>
-                    <p class="ui-caption" x-show="type !== 'exam'">{{ __('lf.LF_assessment_series_due_help') }}</p>
                 </div>
                 <div class="ui-field" data-ui-error-for="starts_on" x-show="repeat" x-cloak>
                     <label class="ui-field__label" for="assessment-assignment-starts-on"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_series_starts_on') }}</label>
                     <x-ui-date-input id="assessment-assignment-starts-on" name="starts_on" x-bind:disabled="!repeat" />
                 </div>
                 <div class="ui-field" data-ui-error-for="ends_on" x-show="repeat" x-cloak>
-                    <label class="ui-field__label" for="assessment-assignment-ends-on"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_series_ends_on') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="assessment-assignment-ends-on"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_series_ends_on') }}</span>
+                        <x-info-tip :text="__('lf.LF_assessment_series_ends_on_help')" /></label>
                     <x-ui-date-input id="assessment-assignment-ends-on" name="ends_on" x-bind:disabled="!repeat" />
-                    <p class="ui-caption">{{ __('lf.LF_assessment_series_ends_on_help') }}</p>
                 </div>
 
                 <div class="ui-field ui-field--full" data-ui-error-for="student_ids" x-show="target === 'students'" x-cloak>
@@ -177,18 +180,17 @@
             @endunless
 
             <div class="ui-field" data-ui-error-for="opens_at" x-show="!repeat">
-                <label class="ui-field__label" for="assessment-assignment-opens-at">@if ($editing)<span class="ui-field__required" aria-hidden="true">*</span>@endif{{ __('lf.LF_assessment_assignment_opens_at') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-assignment-opens-at"><span>@if ($editing)<span class="ui-field__required" aria-hidden="true">*</span>@endif{{ __('lf.LF_assessment_assignment_opens_at') }}</span>
+                    @unless ($editing)<x-info-tip :text="__('lf.LF_assessment_assignment_opens_at_help')" />@endunless</label>
                 <x-ui-date-input time id="assessment-assignment-opens-at" name="opens_at" :value="$editing ? $local($assignment->opens_at) : null" x-bind:disabled="repeat" />
-                @unless ($editing)
-                    <p class="ui-caption">{{ __('lf.LF_assessment_assignment_opens_at_help') }}</p>
-                @endunless
             </div>
             <div class="ui-field" data-ui-error-for="due_at" x-show="!repeat && type !== 'practice'">
-                <label class="ui-field__label" for="assessment-assignment-due-at"><span class="ui-field__required" aria-hidden="true" x-show="type === 'exam'" @if (($types[$quizValue] ?? null) !== 'exam') x-cloak @endif>*</span><span
-                       x-text="type === 'exam' ? @js(__('lf.LF_assessment_assignment_closes_at')) : @js(__('lf.LF_assessment_assignment_due_at'))">{{ __(($types[$quizValue] ?? null) === 'exam' ? 'lf.LF_assessment_assignment_closes_at' : 'lf.LF_assessment_assignment_due_at') }}</span></label>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-assignment-due-at"><span><span class="ui-field__required" aria-hidden="true" x-show="type === 'exam'" @if (($types[$quizValue] ?? null) !== 'exam') x-cloak @endif>*</span><span
+                       x-text="type === 'exam' ? @js(__('lf.LF_assessment_assignment_closes_at')) : @js(__('lf.LF_assessment_assignment_due_at'))">{{ __(($types[$quizValue] ?? null) === 'exam' ? 'lf.LF_assessment_assignment_closes_at' : 'lf.LF_assessment_assignment_due_at') }}</span></span>
+                    <x-info-tip :text="__(($types[$quizValue] ?? null) === 'exam' ? 'lf.LF_assessment_assignment_closes_at_help' : 'lf.LF_assessment_assignment_due_at_help')"
+                                :expr="'type === \'exam\' ? '.\Illuminate\Support\Js::from(__('lf.LF_assessment_assignment_closes_at_help')).' : '.\Illuminate\Support\Js::from(__('lf.LF_assessment_assignment_due_at_help'))" /></label>
                 <x-ui-date-input time id="assessment-assignment-due-at" name="due_at" :value="$editing ? $local($assignment->due_at) : null"
                                  x-bind:disabled="repeat || type === 'practice'" />
-                <p class="ui-caption" x-text="type === 'exam' ? @js(__('lf.LF_assessment_assignment_closes_at_help')) : @js(__('lf.LF_assessment_assignment_due_at_help'))">{{ __(($types[$quizValue] ?? null) === 'exam' ? 'lf.LF_assessment_assignment_closes_at_help' : 'lf.LF_assessment_assignment_due_at_help') }}</p>
             </div>
 
             <div class="ui-field ui-field--full" x-show="type === 'exercise'" x-cloak>
