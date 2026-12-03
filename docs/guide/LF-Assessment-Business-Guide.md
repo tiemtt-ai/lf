@@ -249,6 +249,8 @@ Nội dung có định dạng:
   tiêu chí × điểm của câu. Học viên thấy điểm từng tiêu chí.
 * Quản trị quản lý mọi bộ; giáo viên quản lý bộ của mình và dùng được bộ của
   quản trị.
+* Sửa một bộ đang gắn vào câu hỏi thì các câu đó đổi theo; form ghi rõ số câu
+  đang dùng. Đề đã xuất bản giữ tiêu chí cũ đến lần xuất bản sau.
 
 ## 6.5 Nhập và Xuất Excel câu hỏi
 

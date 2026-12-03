@@ -8,6 +8,9 @@
       x-data="{
           items: @js($items),
           get total() { return this.items.reduce((sum, item) => sum + (parseFloat(item.max_points) || 0), 0); },
+          get totalText() { return (Math.round(this.total * 100) / 100).toLocaleString(); },
+          // The criterion's description is one line that grows with what is typed (rà UI 2026-12-03).
+          grow(box) { if (! box.offsetParent) return; box.style.height = 'auto'; box.style.height = box.scrollHeight + 2 + 'px'; },
           add() { this.items.push({ title: '', description: '', max_points: '' }); this.$nextTick(() => this.$el.querySelector('[data-rubric-row]:last-of-type input')?.focus()); },
       }">
     @csrf
@@ -19,6 +22,9 @@
             <h3 id="assessment-rubric-dialog-title">
                 {{ $isEdit ? __('lf.LF_assessment_rubric_edit') : __('lf.LF_assessment_rubric_create') }}
             </h3>
+            @if ($questionCount > 0)
+                <p class="ui-caption ui-caption--warning">{{ trans_choice('lf.LF_assessment_rubric_in_use', $questionCount, ['count' => $questionCount]) }}</p>
+            @endif
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
@@ -62,29 +68,35 @@
                             <input type="text" :name="'items[' + index + '][title]'" x-model="item.title" maxlength="255"
                                    placeholder="{{ __('lf.LF_assessment_rubric_item_title_placeholder') }}"
                                    :aria-label="@js(__('lf.LF_assessment_rubric_item_title')) + ' ' + (index + 1)">
-                            <input type="number" :name="'items[' + index + '][max_points]'" x-model="item.max_points" min="0.01" max="9999.99" step="0.01" inputmode="decimal"
-                                   placeholder="{{ __('lf.LF_assessment_rubric_item_points') }}"
-                                   :aria-label="@js(__('lf.LF_assessment_rubric_item_points')) + ' ' + (index + 1)">
+                            <span class="ui-rubric-items__points">
+                                <input type="number" :name="'items[' + index + '][max_points]'" x-model="item.max_points" min="0.01" max="9999.99" step="0.01" inputmode="decimal"
+                                       placeholder="{{ __('lf.LF_assessment_rubric_item_points') }}"
+                                       :aria-label="@js(__('lf.LF_assessment_rubric_item_points')) + ' ' + (index + 1)">
+                                <span aria-hidden="true">{{ __('lf.LF_assessment_rubric_points_unit') }}</span>
+                            </span>
                             <button type="button" class="ux-row-delete cursor-interaction" x-on:click="items.splice(index, 1)" :disabled="items.length <= 1"
                                     :aria-label="@js(__('lf.LF_assessment_rubric_item_remove')) + ' ' + (index + 1)">
                                 <x-backend-icon name="trash" class="ui-icon" />
                             </button>
-                            <textarea :name="'items[' + index + '][description]'" x-model="item.description" rows="2" maxlength="2000"
+                            <textarea :name="'items[' + index + '][description]'" x-model="item.description" rows="1" maxlength="2000"
+                                      x-effect="item.description; $nextTick(() => grow($el))"
                                       placeholder="{{ __('lf.LF_assessment_rubric_item_description_placeholder') }}"
                                       :aria-label="@js(__('lf.LF_assessment_rubric_item_description')) + ' ' + (index + 1)"></textarea>
                         </div>
                     </template>
                 </div>
-                <div>
+                <div class="ui-rubric-items__foot">
                     <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="add()"
                             :disabled="items.length >= {{ \App\Services\Assessment\AssessmentRubricService::MAX_ITEMS }}">
                         <x-backend-icon name="plus" class="ui-icon" />
                         {{ __('lf.LF_assessment_rubric_item_add') }}
                     </button>
+                    {{-- The total and how a question's score comes from it (rà UI 2026-12-03). --}}
+                    <p class="ui-caption ui-rubric-items__total" aria-live="polite">
+                        {{ __('lf.LF_assessment_rubric_total') }}: <strong x-text="totalText"></strong>
+                        <span x-show="total > 0" x-text="'· ' + @js(__('lf.LF_assessment_rubric_total_help')).replace(':total', totalText)"></span>
+                    </p>
                 </div>
-                <p class="ui-caption ui-rubric-items__total" aria-live="polite">
-                    {{ __('lf.LF_assessment_rubric_total') }}: <strong x-text="(Math.round(total * 100) / 100).toLocaleString()"></strong>
-                </p>
             </div>
         </div>
     </div>

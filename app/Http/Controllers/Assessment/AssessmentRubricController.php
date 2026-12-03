@@ -127,6 +127,8 @@ final class AssessmentRubricController extends Controller
         return view('assessments.rubrics.dialog', [
             'rubric' => $rubric,
             'items' => $items,
+            // Rà UI 2026-12-03: saving changes every question that uses it; published tests keep their snapshot.
+            'questionCount' => $rubric ? $this->rubrics->questionCount($this->customerId(), (int) $rubric->id) : 0,
             'routePrefix' => $this->routePrefix($request),
         ]);
     }
@@ -134,7 +136,7 @@ final class AssessmentRubricController extends Controller
     /** @return array<string, mixed> */
     private function validated(Request $request): array
     {
-        $validated = $request->validate([
+        $validated = $this->rowErrors(fn () => $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
             'skill_type' => ['nullable', 'string', Rule::in(AssessmentQuestionService::SKILLS)],
@@ -146,7 +148,7 @@ final class AssessmentRubricController extends Controller
         ], [], [
             'items.*.title' => __('lf.LF_assessment_rubric_item_title'),
             'items.*.max_points' => __('lf.LF_assessment_rubric_item_points'),
-        ]);
+        ]));
 
         $nullable = fn (?string $value) => ($value = trim((string) $value)) === '' ? null : $value;
         $items = [];
@@ -159,7 +161,7 @@ final class AssessmentRubricController extends Controller
             }
             if ($title === '' || $points === null || $points === '') {
                 throw ValidationException::withMessages([
-                    'items' => __('lf.LF_assessment_rubric_error_item_incomplete', ['row' => $index + 1]),
+                    'items['.$index.']['.($title === '' ? 'title' : 'max_points').']' => __('lf.LF_assessment_rubric_error_item_incomplete', ['row' => $index + 1]),
                 ]);
             }
             $items[] = [
@@ -176,6 +178,32 @@ final class AssessmentRubricController extends Controller
             'status' => $validated['status'],
             'items' => $items,
         ];
+    }
+
+    /**
+     * A criterion's error (a point of 0, three decimals…, a half-filled row) names its row and is keyed by the input's
+     * own name, `items[1][max_points]`, so the form marks that input and shows the message under Tiêu chí, not in the
+     * footer (rà UI 2026-12-03).
+     *
+     * @param  callable(): array<string, mixed>  $validate
+     * @return array<string, mixed>
+     */
+    private function rowErrors(callable $validate): array
+    {
+        try {
+            return $validate();
+        } catch (ValidationException $exception) {
+            $errors = [];
+            foreach ($exception->errors() as $key => $messages) {
+                if (preg_match('/^items\.(\d+)\.(\w+)$/', $key, $match) === 1) {
+                    $errors['items['.$match[1].']['.$match[2].']'] = __('lf.LF_assessment_rubric_error_item_row', ['row' => (int) $match[1] + 1, 'message' => $messages[0]]);
+                } else {
+                    $errors[$key] = $messages;
+                }
+            }
+
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     private function saved(Request $request, string $message, int $status = 200): JsonResponse|RedirectResponse

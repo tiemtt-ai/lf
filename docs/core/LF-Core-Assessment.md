@@ -383,6 +383,14 @@ dòng "Bộ khung: …", không có tab Bộ khung:
   Kỹ năng, Độ khó. Lời thoại chỉ gửi khi có Tệp nghe; server bỏ lời thoại của
   ngữ liệu không còn (hoặc chưa có) audio, kể cả khi yêu cầu vẫn gửi
   (`AssessmentPassageController::transcriptWithAudio`).
+* Form Tiêu chí chấm (rà UI 2026-12-03): bộ đang gắn vào câu hỏi thì đầu form
+  ghi "Đang dùng ở N câu hỏi…" (sửa áp dụng cho các câu đó; đề đã xuất bản giữ
+  snapshot đến lần xuất bản sau). Ô điểm có đơn vị "điểm", mô tả tiêu chí một
+  dòng tự cao theo nội dung; dòng Tổng điểm nằm cạnh nút Thêm tiêu chí, kèm cách
+  quy đổi "Điểm câu = điểm đạt ÷ tổng × điểm của câu trong đề". Lỗi của một ô
+  tiêu chí (thiếu tên / điểm, điểm 0, quá 2 chữ số thập phân…) mang tên ô
+  (`items[1][max_points]`) nên form tô đúng ô đó và báo dưới mục Tiêu chí kèm
+  số dòng, không ở chân popup.
 * Form Danh mục chỉ có tên, danh mục cha, trạng thái, mô tả. Cột
   `categories.framework` không còn được đọc; vì CHECK của cột, danh mục gốc vẫn
   được ghi `general`, danh mục con `NULL` (bỏ cột ở một đợt schema sau).

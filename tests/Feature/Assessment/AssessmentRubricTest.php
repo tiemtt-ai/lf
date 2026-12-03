@@ -53,7 +53,7 @@ class AssessmentRubricTest extends TestCase
     public function test_rubric_form_saves_criteria_and_total_and_refuses_bad_rows(): void
     {
         $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics/create', self::AJAX)->assertOk()
-            ->assertSee('items[', false);
+            ->assertSee('items[', false)->assertDontSeeText(trans_choice('lf.LF_assessment_rubric_in_use', 1, ['count' => 1]));
 
         $id = $this->rubric($this->teacher, self::TEACHER, 'Viết câu 54', [
             ['title' => 'Nội dung', 'max_points' => '12', 'description' => 'Đủ ý'],
@@ -71,8 +71,13 @@ class AssessmentRubricTest extends TestCase
             'title' => 'Lỗi', 'status' => 'active', 'items' => $items,
         ], self::AJAX);
         $post([])->assertUnprocessable()->assertJsonValidationErrors('items');
-        $post([['title' => 'Chỉ có tên', 'max_points' => '']])->assertUnprocessable()->assertJsonValidationErrors('items');
-        $post([['title' => 'Điểm 0', 'max_points' => '0']])->assertUnprocessable()->assertJsonValidationErrors('items.0.max_points');
+        $post([['title' => 'Chỉ có tên', 'max_points' => '']])->assertUnprocessable()->assertJsonValidationErrors('items[0][max_points]');
+        $post([['title' => '', 'max_points' => '3']])->assertUnprocessable()->assertJsonValidationErrors('items[0][title]');
+        // A criterion's own error names its row and the input's own name, which the form marks (rà UI 2026-12-03).
+        $post([['title' => 'Đúng', 'max_points' => '2'], ['title' => 'Điểm 0', 'max_points' => '0']])->assertUnprocessable()
+            ->assertJsonValidationErrors(['items[1][max_points]' => __('lf.LF_assessment_rubric_error_item_row', [
+                'row' => 2, 'message' => __('validation.gt.numeric', ['attribute' => __('lf.LF_assessment_rubric_item_points'), 'value' => 0]),
+            ])])->assertJsonMissingValidationErrors('items.1.max_points');
 
         // Editing rewrites the criteria and the total.
         $this->actingAs($this->teacher)->putJson(self::TEACHER.'/rubrics/'.$id, [
@@ -157,6 +162,9 @@ class AssessmentRubricTest extends TestCase
         $this->assertSame($rubric, (int) DB::table('core_assessment_questions')->where('id', $questionId)->value('rubric_id'));
 
         $this->actingAs($this->teacher)->deleteJson(self::TEACHER.'/rubrics', ['ids' => [$rubric]], self::AJAX)->assertStatus(409);
+        // Its form says what saving will change (rà UI 2026-12-03).
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics/'.$rubric.'/edit', self::AJAX)->assertOk()
+            ->assertSeeText(trans_choice('lf.LF_assessment_rubric_in_use', 1, ['count' => 1]));
         $this->assertSame(1, DB::table('core_assessment_rubrics')->count());
 
         // Becoming an objective question drops the rubric; then it can be deleted.
