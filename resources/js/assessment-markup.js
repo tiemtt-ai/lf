@@ -39,9 +39,14 @@ const renderPreview = async (form) => {
     if (!box || box.hidden) {
         return;
     }
-    const field = fieldOf(form);
+    // In the question form the prompt and its answers preview together, the whole question (rà UI 2026-12-03); another
+    // field (Lời thoại, Đáp án mẫu, Giải thích) previews alone.
+    const last = fieldOf(form);
+    const whole = isQuestionField(form, last);
+    const field = whole ? form.querySelector('[name="prompt"]') : last;
     const text = field?.value ?? '';
-    if (text.trim() === '') {
+    const parts = whole ? partsOf(form) : [];
+    if (text.trim() === '' && parts.every((part) => !part.text.trim() && !(part.answer ?? '').trim())) {
         box.textContent = editor.dataset.markupEmpty;
         return;
     }
@@ -49,7 +54,7 @@ const renderPreview = async (form) => {
         const response = await fetch(editor.dataset.markupPreviewUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf(form), 'X-Requested-With': 'XMLHttpRequest' },
-            body: JSON.stringify({ text, blanks: field?.hasAttribute('data-markup-blanks') ? blanksOf(form) : undefined }),
+            body: JSON.stringify({ text, blanks: field?.hasAttribute('data-markup-blanks') ? blanksOf(form) : undefined, parts: parts.length ? parts : undefined }),
         });
         if (!response.ok) {
             throw new Error(String(response.status));
@@ -73,6 +78,24 @@ const blanksOf = (form) => {
             choices: [...form.querySelectorAll(`input[name^="${prefix}[choices]"][name$="[text]"]`)].map((choice) => choice.value),
         };
     });
+};
+
+// The answers of the type chosen, as the learner reads them under the prompt; a hidden type's fields are disabled.
+const PART_FIELDS = 'textarea[name^="options["][name$="[text]"], input[name^="statements["][name$="[text]"], '
+    + 'input[name^="pairs["], input[name^="distractors["], input[name^="order_items["]';
+const isQuestionField = (form, field) => Boolean(form.querySelector('[name="question_type"]') && field
+    && (field.name === 'prompt' || field.matches(PART_FIELDS)));
+const partsOf = (form) => {
+    const enabled = (selector) => [...form.querySelectorAll(selector)].filter((input) => !input.disabled);
+    const letterOf = (input) => input.closest('.ui-question-answers__row')?.querySelector('.ui-question-choice__letter')?.textContent.trim() ?? '';
+    return [
+        ...enabled('textarea[name^="options["][name$="[text]"]').map((input) => ({ kind: 'item', label: letterOf(input), text: input.value })),
+        ...enabled('input[name^="statements["][name$="[text]"]').map((input) => ({ kind: 'item', label: letterOf(input), text: input.value })),
+        ...enabled('input[name^="pairs["][name$="[left]"]').map((input, i) => ({ kind: 'pair', label: `${i + 1}.`, text: input.value,
+            answer: form.querySelector(`input[name="${input.name.replace('[left]', '[right]')}"]`)?.value ?? '' })),
+        ...enabled('input[name^="distractors["]').filter((input) => input.value.trim()).map((input) => ({ kind: 'extra', text: input.value })),
+        ...enabled('input[name^="order_items["]').map((input, i) => ({ kind: 'item', label: `${i + 1}.`, text: input.value })),
+    ];
 };
 
 const schedulePreview = (form) => {

@@ -1745,7 +1745,8 @@ class CourseCohortManagementTest extends TestCase
             ->assertSee('id="session_teachers" name="teacher_ids[]" multiple data-ui-kit-select', false)
             ->assertSee('x-bind:disabled="String('.$lessonId.') !== String(lessonId)"', false)
             ->assertDontSee('<template x-for="activity in availableActivities()"', false)
-            ->assertSeeText(__('lf.LF_course_cohort_session_operational_meeting_help'));
+            // The meeting-link tip switches to the operational text through its Alpine expression.
+            ->assertSee(e((string) \Illuminate\Support\Js::from(__('lf.LF_course_cohort_session_operational_meeting_help'))), false);
         $this->assertNotContains((int) $videoActivityId, $tab->viewData('versionActivities')->pluck('id')->map(fn ($id): int => (int) $id)->all());
         $tab->assertDontSeeText(__('lf.LF_course_cohort_session_manual_open'))
             ->assertDontSee("sourceMode === 'schedule'", false);

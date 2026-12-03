@@ -444,6 +444,15 @@ final class AssessmentQuizBuilderController extends Controller
             'quota_question_type' => ['nullable', 'string', Rule::in(QuestionTypes::keys())],
             'quota_points' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999'],
             'quota_scoring_method' => ['nullable', 'string', Rule::in(Scoring::METHODS)],
+        ], [], [
+            // Errors name the fields as the form does (rà UI 2026-12-03), not by their keys.
+            'title' => __('lf.LF_assessment_quiz_section_title'),
+            'description' => __('lf.LF_assessment_quiz_section_description'),
+            'skill_type' => __('lf.LF_assessment_question_skill'),
+            'quota_question_count' => __('lf.LF_assessment_quiz_quota_count'),
+            'quota_question_type' => __('lf.LF_assessment_quiz_quota_type'),
+            'quota_points' => __('lf.LF_assessment_quiz_quota_points_label'),
+            'quota_scoring_method' => __('lf.LF_assessment_quiz_quota_scoring'),
         ]);
         $description = trim((string) ($validated['description'] ?? ''));
         $count = isset($validated['quota_question_count']) ? (int) $validated['quota_question_count'] : null;

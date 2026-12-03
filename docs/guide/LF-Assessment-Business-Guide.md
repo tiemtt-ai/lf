@@ -1,6 +1,6 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.6
+Version: 1.7
 
 Document Status: Draft
 
@@ -57,6 +57,14 @@ Nối cặp có hai vế phải trùng chữ chấm đúng cả hai.
 
 Bản 1.6 (2026-12-03), sau khi rà các form: sửa đề mà đổi chế độ thì giữ cài đặt
 đang có; giao lặp lại Đề thi bắt buộc có "Đóng sau giờ mở".
+
+Bản 1.7 (2026-12-03), sau khi rà giao diện các form: danh mục không trùng tên
+trong cùng danh mục cha và hiện cả đường dẫn; điểm của câu là điểm mặc định khi
+thêm vào đề; bỏ âm thanh thì lời thoại bị xoá khi lưu; form cài đặt đề chia ba
+nhóm và đổi tên các cách hiện kết quả; chọn đề khi giao bài hiện cài đặt của
+đề; chấm lưu từng câu, có Thôi chấm / Gỡ người chấm; "Thang THPT" đổi thành
+"Lũy tiến". Câu mới mặc định Sẵn sàng; form sửa câu ghi số đề đang
+dùng; Xem trước hiện cả câu.
 
 ---
 
@@ -212,6 +220,9 @@ Thông tin của một câu:
 * Phân loại: Danh mục, Kỹ năng (Đọc, Nghe, Viết, Nói, Khác), Độ khó (Dễ, Vừa,
   Khó), Mức độ nhận thức (Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao).
 * Trạng thái: Nháp → Sẵn sàng → Lưu trữ. Chỉ câu Sẵn sàng thêm được vào đề.
+* Câu mới mặc định Sẵn sàng; câu còn soạn dở thì chọn Nháp để lưu. Sửa một câu
+  đang nằm trong đề thì form ghi số đề đang dùng: bản nháp của các đề đó đổi
+  theo, đề đã xuất bản giữ câu cũ đến khi xuất bản lại.
   Câu đã vào một phiên bản đề chỉ lưu trữ được, không xoá.
 * Cách tính điểm (xem [mục 11.1](#111-máy-tự-chấm)).
 * Tuỳ chọn theo dạng: Giữ nguyên thứ tự lựa chọn (trắc nghiệm); Cho nộp tệp,
@@ -225,7 +236,8 @@ Nội dung có định dạng:
 
 * Đề bài, lựa chọn, giải thích, đáp án mẫu và nội dung ngữ liệu gõ được chữ
   đậm, nghiêng, gạch chân, chỉ số trên / dưới, công thức toán và hoá học, bảng.
-  Có thanh công cụ, trình gõ công thức trực quan và Xem trước.
+  Có thanh công cụ, trình gõ công thức trực quan và Xem trước. Xem trước của
+  câu hỏi hiện cả đề bài và các lựa chọn / ý / cặp / mục như học viên đọc.
 * Ảnh: tối đa 5 ảnh cho đề bài, đặt giữa chữ hoặc để dưới đề bài; mỗi lựa chọn
   kèm được một ảnh. Âm thanh: một tệp cho mỗi câu.
 * Ảnh của lựa chọn nhận jpg, jpeg, png, gif, webp. Tệp thay bị từ chối thì câu
@@ -323,7 +335,9 @@ bài** (thời gian, số lượt, số lần nghe, trộn, ghi âm một lần)
 
 * **Tạo đề** mở thẳng form đề; đề mới có một phần. Không có mẫu đề.
 * Mỗi phần đặt được **chỉ tiêu** trong form phần: số câu, dạng câu, điểm mỗi
-  câu. Câu thêm vào phần có chỉ tiêu điểm lấy điểm của chỉ tiêu.
+  câu. Câu thêm vào phần có chỉ tiêu điểm lấy điểm của chỉ tiêu. Phải nhập Số
+  câu trước: đến lúc đó Dạng câu, Điểm mỗi câu, Cách tính điểm mờ đi; xoá Số câu
+  là bỏ chỉ tiêu.
 * Chỉ tiêu là gợi ý: trang đề hiện "Chỉ tiêu: n / m câu" và đánh dấu câu lệch
   dạng; xuất bản lệch chỉ tiêu chỉ cảnh báo.
 * **Nhân bản** đề: Kèm câu hỏi (cùng câu trong ngân hàng) hoặc Chỉ khung (cài
@@ -353,6 +367,8 @@ Tab Câu hỏi:
   với ô chọn phần thay cho ô trạng thái, danh mục mặc định là danh mục của đề.
   Lưu thì câu luôn **Sẵn sàng**, vào ngân hàng và được thêm vào phần đã chọn;
   câu chưa đủ đáp án thì form báo lỗi. Chỉ đề đơn còn bản nháp sửa được.
+  Ô Điểm điền sẵn điểm chỉ tiêu của phần và đổi theo phần đã chọn; câu vào đề
+  bằng đúng điểm ghi trong form.
 * **Ghép tự động**: chọn danh mục và số câu theo từng ô của bảng kỹ năng × độ
   khó; hàng "Chưa ghi kỹ năng" và cột "Chưa ghi độ khó" lấy câu để trống trường
   đó. Phần có chỉ tiêu dạng câu chỉ bốc câu dạng đó. Hệ thống
@@ -589,7 +605,11 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   không chặn nộp. Câu bật Cho nộp tệp nhận tối đa 3 tệp (JPG, PNG, WEBP, HEIC,
   PDF, DOCX); tệp hiện link sau khi kiểm an toàn xong.
 * **Luyện tập**: mỗi câu tự chấm có nút **Kiểm tra**, chấm ngay và khoá câu đó.
-  Câu Điền chỗ trống vẫn hiện câu văn, ô trống thành (n) ____.
+  Câu Điền chỗ trống vẫn hiện câu văn, ô trống thành (n) ____. Kiểm tra luôn
+  hiện đúng/sai, đáp án và giải thích của câu đó, dù Hiện kết quả chọn gì; Hiện
+  kết quả chỉ áp dụng cho trang kết quả sau khi nộp (form ghi chú điều này). Số
+  lượt làm của Luyện tập để trống là không giới hạn, nhập số thì giới hạn đúng
+  số đó.
 * **Rời trang khi thi** (chỉ Đề thi): mỗi lần học viên chuyển tab hoặc cửa sổ
   được ghi lại, học viên thấy hộp nhắc lần thứ mấy. Hệ thống không tự nộp,
   không chặn; giáo viên thấy số lần và tổng thời gian ở trang chấm.

@@ -22,7 +22,8 @@
          }
      }">
     <div class="ui-field">
-        <label class="ui-field__label" for="product_id"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_common_product') }}</label>
+        <label class="ui-field__label ui-field__label--tip" for="product_id"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_common_product') }}</span>
+            <x-info-tip :text="__('lf.LF_course_cohort_create_product_help')" /></label>
         <select id="product_id" name="product_id" data-ui-kit-select x-model="selectedProductId" required
                 data-ui-empty-label="{{ __('lf.LF_course_enrollment_index_no_options') }}"
                 @error('product_id') aria-invalid="true" aria-describedby="product_id_error" @enderror>
@@ -33,7 +34,6 @@
                 </option>
             @endforeach
         </select>
-        <p class="ui-caption">{{ __('lf.LF_course_cohort_create_product_help') }}</p>
         <p class="ui-caption ui-cohort-registration-note" x-show="selectedVersion" x-cloak>
             {{ __('lf.LF_course_cohort_product_registration_window') }}: <span x-text="selectedVersion?.registration"></span>
             <strong x-show="selectedVersion?.registrationEnded">· {{ __('lf.LF_course_cohort_product_registration_ended') }}</strong>
@@ -41,7 +41,8 @@
         @error('product_id')<p class="ui-field__error">{{ $message }}</p>@enderror
     </div>
     <div class="ui-field">
-        <span class="ui-field__label">{{ __('lf.LF_course_cohort_create_content_version') }}</span>
+        <span class="ui-field__label ui-field__label--tip"><span>{{ __('lf.LF_course_cohort_create_content_version') }}</span>
+            <x-info-tip :text="__('lf.LF_course_cohort_create_version_help')" /></span>
         <div id="cohort-create-content-version" class="ui-enroll-readonly" aria-live="polite" aria-atomic="true">
             <template x-if="!selectedVersion">
                 <span class="ui-caption">{{ __('lf.LF_course_cohort_create_select_product_for_version') }}</span>
@@ -62,7 +63,6 @@
                 </span>
             </template>
         </div>
-        <p class="ui-caption">{{ __('lf.LF_course_cohort_create_version_help') }}</p>
     </div>
     <div class="ui-field">
         <label class="ui-field__label" for="name"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_common_name') }}</label>
@@ -72,11 +72,11 @@
         @error('name')<p class="ui-field__error">{{ $message }}</p>@enderror
     </div>
     <div class="ui-field">
-        <label class="ui-field__label" for="capacity">{{ __('lf.LF_course_cohort_common_capacity') }}</label>
+        <label class="ui-field__label ui-field__label--tip" for="capacity"><span>{{ __('lf.LF_course_cohort_common_capacity') }}</span>
+            <x-info-tip :text="__('lf.LF_course_cohort_create_capacity_help')" /></label>
         <input id="capacity" type="number" name="capacity" value="{{ old('capacity') }}" min="1" step="1" inputmode="numeric"
                placeholder="{{ __('lf.LF_course_cohort_create_capacity_placeholder') }}"
                @error('capacity') aria-invalid="true" aria-describedby="capacity_error" @enderror>
-        <p class="ui-caption">{{ __('lf.LF_course_cohort_create_capacity_help') }}</p>
         @error('capacity')<p class="ui-field__error">{{ $message }}</p>@enderror
     </div>
     <div class="ui-field">
@@ -90,10 +90,10 @@
         @error('end_date')<p class="ui-field__error">{{ $message }}</p>@enderror
     </div>
     <div class="ui-field ui-field--full">
-        <label class="ui-field__label" for="notes">{{ __('lf.LF_course_cohort_create_internal_notes') }}</label>
+        <label class="ui-field__label ui-field__label--tip" for="notes"><span>{{ __('lf.LF_course_cohort_create_internal_notes') }}</span>
+            <x-info-tip :text="__('lf.LF_course_cohort_create_notes_help')" /></label>
         <textarea id="notes" name="notes" rows="3" placeholder="{{ __('lf.LF_course_cohort_create_notes_placeholder') }}"
                   @error('notes') aria-invalid="true" aria-describedby="notes_error" @enderror>{{ old('notes') }}</textarea>
-        <p class="ui-caption">{{ __('lf.LF_course_cohort_create_notes_help') }}</p>
         @error('notes')<p class="ui-field__error">{{ $message }}</p>@enderror
     </div>
 </div>

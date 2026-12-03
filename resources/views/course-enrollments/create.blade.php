@@ -202,10 +202,10 @@
             <div x-show="step === 1">
                 <section class="ui-section enr-setup-card" aria-label="{{ __('lf.LF_bulk_enrollment_information_section') }}">
                     <div class="enr-setup">
-                        <label class="ui-field__label" for="bulk-enrolled-at"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_enrollment_common_enrolled_at') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="bulk-enrolled-at"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_enrollment_common_enrolled_at') }}</span>
+                            <x-info-tip :text="__('lf.LF_bulk_enrollment_design_date_hint')" /></label>
                         <input id="bulk-enrolled-at" name="configuration[enrolled_at]" type="datetime-local" x-model="configuration.enrolled_at"
-                               aria-describedby="bulk-enrolled-at-help" x-on:change="enrollmentDateChanged" required>
-                        <span id="bulk-enrolled-at-help" class="ui-caption"><x-backend-icon name="info" class="ui-icon enr-inline-icon" /> {{ __('lf.LF_bulk_enrollment_design_date_hint') }}</span>
+                               x-on:change="enrollmentDateChanged" required>
                     </div>
                 </section>
 

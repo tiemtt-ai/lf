@@ -231,7 +231,16 @@ final class AssessmentPassageController extends Controller
             },
             'remove_'.$slot => ['nullable', 'boolean'],
             $slot.'_library_id' => ['nullable', 'integer', 'min:1'],
-        ])->all());
+        ])->all(), [], [
+            // Errors name the fields as the form does (rà UI 2026-12-03), not by their keys.
+            'title' => __('lf.LF_assessment_passage_title'),
+            'content' => __('lf.LF_assessment_passage_content'),
+            'transcript' => __('lf.LF_assessment_question_transcript'),
+            'category_id' => __('lf.LF_assessment_question_category'),
+            'skill_type' => __('lf.LF_assessment_question_skill'),
+            'difficulty_level' => __('lf.LF_assessment_question_level'),
+            'status' => __('lf.LF_assessment_category_status'),
+        ]);
         $content = trim((string) ($validated['content'] ?? ''));
         $transcript = trim((string) ($validated['transcript'] ?? ''));
 

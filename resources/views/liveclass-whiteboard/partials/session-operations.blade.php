@@ -32,10 +32,10 @@
                     <p class="ui-caption ui-field--full">{{ __('lf.LF_liveclass_session_operations_edit_help') }}</p>
                     @if ($session->can_edit_link)
                         <div class="ui-field ui-field--full">
-                            <label class="ui-field__label" for="{{ $opsId }}-url">{{ __('lf.LF_course_cohort_session_meeting_url') }}</label>
+                            <label class="ui-field__label ui-field__label--tip" for="{{ $opsId }}-url"><span>{{ __('lf.LF_course_cohort_session_meeting_url') }}</span>
+                                <x-info-tip :text="__('lf.LF_liveclass_session_operations_link_help')" /></label>
                             <input id="{{ $opsId }}-url" type="url" name="meeting_url" inputmode="url" autocomplete="off" maxlength="2000"
                                    value="{{ $opsValue('meeting_url', $opsSavedUrl) }}" placeholder="https://meet.google.com/abc-defg-hij">
-                            <p class="ui-caption">{{ __('lf.LF_liveclass_session_operations_link_help') }}</p>
                             @if ($opsRetry && $opsBag->has('meeting_url'))<p class="ui-field__error" role="alert">{{ $opsBag->first('meeting_url') }}</p>@endif
                         </div>
                     @endif
@@ -53,13 +53,13 @@
                         </div>
                         @unless ($opsPractice)
                         <div class="ui-field ui-field--full">
-                            <label class="ui-field__label" for="{{ $opsId }}-tool">{{ __('lf.LF_course_cohort_session_attendance_tool') }}</label>
+                            <label class="ui-field__label ui-field__label--tip" for="{{ $opsId }}-tool"><span>{{ __('lf.LF_course_cohort_session_attendance_tool') }}</span>
+                                <x-info-tip :text="__('lf.LF_course_cohort_session_attendance_tool_help')" /></label>
                             <select id="{{ $opsId }}-tool" name="attendance_tool">
                                 @foreach (\App\Services\LiveClassSessionOperations::ATTENDANCE_TOOLS as $tool)
                                     <option value="{{ $tool }}" @selected($opsValue('attendance_tool', $session->attendance_tool ?: 'board') === $tool)>{{ __('lf.LF_course_cohort_session_attendance_tool_'.$tool) }}</option>
                                 @endforeach
                             </select>
-                            <p class="ui-caption">{{ __('lf.LF_course_cohort_session_attendance_tool_help') }}</p>
                         </div>
                         @endunless
                     @elseif ($session->delivery_mode !== 'online')

@@ -242,6 +242,22 @@ class AssessmentQuestionManagementTest extends TestCase
         $this->assertSame(0, DB::table('core_assessment_question_options')->where('question_id', $free)->count());
     }
 
+    public function test_the_form_says_where_a_question_is_used_and_a_new_one_starts_ready(): void
+    {
+        // rà UI 2026-12-03: editing a question that quiz drafts hold says so; a new question starts Sẵn sàng.
+        $used = $this->storedQuestion($this->admin);
+        $free = $this->storedQuestion($this->admin);
+        $this->putInQuiz($used);
+        $this->putInQuiz($used);
+        $note = trans_choice('lf.LF_assessment_question_used_in_quizzes', 2, ['count' => 2]);
+
+        $this->actingAs($this->admin)->get(self::ADMIN.'/'.$used.'/edit', self::AJAX)->assertOk()->assertSeeText($note);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/'.$free.'/edit', self::AJAX)->assertOk()
+            ->assertDontSeeText(trans_choice('lf.LF_assessment_question_used_in_quizzes', 1, ['count' => 1]))->assertDontSeeText($note);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/create', self::AJAX)->assertOk()
+            ->assertSee('<option value="published" selected', false);
+    }
+
     public function test_content_keeps_the_default_locale_whatever_the_interface_language(): void
     {
         // ADR-0025 D5: one content per question, in the default locale. The header language switch only changes labels.

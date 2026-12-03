@@ -76,27 +76,27 @@
                         <div class="ui-enroll-readonly">ENR-{{ str_pad((string) $student->enrollment_id, 6, '0', STR_PAD_LEFT) }}</div>
                     </div>
                     <div class="ui-field">
-                        <label class="ui-field__label" for="{{ $memberId }}-cohort"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_student_membership_cohort') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="{{ $memberId }}-cohort"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_student_membership_cohort') }}</span>
+                            <x-info-tip :text="__('lf.LF_course_cohort_student_transfer_help')" /></label>
                         <select id="{{ $memberId }}-cohort" name="cohort_id" data-ui-kit-select required x-on:change="cohortChanged($event.target.value)">
                             @foreach ($membershipCohorts as $target)
                                 <option value="{{ $target->id }}" @selected((string) $memberValue('cohort_id', $cohort->id) === (string) $target->id)>{{ $target->name }}@if ($target->code) · {{ $target->code }}@endif</option>
                             @endforeach
                         </select>
-                        <p class="ui-field__hint">{{ __('lf.LF_course_cohort_student_transfer_help') }}</p>
                         @if ($memberErrors->has('cohort_id'))<p class="ui-field__error" role="alert" x-show="showErrors">{{ $memberErrors->first('cohort_id') }}</p>@endif
                     </div>
                     <div class="ui-field">
-                        <label class="ui-field__label" for="{{ $memberId }}-joined"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_student_common_joined_at') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="{{ $memberId }}-joined"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_student_common_joined_at') }}</span>
+                            <x-info-tip :text="__('lf.LF_course_cohort_student_joined_at_help')" /></label>
                         <x-ui-date-input id="{{ $memberId }}-joined" name="joined_at" :time="true" :value="$memberValue('joined_at', $savedJoinedAt)" :max="now()->format('Y-m-d\TH:i')" required />
-                        <p class="ui-field__hint">{{ __('lf.LF_course_cohort_student_joined_at_help') }}</p>
                         @if ($memberErrors->has('joined_at'))<p class="ui-field__error" role="alert" x-show="showErrors">{{ $memberErrors->first('joined_at') }}</p>@endif
                     </div>
                     <div class="ui-field ui-field--full">
-                        <label class="ui-field__label" for="{{ $memberId }}-reason">{{ __('lf.LF_course_cohort_student_common_transfer_reason') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="{{ $memberId }}-reason"><span>{{ __('lf.LF_course_cohort_student_common_transfer_reason') }}</span>
+                            <x-info-tip :text="__('lf.LF_course_cohort_student_transfer_reason_help')" /></label>
                         <input id="{{ $memberId }}-reason" type="text" name="transfer_reason" maxlength="500"
                                value="{{ $memberValue('transfer_reason', $student->transfer_reason ?? '') }}"
                                placeholder="{{ __('lf.LF_course_cohort_student_transfer_reason_placeholder') }}">
-                        <p class="ui-field__hint">{{ __('lf.LF_course_cohort_student_transfer_reason_help') }}</p>
                         @if ($memberErrors->has('transfer_reason'))<p class="ui-field__error" role="alert" x-show="showErrors">{{ $memberErrors->first('transfer_reason') }}</p>@endif
                     </div>
                     <div class="ui-field ui-field--full">

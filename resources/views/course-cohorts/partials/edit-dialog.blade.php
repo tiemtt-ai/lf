@@ -64,9 +64,9 @@
                         @if ($editRetry) @error('name')<p class="ui-field__error" x-show="showErrors">{{ $message }}</p>@enderror @endif
                     </div>
                     <div class="ui-field">
-                        <label class="ui-field__label" for="cohort-edit-capacity">{{ __('lf.LF_course_cohort_common_capacity') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="cohort-edit-capacity"><span>{{ __('lf.LF_course_cohort_common_capacity') }}</span>
+                            <x-info-tip :text="$activeMembershipCount > 0 ? __('lf.LF_course_cohort_edit_capacity_min', ['count' => $activeMembershipCount]) : __('lf.LF_course_cohort_create_capacity_help')" /></label>
                         <input id="cohort-edit-capacity" type="number" name="capacity" value="{{ $editValue('capacity', $cohort->capacity) }}" data-original="{{ $cohort->capacity }}" min="{{ max(1, $activeMembershipCount) }}" step="1" inputmode="numeric" placeholder="{{ __('lf.LF_course_cohort_create_capacity_placeholder') }}">
-                        <p class="ui-caption">{{ $activeMembershipCount > 0 ? __('lf.LF_course_cohort_edit_capacity_min', ['count' => $activeMembershipCount]) : __('lf.LF_course_cohort_create_capacity_help') }}</p>
                         @if ($editRetry) @error('capacity')<p class="ui-field__error" x-show="showErrors">{{ $message }}</p>@enderror @endif
                     </div>
                     <div class="ui-field">
@@ -80,11 +80,11 @@
                         @if ($editRetry) @error('end_date')<p class="ui-field__error" x-show="showErrors">{{ $message }}</p>@enderror @endif
                     </div>
                     <div class="ui-field ui-field--full">
-                        <label class="ui-field__label" for="cohort-edit-meeting">{{ __('lf.LF_course_cohort_default_meeting_url') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="cohort-edit-meeting"><span>{{ __('lf.LF_course_cohort_default_meeting_url') }}</span>
+                            <x-info-tip :text="__('lf.LF_course_cohort_default_meeting_url_help')" /></label>
                         <input id="cohort-edit-meeting" type="url" name="default_meeting_url" autocomplete="off" inputmode="url" maxlength="2000"
                                value="{{ $editValue('default_meeting_url', $cohort->default_meeting_url ?? '') }}" data-original="{{ $cohort->default_meeting_url ?? '' }}"
                                placeholder="https://meet.google.com/abc-defg-hij" data-cohort-default-meeting>
-                        <p class="ui-caption">{{ __('lf.LF_course_cohort_default_meeting_url_help') }}</p>
                         @if ($editRetry) @error('default_meeting_url')<p class="ui-field__error" x-show="showErrors">{{ $message }}</p>@enderror @endif
                     </div>
                     {{-- The attendance policy stays with admins (ADR-0033 D7). --}}
@@ -107,9 +107,9 @@
                     </div>
                     @endif
                     <div class="ui-field ui-field--full">
-                        <label class="ui-field__label" for="cohort-edit-notes">{{ __('lf.LF_course_cohort_common_notes') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="cohort-edit-notes"><span>{{ __('lf.LF_course_cohort_common_notes') }}</span>
+                            <x-info-tip :text="__('lf.LF_course_cohort_create_notes_help')" /></label>
                         <textarea id="cohort-edit-notes" name="notes" rows="3" data-original="{{ $cohort->notes }}" placeholder="{{ __('lf.LF_course_cohort_create_notes_placeholder') }}">{{ $editValue('notes', $cohort->notes) }}</textarea>
-                        <p class="ui-caption">{{ __('lf.LF_course_cohort_create_notes_help') }}</p>
                         @if ($editRetry) @error('notes')<p class="ui-field__error" x-show="showErrors">{{ $message }}</p>@enderror @endif
                     </div>
                 </div>

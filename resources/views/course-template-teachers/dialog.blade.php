@@ -26,7 +26,8 @@
                     </span>
                 </span>
             @else
-                <label class="ui-field__label" for="teacher-form-teacher_id">{!! $star !!}{{ __('lf.LF_course_template_teacher_common_teacher') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="teacher-form-teacher_id"><span>{!! $star !!}{{ __('lf.LF_course_template_teacher_common_teacher') }}</span>
+                    @if ($teachers->isNotEmpty())<x-info-tip :text="__('lf.LF_course_template_teacher_reassign_hint')" />@endif</label>
                 <select id="teacher-form-teacher_id" name="teacher_id" required {!! $selectAttributes !!}>
                     <option value="">{{ __('lf.LF_course_template_teacher_common_select_teacher') }}</option>
                     @foreach ($teachers as $teacher)
@@ -35,21 +36,19 @@
                 </select>
                 @if ($teachers->isEmpty())
                     <span class="ui-field__hint">{{ __('lf.LF_course_template_teacher_no_available') }}</span>
-                @else
-                    <span class="ui-field__hint">{{ __('lf.LF_course_template_teacher_reassign_hint') }}</span>
                 @endif
             @endif
         </div>
 
         <div class="ui-field ui-field--full">
-            <label class="ui-field__label" for="teacher-form-role">{!! $star !!}{{ __('lf.LF_course_template_teacher_common_role') }}</label>
+            <label class="ui-field__label ui-field__label--tip" for="teacher-form-role"><span>{!! $star !!}{{ __('lf.LF_course_template_teacher_common_role') }}</span>
+                <x-info-tip :text="__('lf.LF_course_template_teacher_role_help')" /></label>
             <select id="teacher-form-role" name="role" required {!! $selectAttributes !!}>
                 <option value="">{{ __('lf.LF_course_template_teacher_common_select_role') }}</option>
                 @foreach ($assignmentRoles as $role)
                     <option value="{{ $role }}" @selected(($assignment->role ?? '') === $role)>{{ __('lf.LF_course_template_teacher_common_role_'.$role) }}</option>
                 @endforeach
             </select>
-            <span class="ui-field__hint">{{ __('lf.LF_course_template_teacher_role_help') }}</span>
         </div>
     </div>
 </x-ui-form-dialog>

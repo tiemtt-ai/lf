@@ -327,7 +327,7 @@ docs/guide/
 Tài liệu nghiệp vụ theo module và hướng dẫn sử dụng, viết cho người vận hành,
 đào tạo, hỗ trợ và kiểm thử; chỉ mô tả phần đã có trên code. ADR và Domain docs
 vẫn là nguồn chính. Thư mục này thay `docs/userguide` (2026-12-01); tệp Word
-`LF-Huong-dan-luong-hoc-tap-2026-11-22.docx` (hướng dẫn luồng học tập) cũng nằm
+`LF-Huong-dan-luong-hoc-tap-2026-12-03.docx` (hướng dẫn luồng học tập, bản 1.2) cũng nằm
 ở đây. Tài liệu nghiệp vụ Kiểm tra có bản Word
 `LF-Nghiep-vu-Kiem-tra-2026-12-01.docx`, dựng từ bản Markdown (nguồn dựng ở
 `storage/app/asm-guide-build/`, không đưa vào git).

@@ -79,16 +79,17 @@
                 </div>
 
                 <div class="ui-field" x-show="!programmeForm()">
-                    <label class="ui-field__label" for="session_title"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_session_name') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="session_title"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_session_name') }}</span>
+                        <x-info-tip :text="__('lf.LF_course_cohort_session_title_help')" x-show="sessionType === 'curriculum'" /></label>
                     <input x-ref="sessionTitle" id="session_title" name="title" x-model="title" x-on:input="titleDirty = true" required maxlength="255"
                            placeholder="{{ __('lf.LF_course_cohort_session_name_placeholder') }}">
-                    <p class="ui-caption" x-show="sessionType === 'curriculum'">{{ __('lf.LF_course_cohort_session_title_help') }}</p>
                     @error('title')<p class="ui-field__error" role="alert" x-show="showFormErrors">{{ $message }}</p>@enderror
                 </div>
                 {{-- In class or online; an in-class session with remote learners is stored as hybrid. --}}
                 <input type="hidden" name="delivery_mode" x-bind:value="practiceSession() ? 'offline' : mode">
                 <fieldset class="ui-field ui-field--full ui-fieldset-reset" x-show="!practiceSession()">
-                    <legend class="ui-field__label"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_session_mode') }}</legend>
+                    <legend class="ui-field__label ui-field__label--tip"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_session_mode') }}</span>
+                        <x-info-tip :text="__('lf.LF_course_cohort_session_place_help')" /></legend>
                     <div class="ui-option-cards" role="radiogroup">
                         @foreach (['offline', 'online'] as $place)
                             <label class="ui-option-card" x-bind:class="{ 'is-selected': {{ $place === 'online' ? "mode === 'online'" : "mode !== 'online'" }} }">
@@ -99,7 +100,6 @@
                             </label>
                         @endforeach
                     </div>
-                    <p class="ui-caption">{{ __('lf.LF_course_cohort_session_place_help') }}</p>
                     @error('delivery_mode')<p class="ui-field__error" role="alert" x-show="showFormErrors">{{ $message }}</p>@enderror
                 </fieldset>
                 <div class="ui-field" x-show="inRoom()" x-cloak>
@@ -115,13 +115,13 @@
                     @error('address')<p class="ui-field__error" role="alert" x-show="showFormErrors">{{ $message }}</p>@enderror
                 </div>
                 <div class="ui-field ui-field--full" x-show="!practiceSession() && (mode === 'offline' || mode === 'hybrid')" x-cloak>
-                    <label class="ui-field__label" for="attendance_tool">{{ __('lf.LF_course_cohort_session_attendance_tool') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="attendance_tool"><span>{{ __('lf.LF_course_cohort_session_attendance_tool') }}</span>
+                        <x-info-tip :text="__('lf.LF_course_cohort_session_attendance_tool_help')" /></label>
                     <select id="attendance_tool" name="attendance_tool" x-model="attendanceTool" x-bind:disabled="mode === 'online' || practiceSession()">
                         @foreach (\App\Services\LiveClassSessionOperations::ATTENDANCE_TOOLS as $tool)
                             <option value="{{ $tool }}">{{ __('lf.LF_course_cohort_session_attendance_tool_'.$tool) }}</option>
                         @endforeach
                     </select>
-                    <p class="ui-caption">{{ __('lf.LF_course_cohort_session_attendance_tool_help') }}</p>
                     @error('attendance_tool')<p class="ui-field__error" role="alert" x-show="showFormErrors">{{ $message }}</p>@enderror
                 </div>
                 <div class="ui-field ui-field--full" x-show="practiceSession()" x-cloak>
@@ -135,7 +135,9 @@
                     <p class="ui-caption" x-show="mode === 'hybrid'" x-cloak>{{ __('lf.LF_course_cohort_session_remote_help') }}</p>
                 </div>
                 <div class="ui-field" x-bind:class="{ 'ui-field--full': sessionType === 'curriculum' }" x-show="!practiceSession() && (mode === 'online' || mode === 'hybrid')">
-                    <label class="ui-field__label" for="meeting_url">{{ __('lf.LF_course_cohort_session_meeting_url') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="meeting_url"><span>{{ __('lf.LF_course_cohort_session_meeting_url') }}</span>
+                        <x-info-tip :text="__('lf.LF_course_cohort_session_curriculum_meeting_help')"
+                                    :expr="'sessionType === \'operational\' ? '.\Illuminate\Support\Js::from(__('lf.LF_course_cohort_session_operational_meeting_help')).' : '.\Illuminate\Support\Js::from(__('lf.LF_course_cohort_session_curriculum_meeting_help'))" /></label>
                     <div class="ui-cohort-session-link">
                         <input id="meeting_url" type="url" name="meeting_url" x-model.trim="meetingUrl" placeholder="{{ __('lf.LF_course_cohort_session_meeting_url_placeholder') }}">
                         <button type="button" class="ux-row-edit cursor-interaction" x-show="meetingUrl" x-on:click="copyCurriculumMeetingLink()"
@@ -145,8 +147,6 @@
                             <span x-show="meetingLinkCopied" x-cloak><x-backend-icon name="check" class="ui-icon" /></span>
                         </button>
                     </div>
-                    <p class="ui-caption" x-show="sessionType === 'curriculum'">{{ __('lf.LF_course_cohort_session_curriculum_meeting_help') }}</p>
-                    <p class="ui-caption" x-show="sessionType === 'operational'" x-cloak>{{ __('lf.LF_course_cohort_session_operational_meeting_help') }}</p>
                     @error('meeting_url')<p class="ui-field__error" role="alert" x-show="showFormErrors">{{ $message }}</p>@enderror
                 </div>
                 <div class="ui-field" x-show="!practiceSession() && (mode === 'online' || mode === 'hybrid') && sessionType === 'operational'" x-cloak>
@@ -175,9 +175,9 @@
                     </button>
                 </div>
                 <div class="ui-field ui-field--full" x-show="scheduleMoved()" x-cloak>
-                    <label class="ui-field__label" for="session_change_reason">{{ __('lf.LF_course_cohort_session_change_reason') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="session_change_reason"><span>{{ __('lf.LF_course_cohort_session_change_reason') }}</span>
+                        <x-info-tip :text="__('lf.LF_course_cohort_session_change_reason_help')" /></label>
                     <textarea id="session_change_reason" name="reason" rows="2" maxlength="1000" x-model="scheduleReason" x-bind:disabled="!scheduleMoved()"></textarea>
-                    <p class="ui-caption">{{ __('lf.LF_course_cohort_session_change_reason_help') }}</p>
                     @error('reason')<p class="ui-field__error" role="alert" x-show="showFormErrors">{{ $message }}</p>@enderror
                 </div>
 

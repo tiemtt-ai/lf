@@ -55,13 +55,13 @@
         {{-- Row 1: type (class-based), or preview and the unlock rule (self-paced). Row 2: what the rule opens (match + lessons, or the date). --}}
         @if ($showLessonType)
         <div class="ui-field">
-            <label class="ui-field__label" for="lesson-form-lesson_type">{!! $star !!}{{ __('lf.LF_course_template_lesson_common_type') }}</label>
+            <label class="ui-field__label ui-field__label--tip" for="lesson-form-lesson_type"><span>{!! $star !!}{{ __('lf.LF_course_template_lesson_common_type') }}</span>
+                <x-info-tip :text="__('lf.LF_course_template_lesson_common_type_help')" /></label>
             <select id="lesson-form-lesson_type" name="lesson_type" required {!! $selectAttributes !!}>
                 @foreach (\App\Support\LessonType::SELECTABLE as $lessonType)
                     <option value="{{ $lessonType }}" @selected($selectedLessonType === $lessonType)>{{ __(\App\Support\LessonType::labelKey($lessonType)) }}</option>
                 @endforeach
             </select>
-            <span class="ui-field__hint">{{ __('lf.LF_course_template_lesson_common_type_help') }}</span>
         </div>
         @endif
 

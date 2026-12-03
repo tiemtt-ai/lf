@@ -344,8 +344,49 @@ class AssessmentModesFrameworksTest extends TestCase
         foreach ([self::ADMIN.'/quizzes/create', self::ADMIN.'/quizzes/'.$quiz.'/edit'] as $url) {
             $content = $this->actingAs($this->admin)->get($url, self::AJAX)->assertOk()
                 ->assertSee('name="listen_limit"', false)->assertSee('name="record_once"', false)->getContent();
-            $this->assertDoesNotMatchRegularExpression('/name="(listen_limit|record_once)"[^>]*disabled/', $content);
+            $this->assertDoesNotMatchRegularExpression('/name="(listen_limit|record_once)"[^>]*\sdisabled(?![=\w])/', $content);
         }
+
+        // Rà UI 2026-12-03: Luyện tập says its Kiểm tra shows the answer whatever Hiện kết quả is, and no longer
+        // promises unlimited retries (Số lượt làm still limits them); the note is hidden for the other modes.
+        $this->adminJson(self::ADMIN.'/quizzes', $this->quizPayload(['assessment_type' => 'practice', 'duration_minutes' => null, 'max_attempts' => '2']))->assertCreated();
+        $practice = (int) DB::table('core_assessment_quizzes')->max('id');
+        $note = __('lf.LF_assessment_quiz_result_practice_note');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$practice.'/edit', self::AJAX)->assertOk()
+            ->assertSee('<p class="ui-caption" x-show="mode === \'practice\'" >'.$note, false)
+            ->assertDontSee('làm lại không giới hạn');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/edit', self::AJAX)->assertOk()
+            ->assertSee('x-show="mode === \'practice\'"  x-cloak >'.$note, false);
+    }
+
+    public function test_form_errors_name_the_fields_and_the_quota_waits_for_its_count(): void
+    {
+        // Rà UI 2026-12-03: server errors use the form's labels, not the keys ("duration minutes", "Tên buổi học").
+        $this->adminJson(self::ADMIN.'/quizzes', $this->quizPayload(['title' => '', 'duration_minutes' => '2000', 'max_attempts' => '0', 'pass_score_percentage' => '50.555']))
+            ->assertStatus(422)
+            ->assertJsonPath('errors.title.0', __('validation.required', ['attribute' => __('lf.LF_assessment_quiz_title')]))
+            ->assertJsonPath('errors.duration_minutes.0', __('validation.max.numeric', ['attribute' => __('lf.LF_assessment_quiz_duration'), 'max' => 1440]))
+            ->assertJsonPath('errors.max_attempts.0', __('validation.min.numeric', ['attribute' => __('lf.LF_assessment_quiz_max_attempts'), 'min' => 1]));
+        $this->adminJson(self::ADMIN.'/quizzes', $this->quizPayload())->assertCreated();
+        $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
+        $this->adminJson(self::ADMIN.'/quizzes/'.$quiz.'/sections', ['title' => '', 'quota_question_count' => '0'])->assertStatus(422)
+            ->assertJsonPath('errors.title.0', __('validation.required', ['attribute' => __('lf.LF_assessment_quiz_section_title')]))
+            ->assertJsonPath('errors.quota_question_count.0', __('validation.min.numeric', ['attribute' => __('lf.LF_assessment_quiz_quota_count'), 'min' => 1]));
+        $this->adminJson(self::ADMIN.'/questions', ['question_type' => 'single_choice', 'prompt' => '', 'default_points' => '1', 'status' => 'published'])->assertStatus(422)
+            ->assertJsonPath('errors.prompt.0', __('validation.required', ['attribute' => __('lf.LF_assessment_question_prompt')]));
+        $this->adminJson(self::ADMIN.'/passages', ['title' => '', 'status' => 'published'])->assertStatus(422)
+            ->assertJsonPath('errors.title.0', __('validation.required', ['attribute' => __('lf.LF_assessment_passage_title')]));
+
+        // The section form: Dạng câu, Điểm mỗi câu, Cách tính điểm wait (disabled) until Số câu is set.
+        $content = $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/sections/create', self::AJAX)->assertOk()
+            ->assertSee(__('lf.LF_assessment_quiz_quota_needs_count_hint'))->getContent();
+        $this->assertMatchesRegularExpression('/name="quota_points"[^>]*\sdisabled(?![=\w])/', $content);
+        $this->assertMatchesRegularExpression('/name="quota_question_type"[^>]*\sdisabled(?![=\w])/', $content);
+        $section = (int) DB::table('core_assessment_quiz_sections')->where('quiz_id', $quiz)->value('id');
+        $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/'.$quiz.'/sections/'.$section,
+            ['title' => 'Phần I', 'quota_question_count' => 4, 'quota_points' => '0.5'], self::AJAX)->assertOk();
+        $content = $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/sections/'.$section.'/edit', self::AJAX)->assertOk()->getContent();
+        $this->assertDoesNotMatchRegularExpression('/name="quota_points"[^>]*\sdisabled(?![=\w])/', $content);
     }
 
     // ---- fixtures ----

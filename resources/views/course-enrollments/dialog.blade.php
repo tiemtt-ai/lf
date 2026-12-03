@@ -84,9 +84,9 @@
             @endif
 
             <div class="ui-field">
-                <label class="ui-field__label" for="notes">{{ __('lf.LF_course_enrollment_internal_notes') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="notes"><span>{{ __('lf.LF_course_enrollment_internal_notes') }}</span>
+                    <x-info-tip :text="__('lf.LF_course_enrollment_notes_help')" /></label>
                 <textarea id="notes" name="notes" rows="3" placeholder="{{ __('lf.LF_course_enrollment_notes_placeholder') }}">{{ $enrollment->notes }}</textarea>
-                <span class="ui-caption">{{ __('lf.LF_course_enrollment_notes_help') }}</span>
             </div>
         </div>
     </div>

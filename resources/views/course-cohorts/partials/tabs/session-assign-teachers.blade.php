@@ -15,7 +15,8 @@
         </header>
         <div class="ui-modal__body">
             <div class="ui-field">
-                <label class="ui-field__label" for="session_assign_teachers"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_session_teachers') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="session_assign_teachers"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_session_teachers') }}</span>
+                    <x-info-tip :text="__('lf.LF_course_cohort_session_assign_teachers_help')" /></label>
                 <select id="session_assign_teachers" name="teacher_ids[]" multiple required data-ui-kit-select
                         data-ui-placeholder="{{ __('lf.LF_course_cohort_session_select_teacher') }}"
                         data-ui-empty-label="{{ __('lf.LF_course_cohort_session_teachers_empty') }}"
@@ -25,7 +26,6 @@
                         <option value="{{ $teacher->id }}" x-bind:disabled="!assignTeacherSelectable({{ $teacher->id }})">{{ $teacher->name }} · {{ $teacherRoleLabel($teacher) }}</option>
                     @endforeach
                 </select>
-                <p class="ui-caption">{{ __('lf.LF_course_cohort_session_assign_teachers_help') }}</p>
                 @if ($assignHasErrors)
                     @foreach ($errors->all() as $message)<p class="ui-field__error" role="alert" x-show="showAssignErrors">{{ $message }}</p>@endforeach
                 @endif

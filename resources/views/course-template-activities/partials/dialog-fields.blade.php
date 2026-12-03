@@ -449,20 +449,20 @@
 
         {{-- Video from a link. --}}
         <div class="ui-field" x-show="activityType === 'embedded_video'" x-cloak>
-            <label class="ui-field__label" for="activity-form-external_video_url">{{ __('lf.LF_course_template_activity_common_external_url') }}</label>
+            <label class="ui-field__label ui-field__label--tip" for="activity-form-external_video_url"><span>{{ __('lf.LF_course_template_activity_common_external_url') }}</span>
+                <x-info-tip :text="__('lf.LF_course_template_activity_url_help_embedded_video')" /></label>
             <input id="activity-form-external_video_url" type="url" name="external_video_url" value="{{ $formActivity?->external_video_url }}"
                    placeholder="{{ __('lf.LF_course_template_activity_placeholder_video_url') }}" :disabled="activityType !== 'embedded_video'"
                    x-on:input="externalUrl = $event.target.value">
             <span class="ui-field__success" x-show="urlProvider" x-cloak x-text="recognizedLabel.replace('__P__', urlProvider)"></span>
-            <span class="ui-field__hint">{{ __('lf.LF_course_template_activity_url_help_embedded_video') }}</span>
         </div>
 
         {{-- ADR-0035: a link to an outside platform the learner opens in a new tab; HTTPS only. --}}
         <div class="ui-field" x-show="activityType === 'external_link'" x-cloak data-activity-external-link-field>
-            <label class="ui-field__label" for="activity-form-external_link_url">{!! $star !!}{{ __('lf.LF_course_template_activity_external_link_url') }}</label>
+            <label class="ui-field__label ui-field__label--tip" for="activity-form-external_link_url"><span>{!! $star !!}{{ __('lf.LF_course_template_activity_external_link_url') }}</span>
+                <x-info-tip :text="__('lf.LF_course_template_activity_external_link_help')" /></label>
             <input id="activity-form-external_link_url" type="url" name="external_link_url" value="{{ $formActivity?->external_link_url }}" maxlength="1000"
                    placeholder="https://" :disabled="activityType !== 'external_link'" :required="activityType === 'external_link'">
-            <span class="ui-field__hint">{{ __('lf.LF_course_template_activity_external_link_help') }}</span>
         </div>
 
         {{-- A live session marks a taught, attended lesson; in class or online and the meeting link are chosen when the class is scheduled. --}}
@@ -515,7 +515,8 @@
         <div class="ui-field" x-show="activityType === 'quiz'" x-cloak data-activity-quiz-field data-ui-error-for="assessment_quiz_id"
              x-data="{ quiz: @js($activityQuiz ?? null) }"
              x-on:quiz-picked.window="if ($event.target?.closest?.('form') === $root.closest('form')) quiz = $event.detail.chosen">
-            <span class="ui-field__label" id="activity-form-quiz-label">{!! $star !!}{{ __('lf.LF_course_template_activity_quiz_label') }}</span>
+            <span class="ui-field__label ui-field__label--tip"><span id="activity-form-quiz-label">{!! $star !!}{{ __('lf.LF_course_template_activity_quiz_label') }}</span>
+                <x-info-tip :text="__('lf.LF_course_template_activity_quiz_hint')" /></span>
             <input type="hidden" name="assessment_quiz_id" x-bind:value="quiz ? quiz.id : ''" :disabled="activityType !== 'quiz'">
             <div class="ui-quiz-choice">
                 <span x-show="quiz" x-text="quiz?.name" data-activity-quiz-name></span>
@@ -526,7 +527,6 @@
                     <span x-text="quiz ? @js(__('lf.LF_course_template_activity_quiz_change')) : @js(__('lf.LF_course_template_activity_quiz_choose'))"></span>
                 </button>
             </div>
-            <small class="ui-caption">{{ __('lf.LF_course_template_activity_quiz_hint') }}</small>
         </div>
 
 
@@ -574,8 +574,8 @@
                 <fieldset class="ui-field ui-fieldset-reset" x-show="languageProfileEnabled()" data-ui-error-for="processing_locales">
                     <div class="ui-ai-card__row">
                         <div class="ui-ai-card__legend">
-                            <span class="ui-field__label"><span class="ui-field__required" aria-hidden="true" x-show="processingLocaleRequired">*</span><span x-show="activityType === 'video'">{{ __('lf.LF_activity_ai_languages_video') }}</span><span x-show="activityType === 'audio'">{{ __('lf.LF_activity_ai_languages_audio') }}</span><span x-show="activityType === 'document'">{{ __('lf.LF_activity_ai_languages_document') }}</span></span>
-                            <span class="ui-field__hint">{{ __('lf.LF_activity_ai_languages_hint') }}</span>
+                            <span class="ui-field__label ui-field__label--tip"><span><span class="ui-field__required" aria-hidden="true" x-show="processingLocaleRequired">*</span><span x-show="activityType === 'video'">{{ __('lf.LF_activity_ai_languages_video') }}</span><span x-show="activityType === 'audio'">{{ __('lf.LF_activity_ai_languages_audio') }}</span><span x-show="activityType === 'document'">{{ __('lf.LF_activity_ai_languages_document') }}</span></span>
+                                <x-info-tip :text="__('lf.LF_activity_ai_languages_hint')" /></span>
                         </div>
                         <span class="ui-ai-card__counter" aria-live="polite" x-text="localeCount + '/3'"></span>
                     </div>
@@ -637,10 +637,10 @@
         </section>
 
         <div class="ui-field">
-            <label class="ui-field__label" for="activity-form-description">{{ __('lf.LF_course_template_activity_common_description') }}</label>
+            <label class="ui-field__label ui-field__label--tip" for="activity-form-description"><span>{{ __('lf.LF_course_template_activity_common_description') }}</span>
+                <x-info-tip :text="__('lf.LF_course_template_activity_external_link_description_help')" x-show="activityType === 'external_link'" :x-cloak="$selectedActivityType !== 'external_link'" /></label>
             <textarea id="activity-form-description" name="description" rows="4"
                       placeholder="{{ __('lf.LF_course_template_activity_placeholder_description') }}">{{ $formActivity?->description }}</textarea>
-            <span class="ui-field__hint" x-show="activityType === 'external_link'" x-cloak>{{ __('lf.LF_course_template_activity_external_link_description_help') }}</span>
         </div>
     </section>
 

@@ -113,6 +113,26 @@ class AssessmentFormattedContentTest extends TestCase
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/markup-preview', ['text' => 'a', 'blanks' => [['no' => 1, 'kind' => 'x']]], self::AJAX)->assertUnprocessable();
     }
 
+    public function test_the_preview_shows_the_whole_question_under_its_prompt(): void
+    {
+        // rà UI 2026-12-03: choices, statements, pairs (left → right), distractors and items render under the prompt.
+        $html = $this->actingAs($this->admin)->postJson(self::ADMIN.'/markup-preview', [
+            'text' => 'Chọn',
+            'parts' => [
+                ['kind' => 'item', 'label' => 'A', 'text' => '\\(x^2\\)'],
+                ['kind' => 'item', 'label' => 'B', 'text' => ' '],
+                ['kind' => 'pair', 'label' => '1.', 'text' => '**trái**', 'answer' => 'phải'],
+                ['kind' => 'extra', 'text' => '<b>'],
+            ],
+        ], self::AJAX)->assertOk()->json('html');
+        $this->assertStringStartsWith('Chọn<ol class="ui-markup-preview-parts">', $html);
+        $this->assertStringContainsString('<span class="ui-markup-preview-parts__label">A</span><span class="ui-markup-preview-parts__text"><span class="lf-math"', $html);
+        $this->assertStringContainsString(e(__('lf.LF_assessment_markup_preview_part_empty')), $html);
+        $this->assertStringContainsString('<strong>trái</strong> <span class="ui-markup-preview-parts__arrow" aria-hidden="true">→</span> phải', $html);
+        $this->assertStringContainsString(e(__('lf.LF_assessment_markup_preview_distractor')).'</span><span class="ui-markup-preview-parts__text">&lt;b&gt;', $html);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/markup-preview', ['text' => 'a', 'parts' => [['kind' => 'x', 'text' => 'a']]], self::AJAX)->assertUnprocessable();
+    }
+
     public function test_a_question_shows_up_to_five_prompt_images_each_once(): void
     {
         $files = [];

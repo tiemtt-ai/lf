@@ -986,6 +986,13 @@ tile answers at once with "Chỉ hỗ trợ liên kết HTTPS của YouTube ho�
 `intro_video_embed_url` is shown on the tile through `data-ui-error-for`). The committed (normalised) link is the hidden
 `intro_video_embed_url`.
 
+Inside a `data-ui-error-for` holder, `data-ui-error-focus` marks the boxes an error is about: the dialog puts the cursor in the
+first empty one (else the first) instead of the holder's first control, and `data-ui-error-slot` places the message (e.g. under
+the caption of the answers of the Kiểm tra question form, 2026-12-03). A holder without them behaves as before.
+
+The inline "required" message names the field by its label text without the ⓘ help (`.lf-info-tip`: its "i" button and bubble
+text) and the `*` mark, so a label with an info tip reads "Vui lòng nhập thời gian làm bài (phút)." (2026-12-03).
+
 Business rule kept: one intro video, an uploaded file **or** an embedded link. The hidden `intro_video_source` follows the last
 action (`embed` when a link is set, `upload` when a file is chosen or a saved upload remains, else empty); entering a link empties
 the video tile (a saved file is marked for removal, a chosen one discarded via `ui-media-clear`) and choosing a file empties the

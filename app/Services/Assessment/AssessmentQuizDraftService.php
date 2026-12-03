@@ -187,9 +187,13 @@ final class AssessmentQuizDraftService
      * @param  list<int>  $passageIds
      * @return int how many questions were added
      */
-    public function addQuestions(int $customerId, User $user, int $quizId, int $sectionId, array $questionIds, array $passageIds): int
+    /**
+     * `$ownPoints`: a question written for this quiz (Tạo câu mới, D12.5) keeps the points its form showed, which start at
+     * the section's chỉ tiêu (rà UI 2026-12-03); what is picked takes the chỉ tiêu points when the section has them.
+     */
+    public function addQuestions(int $customerId, User $user, int $quizId, int $sectionId, array $questionIds, array $passageIds, bool $ownPoints = false): int
     {
-        return DB::transaction(function () use ($customerId, $user, $quizId, $sectionId, $questionIds, $passageIds): int {
+        return DB::transaction(function () use ($customerId, $user, $quizId, $sectionId, $questionIds, $passageIds, $ownPoints): int {
             $this->lockQuiz($customerId, $user, $quizId);
             $this->section($customerId, $quizId, $sectionId);
 
@@ -201,7 +205,7 @@ final class AssessmentQuizDraftService
             }
             $passages = $passageRows->pluck('id');
             // A section of a template gives its points to what is added (ADR-0036 D11); the author may change them.
-            $quotaPoints = $this->section($customerId, $quizId, $sectionId)->quota_points;
+            $quotaPoints = $ownPoints ? null : $this->section($customerId, $quizId, $sectionId)->quota_points;
             $picked = $questionIds === [] ? collect() : $this->questions->scoped($customerId, $user, 'q')->whereIn('q.id', $questionIds)
                 ->get(['q.id', 'q.status', 'q.default_points'])
                 // In the order given (the picker list, or the Ghép tự động preview).

@@ -13,12 +13,14 @@
           const button = this.$refs.button.getBoundingClientRect(), gap = 8, edge = 8;
           Object.assign(bubble.style, { position: 'fixed', top: '0px', left: '0px', right: 'auto', bottom: 'auto' });
           const box = bubble.getBoundingClientRect();
-          const frame = this.$el.closest('.ui-modal')?.getBoundingClientRect() ?? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+          {{-- A transformed popup makes itself the box of a fixed element: box.left/top is then its corner, not 0. --}}
+          const originX = box.left, originY = box.top;
+          const frame = this.$el.closest('.ui-modal, .lf-modal-card')?.getBoundingClientRect() ?? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
           let left = @js($align) === 'end' ? button.right - box.width : button.left;
           left = Math.max(frame.left + edge, Math.min(left, frame.right - box.width - edge));
           let top = button.bottom + gap;
           if (top + box.height > frame.bottom - edge && button.top - gap - box.height >= frame.top + edge) top = button.top - gap - box.height;
-          Object.assign(bubble.style, { top: top + 'px', left: left + 'px' });
+          Object.assign(bubble.style, { top: (top - originY) + 'px', left: (left - originX) + 'px' });
       } }"
       :class="{ 'is-open': open }"
       x-on:mouseenter="place()" x-on:focusin="place()"

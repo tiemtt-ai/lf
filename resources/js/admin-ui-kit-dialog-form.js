@@ -199,7 +199,10 @@ export function initUiKitDialogForm(scope, deps = {}) {
             if (String(control.value ?? '').trim() !== '' || !control.name) continue;
             // The select adapter re-points the label at its combobox input (`<id>-ui-kit`).
             const label = form.querySelector(`label[for="${control.id}"]`) ?? form.querySelector(`label[for="${control.id}-ui-kit"]`);
-            const name = String(label?.textContent ?? control.name).replace('*', '').trim().toLocaleLowerCase();
+            // The label without its ⓘ help (button "i" and bubble text) and its required mark (rà UI 2026-12-03).
+            const copy = label?.cloneNode?.(true);
+            copy?.querySelectorAll?.('.lf-info-tip, .ui-field__required').forEach(node => node.remove());
+            const name = String((copy ?? label)?.textContent ?? control.name).replace('*', '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
             const template = control.tagName === 'SELECT' ? message('required-select') : message('required-input');
             errors[control.name] = [template.replace(':field', name)];
         }
@@ -218,7 +221,11 @@ export function initUiKitDialogForm(scope, deps = {}) {
             if (!control) {
                 // A field whose value lives in a hidden input (e.g. the embedded-video tile) names its holder.
                 field = form.querySelector(`[data-ui-error-for="${name}"]`);
-                control = field?.querySelector('button, input:not([type="hidden"])') ?? null;
+                // The holder may name the boxes its error is about (`data-ui-error-focus`): the cursor goes to the first
+                // empty one, else the first, instead of whatever control comes first (a numbering select, a kind radio).
+                const named = [...(field?.querySelectorAll('[data-ui-error-focus]') ?? [])].filter(node => !node.disabled && node.getClientRects?.().length);
+                control = named.find(node => String(node.value ?? '').trim() === '') ?? named[0]
+                    ?? field?.querySelector('button, input:not([type="hidden"])') ?? null;
             }
             if (!control || !field) { feedback(String(messages?.[0] ?? '')); continue; }
             const error = win.document.createElement('span');

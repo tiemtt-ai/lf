@@ -276,8 +276,8 @@
                     </div>
 
                     <div class="ui-cohort-schedule-group" role="group" aria-labelledby="{{ $idPrefix }}_slots_label">
-                        <p id="{{ $idPrefix }}_slots_label" class="ui-field__label"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_schedule_slots') }}</p>
-                        <p class="ui-caption">{{ __('lf.LF_course_cohort_schedule_slots_help') }}</p>
+                        <p class="ui-field__label ui-field__label--tip"><span id="{{ $idPrefix }}_slots_label"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_cohort_schedule_slots') }}</span>
+                            <x-info-tip :text="__('lf.LF_course_cohort_schedule_slots_help')" /></p>
                         <div class="ui-chip-list">
                             @foreach ($weekdayLabels as $weekday => $weekdayLabel)
                                 <label class="ui-chip">
@@ -322,8 +322,8 @@
                     </div>
 
                     <div class="ui-cohort-schedule-group" role="group" aria-labelledby="{{ $idPrefix }}_exclusions_label">
-                        <p id="{{ $idPrefix }}_exclusions_label" class="ui-field__label">{{ __('lf.LF_course_cohort_schedule_exclusions') }}</p>
-                        <p class="ui-caption">{{ __('lf.LF_course_cohort_schedule_exclusions_help') }}</p>
+                        <p class="ui-field__label ui-field__label--tip"><span id="{{ $idPrefix }}_exclusions_label">{{ __('lf.LF_course_cohort_schedule_exclusions') }}</span>
+                            <x-info-tip :text="__('lf.LF_course_cohort_schedule_exclusions_help')" /></p>
                         <div class="ui-cohort-schedule-exclusion-add">
                             <div class="ui-field">
                                 <p id="{{ $idPrefix }}_exclusion_date_label" class="ui-field__label">{{ __('lf.LF_course_cohort_schedule_exclusion_date') }}</p>

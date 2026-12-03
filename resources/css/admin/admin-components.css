@@ -6395,10 +6395,15 @@
     border-radius: 50%;
     color: #4b5366;
     background: #fff;
-    font-size: 11px;
-    font-weight: 500;
-    line-height: 1;
+    /* One help icon everywhere (Owner 2026-12-03): an italic "i" in a circle, as in the UI Kit forms. */
+    font: italic 600 11px/1 Georgia, serif;
     cursor: help;
+}
+
+.lf-info-tip__button:hover,
+.lf-info-tip__button:focus-visible {
+    border-color: var(--admin-primary);
+    color: var(--admin-primary);
 }
 
 .lf-info-tip__button:focus-visible {

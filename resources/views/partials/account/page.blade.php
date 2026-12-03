@@ -131,13 +131,13 @@
                         <span class="ui-field__error" role="alert" x-show="errors.name" x-text="errors.name?.[0]"></span>
                     </div>
                     <div class="ui-field">
-                        <label class="ui-field__label" for="profile-form-email">@if ($emailEditable)<span class="ui-field__required" aria-hidden="true">*</span>@endif{{ __('lf.LF_common_label_email') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="profile-form-email"><span>@if ($emailEditable)<span class="ui-field__required" aria-hidden="true">*</span>@endif{{ __('lf.LF_common_label_email') }}</span>
+                            @unless ($emailEditable)<x-info-tip :text="__('lf.LF_admin_dialog_email_readonly_help')" />@endunless</label>
                         @if ($emailEditable)
                             <input id="profile-form-email" type="email" name="email" value="{{ old('email', $user->email) }}" maxlength="255" required>
                             <span class="ui-field__error" role="alert" x-show="errors.email" x-text="errors.email?.[0]"></span>
                         @else
-                            <input id="profile-form-email" type="email" value="{{ $user->email }}" readonly disabled aria-describedby="profile-form-email-help">
-                            <span class="ui-caption" id="profile-form-email-help">{{ __('lf.LF_admin_dialog_email_readonly_help') }}</span>
+                            <input id="profile-form-email" type="email" value="{{ $user->email }}" readonly disabled>
                         @endif
                     </div>
                     <div class="ui-field">

@@ -22,6 +22,13 @@
                 get answersLeak() { return this.mode !== 'practice' && this.result === 'immediately' && this.attempts.trim() !== '1'; },
                 apply(mode) {
                     this.mode = mode;
+                    // Only an exam needs a time: its error for a missing time goes when the mode changes (rà UI 2026-12-03).
+                    const duration = this.$root.querySelector('[name=duration_minutes]');
+                    if (duration && mode !== 'exam' && duration.getAttribute('aria-invalid') === 'true') {
+                        document.getElementById(duration.id + '-error')?.remove();
+                        duration.setAttribute('aria-invalid', 'false');
+                        duration.removeAttribute('aria-describedby');
+                    }
                     // An edited quiz keeps its own settings when its mode changes; only an exam without a time gets the
                     // default one, as an exam needs it. A new quiz takes the settings of the mode chosen.
                     const values = this.editing
@@ -166,6 +173,8 @@
                         <option value="{{ $resultMode }}" @selected($values['show_result_mode'] === $resultMode)>{{ __('lf.LF_assessment_quiz_result_'.$resultMode) }}</option>
                     @endforeach
                 </select>
+                {{-- Kiểm tra of a practice question always shows its answer (ADR-0036 D10.5): the mode only rules the result page. --}}
+                <p class="ui-caption" x-show="mode === 'practice'" @if ($mode !== 'practice') x-cloak @endif>{{ __('lf.LF_assessment_quiz_result_practice_note') }}</p>
                 <p class="ui-caption ui-caption--warning" x-show="answersLeak" @unless ($mode !== 'practice' && $values['show_result_mode'] === 'immediately' && (string) $values['max_attempts'] !== '1') x-cloak @endunless>{{ __('lf.LF_assessment_quiz_result_answers_warning') }}</p>
             </div>
             <div class="ui-field">

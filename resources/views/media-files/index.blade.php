@@ -593,9 +593,10 @@
                     </div>
                     <p class="ui-caption" x-show="shareScope === 'all_teachers'">{{ __('lf.LF_media_share_public_note') }}</p>
                     <div class="ui-field" x-show="shareScope !== 'private'">
-                        <label class="ui-field__label" for="media-share-note">{{ __('lf.LF_media_share_note_label') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="media-share-note"><span>{{ __('lf.LF_media_share_note_label') }}</span>
+                            <x-info-tip :text="__('lf.LF_media_share_note_hint')" /></label>
                         <textarea id="media-share-note" rows="3" maxlength="300" x-model="shareNote" placeholder="{{ __('lf.LF_media_share_note_placeholder') }}"></textarea>
-                        <span class="ui-field__hint"><span x-text="shareNote.length"></span>/300 · {{ __('lf.LF_media_share_note_hint') }}</span>
+                        <span class="ui-field__hint"><span x-text="shareNote.length"></span>/300</span>
                     </div>
                 </div>
             </div>

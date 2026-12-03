@@ -7,10 +7,10 @@
                    placeholder="{{ __('lf.LF_profile_placeholder_current_password') }}" />
         </div>
         <div class="ui-field ui-field--full">
-            <label class="ui-field__label" for="password-form-new"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_common_label_new_password') }}</label>
-            <x-ui-password-input id="password-form-new" name="password" autocomplete="new-password" required aria-describedby="password-form-new-help"
+            <label class="ui-field__label ui-field__label--tip" for="password-form-new"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_common_label_new_password') }}</span>
+                <x-info-tip :text="__('lf.LF_profile_help_new_password')" /></label>
+            <x-ui-password-input id="password-form-new" name="password" autocomplete="new-password" required
                    placeholder="{{ __('lf.LF_profile_placeholder_new_password') }}" />
-            <span class="ui-caption" id="password-form-new-help">{{ __('lf.LF_profile_help_new_password') }}</span>
         </div>
         <div class="ui-field ui-field--full">
             <label class="ui-field__label" for="password-form-confirm"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_common_label_confirm_new_password') }}</label>

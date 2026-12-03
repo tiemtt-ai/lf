@@ -117,6 +117,31 @@ class AssessmentAuthoringShortcutsTest extends TestCase
         $this->assertSame($before, DB::table('core_assessment_questions')->count());
     }
 
+    public function test_a_new_question_from_the_quiz_goes_in_with_the_points_its_form_shows(): void
+    {
+        // rà UI 2026-12-03: the form starts at the section's chỉ tiêu points; what it shows is what the quiz gets.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', $this->quizPayload(), self::AJAX)->assertCreated();
+        $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/sections', ['title' => 'Phần II', 'quota_question_count' => 5, 'quota_points' => '0.25'], self::AJAX)->assertCreated();
+        [$first, $second] = DB::table('core_assessment_quiz_sections')->where('quiz_id', $quiz)->orderBy('sort_order')->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/create?quiz_id='.$quiz.'&section_id='.$second, self::AJAX)->assertOk()
+            ->assertSee('name="default_points" value="0.25"', false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/create?quiz_id='.$quiz.'&section_id='.$first, self::AJAX)->assertOk()
+            ->assertSee('name="default_points" value="1"', false);
+
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/questions', ['default_points' => '3'] + $this->choice()
+            + ['target_quiz_id' => $quiz, 'target_section_id' => $second], self::AJAX)->assertCreated();
+        $question = (int) DB::table('core_assessment_questions')->max('id');
+        $this->assertSame('3', rtrim(rtrim((string) DB::table('core_assessment_quiz_questions')->where('question_id', $question)->value('points'), '0'), '.'));
+
+        // A question picked from the bank still takes the chỉ tiêu points.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/questions', ['status' => 'published'] + $this->choice(), self::AJAX)->assertCreated();
+        $picked = (int) DB::table('core_assessment_questions')->max('id');
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/questions', ['quiz_section_id' => $second, 'question_ids' => [$picked]], self::AJAX)->assertSuccessful();
+        $this->assertSame('0.25', rtrim(rtrim((string) DB::table('core_assessment_quiz_questions')->where('question_id', $picked)->value('points'), '0'), '.'));
+    }
+
     public function test_preview_shows_the_draft_without_saving_anything(): void
     {
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', $this->quizPayload(), self::AJAX)->assertCreated();

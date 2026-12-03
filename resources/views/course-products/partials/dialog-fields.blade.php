@@ -365,10 +365,10 @@
 
             <div class="ui-modal__row-break" aria-hidden="true"></div>
             <div class="ui-field ui-field--full">
-                <label class="ui-field__label" for="product-form-title">{!! $star !!}{{ __('lf.LF_product_commercial_name') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="product-form-title"><span>{!! $star !!}{{ __('lf.LF_product_commercial_name') }}</span>
+                    <x-info-tip :text="__('lf.LF_product_commercial_name_help')" /></label>
                 <input id="product-form-title" type="text" name="title" value="{{ $formProduct?->title }}" required maxlength="255" x-ref="titleInput"
                        placeholder="{{ __('lf.LF_product_v2_placeholder_name') }}">
-                <span class="ui-field__hint">{{ __('lf.LF_product_commercial_name_help') }}</span>
             </div>
 
             <div class="ui-field" x-show="courseType() === 'self_paced'" x-cloak>

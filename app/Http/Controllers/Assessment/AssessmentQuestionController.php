@@ -151,7 +151,7 @@ final class AssessmentQuestionController extends Controller
             $this->storeOptionImages($request, $id, $data);
             // Added as "Thêm câu" adds it; should that fail (the quiz changed meanwhile), the question is not kept.
             if ($target) {
-                $this->drafts->addQuestions($this->customerId(), $request->user(), (int) $target->quiz->id, (int) $target->section->id, [$id], []);
+                $this->drafts->addQuestions($this->customerId(), $request->user(), (int) $target->quiz->id, (int) $target->section->id, [$id], [], ownPoints: true);
             }
         } catch (Throwable $exception) {
             // The popup stays open on an error, so a question left behind here would be created again on the next save.
@@ -189,7 +189,11 @@ final class AssessmentQuestionController extends Controller
             ? DB::table(AssessmentPassageService::TABLE)->where('customer_id', $this->customerId())->where('id', $question->passage_id)->first()
             : null;
 
-        return $this->dialog($request, $question, $content, $options, $passage);
+        // The quizzes whose draft holds it: editing changes them; their published versions keep theirs (rà UI 2026-12-03).
+        $usedIn = DB::table('core_assessment_quiz_questions')->where('customer_id', $this->customerId())
+            ->where('question_id', $question->id)->distinct()->count('quiz_id');
+
+        return $this->dialog($request, $question, $content, $options, $passage, usedIn: $usedIn);
     }
 
     /**
@@ -271,13 +275,32 @@ final class AssessmentQuestionController extends Controller
             'blanks.*.kind' => ['required', 'string', Rule::in([FillBlank::KIND_INPUT, FillBlank::KIND_SELECT])],
             'blanks.*.choices' => ['nullable', 'array', 'max:10'],
             'blanks.*.choices.*' => ['nullable', 'string', 'max:500'],
+            // The question form previews the whole question (rà UI 2026-12-03): its choices, statements, pairs or items
+            // under the prompt, as the learner reads them.
+            'parts' => ['nullable', 'array', 'max:60'],
+            'parts.*.kind' => ['required', 'string', Rule::in(['item', 'pair', 'extra'])],
+            'parts.*.label' => ['nullable', 'string', 'max:10'],
+            'parts.*.text' => ['nullable', 'string', 'max:2000'],
+            'parts.*.answer' => ['nullable', 'string', 'max:2000'],
         ]);
         $blanks = array_key_exists('blanks', $validated) ? collect($validated['blanks'] ?? [])->mapWithKeys(fn (array $blank) => [(int) $blank['no'] => [
             'kind' => $blank['kind'],
             'choices' => array_values(array_filter(array_map(fn ($text) => trim((string) $text), $blank['choices'] ?? []), fn (string $text) => $text !== '')),
         ]])->all() : null;
 
-        return response()->json(['html' => AssessmentMarkup::preview($validated['text'] ?? '', $blanks)->toHtml()]);
+        $html = AssessmentMarkup::preview($validated['text'] ?? '', $blanks)->toHtml();
+        if (($validated['parts'] ?? []) !== []) {
+            $line = fn (?string $text) => trim((string) $text) === ''
+                ? '<span class="ui-markup-preview-parts__empty">'.e(__('lf.LF_assessment_markup_preview_part_empty')).'</span>'
+                : AssessmentMarkup::line($text, AssessmentMarkup::MARKUP)->toHtml();
+            $html .= '<ol class="ui-markup-preview-parts">'.collect($validated['parts'])->map(fn (array $part) => '<li>'
+                .'<span class="ui-markup-preview-parts__label">'.e($part['kind'] === 'extra' ? __('lf.LF_assessment_markup_preview_distractor') : ($part['label'] ?? '')).'</span>'
+                .'<span class="ui-markup-preview-parts__text">'.$line($part['text'] ?? null)
+                .($part['kind'] === 'pair' ? ' <span class="ui-markup-preview-parts__arrow" aria-hidden="true">→</span> '.$line($part['answer'] ?? null) : '')
+                .'</span></li>')->implode('').'</ol>';
+        }
+
+        return response()->json(['html' => $html]);
     }
 
     public function bulkDestroy(Request $request): JsonResponse|RedirectResponse
@@ -306,7 +329,7 @@ final class AssessmentQuestionController extends Controller
             : redirect()->route($this->routePrefix($request).'.index')->with('success', $message);
     }
 
-    private function dialog(Request $request, ?object $question, ?object $content, Collection $options, ?object $passage = null, ?object $target = null): View
+    private function dialog(Request $request, ?object $question, ?object $content, Collection $options, ?object $passage = null, ?object $target = null, int $usedIn = 0): View
     {
         // The editor saves markup: plain text opens with its signs escaped, so it still reads the same (D7.7).
         if ($content && ($content->content_format ?? AssessmentMarkup::PLAIN) !== AssessmentMarkup::MARKUP) {
@@ -348,6 +371,7 @@ final class AssessmentQuestionController extends Controller
             'promptMedia' => $promptMedia,
             'passage' => $passage,
             'target' => $target,
+            'usedIn' => $usedIn,
             'routePrefix' => $this->routePrefix($request),
         ]);
     }
@@ -415,7 +439,34 @@ final class AssessmentQuestionController extends Controller
             // Amendment 1.3, D10.9: the seconds to prepare before speaking.
             'prepare_seconds' => ['nullable', 'integer', 'min:5', 'max:600'],
             ...$this->mediaRules(),
-        ], ['scoring_method.required' => __('lf.LF_assessment_question_scoring_required')], ['option_image_files.*' => __('lf.LF_assessment_question_choice_image')]);
+        ], ['scoring_method.required' => __('lf.LF_assessment_question_scoring_required')], [
+            'option_image_files.*' => __('lf.LF_assessment_question_choice_image'),
+            // Errors name the fields as the form does (rà UI 2026-12-03), not by their keys.
+            'question_type' => __('lf.LF_assessment_question_type'),
+            'category_id' => __('lf.LF_assessment_question_category'),
+            'skill_type' => __('lf.LF_assessment_question_skill'),
+            'difficulty_level' => __('lf.LF_assessment_question_level'),
+            'cognitive_level' => __('lf.LF_assessment_question_cognitive'),
+            'scoring_method' => __('lf.LF_assessment_question_scoring'),
+            'default_points' => __('lf.LF_assessment_question_points'),
+            'status' => __('lf.LF_assessment_category_status'),
+            'prompt' => __('lf.LF_assessment_question_prompt'),
+            'explanation' => __('lf.LF_assessment_question_explanation'),
+            'reference_answer' => __('lf.LF_assessment_question_reference_answer'),
+            'options' => __('lf.LF_assessment_question_choices'),
+            'options.*.text' => __('lf.LF_assessment_question_choices'),
+            'accepted_answers' => __('lf.LF_assessment_question_accepted_answers'),
+            'accepted_answers.*' => __('lf.LF_assessment_question_accepted_answers'),
+            'blanks.*.accepted.*' => __('lf.LF_assessment_question_accepted_answers'),
+            'numeric_tolerance' => __('lf.LF_assessment_question_numeric_tolerance'),
+            'option_numbering' => __('lf.LF_assessment_question_numbering'),
+            'rubric_id' => __('lf.LF_assessment_question_rubric'),
+            'transcript' => __('lf.LF_assessment_question_transcript'),
+            'answer_min_length' => __('lf.LF_assessment_question_length_min_label'),
+            'answer_max_length' => __('lf.LF_assessment_question_length_max_label'),
+            'recording_max_seconds' => __('lf.LF_assessment_question_recording_max'),
+            'prepare_seconds' => __('lf.LF_assessment_question_prepare'),
+        ]);
 
         $type = $validated['question_type'];
         // Empty rows are left out, so a half-filled draft saves; publishing then checks what is left. A choice may be
@@ -492,7 +543,7 @@ final class AssessmentQuestionController extends Controller
 
     /**
      * @return array{unit: string, min: int|null, max: int|null}|null a unit with at least one bound, or no limit. An essay
-     *     given a unit but no bound is refused rather than saved as no limit (rà UI 2026-12-03).
+     *                                                                given a unit but no bound is refused rather than saved as no limit (rà UI 2026-12-03).
      */
     private function answerLength(array $validated, string $type): ?array
     {

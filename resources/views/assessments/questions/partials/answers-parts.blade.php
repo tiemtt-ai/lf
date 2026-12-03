@@ -11,11 +11,12 @@
      }" x-effect="statementCount = rows.length; if (rows.length !== 4 && scoring === 'thpt_true_false') scoring = null">
     <span class="ui-field__label">{{ __('lf.LF_assessment_question_statements') }}</span>
     <p class="ui-caption">{{ __('lf.LF_assessment_question_statements_hint') }}</p>
+    <div class="ui-question-answers__error" data-ui-error-slot></div>
     <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_statements') }}">
         <template x-for="(row, index) in rows" :key="row.uid">
             <div class="ui-question-answers__row ui-question-parts__statement">
                 <span class="ui-question-choice__letter" aria-hidden="true" x-text="label(index)"></span>
-                <input type="text" :name="'statements[' + index + '][text]'" x-model="row.text" maxlength="2000" data-markup-field
+                <input type="text" :name="'statements[' + index + '][text]'" x-model="row.text" maxlength="2000" data-markup-field data-ui-error-focus
                        :disabled="type !== 'true_false'" :aria-label="@js(__('lf.LF_assessment_question_statement_text', ['label' => ''])) + label(index)"
                        :placeholder="rows.length > 1 ? @js(__('lf.LF_assessment_question_statement_text', ['label' => ''])) + label(index) : @js(__('lf.LF_assessment_question_statement_single_placeholder'))">
                 <span class="ui-radio-group__options ui-question-parts__truth" role="radiogroup" :aria-label="@js(__('lf.LF_assessment_question_correct_answer')) + ' ' + label(index)">
@@ -37,6 +38,8 @@
     </div>
 </div>
 
+{{-- An answers block's error (rà UI 2026-12-03) shows under its caption ([data-ui-error-slot]) and puts the cursor in
+     its first empty box ([data-ui-error-focus]), not in the first control of the block. --}}
 {{-- Điền chỗ trống: the blanks are [[n]] in the prompt; "Chèn ô trống" on the toolbar adds one at the caret, and a [[n]]
      typed in the prompt gets its row. Removing a blank here takes its [[n]] out of the prompt and numbers the later ones
      down, so the blanks stay 1, 2, 3… (rà UI 2026-12-03). --}}
@@ -56,7 +59,9 @@
          },
          blankRow(no) {
              return { no, kind: 'input', accepted: [''], uid: this.next++,
-                 choices: [{ text: '', correct: true, uid: 0 }, { text: '', correct: false, uid: 1 }] };
+                 {{-- No choice starts marked: a teacher who forgets to tick one is told so on making it Sẵn sàng, instead of the
+                      first choice quietly being the answer (rà UI 2026-12-03). --}}
+                 choices: [{ text: '', correct: false, uid: 0 }, { text: '', correct: false, uid: 1 }] };
          },
          {{-- Every blank of the prompt has its row: on opening (a draft keeps no rows for an empty blank) and as the prompt changes. --}}
          fill() {
@@ -83,6 +88,34 @@
              this.touched = true;
              field.dispatchEvent(new Event('input', { bubbles: true }));
          },
+         {{-- "+" at the end of an answer row: a new empty row right under it, once this one holds something (rà UI 2026-12-03). --}}
+         addAfter(list, j, blank, max, from) {
+             const value = typeof list[j] === 'string' ? list[j] : list[j]?.text;
+             if (! String(value ?? '').trim() || list.length >= max) return;
+             list.splice(j + 1, 0, blank);
+             this.$nextTick(() => from.closest('.ui-question-answers__row')?.nextElementSibling?.querySelector('input[type=text]')?.focus());
+         },
+         {{-- Leaving Điền chỗ trống takes the [[n]] out of the prompt, each left as "……" where the gap was, so another type
+              never shows a raw [[1]]; coming back while the prompt is as it was then puts them back (rà UI 2026-12-03). --}}
+         left: null,
+         leave() {
+             const field = this.prompt();
+             if (! field) return;
+             const before = field.value;
+             const after = before.replace(this.marks(), (match, n) => n === undefined ? match : '……');
+             if (after === before) return;
+             field.value = after;
+             this.left = { before, after };
+             field.dispatchEvent(new Event('input', { bubbles: true }));
+         },
+         back() {
+             const field = this.prompt();
+             if (field && this.left && field.value === this.left.after) {
+                 field.value = this.left.before;
+                 field.dispatchEvent(new Event('input', { bubbles: true }));
+             }
+             this.left = null;
+         },
          remove(index) {
              const no = this.rows[index].no;
              const field = this.prompt();
@@ -94,9 +127,11 @@
              field.dispatchEvent(new Event('input', { bubbles: true }));
          },
      }"
-     x-init="fill(); prompt()?.addEventListener('input', () => fill()); prompt()?.addEventListener('focus', () => touched = true)" x-on:lf-insert-blank.window="insert()">
+     x-init="fill(); prompt()?.addEventListener('input', () => fill()); prompt()?.addEventListener('focus', () => touched = true);
+             $watch('type', (now, was) => { if (was === 'fill_blank' && now !== 'fill_blank') leave(); else if (now === 'fill_blank') back(); })" x-on:lf-insert-blank.window="insert()">
     <span class="ui-field__label">{{ __('lf.LF_assessment_question_blanks') }}</span>
     <p class="ui-caption">{{ __('lf.LF_assessment_question_blanks_hint') }}</p>
+    <div class="ui-question-answers__error" data-ui-error-slot></div>
     <div class="ui-question-parts__blanks">
         <template x-for="(row, index) in rows" :key="row.uid">
             <div class="ui-question-parts__blank">
@@ -114,30 +149,33 @@
                 </div>
                 <p class="ui-caption ui-field__error" x-show="! inPrompt.includes(row.no)" x-text="@js(__('lf.LF_assessment_question_blank_missing', ['no' => '#'])).replace('#', row.no)"></p>
                 <p class="ui-caption ui-field__error" x-show="inPrompt.filter((no) => no === row.no).length > 1" x-text="@js(__('lf.LF_assessment_question_blank_repeated', ['no' => '#'])).replace('#', row.no)"></p>
-                {{-- Học viên gõ: one accepted answer per line, as Đáp án ngắn. --}}
+                {{-- Học viên gõ: one accepted answer per line, as Đáp án ngắn. Inside a blank, "+" ends each row and adds the next
+                     answer under it once the row holds one (rà UI 2026-12-03), so the box keeps no button of its own below. --}}
                 <template x-if="row.kind === 'input'">
                     <div class="ui-question-answers">
                         <p class="ui-caption">{{ __('lf.LF_assessment_question_blank_accepted_help') }}</p>
                         <template x-for="(text, j) in row.accepted" :key="j">
                             <div class="ui-question-answers__row ui-question-answers__row--text">
-                                <input type="text" :name="'blanks[' + index + '][accepted][]'" x-model="row.accepted[j]" maxlength="500" :disabled="type !== 'fill_blank'"
+                                <input type="text" :name="'blanks[' + index + '][accepted][]'" x-model="row.accepted[j]" maxlength="500" data-ui-error-focus :disabled="type !== 'fill_blank'"
                                        :placeholder="@js(__('lf.LF_assessment_question_accepted_answers'))"
-                                       :aria-label="@js(__('lf.LF_assessment_question_accepted_answers')) + ' ' + (j + 1) + ', ' + @js(__('lf.LF_assessment_question_blank_label', ['no' => ''])) + row.no">
-                                <button type="button" class="ux-row-delete cursor-interaction" x-on:click="row.accepted.splice(j, 1)" :disabled="row.accepted.length <= 1"
-                                        :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + (j + 1)">
-                                    <x-backend-icon name="trash" class="ui-icon" />
-                                </button>
+                                       :aria-label="@js(__('lf.LF_assessment_question_accepted_answers')) + ' ' + (j + 1) + ', ' + @js(__('lf.LF_assessment_question_blank_label', ['no' => ''])) + row.no"
+                                       x-on:keydown.enter.prevent="addAfter(row.accepted, j, '', 20, $el)">
+                                <span class="ui-question-answers__actions">
+                                    <button type="button" class="ux-row-add cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_accepted_answer_add') }}"
+                                            x-on:click="addAfter(row.accepted, j, '', 20, $el)" :disabled="! String(text ?? '').trim() || row.accepted.length >= 20"
+                                            :aria-label="@js(__('lf.LF_assessment_question_accepted_answer_add')) + ' ' + (j + 2)">
+                                        <x-backend-icon name="plus" class="ui-icon" />
+                                    </button>
+                                    <button type="button" class="ux-row-delete cursor-interaction" x-on:click="row.accepted.splice(j, 1)" :disabled="row.accepted.length <= 1"
+                                            :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + (j + 1)">
+                                        <x-backend-icon name="trash" class="ui-icon" />
+                                    </button>
+                                </span>
                             </div>
                         </template>
-                        <div>
-                            <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="row.accepted.push('')" :disabled="row.accepted.length >= 20">
-                                <x-backend-icon name="plus" class="ui-icon" />
-                                {{ __('lf.LF_assessment_question_accepted_answer_add') }}
-                            </button>
-                        </div>
                     </div>
                 </template>
-                {{-- Học viên chọn: the rows of a choice question, numbered 1, 2…, the right one marked on the left. --}}
+                {{-- Học viên chọn: the rows of a choice question, numbered 1, 2…, the right one marked on the left; "+" as above. --}}
                 <template x-if="row.kind === 'select'">
                     <div class="ui-question-answers">
                         <p class="ui-caption">{{ __('lf.LF_assessment_question_choices_help_single') }}</p>
@@ -150,21 +188,24 @@
                                     <span class="ui-question-choice__letter" aria-hidden="true" x-text="j + 1"></span>
                                 </label>
                                 <input type="hidden" :name="'blanks[' + index + '][choices][' + j + '][correct]'" :value="choice.correct ? 1 : 0" :disabled="type !== 'fill_blank'">
-                                <input type="text" :name="'blanks[' + index + '][choices][' + j + '][text]'" x-model="choice.text" maxlength="500" :disabled="type !== 'fill_blank'"
+                                <input type="text" :name="'blanks[' + index + '][choices][' + j + '][text]'" x-model="choice.text" maxlength="500" data-ui-error-focus :disabled="type !== 'fill_blank'"
                                        :placeholder="@js(__('lf.LF_assessment_question_choice_label')) + ' ' + (j + 1)"
-                                       :aria-label="@js(__('lf.LF_assessment_question_choice_label')) + ' ' + (j + 1)">
-                                <button type="button" class="ux-row-delete cursor-interaction" x-on:click="row.choices.splice(j, 1)" :disabled="row.choices.length <= 2"
-                                        :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + (j + 1)">
-                                    <x-backend-icon name="trash" class="ui-icon" />
-                                </button>
+                                       :aria-label="@js(__('lf.LF_assessment_question_choice_label')) + ' ' + (j + 1)"
+                                       x-on:keydown.enter.prevent="addAfter(row.choices, j, { text: '', correct: false, uid: next++ }, 10, $el)">
+                                <span class="ui-question-answers__actions">
+                                    <button type="button" class="ux-row-add cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_blank_choice_add') }}"
+                                            x-on:click="addAfter(row.choices, j, { text: '', correct: false, uid: next++ }, 10, $el)"
+                                            :disabled="! String(choice.text ?? '').trim() || row.choices.length >= 10"
+                                            :aria-label="@js(__('lf.LF_assessment_question_blank_choice_add')) + ' ' + (j + 2)">
+                                        <x-backend-icon name="plus" class="ui-icon" />
+                                    </button>
+                                    <button type="button" class="ux-row-delete cursor-interaction" x-on:click="row.choices.splice(j, 1)" :disabled="row.choices.length <= 2"
+                                            :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + (j + 1)">
+                                        <x-backend-icon name="trash" class="ui-icon" />
+                                    </button>
+                                </span>
                             </div>
                         </template>
-                        <div>
-                            <button type="button" class="ui-button ui-button--outline cursor-interaction" :disabled="row.choices.length >= 10" x-on:click="row.choices.push({ text: '', correct: false, uid: next++ })">
-                                <x-backend-icon name="plus" class="ui-icon" />
-                                {{ __('lf.LF_assessment_question_blank_choice_add') }}
-                            </button>
-                        </div>
                     </div>
                 </template>
             </div>
@@ -196,13 +237,14 @@
      }">
     <span class="ui-field__label">{{ __('lf.LF_assessment_question_pairs') }}</span>
     <p class="ui-caption">{{ __('lf.LF_assessment_question_pairs_hint') }} {{ __('lf.LF_assessment_question_form_only') }}</p>
+    <div class="ui-question-answers__error" data-ui-error-slot></div>
     <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_pairs') }}">
         <template x-for="(pair, index) in pairs" :key="pair.uid">
             <div class="ui-question-answers__row ui-question-parts__pair">
                 <span class="ui-question-parts__label" x-text="(index + 1) + '.'"></span>
-                <input type="text" :name="'pairs[' + index + '][left]'" x-model="pair.left" maxlength="2000" data-markup-field :disabled="type !== 'matching'"
+                <input type="text" :name="'pairs[' + index + '][left]'" x-model="pair.left" maxlength="2000" data-markup-field data-ui-error-focus :disabled="type !== 'matching'"
                        :aria-label="@js(__('lf.LF_assessment_question_pair_left', ['no' => ''])) + (index + 1)" :placeholder="@js(__('lf.LF_assessment_question_pair_left', ['no' => ''])) + (index + 1)">
-                <input type="text" :name="'pairs[' + index + '][right]'" x-model="pair.right" maxlength="2000" data-markup-field :disabled="type !== 'matching'"
+                <input type="text" :name="'pairs[' + index + '][right]'" x-model="pair.right" maxlength="2000" data-markup-field data-ui-error-focus :disabled="type !== 'matching'"
                        :aria-label="@js(__('lf.LF_assessment_question_pair_right', ['no' => ''])) + (index + 1)" :placeholder="@js(__('lf.LF_assessment_question_pair_right', ['no' => ''])) + (index + 1)">
                 <button type="button" class="ux-row-delete cursor-interaction" x-on:click="pairs.splice(index, 1)" :disabled="pairs.length <= 2"
                         :aria-label="@js(__('lf.LF_assessment_question_pair_remove')) + ' ' + (index + 1)">
@@ -245,11 +287,13 @@
      }">
     <span class="ui-field__label">{{ __('lf.LF_assessment_question_order_items') }}</span>
     <p class="ui-caption">{{ __('lf.LF_assessment_question_order_items_hint') }} {{ __('lf.LF_assessment_question_form_only') }}</p>
+    <div class="ui-question-answers__error" data-ui-error-slot></div>
     <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_order_items') }}">
         <template x-for="(item, index) in items" :key="item.uid">
             <div class="ui-question-answers__row">
                 <span class="ui-question-parts__label" x-text="(index + 1) + '.'"></span>
-                <input type="text" :name="'order_items[' + index + ']'" x-model="item.text" maxlength="2000" data-markup-field :disabled="type !== 'ordering'"
+                <input type="text" :name="'order_items[' + index + ']'" x-model="item.text" maxlength="2000" data-markup-field data-ui-error-focus :disabled="type !== 'ordering'"
+                       :placeholder="@js(__('lf.LF_assessment_question_order_item', ['no' => ''])) + (index + 1)"
                        :aria-label="@js(__('lf.LF_assessment_question_order_item', ['no' => ''])) + (index + 1)">
                 <button type="button" class="ux-row-delete cursor-interaction" x-on:click="items.splice(index, 1)" :disabled="items.length <= 2"
                         :aria-label="@js(__('lf.LF_assessment_question_order_item_remove')) + ' ' + (index + 1)">

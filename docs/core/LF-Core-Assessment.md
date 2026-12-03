@@ -105,9 +105,11 @@ Có:
 * **Tạo câu mới** (ADR-0036 Amendment 1.11, D12.5): nút trên trang đề và trong popup
   "Thêm câu hỏi" mở form câu hỏi (`questions.create?quiz_id=…&section_id=…`) có ô
   chọn phần thay cho ô trạng thái; danh mục mặc định là danh mục của đề. Lưu thì câu
-  luôn **Sẵn sàng** rồi được thêm vào phần đã chọn như `questions.add` (điểm theo
-  chỉ tiêu phần hoặc điểm mặc định của câu); thêm lỗi thì câu vừa tạo bị xoá. Chỉ đề
-  đơn người dùng sửa được.
+  luôn **Sẵn sàng** rồi được thêm vào phần đã chọn như `questions.add`; thêm lỗi thì
+  câu vừa tạo bị xoá. Chỉ đề đơn người dùng sửa được. Ô Điểm điền sẵn điểm chỉ tiêu
+  của phần (hoặc 1) và đổi theo khi chọn phần khác; câu vào đề bằng đúng điểm trong
+  form (`addQuestions(..., ownPoints: true)`), còn câu có sẵn thêm bằng "Thêm câu
+  hỏi" hay "Ghép tự động" vẫn lấy điểm chỉ tiêu (rà UI 2026-12-03).
 * **Xem thử** (D12.4): nút trên trang đề đơn mở tab mới `quizzes/{id}/preview`, trang
   làm bài của học viên dựng từ bản nháp như lúc xuất bản sẽ chụp
   (`AssessmentQuizPublishService::draftSnapshot()`, không kiểm điều kiện xuất bản,
@@ -281,7 +283,15 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   trong khoá học và lượt giao cũ không có Giờ đóng.
 * Luyện tập có nút **Kiểm tra** ở từng câu tự chấm: lưu câu trả lời đang có,
   chấm ngay như lúc nộp và khoá câu (`answers.checked_at`); nộp bài giữ điểm
-  đã kiểm tra. Câu chấm tay không có nút này.
+  đã kiểm tra. Câu chấm tay không có nút này. Kiểm tra luôn hiện đúng/sai, đáp
+  án, giải thích (`partials/checked`), không theo `show_result_mode`; form đề ở
+  Luyện tập ghi chú dưới Hiện kết quả rằng mục này chỉ áp dụng cho trang kết quả
+  sau khi nộp (rà UI 2026-12-03). Mô tả Loại không còn hứa "làm lại không giới
+  hạn": `max_attempts` vẫn áp dụng cho Luyện tập. Đổi Loại khỏi Đề thi thì lỗi
+  thiếu Thời gian trên form được xoá. Lỗi server của form Đề, Phần, Câu hỏi, Ngữ
+  liệu gọi ô bằng nhãn trên form (tham số attributes của `validate()`), ví dụ
+  "Thời gian làm bài (phút) không được lớn hơn 1440.", không còn tên khoá tiếng
+  Anh hay "Tên buổi học" của bảng tên chung.
 * **Số lần nghe** (`listen_limit`, 1–10) áp cho mọi audio đề bài của câu và
   ngữ liệu, chụp vào phiên bản; server đếm từng lần phát
   (`core_assessment_attempt_media_plays`, khoá dòng lượt làm), trang làm bài
@@ -339,8 +349,10 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
 điểm mỗi câu, cách tính điểm) đặt trong form phần; đề tạo từ mẫu trước đây giữ
 phần và chỉ tiêu. Chỉ tiêu là gợi ý: câu thêm vào phần có chỉ tiêu điểm lấy điểm
 của chỉ tiêu; trang đề hiện "Chỉ tiêu: n / m câu" và đánh dấu câu lệch dạng;
-xuất bản lệch chỉ tiêu chỉ cảnh báo. Đánh giá năng lực kiểu HSA dùng Bài thi tổ
-hợp (đợt 5).
+xuất bản lệch chỉ tiêu chỉ cảnh báo. Dạng câu, điểm mỗi câu, cách tính điểm cần
+số câu (server báo lỗi nếu thiếu); form phần làm mờ ba ô đó kèm gợi ý "Nhập Số câu
+trước" đến khi có số câu, ô mờ không gửi đi nên xoá số câu là bỏ chỉ tiêu (rà UI
+2026-12-03). Đánh giá năng lực kiểu HSA dùng Bài thi tổ hợp (đợt 5).
 
 **Nhân bản đề** (D11.4): nút "Nhân bản" ở danh sách đề và trang đề, chọn **Kèm
 câu hỏi** (cùng câu trong ngân hàng) hoặc **Chỉ khung** (cài đặt, phần, chỉ
@@ -400,7 +412,18 @@ dòng "Bộ khung: …", không có tab Bộ khung:
   được ghi `general`, danh mục con `NULL` (bỏ cột ở một đợt schema sau).
 * Form câu hỏi (rà UI 2026-12-03): dưới Trạng thái có dòng "Đề chỉ thêm được
   câu Sẵn sàng"; nhãn Điểm có ⓘ "Điểm mặc định khi thêm vào đề; sửa được trong
-  từng đề".
+  từng đề". Câu mới mặc định Sẵn sàng (lưu dở thì chọn Nháp). Form sửa câu đang
+  nằm trong bản nháp của đề ghi "Đang dùng trong N đề: bản nháp của đề đổi theo
+  khi lưu; đề đã xuất bản giữ bản cũ đến khi xuất bản lại". Xem trước hiện cả câu
+  khi con trỏ ở đề bài hay ở một lựa chọn / ý / cặp / mục: đề bài rồi các lựa
+  chọn A, B…, ý a, b…, cặp "trái → phải", mục gây nhiễu, mục sắp xếp (ô trống ghi
+  "(trống)"); con trỏ ở Lời thoại, Đáp án mẫu, Giải thích thì xem riêng ô đó. Lỗi
+  của phần trả lời (lựa chọn, ý, ô trống, cặp, mục, đáp án chấp nhận) hiện ngay
+  dưới dòng hướng dẫn của phần đó và con trỏ vào ô trả lời đầu tiên còn trống
+  (không có thì ô đầu tiên): khung mang `data-ui-error-for` gọi các ô ấy bằng
+  `data-ui-error-focus`, chỗ hiện lỗi là `data-ui-error-slot`
+  (`admin-ui-kit-dialog-form.js`, dùng chung, chỉ có tác dụng ở form gắn hai
+  thuộc tính này).
 * Danh mục (rà UI 2026-12-03): mọi ô chọn danh mục (form và bộ lọc Câu hỏi,
   Ngữ liệu, Đề, Ghép tự động, Nhập Excel, Danh mục cha) hiện đường dẫn "Tiếng
   Hàn › TOPIK I", xếp theo cây (`AssessmentCategoryService::options` /
@@ -417,7 +440,13 @@ thì đề bài là ý cần nhận định), `short_answer` (kiểu chữ, ho�
 hay `0.5`, tối đa 12 chữ số phần nguyên và 6 chữ số thập phân, có sai số cho
 phép), `fill_blank` (ô `[[1]]`, `[[2]]`… trong đề bài, nút "Chèn ô trống"; mỗi ô
 là ô gõ hoặc ô chọn, trên form ghi "Học viên gõ" / "Học viên chọn"; tối đa 20 ô.
-Form: mỗi đáp án chấp nhận một dòng như Đáp án ngắn; gõ `[[n]]` mới vào đề thì
+Form: mỗi đáp án chấp nhận một dòng như Đáp án ngắn; trong khung mỗi ô, nút "+"
+ở cuối dòng (cạnh nút xoá, bấm được khi dòng đã có chữ; Enter cũng vậy) thêm
+dòng mới ngay dưới, thay nút Thêm đáp án / Thêm lựa chọn dưới khung; ô "Học
+viên chọn" mới không có lựa chọn nào đánh dấu sẵn (Nháp lưu được, Sẵn sàng thì
+báo "đúng 1 lựa chọn đúng"); đổi sang dạng khác thì mỗi `[[n]]` trong đề bài
+thành "……" (`\[[n]]` và trong công thức giữ nguyên), quay lại Điền chỗ trống khi
+đề bài chưa sửa thì các `[[n]]` trở lại; gõ `[[n]]` mới vào đề thì
 thêm ô; xoá một ô thì bỏ `[[n]]` khỏi đề và đánh số lại các ô sau; Xem trước
 của đề bài vẽ mỗi ô như học viên thấy, ô gõ hoặc danh sách chọn, rà UI
 2026-12-03), `matching` (2–10 cặp, tối đa 5 vế phải gây

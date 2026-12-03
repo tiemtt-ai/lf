@@ -35,9 +35,9 @@
                     @endif
                 </div>
                 <div class="ui-field ui-field--full">
-                    <label class="ui-field__label" for="reschedule_reason">{{ __('lf.LF_course_cohort_session_change_reason') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="reschedule_reason"><span>{{ __('lf.LF_course_cohort_session_change_reason') }}</span>
+                        <x-info-tip :text="__('lf.LF_course_cohort_session_change_reason_help')" /></label>
                     <textarea id="reschedule_reason" name="reason" rows="2" maxlength="1000" x-model="rescheduleReason"></textarea>
-                    <p class="ui-caption">{{ __('lf.LF_course_cohort_session_change_reason_help') }}</p>
                     @if ($rescheduleHasErrors)
                         @error('reason')<p class="ui-field__error" role="alert" x-show="showRescheduleErrors">{{ $message }}</p>@enderror
                     @endif

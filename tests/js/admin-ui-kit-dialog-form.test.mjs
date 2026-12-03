@@ -469,6 +469,22 @@ test('the label of a select adapted into a combobox is still found for the requi
     assert.equal(form.nameField.children.at(-1).textContent, 'Select danh mục.');
 });
 
+test('the ⓘ help inside a label is left out of the required message', async () => {
+    const t = setup();
+    const form = await opened(t);
+    form.name.value = '';
+    const tip = { removed: false, remove() { this.removed = true; } };
+    form.labelFor = () => ({
+        textContent: '* Thời gian (phút)\n    i\n    Đề thi phải có giờ.',
+        cloneNode: () => ({
+            get textContent() { return tip.removed ? '* Thời gian (phút)\n    ' : '* Thời gian (phút)\n    i\n    Đề thi phải có giờ.'; },
+            querySelectorAll: selector => (selector.includes('.lf-info-tip') ? [tip] : []),
+        }),
+    });
+    t.scope.listeners.get('submit')({ target: form, preventDefault() {} });
+    assert.equal(form.nameField.children.at(-1).textContent, 'Enter thời gian (phút).');
+});
+
 test('a trigger can name the field to focus; the id prefix and the combobox form of the id are tried', async () => {
     const t = setup();
     t.trigger.attrs.set('data-ui-dialog-form-focus', 'other');

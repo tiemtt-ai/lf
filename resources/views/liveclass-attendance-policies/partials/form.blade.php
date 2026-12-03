@@ -38,18 +38,19 @@
 
                 @foreach ([['opens_before_minutes', 15, 240], ['late_after_minutes', 10, 240]] as [$field, $default, $max])
                     <div class="ui-field">
-                        <label class="ui-field__label" for="{{ $dialogId }}-{{ $field }}"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_attendance_policy_field_'.$field) }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="{{ $dialogId }}-{{ $field }}"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_attendance_policy_field_'.$field) }}</span>
+                            <x-info-tip :text="__('lf.LF_attendance_policy_help_'.$field)" /></label>
                         <div class="ui-input-group">
                             <input id="{{ $dialogId }}-{{ $field }}" type="number" inputmode="numeric" name="{{ $field }}" min="0" max="{{ $max }}" step="1" required value="{{ $value($field, $default) }}">
                             <span class="ui-input-group__addon">{{ __('lf.LF_attendance_policy_unit_minutes') }}</span>
                         </div>
-                        <p class="ui-caption">{{ __('lf.LF_attendance_policy_help_'.$field) }}</p>
                         @if ($error($field))<p class="ui-field__error" role="alert">{{ $error($field) }}</p>@endif
                     </div>
                 @endforeach
 
                 <div class="ui-field">
-                    <label class="ui-field__label" for="{{ $dialogId }}-absent_after_minutes"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_attendance_policy_field_absent_after_minutes') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="{{ $dialogId }}-absent_after_minutes"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_attendance_policy_field_absent_after_minutes') }}</span>
+                        <x-info-tip :text="__('lf.LF_attendance_policy_help_absent_after_minutes')" /></label>
                     <div class="ui-input-group">
                         <input id="{{ $dialogId }}-absent_after_minutes" type="number" inputmode="numeric" name="absent_after_minutes" min="0" max="480" step="1"
                                value="{{ $value('absent_after_minutes', 30) }}" x-bind:disabled="absentUnlimited">
@@ -59,16 +60,15 @@
                         <input type="checkbox" name="absent_unlimited" value="1" x-model="absentUnlimited">
                         <span>{{ __('lf.LF_attendance_policy_absent_unlimited') }}</span>
                     </label>
-                    <p class="ui-caption">{{ __('lf.LF_attendance_policy_help_absent_after_minutes') }}</p>
                     @if ($error('absent_after_minutes'))<p class="ui-field__error" role="alert">{{ $error('absent_after_minutes') }}</p>@endif
                 </div>
                 <div class="ui-field">
-                    <label class="ui-field__label" for="{{ $dialogId }}-auto_absent_after_minutes"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_attendance_policy_field_auto_absent_after_minutes') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="{{ $dialogId }}-auto_absent_after_minutes"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_attendance_policy_field_auto_absent_after_minutes') }}</span>
+                        <x-info-tip :text="__('lf.LF_attendance_policy_help_auto_absent_after_minutes')" /></label>
                     <div class="ui-input-group">
                         <input id="{{ $dialogId }}-auto_absent_after_minutes" type="number" inputmode="numeric" name="auto_absent_after_minutes" min="0" max="1440" step="1" required value="{{ $value('auto_absent_after_minutes', 30) }}">
                         <span class="ui-input-group__addon">{{ __('lf.LF_attendance_policy_unit_minutes') }}</span>
                     </div>
-                    <p class="ui-caption">{{ __('lf.LF_attendance_policy_help_auto_absent_after_minutes') }}</p>
                     @if ($error('auto_absent_after_minutes'))<p class="ui-field__error" role="alert">{{ $error('auto_absent_after_minutes') }}</p>@endif
                 </div>
 
@@ -86,28 +86,29 @@
 
                 @foreach (['offline_recording', 'online_recording'] as $field)
                     <div class="ui-field">
-                        <label class="ui-field__label" for="{{ $dialogId }}-{{ $field }}"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_attendance_policy_field_'.$field) }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="{{ $dialogId }}-{{ $field }}"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_attendance_policy_field_'.$field) }}</span>
+                            <x-info-tip :text="__('lf.LF_attendance_policy_help_'.$field)" /></label>
                         <select id="{{ $dialogId }}-{{ $field }}" name="{{ $field }}" data-ui-kit-select required>
                             @foreach (\App\Services\LiveClassAttendancePolicies::RECORDING_MODES as $mode)
                                 <option value="{{ $mode }}" @selected($value($field, 'system') === $mode)>{{ __('lf.LF_attendance_policy_recording_'.$mode) }}</option>
                             @endforeach
                         </select>
-                        <p class="ui-caption">{{ __('lf.LF_attendance_policy_help_'.$field) }}</p>
                         @if ($error($field))<p class="ui-field__error" role="alert">{{ $error($field) }}</p>@endif
                     </div>
                 @endforeach
 
                 <div class="ui-field">
-                    <label class="ui-field__label" for="{{ $dialogId }}-teacher_edit_days"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_attendance_policy_field_teacher_edit_days') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="{{ $dialogId }}-teacher_edit_days"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_attendance_policy_field_teacher_edit_days') }}</span>
+                        <x-info-tip :text="__('lf.LF_attendance_policy_help_teacher_edit_days')" /></label>
                     <div class="ui-input-group">
                         <input id="{{ $dialogId }}-teacher_edit_days" type="number" inputmode="numeric" name="teacher_edit_days" min="0" max="365" step="1" required value="{{ $value('teacher_edit_days', 7) }}">
                         <span class="ui-input-group__addon">{{ __('lf.LF_attendance_policy_unit_days') }}</span>
                     </div>
-                    <p class="ui-caption">{{ __('lf.LF_attendance_policy_help_teacher_edit_days') }}</p>
                     @if ($error('teacher_edit_days'))<p class="ui-field__error" role="alert">{{ $error('teacher_edit_days') }}</p>@endif
                 </div>
                 <div class="ui-field">
-                    <label class="ui-field__label" for="{{ $dialogId }}-makeup_within_days">{{ __('lf.LF_attendance_policy_field_makeup_within_days') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="{{ $dialogId }}-makeup_within_days"><span>{{ __('lf.LF_attendance_policy_field_makeup_within_days') }}</span>
+                        <x-info-tip :text="__('lf.LF_attendance_policy_help_makeup_within_days')" /></label>
                     <div class="ui-input-group">
                         <input id="{{ $dialogId }}-makeup_within_days" type="number" inputmode="numeric" name="makeup_within_days" min="1" max="365" step="1"
                                value="{{ $value('makeup_within_days', '') }}" x-bind:disabled="makeupUnlimited">
@@ -117,7 +118,6 @@
                         <input type="checkbox" name="makeup_unlimited" value="1" x-model="makeupUnlimited">
                         <span>{{ __('lf.LF_attendance_policy_makeup_unlimited') }}</span>
                     </label>
-                    <p class="ui-caption">{{ __('lf.LF_attendance_policy_help_makeup_within_days') }}</p>
                     @if ($error('makeup_within_days'))<p class="ui-field__error" role="alert">{{ $error('makeup_within_days') }}</p>@endif
                 </div>
 

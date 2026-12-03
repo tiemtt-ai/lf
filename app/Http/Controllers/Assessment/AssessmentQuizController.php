@@ -284,6 +284,20 @@ final class AssessmentQuizController extends Controller
             'record_once' => ['nullable', 'boolean'],
             'pass_score_percentage' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'show_result_mode' => ['required', 'string', Rule::in(Quizzes::RESULT_MODES)],
+        ], [], [
+            // Errors name the fields as the form does (rà UI 2026-12-03), not by their keys.
+            'title' => __('lf.LF_assessment_quiz_title'),
+            'description' => __('lf.LF_assessment_quiz_description'),
+            'category_id' => __('lf.LF_assessment_question_category'),
+            'assessment_type' => __('lf.LF_assessment_quiz_type'),
+            'duration_minutes' => __('lf.LF_assessment_quiz_duration'),
+            'max_attempts' => __('lf.LF_assessment_quiz_max_attempts'),
+            'listen_limit' => __('lf.LF_assessment_quiz_listen_limit'),
+            'shuffle_questions' => __('lf.LF_assessment_quiz_shuffle_questions'),
+            'shuffle_options' => __('lf.LF_assessment_quiz_shuffle_options'),
+            'record_once' => __('lf.LF_assessment_quiz_record_once'),
+            'pass_score_percentage' => __('lf.LF_assessment_quiz_pass_score'),
+            'show_result_mode' => __('lf.LF_assessment_quiz_show_result'),
         ]);
         $description = trim((string) ($validated['description'] ?? ''));
 

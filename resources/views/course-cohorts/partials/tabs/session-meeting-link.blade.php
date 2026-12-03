@@ -27,10 +27,10 @@
             </header>
             <div class="ui-modal__body">
                 <div class="ui-field">
-                    <label class="ui-field__label" for="{{ $linkDialogId }}-url">{{ __('lf.LF_course_cohort_session_meeting_url') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="{{ $linkDialogId }}-url"><span>{{ __('lf.LF_course_cohort_session_meeting_url') }}</span>
+                        <x-info-tip :text="__('lf.LF_liveclass_session_operations_link_help')" /></label>
                     <input id="{{ $linkDialogId }}-url" type="url" name="meeting_url" inputmode="url" autocomplete="off" maxlength="2000"
                            value="{{ $linkRetry ? old('meeting_url') : $linkSavedUrl }}" placeholder="https://meet.google.com/abc-defg-hij">
-                    <p class="ui-caption">{{ __('lf.LF_liveclass_session_operations_link_help') }}</p>
                     @if ($linkRetry) @error('meeting_url', 'sessionMeetingLink')<p class="ui-field__error" role="alert">{{ $message }}</p>@enderror @endif
                 </div>
             </div>

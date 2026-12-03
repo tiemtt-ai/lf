@@ -3,10 +3,15 @@
     $service = \App\Services\Assessment\AssessmentQuestionService::class;
     $types = \App\Services\Assessment\QuestionTypes\QuestionTypes::class;
     $selectedType = $question?->question_type ?? 'single_choice';
-    $selectedStatus = $question?->status ?? 'draft';
+    // A new question starts Sẵn sàng, the state a quiz takes; one saved unfinished is chosen Nháp (rà UI 2026-12-03).
+    $selectedStatus = $question?->status ?? 'published';
     // Tạo câu mới from a quiz (ADR-0036 Amendment 1.11, D12.5): saved Sẵn sàng in the quiz's category, then added to a section.
     $selectedCategory = (string) ($question?->category_id ?? $target?->quiz->category_id ?? '');
-    $points = $question ? rtrim(rtrim(number_format((float) $question->default_points, 2, '.', ''), '0'), '.') : '1';
+    $trimPoints = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    // Tạo câu mới in a quiz: the points start at the section's chỉ tiêu and follow the section picked; the question goes in
+    // with what the form shows (rà UI 2026-12-03).
+    $sectionPoints = $target ? $target->sections->mapWithKeys(fn ($section) => [$section->id => $section->quota_points === null ? null : $trimPoints($section->quota_points)]) : collect();
+    $points = $question ? $trimPoints($question->default_points) : ($sectionPoints[$target?->section->id] ?? '1');
     $imageSlots = collect(\App\Services\Assessment\AssessmentPromptMediaService::roles('question'))
         ->filter(fn (string $slot) => str_starts_with($slot, 'prompt_image'))->values();
     $hasAudio = ($promptMedia['prompt_audio'] ?? null) !== null;
@@ -115,6 +120,9 @@
             <h3 id="assessment-question-dialog-title">
                 {{ $isEdit ? __('lf.LF_assessment_question_edit') : __('lf.LF_assessment_question_create') }}
             </h3>
+            @if ($usedIn > 0)
+                <p class="ui-caption ui-caption--warning">{{ trans_choice('lf.LF_assessment_question_used_in_quizzes', $usedIn, ['count' => $usedIn]) }}</p>
+            @endif
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
@@ -156,7 +164,8 @@
                     @if ($target->sections->count() > 1)
                         <div class="ui-field">
                             <label class="ui-field__label" for="assessment-question-form-section"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_section') }}</label>
-                            <select id="assessment-question-form-section" name="target_section_id" data-ui-kit-select required {!! $selectLabels !!}>
+                            <select id="assessment-question-form-section" name="target_section_id" data-ui-kit-select required {!! $selectLabels !!}
+                                    x-on:change="const p = @js($sectionPoints)[$event.target.value]; if (p !== null && p !== undefined) document.getElementById('assessment-question-form-points').value = p">
                                 @foreach ($target->sections as $section)
                                     <option value="{{ $section->id }}" @selected((int) $target->section->id === (int) $section->id)>{{ $section->title }}</option>
                                 @endforeach
@@ -303,6 +312,7 @@
                     </label>
                 </div>
                 <p class="ui-caption" x-text="type === 'single_choice' ? @js(__('lf.LF_assessment_question_choices_help_single')) : @js(__('lf.LF_assessment_question_choices_help_multiple'))"></p>
+                <div class="ui-question-answers__error" data-ui-error-slot></div>
                 <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_choices') }}">
                     <template x-for="(option, index) in options" :key="option.uid">
                         <div class="ui-question-answers__row ui-question-choice" :class="{ 'is-correct': option.correct }">
@@ -318,7 +328,7 @@
                             <div class="ui-question-choice__body">
                                 <div class="ui-question-choice__field">
                                     <textarea rows="1" :id="'assessment-question-option-' + index" :name="'options[' + index + '][text]'" x-model="option.text"
-                                              maxlength="2000" :disabled="! isChoice" data-markup-field
+                                              maxlength="2000" :disabled="! isChoice" data-markup-field data-ui-error-focus
                                               :aria-label="@js(__('lf.LF_assessment_question_choice_label')) + ' ' + letter(index)"
                                               :placeholder="@js(__('lf.LF_assessment_question_choice_placeholder', ['letter' => '__L__'])).replace('__L__', letter(index))"
                                               x-init="$nextTick(() => grow($el))"
@@ -385,10 +395,11 @@
                     <label class="ui-check"><input type="radio" name="answer_kind" value="number" x-model="answerKind" :disabled="type !== 'short_answer'"> {{ __('lf.LF_assessment_question_answer_kind_number') }}</label>
                 </span>
                 <p class="ui-caption" x-text="answerKind === 'number' ? @js(__('lf.LF_assessment_question_number_hint')) : @js(__('lf.LF_assessment_question_accepted_answers_help'))"></p>
+                <div class="ui-question-answers__error" data-ui-error-slot></div>
                 <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_accepted_answers') }}">
                     <template x-for="(answer, index) in answers" :key="index">
                         <div class="ui-question-answers__row ui-question-answers__row--text">
-                            <input type="text" :id="'assessment-question-answer-' + index" name="accepted_answers[]" x-model="answers[index]" maxlength="500"
+                            <input type="text" :id="'assessment-question-answer-' + index" name="accepted_answers[]" x-model="answers[index]" maxlength="500" data-ui-error-focus
                                    :disabled="type !== 'short_answer'" :aria-label="@js(__('lf.LF_assessment_question_accepted_answers')) + ' ' + (index + 1)"
                                    :placeholder="answerKind === 'number' ? @js(__('lf.LF_assessment_question_number_placeholder')) : @js(__('lf.LF_assessment_question_accepted_answers'))">
                             <button type="button" class="ux-row-delete cursor-interaction" x-on:click="answers.splice(index, 1)" :disabled="answers.length <= 1"

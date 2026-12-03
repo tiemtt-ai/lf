@@ -1479,6 +1479,14 @@
 .lf-admin-ui .ux-row-delete:disabled { color: var(--ui-color-a0a6b1); cursor: not-allowed; }
 .lf-admin-ui .ux-row-delete.is-disabled,
 .lf-admin-ui .ux-row-edit.is-disabled { color: var(--ui-color-a0a6b1); cursor: not-allowed; }
+/* "+" at the end of an answer row (Điền chỗ trống, rà UI 2026-12-03): adds the next row once this one holds a value. */
+.lf-admin-ui .ux-row-add { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--ui-primary); vertical-align: middle; }
+.lf-admin-ui .ux-row-add:hover:not(:disabled) { background: var(--ui-selected); }
+.lf-admin-ui .ux-row-add:disabled { color: var(--ui-color-a0a6b1); cursor: not-allowed; }
+.lf-admin-ui .ux-row-add:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ui-color-c8526018); }
+.lf-admin-ui .ui-question-answers__actions { display: inline-flex; align-items: center; gap: 2px; }
+/* Where an answers block's error shows, under its caption (rà UI 2026-12-03); empty, it takes no room. */
+.lf-admin-ui .ui-question-answers__error:empty { display: none; }
 .lf-admin-ui .ux-row-delete:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ui-color-c8526018); }
 .lf-admin-ui :is(#catalog-tag-add,[data-ui-tag-add])::before,
 .lf-admin-ui [data-modal-tag-add]::before {
@@ -1929,18 +1937,18 @@
    (no native title delay). Anchored to the right edge so it never leaves the scrolling table; the name for assistive
    technology stays in aria-label. */
 @media (hover: hover) {
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip] { position: relative; }
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 5; width: max-content; max-width: 220px; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font-size: 12px; font-weight: 400; line-height: 1.4; text-align: left; text-wrap: balance; display: none; pointer-events: none; }
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:is(:hover, :focus-visible)::after { display: block; }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ux-row-add, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip] { position: relative; }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ux-row-add, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 5; width: max-content; max-width: 220px; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font-size: 12px; font-weight: 400; line-height: 1.4; text-align: left; text-wrap: balance; display: none; pointer-events: none; }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ux-row-add, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:is(:hover, :focus-visible)::after { display: block; }
 }
 /* Every hint carries a small arrow that points at the control it names (rà UI 2026-12-03): under a hint that opens
    above, over one that opens below; at the centre of an icon, near the anchored edge of a wider control. The shared-file
    dot of the media list already uses ::before, so that button keeps a plain hint. */
 @media (hover: hover) {
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared])::before { content: ''; position: absolute; bottom: calc(100% + 1px); right: calc(min(50%, 16px) - 5px); z-index: 5; border: 5px solid transparent; border-bottom-width: 0; border-top-color: var(--ui-dark-surface); display: none; pointer-events: none; }
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared]):is(:hover, :focus-visible)::before { display: block; }
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared])[data-tooltip-placement=bottom]::before { bottom: auto; top: calc(100% + 1px); border-top-width: 0; border-bottom-width: 5px; border-top-color: transparent; border-bottom-color: var(--ui-dark-surface); }
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared])[data-tooltip-align=start]::before { right: auto; left: calc(min(50%, 16px) - 5px); }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ux-row-add, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared])::before { content: ''; position: absolute; bottom: calc(100% + 1px); right: calc(min(50%, 16px) - 5px); z-index: 5; border: 5px solid transparent; border-bottom-width: 0; border-top-color: var(--ui-dark-surface); display: none; pointer-events: none; }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ux-row-add, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared]):is(:hover, :focus-visible)::before { display: block; }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ux-row-add, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared])[data-tooltip-placement=bottom]::before { bottom: auto; top: calc(100% + 1px); border-top-width: 0; border-bottom-width: 5px; border-top-color: transparent; border-bottom-color: var(--ui-dark-surface); }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ux-row-add, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared])[data-tooltip-align=start]::before { right: auto; left: calc(min(50%, 16px) - 5px); }
 }
 .lf-admin-ui .ui-tip[data-tooltip] { cursor: help; }
 @media (prefers-reduced-motion: reduce) { .lf-admin-ui .ui-media-tile__empty, .lf-admin-ui .ui-media-tile__actions, .lf-admin-ui .ui-media-slot__hint { transition: none; } }
@@ -2299,7 +2307,7 @@
 .lf-admin-ui .ui-col-usage { width: 190px; }
 /* A tooltip that opens below its control (e.g. a button in the page heading, where there is no room above). */
 @media (hover: hover) {
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip][data-tooltip-placement=bottom]::after { bottom: auto; top: calc(100% + 6px); }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ux-row-add, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip][data-tooltip-placement=bottom]::after { bottom: auto; top: calc(100% + 6px); }
 }
 .lf-admin-ui .ui-col-check { width: 44px; }
 .lf-admin-ui :is(th, td).ui-check-cell { width: 44px; box-sizing: border-box; text-align: center; vertical-align: middle; padding-left: 8px; padding-right: 8px; }
@@ -2311,7 +2319,7 @@
 .lf-admin-ui .ui-bulk-box { margin: 0; }
 /* A tooltip that opens to the right of a control near the left edge (e.g. the locked checkbox). */
 @media (hover: hover) {
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip][data-tooltip-align=start]::after { right: auto; left: 0; }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ux-row-add, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip][data-tooltip-align=start]::after { right: auto; left: 0; }
 }
 .lf-admin-ui .ui-cleanup { display: grid; gap: 18px; }
 .lf-admin-ui .ui-cleanup__step { display: flex; align-items: flex-start; gap: 14px; min-height: 52px; }
@@ -3792,6 +3800,12 @@
 .lf-admin-ui .lf-blank-ref { font-weight: 600; white-space: nowrap; }
 /* Điền chỗ trống in the editor's preview: each blank as the student sees it (tenant .lf-exam-blank), a field or a list. */
 .lf-admin-ui .ui-markup-toolbar__preview-box:has(.ui-markup-blank) { line-height: 2.4; }
+/* The whole question in the preview (rà UI 2026-12-03): its choices, statements, pairs or items under the prompt. */
+.lf-admin-ui .ui-markup-preview-parts { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.lf-admin-ui .ui-markup-preview-parts li { display: flex; align-items: baseline; gap: 8px; }
+.lf-admin-ui .ui-markup-preview-parts__label { flex: none; min-width: 18px; font-weight: 600; color: var(--ui-text); }
+.lf-admin-ui .ui-markup-preview-parts__arrow { margin: 0 4px; color: var(--ui-muted, #6b7280); }
+.lf-admin-ui .ui-markup-preview-parts__empty { color: var(--ui-color-a0a6b1); font-style: italic; }
 /* [data-markup-preview] and :not([type=hidden]) outweigh the kit's input rule (input:not(…):not(…):not(…)). */
 .lf-admin-ui .ui-markup-toolbar__preview-box[data-markup-preview] :is(input, select).ui-markup-blank:not([type=hidden]) { display: inline-block; width: 140px; min-width: 0; max-width: 100%; height: auto; padding: 4px 10px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-white); font: inherit; line-height: 1.4; vertical-align: baseline; }
 .lf-admin-ui .ui-markup-toolbar__preview-box[data-markup-preview] select.ui-markup-blank--select:not([multiple]):not([size]) { width: auto; min-width: 120px; padding-right: 30px; cursor: pointer;
