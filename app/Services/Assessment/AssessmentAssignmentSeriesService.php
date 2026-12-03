@@ -103,8 +103,18 @@ final class AssessmentAssignmentSeriesService
                 throw ValidationException::withMessages(['quiz_id' => __('lf.LF_assessment_assignment_error_exam_open')]);
             }
             $sample = now()->startOfMinute();
-            $this->assignments->assertWindow($type, $sample,
-                $data['due_after_minutes'] === null ? null : $sample->copy()->addMinutes($data['due_after_minutes']), $data['lock_after_due']);
+            try {
+                $this->assignments->assertWindow($type, $sample,
+                    $data['due_after_minutes'] === null ? null : $sample->copy()->addMinutes($data['due_after_minutes']), $data['lock_after_due']);
+            } catch (ValidationException $exception) {
+                // A series has no "Giờ đóng" field: its closing time is the "Đóng sau giờ mở" pair, so the message goes there.
+                $errors = $exception->errors();
+                if (isset($errors['due_at'])) {
+                    $errors['due_days'] = $errors['due_at'];
+                    unset($errors['due_at']);
+                }
+                throw ValidationException::withMessages($errors);
+            }
 
             $first = $this->nextOpening($series, now());
             if ($first === null) {

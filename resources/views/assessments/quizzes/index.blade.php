@@ -203,11 +203,11 @@
                             <td @class(['mk-count-cell', 'mk-na' => (int) $quiz->question_count === 0]) data-label="{{ __('lf.LF_assessment_quiz_question_count') }}">{{ $quiz->quiz_kind === 'composite' ? '—' : number_format((int) $quiz->question_count) }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_grader_column') }}">
                                 @if (! $needsGrading)
-                                    <span class="ui-caption" title="{{ __('lf.LF_assessment_grader_not_needed_tip') }}">{{ __('lf.LF_assessment_grader_not_needed') }}</span>
+                                    <span class="ui-caption ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_grader_not_needed_tip') }}" aria-description="{{ __('lf.LF_assessment_grader_not_needed_tip') }}">{{ __('lf.LF_assessment_grader_not_needed') }}</span>
                                 @elseif ((int) $quiz->grader_count > 0)
                                     {{ trans_choice('lf.LF_assessment_grader_count', (int) $quiz->grader_count, ['count' => $quiz->grader_count]) }}
                                 @else
-                                    <span class="ui-status ui-status--inactive" title="{{ __('lf.LF_assessment_grader_none_tip') }}">{{ __('lf.LF_assessment_grader_none_quiz') }}</span>
+                                    <span class="ui-status ui-status--inactive ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_grader_none_tip') }}" aria-description="{{ __('lf.LF_assessment_grader_none_tip') }}">{{ __('lf.LF_assessment_grader_none_quiz') }}</span>
                                 @endif
                             </td>
                             <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_category_status') }}">

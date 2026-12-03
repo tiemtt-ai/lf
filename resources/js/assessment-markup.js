@@ -366,7 +366,8 @@ const openFormula = async (form, field) => {
         drawPreview();
     };
     [...PALETTE, ['chem', null, 'H₂O']].forEach(([key, insert, face]) => {
-        const button = el('button', { type: 'button', class: 'ui-markup-toolbar__button cursor-interaction', title: labels.palette?.[key] ?? key,
+        const button = el('button', { type: 'button', class: 'ui-markup-toolbar__button cursor-interaction', 'data-tooltip': labels.palette?.[key] ?? key,
+            'data-tooltip-placement': 'bottom', 'data-tooltip-align': 'start',
             'aria-label': labels.palette?.[key] ?? key, text: face });
         button.addEventListener('mousedown', (event) => event.preventDefault());
         button.addEventListener('click', () => {

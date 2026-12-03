@@ -98,15 +98,15 @@
                     <input id="assessment-assignment-open-time" type="time" name="open_time" :disabled="!repeat">
                 </div>
                 <div class="ui-field" data-ui-error-for="due_days" x-show="repeat && type !== 'practice'" x-cloak>
-                    <span class="ui-field__label" id="assessment-assignment-due-after"
-                          x-text="type === 'exam' ? @js(__('lf.LF_assessment_series_closes_after')) : @js(__('lf.LF_assessment_series_due_after_label'))">{{ __('lf.LF_assessment_series_due_after_label') }}</span>
+                    <span class="ui-field__label" id="assessment-assignment-due-after"><span class="ui-field__required" aria-hidden="true" x-show="type === 'exam'" x-cloak>*</span><span
+                          x-text="type === 'exam' ? @js(__('lf.LF_assessment_series_closes_after')) : @js(__('lf.LF_assessment_series_due_after_label'))">{{ __('lf.LF_assessment_series_due_after_label') }}</span></span>
                     <div class="ui-asm-due-after" role="group" aria-labelledby="assessment-assignment-due-after">
                         <input type="number" name="due_days" min="0" max="30" inputmode="numeric" aria-label="{{ __('lf.LF_assessment_series_due_days') }}"
                                placeholder="{{ __('lf.LF_assessment_series_due_days') }}" :disabled="!repeat || type === 'practice'">
                         <input type="number" name="due_hours" min="0" max="23" inputmode="numeric" aria-label="{{ __('lf.LF_assessment_series_due_hours') }}"
                                placeholder="{{ __('lf.LF_assessment_series_due_hours') }}" :disabled="!repeat || type === 'practice'">
                     </div>
-                    <p class="ui-caption">{{ __('lf.LF_assessment_series_due_help') }}</p>
+                    <p class="ui-caption" x-text="type === 'exam' ? @js(__('lf.LF_assessment_series_due_help_exam')) : @js(__('lf.LF_assessment_series_due_help'))">{{ __('lf.LF_assessment_series_due_help') }}</p>
                 </div>
                 <div class="ui-field" data-ui-error-for="starts_on" x-show="repeat" x-cloak>
                     <label class="ui-field__label" for="assessment-assignment-starts-on"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_series_starts_on') }}</label>
@@ -154,11 +154,11 @@
                 @endunless
             </div>
             <div class="ui-field" data-ui-error-for="due_at" x-show="!repeat && type !== 'practice'">
-                <label class="ui-field__label" for="assessment-assignment-due-at"
-                       x-text="type === 'exam' ? @js(__('lf.LF_assessment_assignment_closes_at')) : @js(__('lf.LF_assessment_assignment_due_at'))">{{ __('lf.LF_assessment_assignment_due_at') }}</label>
+                <label class="ui-field__label" for="assessment-assignment-due-at"><span class="ui-field__required" aria-hidden="true" x-show="type === 'exam'" @if (($types[$quizValue] ?? null) !== 'exam') x-cloak @endif>*</span><span
+                       x-text="type === 'exam' ? @js(__('lf.LF_assessment_assignment_closes_at')) : @js(__('lf.LF_assessment_assignment_due_at'))">{{ __(($types[$quizValue] ?? null) === 'exam' ? 'lf.LF_assessment_assignment_closes_at' : 'lf.LF_assessment_assignment_due_at') }}</span></label>
                 <x-ui-date-input time id="assessment-assignment-due-at" name="due_at" :value="$editing ? $local($assignment->due_at) : null"
                                  x-bind:disabled="repeat || type === 'practice'" />
-                <p class="ui-caption" x-text="type === 'exam' ? @js(__('lf.LF_assessment_assignment_closes_at_help')) : @js(__('lf.LF_assessment_assignment_due_at_help'))"></p>
+                <p class="ui-caption" x-text="type === 'exam' ? @js(__('lf.LF_assessment_assignment_closes_at_help')) : @js(__('lf.LF_assessment_assignment_due_at_help'))">{{ __(($types[$quizValue] ?? null) === 'exam' ? 'lf.LF_assessment_assignment_closes_at_help' : 'lf.LF_assessment_assignment_due_at_help') }}</p>
             </div>
 
             <div class="ui-field ui-field--full" x-show="type === 'exercise'" x-cloak>

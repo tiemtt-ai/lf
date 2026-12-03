@@ -60,7 +60,7 @@ class AssessmentGraderAssignmentTest extends TestCase
             ->assertSee('data-url-base="'.self::ADMIN.'/quizzes/graders"', false)
             ->assertSeeText(__('lf.LF_assessment_grader_none_quiz'));
         $this->assertMatchesRegularExpression('/data-ui-bulk-item\s+data-ui-bulk-no-delete\s+value="'.$first.'"/', $list->getContent());
-        $this->assertSame(2, substr_count($list->getContent(), __('lf.LF_assessment_grader_none_tip')));
+        $this->assertSame(2, substr_count($list->getContent(), 'data-tooltip="'.__('lf.LF_assessment_grader_none_tip').'"'));
 
         // Several quizzes: nobody ticked, "Thêm vào" by default.
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/graders?ids[]='.$first.'&ids[]='.$second, self::AJAX)->assertOk()

@@ -1,12 +1,12 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.5
+Version: 1.6
 
 Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-02
+Last Updated: 2026-12-03
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -15,7 +15,7 @@ Document Path: guide/LF-Assessment-Business-Guide.md
 # 1. Mục đích
 
 Tài liệu mô tả nghiệp vụ của module **Kiểm tra** theo đúng những gì đã có trên
-code đến ngày 2026-12-02: ai làm được gì, theo trình tự nào, hệ thống áp dụng
+code đến ngày 2026-12-03: ai làm được gì, theo trình tự nào, hệ thống áp dụng
 quy tắc gì. Tài liệu dành cho người vận hành, đào tạo, hỗ trợ khách hàng và
 người kiểm thử.
 
@@ -54,6 +54,9 @@ sửa đáp án giữ đáp án đã sửa khi Cho điểm tất cả và kết 
 đáp án; ca đã hỏi giữ giờ, ca đang hỏi giữ giám khảo; không Hẹn lại chặng Nói
 của lượt giao đã huỷ; xuất bản lại bỏ chặng Nói vẫn mở ca cho thí sinh đang chờ;
 Nối cặp có hai vế phải trùng chữ chấm đúng cả hai.
+
+Bản 1.6 (2026-12-03), sau khi rà các form: sửa đề mà đổi chế độ thì giữ cài đặt
+đang có; giao lặp lại Đề thi bắt buộc có "Đóng sau giờ mở".
 
 ---
 
@@ -264,8 +267,10 @@ Nội dung có định dạng:
 
 ## 7.1 Ba chế độ
 
-Đề và bài tập là một loại bản ghi, khác nhau ở **chế độ**. Chọn chế độ thì form
-điền sẵn cài đặt; người soạn sửa được.
+Đề và bài tập là một loại bản ghi, khác nhau ở **chế độ**. Khi tạo đề, chọn chế
+độ thì form điền sẵn cài đặt; người soạn sửa được. Khi sửa đề, đổi chế độ không
+đổi cài đặt đang có; chỉ khi chuyển sang Đề thi mà Thời gian còn trống thì form
+điền 60 phút.
 
 | | Bài tập | Đề thi | Luyện tập |
 |---|---|---|---|
@@ -514,8 +519,8 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
 ## 9.3 Giao lặp lại hằng tuần
 
 * Khi giao cho lớp, bật **Lặp lại hằng tuần**: chọn các thứ trong tuần, giờ mở,
-  hạn sau giờ mở (từ 15 phút đến 30 ngày, để trống là không hạn), từ ngày, đến
-  ngày (tối đa một năm).
+  hạn sau giờ mở (từ 15 phút đến 30 ngày, để trống là không hạn; Đề thi bắt
+  buộc có, gọi là "Đóng sau giờ mở"), từ ngày, đến ngày (tối đa một năm).
 * Đến đúng giờ mở của từng lần, hệ thống tự tạo một lượt giao với phiên bản
   hiện hành của đề lúc đó.
 * Lần bị lỡ được tạo bù nếu chưa quá hạn. Lần không tạo được (đề không còn dùng

@@ -15,10 +15,14 @@
         : $defaults[$mode];
 @endphp
 <form class="ui-modal__form" method="POST" novalidate data-modal-columns="3"
-      x-data="{ mode: @js($mode), defaults: @js($defaults),
+      x-data="{ mode: @js($mode), defaults: @js($defaults), editing: @js($isEdit),
                 apply(mode) {
                     this.mode = mode;
-                    const values = this.defaults[mode];
+                    // An edited quiz keeps its own settings when its mode changes; only an exam without a time gets the
+                    // default one, as an exam needs it. A new quiz takes the settings of the mode chosen.
+                    const values = this.editing
+                        ? (mode === 'exam' && this.$root.querySelector('[name=duration_minutes]')?.value === '' ? { duration_minutes: this.defaults.exam.duration_minutes } : {})
+                        : this.defaults[mode];
                     for (const [name, value] of Object.entries(values)) {
                         const field = this.$root.querySelector('[name=' + name + ']');
                         if (!field) continue;
@@ -103,14 +107,12 @@
                        value="{{ $values['max_attempts'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_attempts') }}">
                 <p class="ui-caption">{{ __('lf.LF_assessment_quiz_max_attempts_help') }}</p>
             </div>
-            @unless ($composite)
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-form-listen">{{ __('lf.LF_assessment_quiz_listen_limit') }}</label>
-                <input id="assessment-quiz-form-listen" type="number" name="listen_limit" min="1" max="{{ \App\Services\Assessment\AssessmentQuizService::MAX_LISTEN_LIMIT }}" step="1" inputmode="numeric"
-                       value="{{ $values['listen_limit'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_listens') }}">
-                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_listen_limit_help') }}</p>
+                <label class="ui-field__label" for="assessment-quiz-form-pass">{{ __('lf.LF_assessment_quiz_pass_score') }}</label>
+                <input id="assessment-quiz-form-pass" type="number" name="pass_score_percentage" min="0" max="100" step="0.01" inputmode="decimal"
+                       value="{{ $passScore }}" placeholder="{{ __('lf.LF_assessment_quiz_no_pass_score') }}">
+                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_pass_score_help') }}</p>
             </div>
-            @endunless
             @unless ($composite)
             {{-- Trộn thứ tự (ADR-0036 D10.6): each attempt gets its own order; an exam starts with both on. --}}
             <div class="ui-field ui-field--full">
@@ -137,6 +139,13 @@
                     </span>
                 </label>
             </div>
+            {{-- Số lần nghe sits by Chỉ ghi âm một lần: both are about the audio of the quiz. --}}
+            <div class="ui-field">
+                <label class="ui-field__label" for="assessment-quiz-form-listen">{{ __('lf.LF_assessment_quiz_listen_limit') }}</label>
+                <input id="assessment-quiz-form-listen" type="number" name="listen_limit" min="1" max="{{ \App\Services\Assessment\AssessmentQuizService::MAX_LISTEN_LIMIT }}" step="1" inputmode="numeric"
+                       value="{{ $values['listen_limit'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_listens') }}">
+                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_listen_limit_help') }}</p>
+            </div>
             <div class="ui-field ui-field--full">
                 <label class="ui-switch-row" for="assessment-quiz-form-record-once">
                     <span class="ui-switch-row__text">
@@ -150,12 +159,6 @@
                 </label>
             </div>
             @endunless
-            <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-form-pass">{{ __('lf.LF_assessment_quiz_pass_score') }}</label>
-                <input id="assessment-quiz-form-pass" type="number" name="pass_score_percentage" min="0" max="100" step="0.01" inputmode="decimal"
-                       value="{{ $passScore }}" placeholder="{{ __('lf.LF_assessment_quiz_no_pass_score') }}">
-                <p class="ui-caption">{{ __('lf.LF_assessment_quiz_pass_score_help') }}</p>
-            </div>
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label" for="assessment-quiz-form-description">{{ __('lf.LF_assessment_quiz_description') }}</label>
                 <textarea id="assessment-quiz-form-description" name="description" rows="4" maxlength="5000"

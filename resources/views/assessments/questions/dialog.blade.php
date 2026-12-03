@@ -10,6 +10,10 @@
     $imageSlots = collect(\App\Services\Assessment\AssessmentPromptMediaService::roles('question'))
         ->filter(fn (string $slot) => str_starts_with($slot, 'prompt_image'))->values();
     $hasAudio = ($promptMedia['prompt_audio'] ?? null) !== null;
+    // Cách tính điểm hints per type: each names what the type counts (ý, đáp án, ô, cặp, mục); a type without its own sentence uses the method's.
+    $scoringHints = collect(\App\Services\Assessment\QuestionTypes\Scoring::METHODS)->mapWithKeys(fn (string $method) => [$method => collect($types::scoringMethods())
+        ->map(fn ($methods, string $type) => __(\Illuminate\Support\Facades\Lang::has('lf.LF_assessment_question_scoring_hint_'.$method.'_'.$type)
+            ? 'lf.LF_assessment_question_scoring_hint_'.$method.'_'.$type : 'lf.LF_assessment_question_scoring_hint_'.$method))]);
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_selection')).'"';
     // Tùy chọn thêm opens by itself when one of its settings holds a value.
     $moreOpen = $question && ($question->rubric_id || $question->answer_length_unit || $question->recording_max_seconds
@@ -35,12 +39,10 @@
           scoring: @js($question?->scoring_method),
           get scoringChoices() { return this.methods[this.type] ?? ['all_or_nothing']; },
           get scoringValue() { return this.scoringChoices.includes(this.scoring) ? this.scoring : null; },
+          {{-- One plain sentence per choice, named after what the type counts: ý, đáp án, ô, cặp, mục (rà UI 2026-12-03). --}}
           scoringHint(method) {
-              return {
-                  all_or_nothing: @js(__('lf.LF_assessment_question_scoring_hint_all_or_nothing')),
-                  per_part: this.type === 'multiple_choice' ? @js(__('lf.LF_assessment_question_scoring_hint_per_part_multiple')) : @js(__('lf.LF_assessment_question_scoring_hint_per_part')),
-                  thpt_true_false: @js(__('lf.LF_assessment_question_scoring_hint_thpt_true_false')),
-              }[method] ?? '';
+              const hints = @js($scoringHints);
+              return hints[method]?.[this.type] ?? '';
           },
           {{-- What the type allows, from the question type registry: a rubric and reference answer, Cho nộp tệp. --}}
           {{-- Lời thoại shows while the question has an audio prompt (ADR-0036 D10.2). --}}

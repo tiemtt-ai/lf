@@ -129,7 +129,7 @@
                 <span class="ui-live-slot" data-ui-live-region="export">
                     <a class="ui-button ui-button--outline cursor-interaction" download
                        href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}"
-                       @if ($exportSkipped > 0) title="{{ __('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped]) }}" aria-describedby="assessment-question-export-skipped" @endif>
+                       @if ($exportSkipped > 0) data-tooltip="{{ __('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped]) }}" aria-describedby="assessment-question-export-skipped" @endif>
                         <x-backend-icon name="file-output" class="ui-icon" />
                         {{ __('lf.LF_assessment_question_export') }}
                     </a>

@@ -110,6 +110,9 @@ class AssessmentAssignmentSeriesTest extends TestCase
         $this->series($this->admin, $exam, $cohort, ['ends_on' => '2027-12-03'])->assertUnprocessable()->assertJsonValidationErrors('ends_on');
         // Đề thi cannot lock (D4.3).
         $this->series($this->admin, $exam, $cohort, ['lock_after_due' => 1])->assertUnprocessable()->assertJsonValidationErrors('lock_after_due');
+        // Đề thi needs its closing time (D4.8); the message goes to "Đóng sau giờ mở", the field the form shows.
+        $this->series($this->admin, $exam, $cohort, ['due_days' => '', 'due_hours' => ''])->assertUnprocessable()
+            ->assertJsonValidationErrors(['due_days' => __('lf.LF_assessment_assignment_error_exam_needs_close')])->assertJsonMissingValidationErrors('due_at');
         // No Tuesday or Thursday from now to Wednesday.
         $this->series($this->admin, $exam, $cohort, ['starts_on' => '2026-12-02', 'ends_on' => '2026-12-02'])
             ->assertUnprocessable()->assertJsonValidationErrors('ends_on');

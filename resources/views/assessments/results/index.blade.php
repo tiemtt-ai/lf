@@ -160,7 +160,7 @@
                                         @if ($attempt->passed !== null)
                                             <span @class(['ui-status', 'ui-result-verdict', 'ui-status--active' => $attempt->passed, 'ui-status--danger' => ! $attempt->passed])>{{ $attempt->passed ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}</span>
                                         @elseif ($attempt->grading_status === 'pending')
-                                            <span class="ui-caption ui-result-provisional" title="{{ __('lf.LF_assessment_result_score_provisional') }}">{{ __('lf.LF_assessment_result_provisional_short') }}</span>
+                                            <span class="ui-caption ui-result-provisional ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_result_score_provisional') }}" aria-description="{{ __('lf.LF_assessment_result_score_provisional') }}">{{ __('lf.LF_assessment_result_provisional_short') }}</span>
                                         @endif
                                     </span>
                                 @else
