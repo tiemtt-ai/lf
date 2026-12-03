@@ -236,6 +236,9 @@ Nội dung có định dạng:
   sở hữu ngữ liệu sửa được mọi câu con.
 * Khi thêm ngữ liệu vào đề, các câu con đi liền nhau trong một phần.
 * Trạng thái như câu hỏi: Nháp → Sẵn sàng → Lưu trữ.
+  Đề có ngữ liệu còn Nháp không xuất bản được.
+* Lời thoại chỉ có khi ngữ liệu có âm thanh; bỏ âm thanh thì lời thoại cũng
+  bị xoá khi lưu.
 
 ## 6.4 Tiêu chí chấm
 

@@ -238,6 +238,28 @@ class AssessmentPassageManagementTest extends TestCase
         ]), self::AJAX)->assertUnprocessable()->assertJsonValidationErrors(['prompt_video_file']);
     }
 
+    public function test_the_transcript_is_kept_only_with_an_audio(): void
+    {
+        // Rà UI 2026-12-03: Lời thoại belongs to the audio; without one nothing is kept that learners would see after submitting.
+        $bare = $this->passage($this->admin, ['transcript' => 'Không có âm thanh']);
+        $this->assertNull(DB::table('core_assessment_passages')->where('id', $bare)->value('transcript'));
+
+        $id = $this->passage($this->admin, ['transcript' => 'Xin chào'], [
+            'prompt_audio_file' => UploadedFile::fake()->create('nghe.mp3', 32, 'audio/mpeg'),
+        ]);
+        $this->assertNotNull(DB::table('core_assessment_passages')->where('id', $id)->value('transcript'));
+
+        // Saved again with the audio it already has, the transcript stays.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/'.$id, $this->payload(['_method' => 'PUT', 'transcript' => 'Xin chào']), self::AJAX)->assertOk();
+        $this->assertNotNull(DB::table('core_assessment_passages')->where('id', $id)->value('transcript'));
+
+        // The audio removed: the transcript goes too, even if it is still sent.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/'.$id, $this->payload([
+            '_method' => 'PUT', 'transcript' => 'Xin chào', 'remove_prompt_audio' => 1,
+        ]), self::AJAX)->assertOk();
+        $this->assertNull(DB::table('core_assessment_passages')->where('id', $id)->value('transcript'));
+    }
+
     public function test_a_new_passage_whose_file_the_media_domain_rejects_is_not_saved(): void
     {
         // Passes the form rule (MIME audio/mpeg) but not Media's MIME + extension check; the popup stays open on the

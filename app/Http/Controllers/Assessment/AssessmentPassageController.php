@@ -98,6 +98,7 @@ final class AssessmentPassageController extends Controller
     {
         $data = $this->validated($request);
         $library = $this->libraryChoices($request, $data);
+        $data = $this->transcriptWithAudio($request, $data, null);
         $id = $this->passages->save($this->customerId(), $request->user(), null, $data);
 
         try {
@@ -129,6 +130,7 @@ final class AssessmentPassageController extends Controller
         $data = $this->validated($request);
         $this->passages->find($this->customerId(), $request->user(), $id);
         $library = $this->libraryChoices($request, $data, $id);
+        $data = $this->transcriptWithAudio($request, $data, $id);
         $this->passages->save($this->customerId(), $request->user(), $id, $data);
         $this->syncMedia($request, $id, $data['title'], $library);
         $message = __('lf.LF_assessment_passage_updated');
@@ -243,6 +245,19 @@ final class AssessmentPassageController extends Controller
             'difficulty_level' => $validated['difficulty_level'] ?? null,
             'status' => $validated['status'],
         ];
+    }
+
+    /**
+     * Lời thoại belongs to the audio (ADR-0036 D10.2): a passage left without one keeps no transcript, which learners
+     * would otherwise read after submitting under a passage with nothing to listen to (rà UI 2026-12-03).
+     */
+    private function transcriptWithAudio(Request $request, array $data, ?int $passageId): array
+    {
+        $kept = $passageId !== null && ! $request->boolean('remove_prompt_audio')
+            && $this->promptMedia->forOwner('passage', $this->customerId(), $passageId)->get('prompt_audio') !== null;
+        $audio = $kept || $request->hasFile('prompt_audio_file') || $request->filled('prompt_audio_library_id');
+
+        return $audio ? $data : ['transcript' => null] + $data;
     }
 
     /** Files are stored after the passage is saved: storage writes cannot be rolled back with the database. */

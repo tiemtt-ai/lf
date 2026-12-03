@@ -1808,6 +1808,9 @@
 
 /* Opt-in form layout uses the demo grid and media primitives. */
 .lf-admin-ui .ui-field--full { grid-column: 1 / -1; }
+/* Two of the three columns (Ngữ liệu: Tiêu đề beside Trạng thái); a whole row once the modal has one column. */
+.lf-admin-ui .ui-field--span-2 { grid-column: span 2; }
+@container (max-width: 460px) { .lf-admin-ui .ui-field--span-2 { grid-column: 1 / -1; } }
 .lf-admin-ui .ui-form-label-row { display: flex; align-items: center; gap: 10px; }
 .lf-admin-ui .ui-form-media { display: grid; gap: 12px; min-width: 0; }
 .lf-admin-ui .ui-field__error { font-size: 12px; color: var(--ui-invalid); }

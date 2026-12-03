@@ -36,10 +36,20 @@
     </header>
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
-            <div class="ui-field ui-field--full">
+            {{-- Row one: Tiêu đề and Trạng thái; row two: Danh mục, Kỹ năng, Độ khó (rà UI 2026-12-03). --}}
+            <div class="ui-field ui-field--span-2">
                 <label class="ui-field__label" for="assessment-passage-form-title"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_passage_title') }}</label>
                 <input id="assessment-passage-form-title" type="text" name="title" value="{{ $passage?->title }}" required maxlength="255"
                        placeholder="{{ __('lf.LF_assessment_passage_title_placeholder') }}">
+            </div>
+            <div class="ui-field">
+                <label class="ui-field__label" for="assessment-passage-form-status"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</label>
+                <select id="assessment-passage-form-status" name="status" data-ui-kit-select required {!! $selectLabels !!}>
+                    @foreach (\App\Services\Assessment\AssessmentPassageService::STATUSES as $statusOption)
+                        <option value="{{ $statusOption }}" @selected(($passage?->status ?? 'draft') === $statusOption)>{{ __('lf.LF_assessment_question_status_'.$statusOption) }}</option>
+                    @endforeach
+                </select>
+                <p class="ui-caption">{{ __('lf.LF_assessment_passage_status_help') }}</p>
             </div>
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-passage-form-category">{{ __('lf.LF_assessment_question_category') }}</label>
@@ -65,14 +75,6 @@
                     <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
                     @foreach (\App\Services\Assessment\AssessmentQuestionService::LEVELS as $level)
                         <option value="{{ $level }}" @selected($passage?->difficulty_level === $level)>{{ __('lf.LF_assessment_question_level_'.$level) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="ui-field">
-                <label class="ui-field__label" for="assessment-passage-form-status"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</label>
-                <select id="assessment-passage-form-status" name="status" data-ui-kit-select required {!! $selectLabels !!}>
-                    @foreach (\App\Services\Assessment\AssessmentPassageService::STATUSES as $statusOption)
-                        <option value="{{ $statusOption }}" @selected(($passage?->status ?? 'draft') === $statusOption)>{{ __('lf.LF_assessment_question_status_'.$statusOption) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -120,10 +122,12 @@
                     @endforeach
                 </div>
             </div>
-            {{-- Lời thoại (ADR-0036 D10.2): with an audio only; learners see it with the answers, after submitting. --}}
+            {{-- Lời thoại (ADR-0036 D10.2): with an audio only; learners see it with the answers, after submitting. Without an audio it
+                 is not sent, and the server drops what was kept (rà UI 2026-12-03). --}}
             <div class="ui-field ui-field--full" x-show="hasAudio" @if (($promptMedia['prompt_audio'] ?? null) === null) x-cloak @endif>
                 <label class="ui-field__label" for="assessment-passage-form-transcript">{{ __('lf.LF_assessment_question_transcript') }}</label>
                 <textarea id="assessment-passage-form-transcript" name="transcript" rows="5" maxlength="50000" data-markup-field
+                          :disabled="! hasAudio"
                           placeholder="{{ __('lf.LF_assessment_question_transcript_placeholder') }}">{{ $transcriptText }}</textarea>
                 <p class="ui-caption">{{ __('lf.LF_assessment_passage_transcript_help') }}</p>
             </div>

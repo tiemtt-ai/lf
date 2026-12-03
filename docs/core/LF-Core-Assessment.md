@@ -378,6 +378,11 @@ dòng "Bộ khung: …", không có tab Bộ khung:
 * Form ngữ liệu luôn có Kỹ năng; ảnh thêm bằng nút Ảnh như form câu hỏi, tệp
   của ngữ liệu còn Tệp nghe và Video, cùng kiểu ô nhỏ một hàng (Owner
   2026-12-03). Form đề đơn luôn có Số lần nghe và Chỉ ghi âm một lần.
+* Form ngữ liệu (rà UI 2026-12-03): hàng đầu Tiêu đề (rộng hai cột) và Trạng
+  thái, kèm dòng "Đề có ngữ liệu Nháp không xuất bản được"; hàng sau Danh mục,
+  Kỹ năng, Độ khó. Lời thoại chỉ gửi khi có Tệp nghe; server bỏ lời thoại của
+  ngữ liệu không còn (hoặc chưa có) audio, kể cả khi yêu cầu vẫn gửi
+  (`AssessmentPassageController::transcriptWithAudio`).
 * Form Danh mục chỉ có tên, danh mục cha, trạng thái, mô tả. Cột
   `categories.framework` không còn được đọc; vì CHECK của cột, danh mục gốc vẫn
   được ghi `general`, danh mục con `NULL` (bỏ cột ở một đợt schema sau).
