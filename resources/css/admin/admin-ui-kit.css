@@ -1922,19 +1922,20 @@
     .lf-admin-ui .ui-media-slot[data-state=empty] .ui-media-tile:is(:hover, :focus-within) ~ .ui-media-slot__hint { opacity: 1; }
 }
 /* Icon buttons with data-tooltip show the same dark hint as the upload tile, at once on hover or keyboard focus
+   (built only then: a hidden hint near a popup's edge would otherwise widen its scroll area, rà UI 2026-12-03)
    (no native title delay). Anchored to the right edge so it never leaves the scrolling table; the name for assistive
    technology stays in aria-label. */
 @media (hover: hover) {
     .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip] { position: relative; }
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 5; width: max-content; max-width: 220px; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font-size: 12px; font-weight: 400; line-height: 1.4; text-align: left; text-wrap: balance; opacity: 0; pointer-events: none; transition: none; }
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:is(:hover, :focus-visible)::after { opacity: 1; }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 5; width: max-content; max-width: 220px; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font-size: 12px; font-weight: 400; line-height: 1.4; text-align: left; text-wrap: balance; display: none; pointer-events: none; }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:is(:hover, :focus-visible)::after { display: block; }
 }
 /* Every hint carries a small arrow that points at the control it names (rà UI 2026-12-03): under a hint that opens
    above, over one that opens below; at the centre of an icon, near the anchored edge of a wider control. The shared-file
    dot of the media list already uses ::before, so that button keeps a plain hint. */
 @media (hover: hover) {
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared])::before { content: ''; position: absolute; bottom: calc(100% + 1px); right: calc(min(50%, 16px) - 5px); z-index: 5; border: 5px solid transparent; border-bottom-width: 0; border-top-color: var(--ui-dark-surface); opacity: 0; pointer-events: none; }
-    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared]):is(:hover, :focus-visible)::before { opacity: 1; }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared])::before { content: ''; position: absolute; bottom: calc(100% + 1px); right: calc(min(50%, 16px) - 5px); z-index: 5; border: 5px solid transparent; border-bottom-width: 0; border-top-color: var(--ui-dark-surface); display: none; pointer-events: none; }
+    .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared]):is(:hover, :focus-visible)::before { display: block; }
     .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared])[data-tooltip-placement=bottom]::before { bottom: auto; top: calc(100% + 1px); border-top-width: 0; border-bottom-width: 5px; border-top-color: transparent; border-bottom-color: var(--ui-dark-surface); }
     .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip]:not([data-shared])[data-tooltip-align=start]::before { right: auto; left: calc(min(50%, 16px) - 5px); }
 }
@@ -3788,6 +3789,12 @@
 .lf-admin-ui .ui-markup-toolbar__buttons { display: flex; flex-wrap: wrap; gap: 4px; }
 .lf-admin-ui .ui-markup-toolbar__button { min-width: 34px; height: 30px; padding: 0 8px; border: 1px solid var(--ui-border); border-radius: 6px; background: var(--ui-white); font-size: 13px; }
 .lf-admin-ui .ui-markup-toolbar__button:hover { background: var(--ui-color-f7f8fa); }
+.lf-admin-ui .ui-markup-toolbar__button--bold { font-weight: 700; }
+.lf-admin-ui .ui-markup-toolbar__button--italic { font-style: italic; font-family: Georgia, serif; }
+.lf-admin-ui .ui-markup-toolbar__button--underline { text-decoration: underline; text-underline-offset: 2px; }
+.lf-admin-ui .ui-markup-toolbar__button--tool { display: inline-flex; align-items: center; gap: 6px; }
+.lf-admin-ui .ui-markup-toolbar__button--tool .ui-icon { width: 16px; height: 16px; flex: none; color: var(--ui-muted); }
+.lf-admin-ui .ui-markup-toolbar__divider { align-self: center; width: 1px; height: 20px; margin: 0 4px; background: var(--ui-border); }
 .lf-admin-ui .ui-markup-toolbar__button[aria-pressed="true"] { background: var(--ui-color-eef0fb); border-color: var(--ui-primary); }
 .lf-admin-ui .ui-markup-toolbar__help-text { white-space: pre-line; }
 .lf-admin-ui .ui-markup-toolbar__preview { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
@@ -3818,7 +3825,9 @@
 .lf-admin-ui .ui-markup-popup__image-note { position: absolute; top: 4px; right: 4px; padding: 1px 6px; border-radius: 8px; background: var(--ui-dark-surface); color: var(--ui-white); font-size: 11px; line-height: 16px; }
 .lf-admin-ui .ui-markup-popup__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .lf-admin-ui .ui-markup-popup__body > .ui-caption { margin: 0; }
-.lf-admin-ui .ui-markup-popup__where { margin: 0; padding: 8px 12px; border-left: 3px solid var(--ui-primary); border-radius: 6px; background: var(--ui-color-eef0fb); color: var(--ui-text); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+/* Where the popup inserts: a plain caption line, no box (rà UI 2026-12-03). */
+.lf-admin-ui .ui-markup-popup__where { margin: 0; color: var(--ui-muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.lf-admin-ui .ui-markup-popup__where strong { color: var(--ui-text); }
 .lf-admin-ui .ui-markup-popup__palette .ui-markup-toolbar__button { min-width: 38px; font-size: 15px; }
 /* A long formula stays inside the popup: the field keeps the popup's width and scrolls along with the caret. */
 .lf-admin-ui .ui-markup-popup--formula { --modal-width: 960px; }
@@ -4215,22 +4224,21 @@
 .lf-admin-ui .ui-question-head .ui-question-scoring { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* Each Cách tính điểm choice explains itself beside it on hover or keyboard focus (rà UI 2026-12-03). */
 .lf-admin-ui .ui-question-scoring__option[data-tooltip] { position: relative; }
-.lf-admin-ui .ui-question-scoring__option[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 6; width: max-content; max-width: 280px; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font-size: 12px; font-weight: 400; line-height: 1.4; white-space: normal; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.lf-admin-ui .ui-question-scoring__option[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 6; width: max-content; max-width: 280px; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font-size: 12px; font-weight: 400; line-height: 1.4; white-space: normal; display: none; pointer-events: none; }
 /* The arrow under the hint points at the choice's radio. */
-.lf-admin-ui .ui-question-scoring__option[data-tooltip]::before { content: ''; position: absolute; bottom: calc(100% + 3px); left: 3px; z-index: 6; border: 5px solid transparent; border-bottom-width: 0; border-top-color: var(--ui-dark-surface); opacity: 0; pointer-events: none; transition: opacity .12s; }
+.lf-admin-ui .ui-question-scoring__option[data-tooltip]::before { content: ''; position: absolute; bottom: calc(100% + 3px); left: 3px; z-index: 6; border: 5px solid transparent; border-bottom-width: 0; border-top-color: var(--ui-dark-surface); display: none; pointer-events: none; }
 .lf-admin-ui .ui-question-scoring__option[data-tooltip]:is(:hover, :has(input:focus-visible))::before,
-.lf-admin-ui .ui-question-scoring__option[data-tooltip]:is(:hover, :has(input:focus-visible))::after { opacity: 1; }
+.lf-admin-ui .ui-question-scoring__option[data-tooltip]:is(:hover, :has(input:focus-visible))::after { display: block; }
 /* One hint at a time: a click leaves no hint behind, and the choice under the mouse hides the one under the keyboard. */
 .lf-admin-ui .ui-question-scoring .ui-radio-group__options:hover .ui-question-scoring__option:not(:hover)::before,
-.lf-admin-ui .ui-question-scoring .ui-radio-group__options:hover .ui-question-scoring__option:not(:hover)::after { opacity: 0; }
+.lf-admin-ui .ui-question-scoring .ui-radio-group__options:hover .ui-question-scoring__option:not(:hover)::after { display: none; }
 /* The column is the last of the row: the hint opens towards the left so the popup's edge does not cut it. */
-@media (prefers-reduced-motion: reduce) { .lf-admin-ui .ui-question-scoring__option[data-tooltip]::before, .lf-admin-ui .ui-question-scoring__option[data-tooltip]::after { transition: none; } }
 .lf-admin-ui .ui-markup-toolbar__help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; align-self: center; padding: 0; border: 1px solid var(--ui-border); border-radius: 50%; background: var(--ui-white); color: var(--ui-muted); font: italic 600 12px/1 Georgia, serif; position: relative; }
 .lf-admin-ui .ui-markup-toolbar__help:is(:hover, :focus-visible) { border-color: var(--ui-primary); color: var(--ui-primary); }
-.lf-admin-ui .ui-markup-toolbar__help[data-tooltip]::after { content: attr(data-tooltip); position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; width: max-content; max-width: 420px; white-space: pre-line; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font: 400 12px/1.4 var(--ui-font-family); text-align: left; opacity: 0; pointer-events: none; }
-.lf-admin-ui .ui-markup-toolbar__help[data-tooltip]::before { content: ''; position: absolute; top: calc(100% + 1px); left: 6px; z-index: 6; border: 5px solid transparent; border-top-width: 0; border-bottom-color: var(--ui-dark-surface); opacity: 0; pointer-events: none; }
+.lf-admin-ui .ui-markup-toolbar__help[data-tooltip]::after { content: attr(data-tooltip); position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; width: max-content; max-width: 420px; white-space: pre-line; padding: 8px 10px; border-radius: var(--ui-control-radius); background: var(--ui-dark-surface); color: var(--ui-white); font: 400 12px/1.4 var(--ui-font-family); text-align: left; display: none; pointer-events: none; }
+.lf-admin-ui .ui-markup-toolbar__help[data-tooltip]::before { content: ''; position: absolute; top: calc(100% + 1px); left: 6px; z-index: 6; border: 5px solid transparent; border-top-width: 0; border-bottom-color: var(--ui-dark-surface); display: none; pointer-events: none; }
 .lf-admin-ui .ui-markup-toolbar__help[data-tooltip]:is(:hover, :focus-visible)::before,
-.lf-admin-ui .ui-markup-toolbar__help[data-tooltip]:is(:hover, :focus-visible)::after { opacity: 1; }
+.lf-admin-ui .ui-markup-toolbar__help[data-tooltip]:is(:hover, :focus-visible)::after { display: block; }
 /* An ⓘ whose hint opens upward has its arrow under the hint. */
 .lf-admin-ui :is(.ui-question-media, .ui-question-choice__keep) .ui-markup-toolbar__help[data-tooltip]::before { top: auto; bottom: calc(100% + 1px); border-top-width: 5px; border-bottom-width: 0; border-bottom-color: transparent; border-top-color: var(--ui-dark-surface); }
 .lf-admin-ui .ui-question-media > .ui-field__label { display: flex; align-items: center; gap: 6px; }

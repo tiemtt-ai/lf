@@ -16,7 +16,8 @@
         ['italic', '*', '*', 'chữ', 'I'],
         ['underline', '__', '__', 'chữ', 'U'],
     ];
-    $tools = ['image' => null, 'formula' => null, 'table' => null];
+    // B, I, U show the mark they make; the insert tools carry an icon beside their name, after a divider (rà UI 2026-12-03).
+    $tools = ['image' => 'image', 'formula' => 'sigma', 'table' => 'table'];
     $palette = ['frac', 'sqrt', 'root', 'power', 'sub', 'pi', 'pm', 'times', 'div', 'le', 'ge', 'ne', 'approx', 'infty',
         'degree', 'vector', 'cases', 'sum', 'integral', 'log', 'chem'];
     $label = fn (string $key) => __('lf.LF_assessment_markup_'.$key);
@@ -38,13 +39,14 @@
      data-markup-empty="{{ __('lf.LF_assessment_markup_preview_empty') }}" data-markup-error="{{ __('lf.LF_assessment_markup_preview_error') }}">
     <div class="ui-markup-toolbar__buttons" role="toolbar" aria-label="{{ __('lf.LF_assessment_markup_toolbar') }}">
         @foreach ($marks as [$key, $before, $after, $sample, $face])
-            <button type="button" class="ui-markup-toolbar__button cursor-interaction" data-tooltip="{{ $label($key) }}" data-tooltip-placement="bottom" data-tooltip-align="start"
+            <button type="button" class="ui-markup-toolbar__button ui-markup-toolbar__button--{{ $key }} cursor-interaction" data-tooltip="{{ $label($key) }}" data-tooltip-placement="bottom" data-tooltip-align="start"
                     aria-label="{{ $label($key) }}"
                     data-markup-before="{{ $before }}" data-markup-after="{{ $after }}" data-markup-sample="{{ $sample }}">{{ $face }}</button>
         @endforeach
-        @foreach ($tools as $key => $face)
-            <button type="button" class="ui-markup-toolbar__button cursor-interaction" data-tooltip="{{ $label($key) }}" data-tooltip-placement="bottom" data-tooltip-align="start"
-                    aria-label="{{ $label($key) }}" aria-haspopup="dialog" data-markup-tool="{{ $key }}">{{ $face ?? $label($key) }}</button>
+        <span class="ui-markup-toolbar__divider" aria-hidden="true"></span>
+        @foreach ($tools as $key => $icon)
+            <button type="button" class="ui-markup-toolbar__button ui-markup-toolbar__button--tool cursor-interaction"
+                    aria-haspopup="dialog" data-markup-tool="{{ $key }}"><x-backend-icon :name="$icon" class="ui-icon" />{{ $label($key) }}</button>
         @endforeach
         {{ $slot }}
         @if ($compact)
