@@ -6,6 +6,17 @@
     // time for Đề thi, none for Luyện tập.
     $types = $editing ? [(string) $assignment->quiz_id => $assignment->assessment_type] : $quizzes->mapWithKeys(fn ($quiz) => [(string) $quiz->id => $quiz->assessment_type])->all();
     $quizValue = $editing ? (string) $assignment->quiz_id : ($quizId ? (string) $quizId : '');
+    // What the đề sets for each attempt, shown under the Đề field (rà UI 2026-12-03): the closing time is planned around
+    // its duration. An exam open for registration cannot be given (D4.10); the form says so as soon as it is picked.
+    $summary = fn (object $quiz): string => collect([
+        ($quiz->quiz_kind ?? 'single') === 'composite' ? __('lf.LF_assessment_composite') : __('lf.LF_assessment_quiz_type_'.$quiz->assessment_type),
+        ($quiz->quiz_kind ?? 'single') === 'composite' ? null : ($quiz->duration_minutes ? __('lf.LF_assessment_quiz_minutes', ['count' => $quiz->duration_minutes]) : __('lf.LF_assessment_assignment_quiz_no_time')),
+        $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $quiz->max_attempts, ['count' => $quiz->max_attempts]),
+        __('lf.LF_assessment_quiz_result_'.$quiz->show_result_mode),
+    ])->filter()->implode(' · ');
+    $summaries = $editing ? [] : $quizzes->mapWithKeys(fn ($quiz) => [(string) $quiz->id => $summary($quiz)])->all();
+    $openQuizzes = $editing ? [] : $quizzes->filter(fn ($quiz) => $quiz->assessment_type === 'exam' && $quiz->registration_open)
+        ->map(fn ($quiz) => (string) $quiz->id)->values()->all();
 @endphp
 {{-- Giao bài (ADR-0036 D4): a quiz to a class or picked students, with its times. Editing changes only the times and note. --}}
 <form class="ui-modal__form" method="POST" novalidate data-modal-columns="2"
@@ -16,12 +27,21 @@
           target: 'cohort',
           repeat: false,
           lock: @js($editing ? (bool) $assignment->lock_after_due : false),
+          summaries: @js($summaries),
+          openQuizzes: @js($openQuizzes),
+          hasDue: @js($editing && $assignment->due_at !== null),
           q: '',
           chosen: 0,
           get type() { return this.types[this.quiz] ?? null },
+          // Khoá khi hết hạn needs a due time (D4.2): the switch waits for one and lets go when it is cleared.
+          sync() {
+              const value = (name) => this.$root.querySelector('[name=' + name + ']')?.value ?? '';
+              this.hasDue = this.repeat ? value('due_days') !== '' || value('due_hours') !== '' : value('due_at') !== '';
+              if (! this.hasDue) this.lock = false;
+          },
           show(text) { return this.q.trim() === '' || text.includes(this.q.trim().toLowerCase()); },
       }"
-      x-on:change="chosen = $el.querySelectorAll('input[name=&quot;student_ids[]&quot;]:checked').length">
+      x-on:change="chosen = $el.querySelectorAll('input[name=&quot;student_ids[]&quot;]:checked').length; sync()" x-on:input="sync()">
     @csrf
     @if ($editing)
         @method('PUT')
@@ -43,19 +63,21 @@
                             @change="quiz = $event.target.value; if (type !== 'exercise') lock = false">
                         <option value="">{{ __('lf.LF_assessment_registration_choose_quiz') }}</option>
                         @foreach ($quizzes as $quiz)
-                            <option value="{{ $quiz->id }}" @selected($quizValue === (string) $quiz->id)>{{ $quiz->title }} · {{ __('lf.LF_assessment_quiz_type_'.$quiz->assessment_type) }}@if ($quiz->shared ?? false) · {{ __('lf.LF_assessment_quiz_shared') }}@endif</option>
+                            <option value="{{ $quiz->id }}" @selected($quizValue === (string) $quiz->id)>{{ $quiz->title }} · {{ __('lf.LF_assessment_quiz_type_'.$quiz->assessment_type) }}@if ($quiz->shared ?? false) · {{ __('lf.LF_assessment_quiz_shared') }}@endif @if (in_array((string) $quiz->id, $openQuizzes, true)) · {{ __('lf.LF_assessment_quiz_registration_open') }}@endif</option>
                         @endforeach
                     </select>
                     @if ($quizzes->isEmpty())
                         <p class="ui-caption">{{ __('lf.LF_assessment_registration_no_quizzes') }}</p>
                     @endif
+                    <p class="ui-caption" x-show="summaries[quiz] && ! openQuizzes.includes(quiz)" x-text="summaries[quiz] ?? ''" @if (! isset($summaries[$quizValue]) || in_array($quizValue, $openQuizzes, true)) x-cloak @endif>{{ $summaries[$quizValue] ?? '' }}</p>
+                    <p class="ui-caption ui-caption--warning" x-show="openQuizzes.includes(quiz)" @unless (in_array($quizValue, $openQuizzes, true)) x-cloak @endunless>{{ __('lf.LF_assessment_assignment_quiz_open_warning') }}</p>
                 </div>
 
                 <fieldset class="ui-field ui-field--full" data-ui-error-for="target_type">
                     <legend class="ui-field__label"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_assignment_target') }}</legend>
                     <div class="ui-radio-group__options">
                         <label class="ui-check"><input type="radio" name="target_type" value="cohort" x-model="target"> {{ __('lf.LF_assessment_assignment_target_cohort') }}</label>
-                        <label class="ui-check"><input type="radio" name="target_type" value="students" x-model="target" @change="repeat = false"> {{ __('lf.LF_assessment_assignment_target_students') }}</label>
+                        <label class="ui-check"><input type="radio" name="target_type" value="students" x-model="target" @change="repeat = false"> {{ __('lf.LF_assessment_assignment_target_pick') }}</label>
                     </div>
                 </fieldset>
 
@@ -100,13 +122,20 @@
                 <div class="ui-field" data-ui-error-for="due_days" x-show="repeat && type !== 'practice'" x-cloak>
                     <span class="ui-field__label" id="assessment-assignment-due-after"><span class="ui-field__required" aria-hidden="true" x-show="type === 'exam'" x-cloak>*</span><span
                           x-text="type === 'exam' ? @js(__('lf.LF_assessment_series_closes_after')) : @js(__('lf.LF_assessment_series_due_after_label'))">{{ __('lf.LF_assessment_series_due_after_label') }}</span></span>
+                    {{-- Each box carries its unit (rà UI 2026-12-03). --}}
                     <div class="ui-asm-due-after" role="group" aria-labelledby="assessment-assignment-due-after">
-                        <input type="number" name="due_days" min="0" max="30" inputmode="numeric" aria-label="{{ __('lf.LF_assessment_series_due_days') }}"
-                               placeholder="{{ __('lf.LF_assessment_series_due_days') }}" :disabled="!repeat || type === 'practice'">
-                        <input type="number" name="due_hours" min="0" max="23" inputmode="numeric" aria-label="{{ __('lf.LF_assessment_series_due_hours') }}"
-                               placeholder="{{ __('lf.LF_assessment_series_due_hours') }}" :disabled="!repeat || type === 'practice'">
+                        <span class="ui-asm-due-after__part">
+                            <input type="number" name="due_days" min="0" max="30" inputmode="numeric" aria-label="{{ __('lf.LF_assessment_series_due_days') }}"
+                                   :disabled="!repeat || type === 'practice'">
+                            <span aria-hidden="true">{{ __('lf.LF_assessment_series_unit_days') }}</span>
+                        </span>
+                        <span class="ui-asm-due-after__part">
+                            <input type="number" name="due_hours" min="0" max="23" inputmode="numeric" aria-label="{{ __('lf.LF_assessment_series_due_hours') }}"
+                                   :disabled="!repeat || type === 'practice'">
+                            <span aria-hidden="true">{{ __('lf.LF_assessment_series_unit_hours') }}</span>
+                        </span>
                     </div>
-                    <p class="ui-caption" x-text="type === 'exam' ? @js(__('lf.LF_assessment_series_due_help_exam')) : @js(__('lf.LF_assessment_series_due_help'))">{{ __('lf.LF_assessment_series_due_help') }}</p>
+                    <p class="ui-caption" x-show="type !== 'exam'">{{ __('lf.LF_assessment_series_due_help') }}</p>
                 </div>
                 <div class="ui-field" data-ui-error-for="starts_on" x-show="repeat" x-cloak>
                     <label class="ui-field__label" for="assessment-assignment-starts-on"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_series_starts_on') }}</label>
@@ -142,7 +171,8 @@
             @else
                 <div class="ui-field ui-field--full">
                     <span class="ui-field__label">{{ __('lf.LF_assessment_registration_quiz') }}</span>
-                    <p>{{ $assignment->quiz_title }} · {{ __('lf.LF_assessment_quiz_type_'.$assignment->assessment_type) }} · {{ __('lf.LF_assessment_assignment_version', ['number' => $assignment->version_no]) }}</p>
+                    <p>{{ $assignment->quiz_title }} · {{ __('lf.LF_assessment_assignment_version', ['number' => $assignment->version_no]) }}</p>
+                    <p class="ui-caption">{{ $summary($assignment) }}</p>
                 </div>
             @endunless
 
@@ -166,10 +196,11 @@
                     <span class="ui-switch-row__text">
                         <b>{{ __('lf.LF_assessment_assignment_lock') }}</b>
                         <small>{{ __('lf.LF_assessment_assignment_lock_help') }}</small>
+                        <small class="ui-caption--warning" x-show="! hasDue" @if ($editing && $assignment->due_at !== null) x-cloak @endif>{{ __('lf.LF_assessment_assignment_lock_needs_due') }}</small>
                     </span>
                     <span class="ui-switch">
                         <input type="hidden" name="lock_after_due" value="0">
-                        <input id="assessment-assignment-lock" type="checkbox" role="switch" name="lock_after_due" value="1" x-model="lock" :disabled="type !== 'exercise'">
+                        <input id="assessment-assignment-lock" type="checkbox" role="switch" name="lock_after_due" value="1" x-model="lock" :disabled="type !== 'exercise' || ! hasDue">
                         <span></span>
                     </span>
                 </label>

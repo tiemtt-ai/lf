@@ -370,6 +370,28 @@ class AssessmentAssignmentTest extends TestCase
         $this->assertSame('registration_cancelled', DB::table('core_assessment_attempts')->where('id', $left)->value('submit_reason'));
     }
 
+    public function test_the_form_shows_what_the_quiz_sets_and_marks_an_exam_open_for_registration(): void
+    {
+        // Rà UI 2026-12-03: the settings of the đề under its name, and an exam open for registration named as such.
+        $exam = $this->quiz($this->admin);
+        $open = $this->quiz($this->admin);
+        DB::table('core_assessment_quizzes')->where('id', $open)->update(['registration_open' => true]);
+        $summary = __('lf.LF_assessment_quiz_type_exam').' · '.__('lf.LF_assessment_quiz_minutes', ['count' => 60]).' · '
+            .trans_choice('lf.LF_assessment_quiz_attempts_count', 1, ['count' => 1]).' · '.__('lf.LF_assessment_quiz_result_after_grading');
+
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/create?quiz_id='.$exam, self::AJAX)->assertOk()
+            ->assertSeeText($summary)
+            ->assertSee('· '.__('lf.LF_assessment_quiz_registration_open'))
+            ->assertSeeText(__('lf.LF_assessment_assignment_quiz_open_warning'))
+            ->assertSeeText(__('lf.LF_assessment_assignment_target_pick'));
+
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments', [
+            'quiz_id' => $exam, 'target_type' => 'students', 'student_ids' => [$this->student->id], 'due_at' => '2026-12-05T10:00',
+        ], self::AJAX)->assertCreated();
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.DB::table('core_assessment_quiz_assignments')->max('id').'/edit', self::AJAX)
+            ->assertOk()->assertSeeText($summary);
+    }
+
     // ---- fixtures ----
 
     private function start(int $registrationId, ?User $student = null)

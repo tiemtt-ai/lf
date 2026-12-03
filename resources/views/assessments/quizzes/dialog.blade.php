@@ -16,6 +16,10 @@
 @endphp
 <form class="ui-modal__form" method="POST" novalidate data-modal-columns="3"
       x-data="{ mode: @js($mode), defaults: @js($defaults), editing: @js($isEdit),
+                result: @js($values['show_result_mode']), attempts: @js((string) ($values['max_attempts'] ?? '')),
+                // Answers shown on submit while another attempt is left: the best attempt counts, so it could copy them
+                // (rà UI 2026-12-03). Luyện tập does not count.
+                get answersLeak() { return this.mode !== 'practice' && this.result === 'immediately' && this.attempts.trim() !== '1'; },
                 apply(mode) {
                     this.mode = mode;
                     // An edited quiz keeps its own settings when its mode changes; only an exam without a time gets the
@@ -104,7 +108,8 @@
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-form-attempts">{{ __('lf.LF_assessment_quiz_max_attempts') }}</label>
                 <input id="assessment-quiz-form-attempts" type="number" name="max_attempts" min="1" max="100" step="1" inputmode="numeric"
-                       value="{{ $values['max_attempts'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_attempts') }}">
+                       value="{{ $values['max_attempts'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_attempts') }}"
+                       x-on:input="attempts = $event.target.value" x-on:change="attempts = $event.target.value">
                 <p class="ui-caption">{{ __('lf.LF_assessment_quiz_max_attempts_help') }}</p>
             </div>
             @unless ($composite)
@@ -156,11 +161,13 @@
             <h4 class="ui-modal__section-title">{{ __('lf.LF_assessment_quiz_group_result') }}</h4>
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-form-result"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_show_result') }}</label>
-                <select id="assessment-quiz-form-result" name="show_result_mode" data-ui-kit-select required {!! $selectLabels !!}>
+                <select id="assessment-quiz-form-result" name="show_result_mode" data-ui-kit-select required {!! $selectLabels !!}
+                        x-on:change="result = $event.target.value">
                     @foreach (\App\Services\Assessment\AssessmentQuizService::RESULT_MODES as $resultMode)
                         <option value="{{ $resultMode }}" @selected($values['show_result_mode'] === $resultMode)>{{ __('lf.LF_assessment_quiz_result_'.$resultMode) }}</option>
                     @endforeach
                 </select>
+                <p class="ui-caption ui-caption--warning" x-show="answersLeak" @unless ($mode !== 'practice' && $values['show_result_mode'] === 'immediately' && (string) $values['max_attempts'] !== '1') x-cloak @endunless>{{ __('lf.LF_assessment_quiz_result_answers_warning') }}</p>
             </div>
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-form-pass">{{ __('lf.LF_assessment_quiz_pass_score') }}</label>

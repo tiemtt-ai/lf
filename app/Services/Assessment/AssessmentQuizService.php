@@ -31,10 +31,12 @@ final class AssessmentQuizService
 
     /**
      * What choosing a mode fills in the form (ADR-0036 D3); the author may change every value, except that an exam
-     * always has a time limit. `max_attempts` null = unlimited.
+     * always has a time limit. `max_attempts` null = unlimited. A Bài tập keeps its answers back by default (rà UI
+     * 2026-12-03): with several attempts and the best one counting, answers shown on the first submit would let the
+     * next attempt copy them.
      */
     public const MODE_DEFAULTS = [
-        'exercise' => ['duration_minutes' => null, 'max_attempts' => 3, 'show_result_mode' => 'immediately', 'listen_limit' => null,
+        'exercise' => ['duration_minutes' => null, 'max_attempts' => 3, 'show_result_mode' => 'score_only', 'listen_limit' => null,
             'shuffle_questions' => false, 'shuffle_options' => false, 'record_once' => false],
         'exam' => ['duration_minutes' => 60, 'max_attempts' => 1, 'show_result_mode' => 'after_grading', 'listen_limit' => 2,
             'shuffle_questions' => true, 'shuffle_options' => true, 'record_once' => true],

@@ -2248,6 +2248,8 @@
 .lf-admin-ui .ui-modal__section-title { grid-column: 1 / -1; margin: 6px 0 0; padding-top: 14px; border-top: 1px solid var(--ui-color-eceef3); font-size: 15px; font-weight: 500; color: var(--ui-text); }
 /* Starts the next fields on a new row without a visible heading (the empty row adds one extra row gap between the groups). */
 .lf-admin-ui .ui-modal__row-break { grid-column: 1 / -1; height: 0; }
+/* A caption that warns of a consequence of the values chosen, not an error (rà UI 2026-12-03). */
+.lf-admin-ui .ui-caption--warning, .lf-admin-ui .ui-switch-row__text small.ui-caption--warning { color: var(--ui-warning); }
 .lf-admin-ui .ui-modal__grid > .ui-modal__section-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .lf-admin-ui .ui-details { font-size: 12px; color: var(--ui-muted); }
 .lf-admin-ui .ui-details summary { cursor: pointer; color: var(--ui-primary); }
@@ -3897,6 +3899,8 @@
 .lf-admin-ui .ui-asm-nowrap { white-space: nowrap; }
 /* Lặp lại hằng tuần (ADR-0036 D4.7): days and hours of the due time side by side. */
 .lf-admin-ui .ui-asm-due-after { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lf-admin-ui .ui-asm-due-after__part { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ui-muted); }
+.lf-admin-ui .ui-asm-due-after__part input { flex: 1; min-width: 0; }
 .lf-admin-ui .ui-asm-series-head { padding: 16px 16px 12px; }
 .lf-admin-ui .ui-asm-series-head .ui-caption { margin: 4px 0 0; }
 /* Lượt giao (ADR-0036 D4): "Nộp muộn" under a status. */
@@ -4028,6 +4032,12 @@
 .lf-admin-ui .ui-result-grade > .ui-button { align-self: end; }
 .lf-admin-ui .ui-result-grade--rubric { grid-template-columns: minmax(0, 1fr); }
 .lf-admin-ui .ui-result-grade--rubric > .ui-button { justify-self: start; }
+/* Chấm bài (rà UI 2026-12-03): a save's error under its form; Sửa đáp án by the score chip; Sửa điểm folded; "còn N câu" a link. */
+.lf-admin-ui .ui-result-grade .ui-result-grade__error { grid-column: 1 / -1; margin: 0; color: var(--ui-invalid); }
+.lf-admin-ui .ui-result-question__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 14px; }
+.lf-admin-ui .ui-result-override[open] > summary { margin-bottom: 8px; }
+.lf-admin-ui a.ui-status--link { text-decoration: none; cursor: pointer; }
+.lf-admin-ui a.ui-status--link:hover, .lf-admin-ui a.ui-status--link:focus-visible { text-decoration: underline; }
 .lf-admin-ui .ui-result-rubric { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .lf-admin-ui .ui-result-rubric__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--ui-color-e6e8ee); border-radius: 8px; }
 .lf-admin-ui .ui-result-rubric__row label { display: grid; gap: 2px; min-width: 0; }

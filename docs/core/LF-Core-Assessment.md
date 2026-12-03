@@ -252,7 +252,7 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
 
 | Chế độ | Thời gian | Số lượt | Hiện kết quả | Số lần nghe | Khoá |
 |---|---|---|---|---|---|
-| Bài tập (`exercise`) | Không giới hạn | 3 | Ngay | Không giới hạn | |
+| Bài tập (`exercise`) | Không giới hạn | 3 | Sau khi chấm: chỉ điểm (rà UI 2026-12-03) | Không giới hạn | |
 | Đề thi (`exam`) | 60 phút | 1 | Sau khi chấm | 2 | Bắt buộc có thời gian (lưu và xuất bản) |
 | Luyện tập (`practice`) | Không giới hạn | Không giới hạn | Ngay | Không giới hạn | Không tính vào Kết quả học tập; không chọn được làm Quiz của khoá học |
 
@@ -262,8 +262,14 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   điểm" (`score_only`) hiện điểm và nhận xét, không hiện đáp án; đề chỉ có câu
   tự chấm được chấm ngay khi nộp.
 * Form đề (rà UI 2026-12-03) chia ba nhóm Thông tin / Làm bài / Kết quả; mô tả
-  dưới Loại chỉ nói điều không đổi được (tính vào Kết quả học tập, Đề thi bắt
-  buộc có giờ), không nhắc cài đặt mặc định vì người soạn sửa được.
+  dưới Loại chỉ nói điều không đổi được: Bài tập nộp sau hạn vẫn được (ghi nộp
+  muộn), Đề thi bắt buộc có giờ, đóng đúng giờ, mở đăng ký được; cả hai tính vào
+  Kết quả học tập. Không nhắc cài đặt mặc định vì người soạn sửa được.
+* Bài tập mặc định "Sau khi chấm: chỉ điểm" (rà UI 2026-12-03): điểm chính thức
+  là lượt cao nhất, nên đáp án hiện ngay khi nộp mà còn lượt làm thì lượt sau
+  chép được. Form cảnh báo dưới Hiện kết quả khi chọn "Ngay khi nộp: điểm và đáp
+  án" với Số lượt khác 1 (để trống là không giới hạn), trừ Luyện tập. Chỉ đổi giá
+  trị điền sẵn của form; đề đã có giữ cài đặt của nó.
 * **Giờ công bố đáp án** (ADR-0036 Amendment 1.7, D4.8): Đề thi được giao qua
   Lượt giao có Giờ đóng (gồm Bài thi tổ hợp và lượt làm con) giữ đáp án, giải
   thích, lời thoại, điểm từng câu và nhận xét tới Giờ đóng + thời lượng làm bài
@@ -549,10 +555,16 @@ Answer Files (ghi âm)
   tab **Lượt giao** (`/{admin|teacher}/assessments/assignments`), tab thứ hai là
   **Ghi danh**. Nút **Giao bài** ở toolbar hai
   tab và ở trang đề (thay "Cấp cho học viên") mở popup: đề đã xuất bản (kèm chế
-  độ), giao cho **Một lớp** hoặc **Học viên chọn tay**, Giờ mở (trống là ngay),
+  độ), giao cho **Một lớp** hoặc **Chọn học viên** (danh sách ghi "Học viên được
+  chọn"), Giờ mở (trống là ngay),
   Hạn nộp (Bài tập) hoặc Giờ đóng (Đề thi, bắt buộc từ 2026-11-30, D4.8; lượt
   giao cũ không có Giờ đóng giữ nguyên), "Khoá khi hết hạn" (chỉ Bài tập), ghi
-  chú. Luyện tập không có hạn.
+  chú. Luyện tập không có hạn. Rà UI 2026-12-03: dưới ô Đề hiện cài đặt của
+  phiên bản hiện hành (chế độ, thời gian, số lượt, hiện kết quả; form sửa hiện
+  của phiên bản đã giao); Đề thi đang mở đăng ký ghi "· Đang mở đăng ký" trong
+  danh sách và cảnh báo ngay khi chọn (D4.10, máy chủ vẫn chặn); "Khoá khi hết
+  hạn" chỉ bật được khi đã có hạn (Hạn nộp, hoặc số ngày / giờ khi lặp lại); hạn
+  sau giờ mở là hai ô có đơn vị "ngày", "giờ".
 * **Lặp lại hằng tuần** (ADR-0036 Amendment 1.4, D4.7, đợt 3C-1): khi giao cho
   lớp, bật "Lặp lại hằng tuần" thay Giờ mở / Hạn bằng các thứ trong tuần, giờ
   mở, hạn sau giờ mở (số ngày, số giờ; trống là không hạn), từ ngày, đến ngày
@@ -702,6 +714,13 @@ Tổng điểm, đạt / không đạt
   (không hiện hành), rồi bản ghi của giáo viên; bài không quay lại Chờ chấm,
   không giữ bài. Câu chọn đáp án (Một / Nhiều đáp án, Đúng / Sai, Nối cặp, Sắp
   xếp) không sửa tay được từng bài; đáp án sai thì dùng Sửa đáp án (dưới đây).
+* Trang chấm (rà UI 2026-12-03): mỗi câu lưu riêng không tải lại trang
+  (`assessment-grading.js`; `grade()` trả JSON khi được hỏi JSON); trang đọc lại
+  phần Tóm tắt và câu vừa lưu, điều đang gõ ở câu khác giữ nguyên; lỗi 422 hiện
+  dưới form của câu. "Chờ chấm · còn N câu" là link tới câu chờ chấm đầu tiên;
+  bài không còn câu chờ có nút "Bài tiếp theo chờ chấm" (bài khác đầu tiên của
+  tab Chờ chấm của người đó). Form Sửa điểm của câu tự chấm gập sau link "Sửa
+  điểm"; "Sửa đáp án" nằm ở đầu câu, cạnh điểm.
 * **Sửa đáp án sau khi đã thi** (ADR-0036 Amendment 1.8, D9.6): quản trị và người
   tạo đề bấm "Sửa đáp án" trên một câu tự chấm ở tab Thống kê hoặc trang bài
   làm, ghi lý do, chọn **Đổi đáp án đúng** (Một / Nhiều đáp án, Đúng / Sai: chọn
@@ -738,10 +757,11 @@ Tổng điểm, đạt / không đạt
      `php artisan assessment:copy-category-graders` chép gán danh mục cũ sang
      từng đề (chạy một lần trước khi phát hành).
   3. Người giữ bài: tự "Nhận chấm" hoặc tự nhận khi lưu điểm. Không còn giao
-     từng bài; lần giao `assigned` cũ giữ tới khi xong hoặc Trả lại.
+     từng bài; lần giao `assigned` cũ giữ tới khi xong hoặc bỏ người giữ.
 * Mỗi bài tối đa một người giữ. Khi đã có người giữ, người chấm tầng 1–2 khác
-  chỉ xem; admin và người tạo đề vẫn chấm được. "Trả lại": người giữ, admin,
-  người tạo đề. Bài chấm xong thì lần giao chuyển `completed`; người đó vẫn xem
+  chỉ xem; admin và người tạo đề vẫn chấm được. Bỏ người giữ: người giữ bấm
+  "Thôi chấm"; admin, người tạo đề bấm "Gỡ người chấm" (hỏi xác nhận; rà UI
+  2026-12-03). Điểm đã lưu giữ nguyên. Bài chấm xong thì lần giao chuyển `completed`; người đó vẫn xem
   và chấm lại được bài đó. Admin hoặc người tạo đề cho điểm cuối thì lần giao
   chuyển `released` (2026-11-27).
 * Người giữ không còn chấm được (ngừng hoạt động, mất quyền `assessment.grading`)

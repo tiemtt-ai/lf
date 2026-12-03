@@ -143,7 +143,7 @@ final class AssessmentAssignmentController extends Controller
                 })
                 ->orderByRaw('CASE WHEN z.created_by = ? THEN 0 ELSE 1 END', [$user->id])
                 ->orderBy('z.title')
-                ->get(['z.id', 'z.title', 'z.created_by', 'v.assessment_type'])
+                ->get(['z.id', 'z.title', 'z.created_by', 'z.quiz_kind', 'z.registration_open', 'v.assessment_type', 'v.duration_minutes', 'v.max_attempts', 'v.show_result_mode'])
                 ->each(function (object $quiz) use ($user): void {
                     $quiz->shared = $user->role !== 'customer_admin' && (int) $quiz->created_by !== (int) $user->id;
                 }),
@@ -192,6 +192,11 @@ final class AssessmentAssignmentController extends Controller
         $assignment->assessment_type = $version->assessment_type;
         $assignment->version_no = $version->version_no;
         $assignment->quiz_title = $version->title;
+        // The settings of the version given, shown under its name (rà UI 2026-12-03).
+        $assignment->quiz_kind = $this->quizzes->assignable($customerId, $request->user())->where('id', $assignment->quiz_id)->value('quiz_kind');
+        $assignment->duration_minutes = $version->duration_minutes;
+        $assignment->max_attempts = $version->max_attempts;
+        $assignment->show_result_mode = $version->show_result_mode;
 
         return view('assessments.assignments.dialog', [
             'assignment' => $assignment,

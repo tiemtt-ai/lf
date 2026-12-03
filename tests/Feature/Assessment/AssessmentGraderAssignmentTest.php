@@ -365,6 +365,36 @@ class AssessmentGraderAssignmentTest extends TestCase
     }
 
     /** @param  list<int>  $quizIds  @param  list<int>  $userIds */
+    public function test_the_grading_page_saves_in_place_leads_to_what_is_left_and_names_its_release(): void
+    {
+        // Rà UI 2026-12-03: "còn N câu" leads to the first question left, a score saved as JSON keeps the page, a graded
+        // attempt offers the next one waiting, and releasing someone else's hold is "Gỡ người chấm" after a question.
+        $lan = $this->createUser($this->customerId, 'teacher', 'Cô Lan');
+        $quiz = $this->quiz($this->admin);
+        $this->save($this->admin, [$quiz], [$lan->id], 'add')->assertOk();
+        $first = $this->submittedAttempt($this->grant($quiz));
+        $second = $this->submittedAttempt($this->grant($quiz));
+        $url = fn (object $attempt) => self::ADMIN.'/results/'.$attempt->id;
+        $gradeUrl = fn (object $attempt) => $url($attempt).'/answers/'.$this->essayAnswer($attempt).'/grade';
+
+        $this->actingAs($this->admin)->get($url($first))->assertOk()
+            ->assertSee('href="#answer-'.$this->essayAnswer($first).'" data-result-first-pending', false)
+            ->assertDontSee('data-result-next-pending', false);
+        $this->actingAs($this->admin)->postJson($gradeUrl($first), ['score' => '9'], self::AJAX)->assertUnprocessable();
+        $this->actingAs($this->admin)->postJson($gradeUrl($first), ['score' => '3'], self::AJAX)->assertOk()
+            ->assertExactJson(['message' => __('lf.LF_assessment_result_graded')]);
+        $this->actingAs($this->admin)->get($url($first))->assertOk()
+            ->assertDontSee('data-result-first-pending', false)
+            ->assertSee('href="'.$url($second).'" data-result-next-pending', false);
+
+        $this->actingAs($lan)->post(self::TEACHER.'/results/'.$second->id.'/claim')->assertSessionHasNoErrors();
+        $this->actingAs($lan)->get(self::TEACHER.'/results/'.$second->id)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_grader_release'))->assertDontSee('data-lf-confirm=', false);
+        $this->actingAs($this->admin)->get($url($second))->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_grader_unassign'))
+            ->assertSee(e(__('lf.LF_assessment_grader_unassign_confirm', ['name' => 'Cô Lan'])), false);
+    }
+
     private function save(User $user, array $quizIds, array $userIds, string $mode)
     {
         $base = $user->role === 'customer_admin' ? self::ADMIN : self::TEACHER;

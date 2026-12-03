@@ -11,7 +11,7 @@
 
 @section('vite')
     @parent
-    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js', 'resources/js/assessment-markup.js'])
+    @vite(['resources/css/admin/admin-ui-kit.css', 'resources/js/admin-ui-kit-controls.js', 'resources/js/admin-ui-kit-dialog-form.js', 'resources/js/assessment-markup.js', 'resources/js/assessment-grading.js'])
 @endsection
 
 @section('content')
@@ -22,9 +22,14 @@
     $lastSection = null;
     $lastPassage = null;
     $pendingAnswers = $answers->where('grading_status', 'pending')->count();
+    // "còn N câu" leads to the first of them in the order of the paper (rà UI 2026-12-03).
+    $firstPending = $questions->map(fn ($question) => $answers->get($question->id))->first(fn ($answer) => $answer?->grading_status === 'pending');
+    // Thôi chấm lets go of one's own hold; Gỡ người chấm, someone else's, asks first.
+    $releasesOther = $holder && (int) $holder->user_id !== (int) auth()->id();
 @endphp
 <div id="assessment-result-page" class="lf-admin-ui lf-admin-ui--list" data-assessment-section="results" data-assessment-attempt="{{ $attempt->id }}"
-     data-ui-dialog-form-scope>
+     data-ui-dialog-form-scope data-msg-grade-error="{{ __('lf.LF_assessment_result_grade_error') }}"
+     data-msg-session-expired="{{ __('lf.LF_course_template_session_expired') }}">
     <x-ui-list-toasts />
 
     @if ($errors->any())
@@ -59,10 +64,16 @@
                 @if ($attempt->status === 'in_progress')
                     <span class="ui-status ui-status--draft">{{ __('lf.LF_assessment_result_status_in_progress') }}</span>
                 @else
-                    <span @class(['ui-status', 'ui-status--inactive' => $attempt->grading_status === 'pending', 'ui-status--active' => $attempt->grading_status !== 'pending'])>
-                        {{ __('lf.LF_assessment_result_grading_'.$attempt->grading_status) }}
-                        @if ($pendingAnswers > 0) · {{ trans_choice('lf.LF_assessment_result_pending_count', $pendingAnswers, ['count' => $pendingAnswers]) }} @endif
-                    </span>
+                    @if ($firstPending)
+                        <a class="ui-status ui-status--inactive ui-status--link" href="#answer-{{ $firstPending->id }}" data-result-first-pending>
+                            {{ __('lf.LF_assessment_result_grading_'.$attempt->grading_status) }}
+                            · {{ trans_choice('lf.LF_assessment_result_pending_count', $pendingAnswers, ['count' => $pendingAnswers]) }}
+                        </a>
+                    @else
+                        <span @class(['ui-status', 'ui-status--inactive' => $attempt->grading_status === 'pending', 'ui-status--active' => $attempt->grading_status !== 'pending'])>
+                            {{ __('lf.LF_assessment_result_grading_'.$attempt->grading_status) }}
+                        </span>
+                    @endif
                 @endif
                 @if ($canClaim)
                     <form method="POST" action="{{ route($routePrefix.'.claim', $attempt->id) }}" class="ui-inline-form">
@@ -74,10 +85,21 @@
                     </form>
                 @endif
                 @if ($canRelease)
-                    <form method="POST" action="{{ route($routePrefix.'.release', $attempt->id) }}" class="ui-inline-form">
+                    <form method="POST" action="{{ route($routePrefix.'.release', $attempt->id) }}" class="ui-inline-form"
+                          @if ($releasesOther)
+                              data-lf-confirm="{{ __('lf.LF_assessment_grader_unassign_confirm', ['name' => $holder->name]) }}"
+                              data-lf-confirm-title="{{ __('lf.LF_assessment_grader_unassign') }}" data-lf-confirm-label="{{ __('lf.LF_assessment_grader_unassign') }}"
+                              data-lf-confirm-tone="danger"
+                          @endif>
                         @csrf
-                        <button type="submit" class="ui-button ui-button--outline cursor-interaction">{{ __('lf.LF_assessment_grader_release') }}</button>
+                        <button type="submit" class="ui-button ui-button--outline cursor-interaction">{{ __($releasesOther ? 'lf.LF_assessment_grader_unassign' : 'lf.LF_assessment_grader_release') }}</button>
                     </form>
+                @endif
+                @if ($nextPending)
+                    <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($routePrefix.'.show', $nextPending) }}" data-result-next-pending>
+                        {{ __('lf.LF_assessment_result_next_pending') }}
+                        <x-backend-icon name="arrow-right" class="ui-icon" />
+                    </a>
                 @endif
             </div>
         </div>
@@ -218,6 +240,12 @@
                         {{ __('lf.LF_assessment_quiz_question_number', ['number' => $question->sort_order]) }}
                         <span class="ui-caption">· {{ __('lf.LF_assessment_question_type_'.$question->question_type) }}</span>
                     </h3>
+                    <div class="ui-result-question__tools">
+                    {{-- Sửa đáp án sits by the score it changes (rà UI 2026-12-03), not between the head and the prompt. --}}
+                    @if ($mayCorrect && ! $manual && $attempt->status !== 'in_progress')
+                        <button type="button" class="ui-link-button cursor-interaction" data-ui-dialog-form-open aria-haspopup="dialog"
+                                data-url="{{ route($routePrefix.'.corrections.edit', $question->id) }}">{{ __('lf.LF_assessment_correction_title') }}</button>
+                    @endif
                     <span @class([
                         'ui-status',
                         'ui-status--active' => ! $manual && $answer?->is_correct,
@@ -233,6 +261,7 @@
                             — / {{ $trim($question->points) }}
                         @endif
                     </span>
+                    </div>
                 </header>
 
                 {{-- Sửa đáp án (ADR-0036 Amendment 1.8, D9.6): the correction in force, and the button for an admin or the quiz's author. --}}
@@ -240,12 +269,6 @@
                     <p class="ui-caption" data-key-correction="{{ $question->key_correction->correction_type }}">
                         <x-backend-icon name="info" class="ui-icon" />
                         {{ __('lf.LF_assessment_correction_note_'.$question->key_correction->correction_type, ['date' => $date($question->key_correction->created_at), 'reason' => $question->key_correction->reason]) }}
-                    </p>
-                @endif
-                @if ($mayCorrect && ! $manual && $attempt->status !== 'in_progress')
-                    <p>
-                        <button type="button" class="ui-link-button cursor-interaction" data-ui-dialog-form-open aria-haspopup="dialog"
-                                data-url="{{ route($routePrefix.'.corrections.edit', $question->id) }}">{{ __('lf.LF_assessment_correction_title') }}</button>
                     </p>
                 @endif
 
@@ -368,6 +391,11 @@
                 @endif
 
                 @if (($manual || $overridable) && $answer && $attempt->status !== 'in_progress' && $canGrade)
+                    {{-- A score the system gave is changed rarely: its form waits behind Sửa điểm (rà UI 2026-12-03). --}}
+                    @if ($overridable)
+                    <details class="ui-details ui-result-override">
+                        <summary>{{ __('lf.LF_assessment_result_override') }}</summary>
+                    @endif
                     <form @class(['ui-result-grade', 'ui-result-grade--rubric' => is_array($rubric)]) method="POST" action="{{ route($routePrefix.'.grade', [$attempt->id, $answer->id]) }}"
                           @if (is_array($rubric))
                               x-data="{ scores: @js($rubricScores->map(fn ($v) => $trim($v))->all()), total: {{ (float) $rubric['total_points'] }}, points: {{ (float) $question->points }},
@@ -419,7 +447,11 @@
                             <x-backend-icon name="check" class="ui-icon" />
                             {{ $overridable ? __('lf.LF_assessment_result_override') : ($answer->grading_status === 'graded' ? __('lf.LF_assessment_result_regrade') : __('lf.LF_assessment_result_save_grade')) }}
                         </button>
+                        <p class="ui-caption ui-field__error ui-result-grade__error" role="alert" data-grade-error hidden></p>
                     </form>
+                    @if ($overridable)
+                    </details>
+                    @endif
                     @if ($history->has($answer->id))
                         <details class="ui-details">
                             <summary>{{ __('lf.LF_assessment_result_history', ['count' => $history[$answer->id]->count()]) }}</summary>

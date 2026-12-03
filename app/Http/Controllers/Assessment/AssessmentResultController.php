@@ -19,6 +19,7 @@ use App\Services\MediaService;
 use App\Services\TeacherPermissions;
 use App\Support\TenantContext;
 use App\Support\XlsxDownload;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -316,8 +317,22 @@ final class AssessmentResultController extends Controller
             'canClaim' => $user->role === 'teacher' && $mayGrade && ! $holder && $attempt->grading_status === 'pending' && $attempt->status !== 'in_progress',
             'canRelease' => $holder && ((int) $holder->user_id === (int) $user->id
                 || $this->graders->managesQuiz($user, (object) ['created_by' => $attempt->quiz_created_by])),
+            // Bài tiếp theo chờ chấm (rà UI 2026-12-03): once this one needs nothing, the next of the user's Chờ chấm.
+            'nextPending' => $mayGrade && $attempt->grading_status !== 'pending' ? $this->nextPending($customerId, $user, $id) : null,
             'routePrefix' => $this->routePrefix($request),
         ]);
+    }
+
+    /** The first other attempt of the user's Chờ chấm tab, in its order (newest submission first); null when none. */
+    private function nextPending(int $customerId, User $user, int $exceptId): ?int
+    {
+        $id = $this->withHolder($this->notComposite($this->grading->scoped($customerId, $user)->where('a.grading_status', 'pending')))
+            ->where('a.status', '<>', 'in_progress')->where('a.id', '<>', $exceptId)
+            ->when($user->role !== 'customer_admin', fn ($query) => $this->graderFilter($query, $user, 'mine_unassigned'))
+            ->orderByDesc('a.submitted_at')->orderByDesc('a.id')
+            ->value('a.id');
+
+        return $id === null ? null : (int) $id;
     }
 
     /** The leaves of a Bài thi tổ hợp: every stage attempt's, added up (ADR-0036 D10.7.5); null when none. */
@@ -354,7 +369,11 @@ final class AssessmentResultController extends Controller
         return back()->with('success', __('lf.LF_assessment_grader_released'));
     }
 
-    public function grade(Request $request, int $id, int $answerId): RedirectResponse
+    /**
+     * The page saves one question at a time without reloading (rà UI 2026-12-03), so what is typed in the others stays:
+     * asked for JSON it answers with the message, and the page reads itself again for the summary and that question.
+     */
+    public function grade(Request $request, int $id, int $answerId): JsonResponse|RedirectResponse
     {
         $validated = $request->validate([
             // A question with a rubric sends one score per criterion instead (the service decides which applies).
@@ -370,6 +389,10 @@ final class AssessmentResultController extends Controller
             $feedback === '' ? null : $feedback,
             $validated['criteria'] ?? null,
         );
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => __('lf.LF_assessment_result_graded')]);
+        }
 
         return redirect()->to(route($this->routePrefix($request).'.show', $id).'#answer-'.$answerId)
             ->with('success', __('lf.LF_assessment_result_graded'));

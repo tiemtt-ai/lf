@@ -276,7 +276,7 @@ Nội dung có định dạng:
 |---|---|---|---|
 | Thời gian | Không giới hạn | 60 phút, bắt buộc có | Không giới hạn |
 | Số lượt | 3 | 1 | Không giới hạn |
-| Hiện kết quả | Ngay khi nộp | Sau khi chấm | Ngay khi nộp |
+| Hiện kết quả | Sau khi chấm: chỉ điểm | Sau khi chấm | Ngay khi nộp |
 | Số lần nghe | Không giới hạn | 2 | Không giới hạn |
 | Trộn câu, trộn lựa chọn | Tắt | Bật | Tắt |
 | Chỉ ghi âm một lần | Tắt | Bật | Tắt |
@@ -295,6 +295,10 @@ bài** (thời gian, số lượt, số lần nghe, trộn, ghi âm một lần)
 * **Điểm đạt** (phần trăm). Để trống thì đề không xét Đạt / Chưa đạt.
 * **Hiện kết quả**: Ngay khi nộp: điểm và đáp án · Sau khi chấm: điểm và đáp
   án · Sau khi chấm: chỉ điểm · Không hiện.
+  Câu tự chấm được chấm ngay khi nộp, nên "Sau khi chấm: chỉ điểm" vẫn cho thấy
+  điểm ngay. Chọn "Ngay khi nộp: điểm và đáp án" mà cho làm nhiều lượt thì học
+  viên thấy đáp án từ lượt đầu và lượt sau dễ đạt điểm tối đa (lượt cao nhất là
+  điểm chính thức); form hiện cảnh báo khi đó.
 * **Số lần nghe** (1–10) áp cho mọi âm thanh đề bài. Khi có giới hạn, học viên
   không tua được.
 * **Trộn thứ tự câu** (trong từng phần; câu cùng ngữ liệu vẫn đi liền) và
@@ -450,7 +454,10 @@ danh khoá học, hoặc chặng của một Bài thi tổ hợp.
 
 Nút **Giao bài** ở trang Giao bài và ở trang đề:
 
-* Chọn đề đã xuất bản (giáo viên: đề mình tạo hoặc đề chung), giao cho **Một lớp** hoặc **Học viên chọn tay**.
+* Chọn đề đã xuất bản (giáo viên: đề mình tạo hoặc đề chung), giao cho **Một lớp** hoặc **Chọn học viên**.
+  Chọn đề xong, form hiện cài đặt của đề (thời gian, số lượt, hiện kết quả). Đề
+  thi đang mở đăng ký có ghi "Đang mở đăng ký" và không giao được tới khi đóng
+  đăng ký.
 * **Giờ mở** (để trống là ngay). **Hạn nộp** cho Bài tập, **Giờ đóng** cho Đề
   thi (bắt buộc). Luyện tập không có hạn.
 * Lượt giao chốt phiên bản của đề lúc giao. Xuất bản lại không đổi lượt giao.
@@ -481,7 +488,7 @@ Quản lý lượt giao:
 * Trang lượt giao liệt kê từng học viên: đã làm, chưa làm, "Chưa mở trang",
   "Đang làm từ …", nộp muộn, **điểm chính thức** kèm số lượt đã nộp, và số lượt
   đã làm đề đó ngoài lượt giao này.
-* **Sửa** giờ mở, hạn, khoá, ghi chú, thêm học viên (lượt giao chọn tay) và
+* **Sửa** giờ mở, hạn, khoá, ghi chú, thêm học viên (lượt giao cho học viên được chọn) và
   **Huỷ**: người tạo lượt giao và quản trị. **Xem** và **Nhắc học viên**: thêm
   người tạo đề và giáo viên của lớp được giao.
 * **Huỷ lượt giao** huỷ mọi ghi danh đang hiệu lực của nó; huỷ riêng một ghi
@@ -603,8 +610,12 @@ vế phải trùng chữ thì chọn chữ đó cho cả hai vế trái đều �
   chí chấm thì cho điểm từng tiêu chí.
 * Mỗi lần chấm lại được lưu thành lịch sử; điểm bài tính lại từ điểm hiện hành.
 * Chấm xong mọi câu chờ thì bài chuyển "Đã chấm xong" và xét Đạt / Chưa đạt.
+* Mỗi câu bấm lưu riêng, trang không tải lại nên điểm đang gõ ở câu khác không
+  mất. Bấm "Chờ chấm · còn N câu" để tới câu cần chấm đầu tiên; chấm xong bài,
+  nút **Bài tiếp theo chờ chấm** mở bài kế tiếp.
 * **Sửa điểm câu tự chấm dạng gõ** (Đáp án ngắn, Đáp án số, Điền chỗ trống):
-  người chấm sửa điểm và ghi nhận xét; hệ thống giữ điểm máy chấm trong lịch sử.
+  bấm "Sửa điểm" dưới câu để mở form, sửa điểm và ghi nhận xét; hệ thống giữ
+  điểm máy chấm trong lịch sử.
 
 ## 11.3 Ai chấm
 
@@ -614,8 +625,9 @@ vế phải trùng chữ thì chọn chữ đó cho cả hai vế trái đều �
   trang đề. Quản trị gán cho mọi đề, người tạo đề gán cho đề của mình.
 * **Người giữ bài**: giáo viên bấm **Nhận chấm**, hoặc tự nhận khi lưu điểm câu
   đầu tiên của bài chưa ai giữ. Mỗi bài một người giữ; giáo viên khác chỉ xem.
-* **Trả lại**: người giữ, quản trị hoặc người tạo đề. Người giữ ngừng hoạt động
-  hoặc mất quyền chấm thì hệ thống tự trả bài.
+* **Thôi chấm** (người giữ) hoặc **Gỡ người chấm** (quản trị, người tạo đề; có
+  hỏi xác nhận): bài về "Chưa ai nhận", điểm đã lưu giữ nguyên. Người giữ ngừng
+  hoạt động hoặc mất quyền chấm thì hệ thống tự trả bài.
 * Tab Chờ chấm của giáo viên mặc định lọc "Của tôi và chưa ai nhận".
 
 ## 11.4 Sửa đáp án sau khi đã thi
