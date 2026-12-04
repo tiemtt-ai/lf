@@ -6,7 +6,7 @@ Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-02
+Last Updated: 2026-12-04
 
 Document Path: database/assessment/core_assessment_quiz_registrations.md
 
@@ -151,7 +151,8 @@ bảng mới [core_assessment_quiz_assignments](core_assessment_quiz_assignments
 * **Một ghi danh `active` cho mỗi đề, tính riêng theo lượt giao:** tối đa một
   ghi danh `active` không qua lượt giao (tự đăng ký hoặc `granted` cũ) và tối đa
   một ghi danh `active` cho mỗi lượt giao. Giao một học viên đã có ghi danh
-  `active` của chính lượt giao đó thì bỏ qua người đó.
+  `active` (hoặc `exhausted`, ADR-0036 Amendment 1.19) của chính lượt giao đó thì
+  bỏ qua người đó.
 * **Phiên bản và số lượt.** Ghi danh `assigned` dùng phiên bản chốt của lượt
   giao (`quiz_version_id`), không dùng `current_version_id` của đề: lượt làm
   khoá phiên bản đó, `max_attempts` đọc từ phiên bản đó. Xuất bản phiên bản mới

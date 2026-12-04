@@ -17,6 +17,9 @@
     $summaries = $editing ? [] : $quizzes->mapWithKeys(fn ($quiz) => [(string) $quiz->id => $summary($quiz)])->all();
     $openQuizzes = $editing ? [] : $quizzes->filter(fn ($quiz) => $quiz->assessment_type === 'exam' && $quiz->registration_open)
         ->map(fn ($quiz) => (string) $quiz->id)->values()->all();
+    // A teacher cannot close registration of an admin's đề chung: the warning sends them to an admin (D4.13).
+    $openShared = $editing ? [] : $quizzes->filter(fn ($quiz) => in_array((string) $quiz->id, $openQuizzes, true) && ($quiz->shared ?? false))
+        ->map(fn ($quiz) => (string) $quiz->id)->values()->all();
 @endphp
 {{-- Giao bài (ADR-0036 D4): a quiz to a class or picked students, with its times. Editing changes only the times and note. --}}
 <form class="ui-modal__form" method="POST" novalidate data-modal-columns="2"
@@ -29,6 +32,7 @@
           lock: @js($editing ? (bool) $assignment->lock_after_due : false),
           summaries: @js($summaries),
           openQuizzes: @js($openQuizzes),
+          openShared: @js($openShared),
           hasDue: @js($editing && $assignment->due_at !== null),
           q: '',
           chosen: 0,
@@ -70,7 +74,8 @@
                         <p class="ui-caption">{{ __('lf.LF_assessment_registration_no_quizzes') }}</p>
                     @endif
                     <p class="ui-caption" x-show="summaries[quiz] && ! openQuizzes.includes(quiz)" x-text="summaries[quiz] ?? ''" @if (! isset($summaries[$quizValue]) || in_array($quizValue, $openQuizzes, true)) x-cloak @endif>{{ $summaries[$quizValue] ?? '' }}</p>
-                    <p class="ui-caption ui-caption--warning" x-show="openQuizzes.includes(quiz)" @unless (in_array($quizValue, $openQuizzes, true)) x-cloak @endunless>{{ __('lf.LF_assessment_assignment_quiz_open_warning') }}</p>
+                    <p class="ui-caption ui-caption--warning" x-show="openQuizzes.includes(quiz) && ! openShared.includes(quiz)" @unless (in_array($quizValue, $openQuizzes, true) && ! in_array($quizValue, $openShared, true)) x-cloak @endunless>{{ __('lf.LF_assessment_assignment_quiz_open_warning') }}</p>
+                    <p class="ui-caption ui-caption--warning" x-show="openShared.includes(quiz)" @unless (in_array($quizValue, $openShared, true)) x-cloak @endunless>{{ __('lf.LF_assessment_assignment_quiz_open_warning_shared') }}</p>
                 </div>
 
                 <fieldset class="ui-field ui-field--full" data-ui-error-for="target_type">

@@ -242,7 +242,6 @@ final class AssessmentQuizPublishService
             ];
         })->all();
 
-
         return [
             'version' => $values,
             'questions' => $rows,
@@ -390,13 +389,20 @@ final class AssessmentQuizPublishService
                 $quiz = $this->quizzes->find($customerId, $user, $quizId, true);
                 $type = $quiz->current_version_id === null ? null : DB::table(AssessmentQuizService::VERSIONS_TABLE)
                     ->where('customer_id', $customerId)->where('id', $quiz->current_version_id)->value('assessment_type');
-                // Given: a lượt giao still open, or one student's Cho làm lại still running past its due time (D4.16.3).
-                $given = DB::table(AssessmentAssignmentService::TABLE.' as qa')->where('qa.customer_id', $customerId)->where('qa.quiz_id', $quizId)
+                // Given as an exam: a lượt giao still open, or one student's Cho làm lại still running past its due time
+                // (D4.16.3), whose version frozen when given is a Đề thi (Amendment 1.17). The mode of the version now
+                // current does not count: an exam re-published as a Bài tập is still sat as given, and a Bài tập given
+                // without due time does not keep a quiz re-published as an exam closed for good.
+                $given = DB::table(AssessmentAssignmentService::TABLE.' as qa')
+                    ->join(AssessmentQuizService::VERSIONS_TABLE.' as gv', function ($join): void {
+                        $join->on('gv.id', '=', 'qa.quiz_version_id')->on('gv.customer_id', '=', 'qa.customer_id');
+                    })
+                    ->where('qa.customer_id', $customerId)->where('qa.quiz_id', $quizId)->where('gv.assessment_type', 'exam')
                     ->where('qa.status', 'active')->where(fn ($query) => $query->whereNull('qa.due_at')->orWhere('qa.due_at', '>', now())
-                        ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentRegistrationService::TABLE.' as r')
-                            ->whereColumn('r.assignment_id', 'qa.id')->whereColumn('r.customer_id', 'qa.customer_id')
-                            ->where('r.status', 'active')->where('r.personal_due_at', '>', now())))->exists();
-                if ($type === 'exam' && $given) {
+                    ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentRegistrationService::TABLE.' as r')
+                        ->whereColumn('r.assignment_id', 'qa.id')->whereColumn('r.customer_id', 'qa.customer_id')
+                        ->where('r.status', 'active')->where('r.personal_due_at', '>', now())))->exists();
+                if ($given) {
                     throw ValidationException::withMessages(['status' => __('lf.LF_assessment_quiz_error_exam_given')]);
                 }
                 $scheduled = DB::table(AssessmentAssignmentSeriesService::TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)

@@ -1,4 +1,4 @@
-{{-- Thêm học viên to a hand-picked Lượt giao (ADR-0036 D4.1): who already holds one of its registrations is not listed. --}}
+{{-- Thêm học viên to a hand-picked Lượt giao (ADR-0036 D4.1): who holds one of its registrations, or has used it up, is not listed (ADR-0036 Amendment 1.19). --}}
 <form class="ui-modal__form" method="POST" novalidate action="{{ route($routePrefix.'.students.store', $assignment->id) }}"
       x-data="{ q: '', chosen: 0, show(text) { return this.q.trim() === '' || text.includes(this.q.trim().toLowerCase()); } }"
       x-on:change="chosen = $el.querySelectorAll('input[name=&quot;student_ids[]&quot;]:checked').length">

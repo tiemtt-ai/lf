@@ -3,6 +3,7 @@
 namespace Tests\Feature\Assessment;
 
 use App\Models\User;
+use App\Services\Assessment\AssessmentAssignmentSeriesService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -142,8 +143,33 @@ class AssessmentClassTeachersTest extends TestCase
             'open_time' => '19:00', 'due_days' => '1', 'due_hours' => '', 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-14',
         ], self::AJAX)->assertCreated();
         Carbon::setTestNow('2026-12-01 19:00:00');
-        $this->assertSame(1, app(\App\Services\Assessment\AssessmentAssignmentSeriesService::class)->run());
+        $this->assertSame(1, app(AssessmentAssignmentSeriesService::class)->run());
         $this->assertSame($this->teacher->id, (int) DB::table('core_assessment_quiz_assignments')->orderByDesc('id')->value('assigned_by'));
+    }
+
+    public function test_a_teacher_is_told_to_ask_an_admin_when_a_shared_exam_is_open_for_registration(): void
+    {
+        // Thử trình duyệt 2026-12-04: the teacher cannot reach the quiz page of a đề chung to close its registration.
+        $shared = $this->quiz($this->admin);
+        $mine = $this->quiz($this->teacher);
+        DB::table('core_assessment_quizzes')->whereIn('id', [$shared, $mine])->update(['registration_open' => true]);
+        $class = $this->teachingCohort($this->teacher, [$this->student]);
+
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/assignments/create?quiz_id='.$shared, self::AJAX)->assertOk()
+            ->assertSee('<p class="ui-caption ui-caption--warning" x-show="openShared.includes(quiz)" >', false)
+            ->assertSeeText(__('lf.LF_assessment_assignment_quiz_open_warning_shared'));
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/assignments', $this->closingFor($shared) + ['quiz_id' => $shared, 'target_type' => 'cohort', 'cohort_id' => $class], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors(['quiz_id' => __('lf.LF_assessment_assignment_error_exam_open_shared')]);
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/assignments', [
+            'repeat' => 1, 'quiz_id' => $shared, 'target_type' => 'cohort', 'cohort_id' => $class, 'weekdays' => [2],
+            'open_time' => '19:00', 'due_days' => '1', 'due_hours' => '', 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-14',
+        ], self::AJAX)->assertUnprocessable()->assertJsonValidationErrors(['quiz_id' => __('lf.LF_assessment_assignment_error_exam_open_shared')]);
+
+        // Their own quiz and the admin keep the message that sends them to the quiz page.
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/assignments', $this->closingFor($mine) + ['quiz_id' => $mine, 'target_type' => 'cohort', 'cohort_id' => $class], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors(['quiz_id' => __('lf.LF_assessment_assignment_error_exam_open')]);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments', $this->closingFor($shared) + ['quiz_id' => $shared, 'target_type' => 'students', 'student_ids' => [$this->student->id]], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors(['quiz_id' => __('lf.LF_assessment_assignment_error_exam_open')]);
     }
 
     public function test_the_author_of_a_quiz_an_admin_gave_sees_and_reminds_only(): void

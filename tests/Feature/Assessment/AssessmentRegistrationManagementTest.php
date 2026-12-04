@@ -57,6 +57,12 @@ class AssessmentRegistrationManagementTest extends TestCase
         $this->grant($quiz, [$a->id], 'Lớp sáng')->assertCreated()
             ->assertJson(['message' => trans_choice('lf.LF_assessment_assignment_created', 1, ['count' => 1])]);
         $assignment = (int) DB::table('core_assessment_quiz_assignments')->value('id');
+        // Nobody chosen: told by the label the form shows, not by the request's key.
+        $required = __('validation.required', ['attribute' => __('lf.LF_assessment_registration_students')]);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/students', [], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors(['student_ids' => $required]);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments', ['quiz_id' => $quiz, 'target_type' => 'students', 'student_ids' => [], 'due_at' => '2026-12-31T10:00'], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors(['student_ids' => $required]);
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/students', ['student_ids' => [$a->id, $b->id]], self::AJAX)
             ->assertCreated()
             ->assertJson(['message' => trans_choice('lf.LF_assessment_assignment_students_added', 1, ['count' => 1]).' '
@@ -202,6 +208,29 @@ class AssessmentRegistrationManagementTest extends TestCase
         $this->actingAs($this->teacher)->deleteJson(self::TEACHER.'/registrations', ['ids' => [$byTeacher, $self]], self::AJAX)->assertOk();
         $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/registrations', ['ids' => [$byAdmin]], self::AJAX)->assertOk();
         $this->assertSame(3, DB::table('core_assessment_quiz_registrations')->where('status', 'cancelled')->count());
+    }
+
+    public function test_a_teacher_who_gave_a_shared_quiz_sees_and_cancels_the_registrations_of_that_lượt_giao(): void
+    {
+        // ADR-0036 Amendment 1.17: the giver of a đề chung sees the students they picked, and only those.
+        $shared = $this->publishedQuiz($this->admin, 'Đề chung');
+        $an = $this->createUser($this->customerId, 'student', 'Học viên An');
+        $binh = $this->createUser($this->customerId, 'student', 'Học viên Bình');
+        $this->teachingCohort($this->teacher, [$an]);
+        $this->grant($shared, [$an->id], null, $this->teacher)->assertCreated();
+        $this->grant($shared, [$binh->id])->assertCreated();
+        $mine = (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $an->id)->value('id');
+        $admins = (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $binh->id)->value('id');
+
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/registrations')->assertOk()
+            ->assertSeeText('Học viên An')->assertDontSeeText('Học viên Bình')
+            ->assertSee('data-ui-bulk-item value="'.$mine.'"', false)
+            ->assertSee('<option value="'.$shared.'"', false)
+            // The đề chung is not theirs to open: its title is not a link to the quiz page.
+            ->assertDontSee('/teacher/assessments/quizzes/'.$shared.'"', false);
+        $this->actingAs($this->teacher)->deleteJson(self::TEACHER.'/registrations', ['ids' => [$admins]], self::AJAX)->assertNotFound();
+        $this->actingAs($this->teacher)->deleteJson(self::TEACHER.'/registrations', ['ids' => [$mine]], self::AJAX)->assertOk();
+        $this->assertSame(['cancelled', 'active'], DB::table('core_assessment_quiz_registrations')->whereIn('id', [$mine, $admins])->orderBy('id')->pluck('status')->all());
     }
 
     public function test_another_tenant_and_students_cannot_reach_registrations(): void

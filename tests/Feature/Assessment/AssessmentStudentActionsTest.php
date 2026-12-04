@@ -166,6 +166,56 @@ class AssessmentStudentActionsTest extends TestCase
         $this->actingAs($this->admin)->postJson($url.'/retake', ['until' => '2026-12-03T10:00'], self::AJAX)->assertUnprocessable()->assertJsonValidationErrors('until');
     }
 
+    /** Amendment 1.18: a student's own time is never earlier than the assignment's, which would change nothing. */
+    public function test_a_retake_given_before_the_due_time_runs_to_it_at_least(): void
+    {
+        Carbon::setTestNow('2026-12-01 10:00:00');
+        $exam = $this->quiz($this->admin);
+        $this->assignQuiz($this->admin, $exam, [$this->student], ['due_at' => '2026-12-05T17:00'])->assertCreated();
+        $assignment = (int) DB::table('core_assessment_quiz_assignments')->value('id');
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->value('id');
+        $this->start($registration)->assertSessionHasNoErrors();
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.DB::table('core_assessment_attempts')->value('id').'/submit', ['answers' => []])->assertRedirect();
+        $url = self::ADMIN.'/assignments/'.$assignment.'/students/'.$this->student->id.'/retake';
+
+        $this->actingAs($this->admin)->get($url, self::AJAX)->assertOk()
+            ->assertSee('value="2026-12-05T17:00"', false)->assertSee('min="2026-12-05T17:00"', false);
+        $this->actingAs($this->admin)->postJson($url, ['until' => '2026-12-04T17:00'], self::AJAX)->assertUnprocessable()
+            ->assertJsonValidationErrors(['until' => __('lf.LF_assessment_assignment_retake_error_until')]);
+        $this->actingAs($this->admin)->postJson($url, ['until' => '2026-12-05T17:00'], self::AJAX)->assertOk();
+        $this->assertSame(1, (int) DB::table('core_assessment_quiz_registrations')->value('extra_attempts'));
+        // The same as everyone's: not shown as a time of her own.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/assignments/'.$assignment)->assertOk()->assertSeeText('1 / 2')
+            ->assertDontSeeText(__('lf.LF_assessment_assignment_personal_due', ['time' => '05/12/2026 17:00']));
+    }
+
+    /** Amendment 1.19: who used up the assignment is not added to it again (one more attempt is Cho làm lại). */
+    public function test_adding_students_leaves_out_who_used_the_assignment_up_but_not_who_was_taken_off(): void
+    {
+        $exam = $this->quiz($this->admin);
+        $chi = $this->createUser('student', 'Học viên Chi');
+        $this->assignQuiz($this->admin, $exam, [$this->student], ['due_at' => '2026-12-31T10:00'])->assertCreated();
+        $assignment = (int) DB::table('core_assessment_quiz_assignments')->value('id');
+        $this->start((int) DB::table('core_assessment_quiz_registrations')->value('id'))->assertSessionHasNoErrors();
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.DB::table('core_assessment_attempts')->value('id').'/submit', ['answers' => []])->assertRedirect();
+        $this->assertSame('exhausted', DB::table('core_assessment_quiz_registrations')->value('status'));
+        $url = self::ADMIN.'/assignments/'.$assignment.'/students';
+
+        $this->actingAs($this->admin)->get($url, self::AJAX)->assertOk()->assertSeeText('Học viên Chi')->assertDontSeeText('Học viên An');
+        $this->actingAs($this->admin)->postJson($url, ['student_ids' => [$this->student->id, $chi->id]], self::AJAX)->assertCreated()
+            ->assertJson(['message' => trans_choice('lf.LF_assessment_assignment_students_added', 1, ['count' => 1]).' '
+                .trans_choice('lf.LF_assessment_registration_skipped', 1, ['count' => 1])]);
+        $this->assertSame(1, DB::table('core_assessment_quiz_registrations')->where('student_id', $this->student->id)->count());
+
+        // Taken off the assignment: added again with a registration of their own.
+        $chiRegistration = (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $chi->id)->value('id');
+        $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/registrations', ['ids' => [$chiRegistration]], self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->get($url, self::AJAX)->assertOk()->assertSeeText('Học viên Chi');
+        $this->actingAs($this->admin)->postJson($url, ['student_ids' => [$chi->id]], self::AJAX)->assertCreated();
+        $this->assertSame(['cancelled', 'active'], DB::table('core_assessment_quiz_registrations')->where('student_id', $chi->id)
+            ->orderBy('id')->pluck('status')->all());
+    }
+
     /** D4.10: an exam open for registration is never given at the same time, nor the other way round. */
     public function test_an_exam_open_for_registration_is_not_given_again_and_a_retake_keeps_it_closed(): void
     {
@@ -199,6 +249,25 @@ class AssessmentStudentActionsTest extends TestCase
             ->assertSessionHasErrors(['status' => __('lf.LF_assessment_quiz_error_exam_given')]);
         Carbon::setTestNow('2026-12-02 10:01:00');
         $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/registration', ['open' => '1'])->assertSessionHasNoErrors();
+    }
+
+    public function test_registration_follows_the_mode_of_the_version_given_not_the_current_one(): void
+    {
+        // ADR-0036 Amendment 1.17. An exam given, then re-published as a Bài tập, still does not open.
+        $exam = $this->quiz($this->admin);
+        $this->assignQuiz($this->admin, $exam, [$this->student], ['due_at' => '2026-12-01T10:00'])->assertCreated();
+        $this->republishAs($exam, 'exercise');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/registration', ['open' => '1'])
+            ->assertSessionHasErrors(['status' => __('lf.LF_assessment_quiz_error_exam_given')]);
+        Carbon::setTestNow('2026-12-01 10:01:00');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/registration', ['open' => '1'])->assertSessionHasNoErrors();
+
+        // A Bài tập given without a due time does not keep the quiz, re-published as an exam, closed for good.
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '']);
+        $this->assignQuiz($this->admin, $exercise, [$this->student])->assertCreated();
+        $this->assertNull(DB::table('core_assessment_quiz_assignments')->where('quiz_id', $exercise)->value('due_at'));
+        $this->republishAs($exercise, 'exam');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exercise.'/registration', ['open' => '1'])->assertSessionHasNoErrors();
     }
 
     public function test_a_class_member_who_never_opened_it_gets_a_retake_and_only_who_manages_it_gives_one(): void
@@ -237,6 +306,15 @@ class AssessmentStudentActionsTest extends TestCase
     }
 
     // ---- fixtures ----
+
+    /** The draft switched to another mode, then published as a new version. */
+    private function republishAs(int $quizId, string $type): void
+    {
+        DB::table('core_assessment_quizzes')->where('id', $quizId)->update(['assessment_type' => $type, 'duration_minutes' => 60]);
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quizId.'/publish')->assertSessionHasNoErrors();
+        $this->assertSame($type, DB::table('core_assessment_quizzes as z')->join('core_assessment_quiz_versions as v', 'v.id', '=', 'z.current_version_id')
+            ->where('z.id', $quizId)->value('v.assessment_type'));
+    }
 
     private function start(int $registrationId)
     {

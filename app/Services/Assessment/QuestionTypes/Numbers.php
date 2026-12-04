@@ -18,7 +18,8 @@ final class Numbers
      */
     public static function normalize(?string $text, bool $round = false): ?string
     {
-        $text = str_replace([' ', "\u{00A0}", "\u{202F}"], '', trim((string) $text));
+        // Full-width digits and marks of Asian keyboards (`１２，５`) are the ASCII ones (Amendment 1.17).
+        $text = str_replace([' ', "\u{00A0}", "\u{202F}"], '', trim(TypedText::halfWidth((string) $text)));
         // The minus sign of math keyboards and copied text (U+2212) is the hyphen-minus people type.
         $text = str_replace("\u{2212}", '-', $text);
         if (! preg_match(self::PATTERN, $text, $m)) {

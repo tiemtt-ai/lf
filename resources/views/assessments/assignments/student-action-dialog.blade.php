@@ -39,7 +39,7 @@
                             <span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_assignment_retake_until') }}</span>
                             <x-info-tip :text="__('lf.LF_assessment_assignment_retake_until_help')" />
                         </label>
-                        <x-ui-date-input time id="assessment-assignment-retake-until" name="until" :value="$until->format('Y-m-d\TH:i')" />
+                        <x-ui-date-input time id="assessment-assignment-retake-until" name="until" :value="$until->format('Y-m-d\TH:i')" :min="$untilMin?->format('Y-m-d\TH:i')" />
                     </div>
                 @endif
             </div>

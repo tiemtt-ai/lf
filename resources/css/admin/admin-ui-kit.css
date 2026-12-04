@@ -3491,6 +3491,8 @@
 .lf-admin-ui.ui-enroll .ui-enroll-warning .ui-icon { flex: none; margin-top: 2px; }
 .lf-admin-ui .ui-enroll-empty-line { padding: 16px 20px; }
 .lf-admin-ui .ui-enroll-head__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A button keeps its label on one line: squeezed by the details beside it, a lone "Xem thử" broke into "Xe / m / thử" (2026-12-04). */
+.lf-admin-ui .ui-enroll-head__actions .ui-button { white-space: nowrap; }
 .lf-admin-ui .ui-enroll-notes { white-space: pre-line; font-weight: 400; }
 .lf-admin-ui .ui-enroll-dialog { display: grid; gap: 16px; }
 .lf-admin-ui .ui-enroll-dialog__date { max-width: 340px; }

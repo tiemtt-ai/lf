@@ -353,6 +353,24 @@ class AssessmentLearnerTest extends TestCase
         $this->assertFalse($correct("\u{3000}"));
     }
 
+    public function test_short_answers_take_full_width_characters_and_either_tone_placement(): void
+    {
+        // ADR-0036 Amendment 1.17.
+        $text = (object) ['question_type' => 'short_answer', 'correct_answer_snapshot' => json_encode(['accepted' => ['hòa bình', 'thuỷ', 'ABC 12', 'của']])];
+        $number = (object) ['question_type' => 'short_answer', 'correct_answer_snapshot' => json_encode(['numbers' => ['12.5'], 'tolerance' => null])];
+        $correct = fn (object $question, string $typed) => app(AssessmentAttemptService::class)
+            ->ratio($question, (object) ['answer_text' => $typed]) === 1.0;
+
+        // The other tone placement of oa, oe, uy at the end of a word, and full-width letters and digits.
+        $this->assertTrue($correct($text, 'Hoà bình'));
+        $this->assertTrue($correct($text, 'thủy'));
+        $this->assertTrue($correct($text, 'ＡＢＣ　１２'));
+        $this->assertTrue($correct($number, '１２，５'));
+        // Not other vowel pairs: "cuả" is a typo of "của", not another spelling.
+        $this->assertFalse($correct($text, 'cuả'));
+        $this->assertFalse($correct($text, 'hoa bình'));
+    }
+
     public function test_media_links_of_a_timed_attempt_last_until_its_deadline_and_can_be_renewed(): void
     {
         [$quiz] = $this->quiz(['title' => 'Đề Nghe 60 phút', 'duration_minutes' => '60']);

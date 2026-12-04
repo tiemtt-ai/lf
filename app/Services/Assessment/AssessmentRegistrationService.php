@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  * website; a Lượt giao gives its students theirs (AssessmentAssignmentService, ADR-0036 D4).
  *
  * A student has at most one active registration per quiz outside an assignment and one per assignment; a registration
- * is never deleted, only cancelled. Teachers see only the registrations of quizzes they created; admins the tenant.
+ * is never deleted, only cancelled. Teachers see the registrations of quizzes they created and of the Lượt giao they
+ * gave, a đề chung of an admin included (ADR-0036 Amendment 1.17); admins the tenant.
  */
 final class AssessmentRegistrationService
 {
@@ -23,7 +24,10 @@ final class AssessmentRegistrationService
     /** `granted` stays for rows made before ADR-0036 D4; new ones come from a Lượt giao (`assigned`). */
     public const SOURCES = ['self_registered', 'granted', 'assigned'];
 
-    /** Registrations this user may see, joined to their quiz as `z`. */
+    /**
+     * Registrations this user may see, joined to their quiz as `z`: a teacher's own quizzes, and the registrations of a
+     * Lượt giao they gave, so whoever gave a đề chung sees and cancels the students they picked (Amendment 1.17, D4.13).
+     */
     public function scoped(int $customerId, User $user, string $alias = 'r'): Builder
     {
         return DB::table(self::TABLE.' as '.$alias)
@@ -31,7 +35,11 @@ final class AssessmentRegistrationService
                 $join->on('z.id', '=', $alias.'.quiz_id')->on('z.customer_id', '=', $alias.'.customer_id');
             })
             ->where($alias.'.customer_id', $customerId)
-            ->when($user->role !== 'customer_admin', fn ($query) => $query->where('z.created_by', $user->id));
+            ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
+                ->where('z.created_by', $user->id)
+                ->orWhereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentAssignmentService::TABLE.' as own_qa')
+                    ->whereColumn('own_qa.id', $alias.'.assignment_id')->whereColumn('own_qa.customer_id', $alias.'.customer_id')
+                    ->where('own_qa.assigned_by', $user->id))));
     }
 
     /**

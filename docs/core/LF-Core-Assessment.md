@@ -1,12 +1,12 @@
 # LF-Core-Assessment.md
 
-Version: 1.18
+Version: 1.19
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-30
+Last Updated: 2026-12-04
 
 Document Path: core/LF-Core-Assessment.md
 
@@ -295,7 +295,9 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   "Đáp án và nhận xét hiện từ …". Tính từ lượt giao mỗi lần đọc: sửa Giờ đóng
   thì đổi theo. Còn bài đang làm được Cộng giờ quá mốc đó thì đáp án chờ tới hạn
   muộn nhất của các bài đang làm + ân hạn (sửa 2026-12-02). Không áp dụng cho Bài tập, Luyện tập, Đề thi tự đăng ký, Quiz
-  trong khoá học và lượt giao cũ không có Giờ đóng.
+  trong khoá học và lượt giao cũ không có Giờ đóng. Bài thi tổ hợp đang giữ đáp án
+  vẫn hiện điểm từng chặng cạnh tổng điểm: điểm chặng không lộ đáp án hay điểm từng
+  câu (Amendment 1.17, D4.8 mục 9).
 * Luyện tập có nút **Kiểm tra** ở từng câu tự chấm: lưu câu trả lời đang có,
   chấm ngay như lúc nộp và khoá câu (`answers.checked_at`); nộp bài giữ điểm
   đã kiểm tra. Câu chấm tay không có nút này. Kiểm tra luôn hiện đúng/sai, đáp
@@ -511,7 +513,13 @@ Answer Files (ghi âm)
 * **Đề thi không vừa Mở đăng ký vừa được giao** (D4.10): Đề thi đang Mở đăng ký
   thì không giao được; Đề thi có lượt giao đang hiệu lực (chưa huỷ, chưa qua Giờ
   đóng) hoặc có chuỗi giao lặp đang chạy thì không mở đăng ký được (chuỗi phải
-  dừng trước; sửa 2026-12-02, trước đó chuỗi tự dừng ở ngày kế với lý do sai). Bài tập, Luyện tập không bị ràng buộc; cần cả
+  dừng trước; sửa 2026-12-02, trước đó chuỗi tự dừng ở ngày kế với lý do sai). Khi
+  mở đăng ký, lượt giao xét theo **phiên bản đã chốt lúc giao**: lượt giao Đề thi
+  vẫn chặn dù đề đã xuất bản lại thành Bài tập, lượt giao Bài tập (kể cả không hạn)
+  không chặn dù đề đã xuất bản lại thành Đề thi (Amendment 1.17, 2026-12-04).
+  Giáo viên giao đề chung đang mở đăng ký được báo nhờ quản trị đóng đăng ký (hộp
+  Giao bài và lỗi máy chủ, `AssessmentAssignmentService::examOpenMessage()`), vì
+  không mở được trang đề chung (2026-12-04). Bài tập, Luyện tập không bị ràng buộc; cần cả
   hai thì nhân bản đề. Xuất bản lại với chế độ khác bản đang xuất bản bị chặn
   khi đề đang Mở đăng ký hoặc có chuỗi giao lặp đang chạy
   (`AssessmentQuizPublishService::assertModeKept()`; đóng đăng ký / dừng chuỗi
@@ -688,7 +696,8 @@ Answer Files (ghi âm)
   làm có giới hạn giờ, không phải bài thi tổ hợp; trang làm bài nhận hạn mới khi
   lưu câu trả lời, đồng hồ hết theo hạn cũ thì không nộp. **Cho làm lại** khi học
   viên hết lượt hoặc lượt giao đã đóng với họ: thêm đúng một lượt, lượt giao có hạn
-  thì kèm **hạn riêng** ("Làm đến") thay hạn chung cho học viên đó (bắt đầu lượt,
+  thì kèm **hạn riêng** ("Làm đến", không sớm hơn hạn chung; trang lượt giao chỉ
+  ghi "Hạn riêng" khi muộn hơn hạn chung) thay hạn chung cho học viên đó (bắt đầu lượt,
   khoá khi hết hạn, Nộp muộn); người chưa mở trang được tạo ghi danh. Lượt cũ giữ,
   điểm chính thức là lượt cao nhất. Đáp án Đề thi chờ đến hạn riêng muộn nhất.
   Bài đang làm hiện "Đang làm từ …". Sửa lượt giao (hạn, khoá) tính lại hạn của
@@ -698,9 +707,10 @@ Answer Files (ghi âm)
   riêng muộn hơn hạn chung thì có "Sắp hết hạn" riêng 24 giờ trước (D4.16.5, sửa
   2026-12-02; test `AssessmentAssignmentNotificationTest`).
 * Sửa lượt giao: giờ mở, hạn, khoá, ghi chú. Thêm học viên: chỉ lượt giao chọn
-  tay; ai đang có ghi danh `active` của lượt giao được bỏ qua, người đã bị gỡ
-  (`cancelled`) hoặc đã hết lượt (`exhausted`) được thêm lại bằng một ghi danh
-  mới với đủ số lượt
+  tay; ai đang có ghi danh `active` hoặc đã hết lượt (`exhausted`) của lượt giao
+  được bỏ qua và không hiện trong hộp chọn (cần làm thêm thì dùng Cho làm lại,
+  ADR-0036 Amendment 1.19); người đã bị gỡ (`cancelled`) được thêm lại bằng một
+  ghi danh mới với đủ số lượt
   ([core_assessment_quiz_registrations](../database/assessment/core_assessment_quiz_registrations.md)
   Amendment D4). Huỷ lượt giao huỷ mọi ghi danh đang hiệu lực của nó.
 * **Huỷ lượt giao hoặc huỷ riêng ghi danh** (ADR-0036 Amendment 1.13, D4.15): bài
@@ -732,7 +742,10 @@ Answer Files (ghi âm)
   và bấm **Nhắc**. Tab Ghi danh theo cùng luật: ghi danh của lượt giao do người
   khác giao bị khoá ô chọn, huỷ thì 409; người tạo đề vẫn huỷ ghi danh tự đăng ký
   vào đề mình (`AssessmentRegistrationService::mayCancel()`, sửa 2026-12-02, Owner
-  chốt). Thôi dạy lớp thì mất quyền theo lớp; bài mình đã chấm hoặc đang
+  chốt). Giáo viên thấy ở tab Ghi danh cả ghi danh của lượt giao mình tạo, kể cả
+  lượt giao đề chung, và huỷ được từng dòng; ghi danh khác của đề chung không hiện,
+  tên đề chung không có link sang trang đề (`AssessmentRegistrationService::scoped()`,
+  Amendment 1.17, 2026-12-04). Thôi dạy lớp thì mất quyền theo lớp; bài mình đã chấm hoặc đang
   giữ vẫn xem được như mọi người chấm.
 * Ghi danh `granted` có trước đợt 4 giữ nguyên; ứng dụng không tạo `granted`
   mới. Database: [core_assessment_quiz_assignments](../database/assessment/core_assessment_quiz_assignments.md).
@@ -750,7 +763,11 @@ Answer Files (ghi âm)
 * Đáp án ngắn so khớp sau khi chuẩn hoá dấu tiếng Việt về một dạng (NFC), gộp
   mọi khoảng trắng (cả khoảng trắng không ngắt và khoảng trắng toàn giác của bộ
   gõ) thành một dấu cách, bỏ khoảng trắng hai đầu, không phân biệt hoa thường;
-  ký tự khác giữ nguyên (`x²` khác `x2`) (2026-11-27).
+  ký tự khác giữ nguyên (`x²` khác `x2`) (2026-11-27). Chữ và số toàn chiều rộng
+  (`１２`, `ＡＢＣ`) là chữ và số thường, cả ở Đáp án số; hai cách đặt dấu thanh của
+  oa, oe, uy cuối tiếng là một (`hòa` = `hoà`); cặp nguyên âm khác không gộp (`cuả`
+  khác `của`). Ô gõ của Điền chỗ trống theo cùng luật (`QuestionTypes\TypedText`,
+  Amendment 1.17, 2026-12-04).
 * Câu trả lời thuộc đúng phiên bản của lần làm bài và giữ nhãn / nội dung lựa
   chọn đã chọn.
 * Đáp án đúng và giải thích không gửi cho học viên trước khi lần làm bài kết
@@ -1089,6 +1106,7 @@ Cập nhật 2026-11-30.
 | Điểm chính thức khi làm nhiều lượt: lượt cao nhất đã chấm, ở Kết quả học tập, thẻ đề, trang lượt giao, Thống kê (mỗi học viên một lượt), cột "Tính điểm" khi xuất Excel (ADR-0036 Amendment 1.14, D9.7) | Đã làm 2026-12-02 (không đổi schema; `AssessmentAttemptService::official()`; test `AssessmentStatisticsTest`, `AssessmentLearnerTest`, `AssessmentAssignmentTest`) |
 | Cộng giờ cho bài đang làm và Cho làm lại (thêm một lượt, hạn riêng) cho từng học viên trên trang lượt giao; trang làm bài theo hạn mới (ADR-0036 Amendment 1.15, D4.16) | Đã làm 2026-12-02 (migration `2026_12_02_000300_add_retake_to_assessment_quiz_registrations`; test `AssessmentStudentActionsTest`) |
 | Sửa sau rà soát 2026-12-02 (12 lỗi): mỗi ô Điền chỗ trống một lần trong đề bài (câu cũ có ô lặp vẫn vẽ ô đầu, chỗ sau thành (n) ____); Nối cặp có vế phải trùng chữ chọn được cho cả hai; Kiểm tra (Luyện tập) giữ câu văn của Điền chỗ trống; hết giờ hoặc bấm Nộp: dừng ghi âm, chờ tệp đang gửi tối đa 15 giây; Quiz trong khoá: bài đang làm luôn làm tiếp được dù truy cập vừa đóng (ghi danh khoá huỷ thì không); Đề thi đang mở đăng ký không Sửa lượt giao sang hạn còn hiệu lực, không Cho làm lại, và hạn riêng còn chạy tính là đang giao (D4.10); sửa đáp án: dưới Cho điểm tất cả đáp án là lần Đổi đáp án đúng gần nhất, kết thúc được mà không thêm đáp án (D9.6); ca hỏi thi: đếm chỗ và giờ trùng của giám khảo đọc có khoá, ca đã Hoàn tất / Vắng giữ giờ, ca đang hỏi giữ giám khảo; lượt giao đã huỷ (ghi danh đã hết lượt) không Hẹn lại, close-overdue đóng nốt; xuất bản lại bỏ chặng Nói thì vẫn mở ca cho thí sinh phiên bản cũ đang chờ (`AssessmentInterviewService::interviewStage()`) | Đã làm 2026-12-02 (không đổi schema; test `AssessmentPartialScoringTest`, `AssessmentModesFrameworksTest`, `CourseQuizActivityTest`, `AssessmentStudentActionsTest`, `AssessmentKeyCorrectionTest`, `AssessmentInterviewStageTest`; đã thử trên trình duyệt 2026-12-02, ghi âm lúc hết giờ thử bằng micro giả). Cùng lượt thử: nút Sửa đáp án ở trang Bài làm và Thống kê trước đó không mở hộp (thiếu khung hộp thoại) và lưu xong trang không hiện điểm mới; đã sửa, lưu xong trang tải lại kèm thông báo |
+| Năm việc sau rà toàn module lần hai (ADR-0036 Amendment 1.17): người giao đề chung thấy và huỷ ghi danh của lượt giao mình ở tab Ghi danh; mở đăng ký xét phiên bản đã chốt lúc giao; điểm chặng của bài thi tổ hợp hiện khi đáp án còn bị giữ (chỉ đổi tài liệu); chấm câu gõ coi chữ / số toàn chiều rộng và hai cách đặt dấu oa, oe, uy là một | Đã làm 2026-12-04 (không đổi schema; test `AssessmentRegistrationManagementTest`, `AssessmentStudentActionsTest`, `AssessmentLearnerTest`) |
 | Mọi mục "Không có" ở Phạm vi giai đoạn 1 | Chưa làm |
 
 Kiểm chứng: [LF-Assessment-Learner-Regression-Audit](../quality/LF-Assessment-Learner-Regression-Audit.md).

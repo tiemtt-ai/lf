@@ -131,7 +131,7 @@ final class AssessmentAssignmentService
             // D4.10 (Amendment 1.7): an exam is either open for anyone to register or given, never both at once, so
             // nobody sits the given exam after trying the same paper on their own.
             if ($version->assessment_type === 'exam' && $quiz->registration_open) {
-                throw ValidationException::withMessages(['quiz_id' => __('lf.LF_assessment_assignment_error_exam_open')]);
+                throw ValidationException::withMessages(['quiz_id' => self::examOpenMessage($user, $quiz)]);
             }
             $now = now();
             $opensAt = $data['opens_at'] ?? $now;
@@ -187,9 +187,7 @@ final class AssessmentAssignmentService
                 throw ValidationException::withMessages(['student_ids' => __('lf.LF_assessment_assignment_error_not_manual')]);
             }
             $allowed = $this->allowedStudents($customerId, $user, $studentIds);
-            $holding = DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)
-                ->where('assignment_id', $id)->where('status', 'active')->whereIn('student_id', $allowed)
-                ->pluck('student_id')->map(fn ($studentId) => (int) $studentId)->all();
+            $holding = $this->holding($customerId, $id, $allowed);
             $new = array_values(array_diff($allowed, $holding));
             $this->register($customerId, $id, (int) $assignment->quiz_id, $new, now());
 
@@ -211,7 +209,7 @@ final class AssessmentAssignmentService
             $this->assertWindow($version->assessment_type, $data['opens_at'], $data['due_at'], $data['lock_after_due'], $assignment->due_at !== null);
             // Given again (open, or reopened by a later due time) while open for registration: D4.10.
             if ($data['due_at'] === null || $data['due_at']->gt(now())) {
-                $this->assertExamNotOpen($customerId, $assignment, $version, 'due_at');
+                $this->assertExamNotOpen($customerId, $user, $assignment, $version, 'due_at');
             }
 
             $now = now();
@@ -310,17 +308,18 @@ final class AssessmentAssignmentService
 
     /**
      * Cho làm lại (D4.16.3): one student who has no attempt left, or for whom the assignment has closed, may start one
-     * more attempt, until `$until` when the assignment has a due / closing time. A class member who never opened their
+     * more attempt, until `$until` (not before the assignment's own due time, Amendment 1.18) when the assignment has a due / closing time. A class member who never opened their
      * pages gets their registration now. Earlier attempts stay; the best graded one is the official score (D9.7).
      */
     public function allowRetake(int $customerId, User $user, int $id, int $studentId, ?Carbon $until): void
     {
         DB::transaction(function () use ($customerId, $user, $id, $studentId, $until): void {
             $assignment = $this->lockActive($customerId, $user, $id);
-            if ($assignment->due_at !== null && ($until === null || $until->lte(now()))) {
+            // A personal due time earlier than the assignment's own would change nothing (dueFor() takes the later one).
+            if ($assignment->due_at !== null && ($until === null || $until->lte(now()) || $until->lt(Carbon::parse($assignment->due_at)))) {
                 throw ValidationException::withMessages(['until' => __('lf.LF_assessment_assignment_retake_error_until')]);
             }
-            $this->assertExamNotOpen($customerId, $assignment, $this->version($customerId, $assignment), 'until');
+            $this->assertExamNotOpen($customerId, $user, $assignment, $this->version($customerId, $assignment), 'until');
             $find = fn () => DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)
                 ->where('assignment_id', $id)->where('student_id', $studentId)->orderByDesc('id')->lockForUpdate()->first();
             $registration = $find();
@@ -357,12 +356,29 @@ final class AssessmentAssignmentService
      * D4.10 (Amendment 1.7): an exam open for anyone to register is not given at the same time, so a lượt giao of it is
      * neither reopened nor given one more attempt meanwhile. The quiz row is locked as setRegistration() locks it.
      */
-    private function assertExamNotOpen(int $customerId, object $assignment, object $version, string $field): void
+    private function assertExamNotOpen(int $customerId, User $user, object $assignment, object $version, string $field): void
     {
-        if ($version->assessment_type === 'exam' && (bool) DB::table(AssessmentQuizService::TABLE)->where('customer_id', $customerId)
-            ->where('id', $assignment->quiz_id)->lockForUpdate()->value('registration_open')) {
-            throw ValidationException::withMessages([$field => __('lf.LF_assessment_assignment_error_exam_open')]);
+        if ($version->assessment_type !== 'exam') {
+            return;
         }
+        $quiz = DB::table(AssessmentQuizService::TABLE)->where('customer_id', $customerId)->where('id', $assignment->quiz_id)
+            ->lockForUpdate()->first(['created_by', 'registration_open']);
+        if ((bool) $quiz->registration_open) {
+            throw ValidationException::withMessages([$field => self::examOpenMessage($user, $quiz)]);
+        }
+    }
+
+    /**
+     * Why an exam open for registration is not given (D4.10). The author or an admin closes registration on the quiz
+     * page; a teacher giving an admin's đề chung cannot open that page (D4.13), so they ask an admin.
+     *
+     * @param  object{created_by: int|null}  $quiz
+     */
+    public static function examOpenMessage(User $user, object $quiz): string
+    {
+        return $user->role !== 'customer_admin' && (int) $quiz->created_by !== (int) $user->id
+            ? __('lf.LF_assessment_assignment_error_exam_open_shared')
+            : __('lf.LF_assessment_assignment_error_exam_open');
     }
 
     /**
@@ -584,6 +600,20 @@ final class AssessmentAssignmentService
     }
 
     /** @param  list<int>  $studentIds */
+    /**
+     * Who already has this assignment: a registration still to use, or used up (Amendment 1.19; one more attempt is
+     * Cho làm lại, D4.16). Only who was taken off it (`cancelled`) may be added again.
+     *
+     * @param  list<int>|null  $studentIds
+     * @return list<int>
+     */
+    public function holding(int $customerId, int $id, ?array $studentIds = null): array
+    {
+        return DB::table(AssessmentRegistrationService::TABLE)->where('customer_id', $customerId)->where('assignment_id', $id)
+            ->whereIn('status', ['active', 'exhausted'])->when($studentIds !== null, fn ($query) => $query->whereIn('student_id', $studentIds))
+            ->distinct()->pluck('student_id')->map(fn ($studentId) => (int) $studentId)->all();
+    }
+
     private function register(int $customerId, int $assignmentId, int $quizId, array $studentIds, mixed $now): void
     {
         if ($studentIds === []) {

@@ -1,12 +1,12 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.7
+Version: 1.8
 
 Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-03
+Last Updated: 2026-12-04
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -15,7 +15,7 @@ Document Path: guide/LF-Assessment-Business-Guide.md
 # 1. Mục đích
 
 Tài liệu mô tả nghiệp vụ của module **Kiểm tra** theo đúng những gì đã có trên
-code đến ngày 2026-12-03: ai làm được gì, theo trình tự nào, hệ thống áp dụng
+code đến ngày 2026-12-04: ai làm được gì, theo trình tự nào, hệ thống áp dụng
 quy tắc gì. Tài liệu dành cho người vận hành, đào tạo, hỗ trợ khách hàng và
 người kiểm thử.
 
@@ -65,6 +65,12 @@ nhóm và đổi tên các cách hiện kết quả; chọn đề khi giao bài 
 đề; chấm lưu từng câu, có Thôi chấm / Gỡ người chấm; "Thang THPT" đổi thành
 "Lũy tiến". Câu mới mặc định Sẵn sàng; form sửa câu ghi số đề đang
 dùng; Xem trước hiện cả câu.
+
+Bản 1.8 (2026-12-04), năm việc Owner chốt sau lần rà toàn module thứ hai
+(ADR-0036 Amendment 1.17): giáo viên giao đề chung thấy và huỷ ghi danh của lượt
+giao mình; mở đăng ký xét chế độ của phiên bản đã giao; bài thi tổ hợp hiện điểm
+từng chặng cả khi đáp án còn bị giữ; chấm câu gõ coi chữ số toàn chiều rộng và hai
+cách đặt dấu (hòa / hoà) là một.
 
 ---
 
@@ -206,7 +212,7 @@ Chín dạng câu (Đáp án ngắn có thêm kiểu số):
 | Trắc nghiệm một đáp án | Chọn một lựa chọn | Máy |
 | Trắc nghiệm nhiều đáp án | Chọn nhiều lựa chọn | Máy |
 | Đúng / Sai | 1–6 ý, mỗi ý chọn Đúng hoặc Sai | Máy |
-| Điền đáp án ngắn | Gõ chữ; không phân biệt hoa thường, khoảng trắng thừa | Máy, giáo viên sửa điểm được |
+| Điền đáp án ngắn | Gõ chữ; không phân biệt hoa thường, khoảng trắng thừa, chữ số toàn chiều rộng (１２), cách đặt dấu hòa / hoà | Máy, giáo viên sửa điểm được |
 | Đáp án số | Gõ số (`0,5` hay `0.5`), có sai số cho phép | Máy, giáo viên sửa điểm được |
 | Điền chỗ trống | Tối đa 20 ô trong đề bài, mỗi ô xuất hiện một lần; mỗi ô là ô gõ hoặc ô chọn | Máy, giáo viên sửa điểm được |
 | Nối cặp | 2–10 cặp, thêm tối đa 5 vế gây nhiễu | Máy |
@@ -498,7 +504,8 @@ Nút **Giao bài** ở trang Giao bài và ở trang đề:
 * Chọn đề đã xuất bản (giáo viên: đề mình tạo hoặc đề chung), giao cho **Một lớp** hoặc **Chọn học viên**.
   Chọn đề xong, form hiện cài đặt của đề (thời gian, số lượt, hiện kết quả). Đề
   thi đang mở đăng ký có ghi "Đang mở đăng ký" và không giao được tới khi đóng
-  đăng ký.
+  đăng ký. Với đề chung, giáo viên không vào được trang đề nên câu báo nhắc nhờ
+  quản trị đóng đăng ký.
 * **Giờ mở** (để trống là ngay). **Hạn nộp** cho Bài tập, **Giờ đóng** cho Đề
   thi (bắt buộc). Luyện tập không có hạn.
 * Lượt giao chốt phiên bản của đề lúc giao. Xuất bản lại không đổi lượt giao.
@@ -534,7 +541,8 @@ Quản lý lượt giao:
   người tạo đề và giáo viên của lớp được giao.
 * **Huỷ lượt giao** huỷ mọi ghi danh đang hiệu lực của nó; huỷ riêng một ghi
   danh ở tab Ghi danh cũng vậy. Ghi danh thuộc lượt giao chỉ người giao và quản
-  trị huỷ được; người tạo đề thấy nhưng ô chọn bị khoá. Người tạo đề vẫn huỷ
+  trị huỷ được; người tạo đề thấy nhưng ô chọn bị khoá. Giáo viên giao đề chung
+  thấy ở tab Ghi danh các học viên của lượt giao mình và huỷ được từng người. Người tạo đề vẫn huỷ
   được ghi danh học viên tự đăng ký vào đề của mình. Bài **đang làm dừng ngay**, chấm từ câu đã lưu
   như một lần nộp (câu Tự luận, Nói có bài thì vào Chờ chấm), ghi "Dừng vì huỷ
   ghi danh / lượt giao". Bài thi tổ hợp đang làm kết thúc, chặng chưa làm 0
@@ -548,6 +556,9 @@ Quản lý lượt giao:
   thì nhân bản đề. Bài tập và Luyện tập không bị ràng buộc này. Đề thi đang mở
   đăng ký cũng không **Sửa** lượt giao sang hạn mới còn hiệu lực và không **Cho
   làm lại**; một học viên còn hạn riêng của Cho làm lại cũng tính là đang giao.
+  Khi mở đăng ký, mỗi lượt giao xét theo chế độ của **phiên bản đã giao**: lượt
+  giao Đề thi vẫn chặn dù đề đã xuất bản lại thành Bài tập; lượt giao Bài tập
+  không chặn dù đề đã xuất bản lại thành Đề thi.
 
 Thao tác cho từng học viên (trên trang lượt giao; người tạo lượt giao và quản
 trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên chưa bị huỷ):
@@ -561,7 +572,8 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
 * **Cho làm lại**: khi học viên không còn bắt đầu được lượt mới và không có bài
   đang làm (hết lượt, hoặc lượt giao đã đóng với họ). Học viên của lớp chưa mở
   trang cũng được. Học viên được đúng một lượt mới; lượt giao có hạn thì chọn
-  **Làm đến** (hạn riêng, sau hiện tại). Lượt cũ giữ nguyên. Với Đề thi, đáp án
+  **Làm đến** (hạn riêng, sau hiện tại và không sớm hơn hạn chung; trang chỉ ghi
+  "Hạn riêng" khi muộn hơn hạn chung). Lượt cũ giữ nguyên. Với Đề thi, đáp án
   chờ tới khi lượt giao đóng với mọi học viên, tức sau hạn riêng muộn nhất.
 * Không có nộp hộ. Bài tập không giờ đang làm để nguyên, trang chỉ hiện "Đang
   làm từ …".
@@ -708,7 +720,7 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
   Chưa đạt; trang ghi "Đáp án và nhận xét hiện từ …". Còn bài đang làm được
   Cộng giờ quá mốc đó thì đáp án chờ tới hạn của bài ấy. Không áp dụng cho Bài
   tập, Luyện tập, Đề thi tự đăng ký và Quiz trong khoá học.
-* Bài thi tổ hợp hiện điểm từng chặng và tổng.
+* Bài thi tổ hợp hiện điểm từng chặng và tổng, kể cả khi đáp án còn bị giữ.
 * **Điểm chính thức** khi làm nhiều lượt: lượt cao nhất (theo %) trong các lượt
   đã chấm xong; bằng điểm thì lượt nộp trước; chưa có lượt chấm xong thì "Chờ
   chấm". Dùng thống nhất ở Bài kiểm tra của tôi, trang lượt giao, tiến độ khoá

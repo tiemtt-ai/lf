@@ -396,7 +396,7 @@
                     <details class="ui-details ui-result-override">
                         <summary>{{ __('lf.LF_assessment_result_override') }}</summary>
                     @endif
-                    <form @class(['ui-result-grade', 'ui-result-grade--rubric' => is_array($rubric)]) method="POST" action="{{ route($routePrefix.'.grade', [$attempt->id, $answer->id]) }}"
+                    <form @class(['ui-result-grade', 'ui-result-grade--rubric' => is_array($rubric)]) method="POST" action="{{ route($routePrefix.'.grade', [$attempt->id, $answer->id]) }}" novalidate
                           @if (is_array($rubric))
                               x-data="{ scores: @js($rubricScores->map(fn ($v) => $trim($v))->all()), total: {{ (float) $rubric['total_points'] }}, points: {{ (float) $question->points }},
                                   get sum() { return Object.values(this.scores).reduce((a, v) => a + (parseFloat(v) || 0), 0); },

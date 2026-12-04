@@ -1,12 +1,12 @@
 # ADR-0036 — Assessment Universal Platform
 
-Version: 1.16
+Version: 1.19
 
 Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-02
+Last Updated: 2026-12-04
 
 Proposal Date: 2026-11-27
 
@@ -832,6 +832,7 @@ ký lại" cho lượt mới không giới hạn. Phân tích ở
    Giờ đóng) thì không mở đăng ký được.
 3. Chế độ xét theo phiên bản hiện hành của đề. Bài tập và Luyện tập không bị
    ràng buộc. Cần cả hai thì nhân bản đề (D11.4).
+   > Sửa bởi Amendment 1.17 (2026-12-04): khi mở đăng ký, xét phiên bản đã chốt lúc giao.
 4. Đề đang ở cả hai trạng thái từ trước giữ nguyên; quy tắc chặn thao tác mới.
 
 ## D4.11 — Ghi chú đã làm đề trước đó
@@ -1339,7 +1340,7 @@ không bị huỷ.
      để còn một lượt (không tăng khi vẫn còn lượt). Ghi danh `exhausted` trở lại
      `active`.
    * Lượt giao có hạn nộp / giờ đóng thì người giao chọn **hạn riêng** ("Làm đến",
-     sau thời điểm hiện tại). Với học viên đó, hạn của lượt giao là thời điểm muộn
+     sau thời điểm hiện tại và không sớm hơn hạn chung, Amendment 1.18). Với học viên đó, hạn của lượt giao là thời điểm muộn
      hơn giữa hạn chung và hạn riêng: dùng khi kiểm bắt đầu lượt mới (D4.2, D4.3),
      khi tính hạn của lượt Bài tập khoá khi hết hạn và khi đánh dấu "Nộp muộn".
      Lượt giao không có hạn thì không có hạn riêng.
@@ -1423,6 +1424,103 @@ NULL cho danh mục con. Gỡ cột để một migration sau, theo quy trình D
 Owner: "giữ tính năng những giao diện đơn giản như ngày 26 tháng 11, không muốn
 bộ khung nữa, luôn là dạng tổng quát hiện các lựa chọn cho người dùng chọn, không
 cần bộ đề mẫu"; chọn phương án B (giữ tính năng, gọn giao diện).
+
+---
+
+# Amendment 1.17 — Năm việc sau rà toàn module lần hai (Approved 2026-12-04)
+
+> Đã làm 2026-12-04 (không đổi schema; test `AssessmentRegistrationManagementTest`,
+> `AssessmentStudentActionsTest`, `AssessmentLearnerTest`).
+
+Lần rà toàn module thứ hai (2026-12-02) để lại năm việc chờ Owner. Owner duyệt cả
+năm theo đề xuất ngày 2026-12-04 ("Duyệt cả 5"). Sửa D4.10 mục 3, thêm D4.13 mục 5,
+D4.8 mục 9, D8 mục 8. Không đổi schema.
+
+## D4.13 (bổ sung) — Người giao đề chung thấy ghi danh của mình
+
+5. Ở tab **Ghi danh**, giáo viên thấy ghi danh của đề mình tạo **và** ghi danh của
+   lượt giao mình đã tạo, kể cả lượt giao đề chung; huỷ được từng dòng của lượt giao
+   mình (D4.14). Ghi danh khác của đề chung (tự đăng ký, lượt giao của người khác)
+   không hiện. Ô lọc Đề gồm thêm đề chung mình đã giao; tên đề chung không có link
+   sang trang đề (giáo viên không mở trang đề chung, mục 2).
+
+## D4.10 (sửa mục 3) — Chế độ xét theo phiên bản đã giao
+
+3. Khi **mở đăng ký**, chế độ xét theo **phiên bản đã chốt lúc giao** của từng lượt
+   giao đang hiệu lực (hoặc còn hạn riêng của Cho làm lại), không theo phiên bản
+   hiện hành: còn lượt giao Đề thi thì không mở đăng ký, dù đề đã xuất bản lại thành
+   Bài tập; lượt giao Bài tập (kể cả không hạn) không chặn, dù đề đã xuất bản lại
+   thành Đề thi. Khi **giao** (mục 1) vẫn xét phiên bản hiện hành, vì lượt giao mới
+   chốt đúng phiên bản đó. Chuỗi giao lặp vẫn xét phiên bản hiện hành (chế độ không
+   đổi được khi chuỗi đang chạy). Câu báo: "Đề này đang được giao dưới dạng Đề thi…".
+
+## D4.8 (bổ sung) — Điểm chặng khi đáp án còn bị giữ
+
+9. Bài thi tổ hợp đang giữ đáp án vẫn hiện **điểm từng chặng** cạnh tổng điểm (theo
+   cách hiện kết quả). Điểm chặng là tổng của một phần, không lộ đáp án hay điểm từng
+   câu. Đổi tài liệu, không đổi trang.
+
+## D8 (bổ sung) — Cách gõ khác của cùng một đáp án
+
+8. Khi chấm Đáp án ngắn và ô gõ của Điền chỗ trống: chữ và số toàn chiều rộng của bộ
+   gõ châu Á (`１２`, `ＡＢＣ`) là chữ và số thường; Đáp án số cũng vậy (`１２，５` =
+   `12,5`). Hai cách đặt dấu thanh của **oa, oe, uy ở cuối tiếng** là một (`hòa` =
+   `hoà`, `khỏe` = `khoẻ`, `thủy` = `thuỷ`). Chỉ hai luật này, không dùng NFKC trọn
+   vẹn vì NFKC biến `x²` thành `x2`, trái quy tắc đang có. Cặp nguyên âm khác không
+   gộp (`cuả` vẫn sai với `của`). Áp dụng khi chấm mới hoặc chấm lại; bài đã chấm giữ
+   điểm.
+
+## Điểm Owner chốt (2026-12-04)
+
+Owner: "Duyệt cả 5" — người giao thấy và huỷ ghi danh của lượt giao mình; sửa tài
+liệu về điểm chặng; một quy tắc theo phiên bản đã chốt lúc giao cho cả hai việc mở
+đăng ký; coi chữ số toàn chiều rộng và hai cách đặt dấu là một.
+
+---
+
+# Amendment 1.18 — Hạn riêng không sớm hơn hạn chung (Approved 2026-12-04)
+
+> Đã làm 2026-12-04 (không đổi schema; test `AssessmentStudentActionsTest`).
+
+Thử Cho làm lại trên trình duyệt (2026-12-04): giáo viên chọn được "Làm đến" sớm hơn
+hạn chung. Hạn đó không có tác dụng (hạn của học viên là thời điểm muộn hơn, D4.16
+mục 3) nhưng trang lượt giao vẫn ghi "Hạn riêng", dễ hiểu nhầm là học viên phải làm
+xong sớm hơn. Sửa D4.16 mục 3.
+
+## D4.16 (sửa mục 3) — Hạn riêng
+
+* "Làm đến" phải sau thời điểm hiện tại **và không sớm hơn hạn chung** của lượt giao;
+  lịch chọn ngày không cho chọn ngày sớm hơn. Bằng hạn chung thì được (giá trị mặc
+  định khi lượt giao còn mở).
+* Trang lượt giao chỉ ghi "Hạn riêng" khi hạn riêng **muộn hơn** hạn chung (kể cả khi
+  hạn chung được dời sau đó).
+
+## Điểm Owner chốt (2026-12-04)
+
+Owner: "Chặn ngày sớm hơn".
+
+---
+
+# Amendment 1.19 — Thêm học viên không gồm người đã hết lượt (Approved 2026-12-04)
+
+> Đã làm 2026-12-04 (không đổi schema; test `AssessmentStudentActionsTest`).
+
+Thử Thêm học viên trên trình duyệt (2026-12-04): học viên đã dùng hết lượt của lượt
+giao vẫn hiện trong hộp Thêm học viên; thêm lại thì có ghi danh mới đủ lượt, trang
+lượt giao có hai dòng cho cùng học viên và dòng cũ mất nút Cho làm lại. Quy tắc
+thêm lại người hết lượt có từ trước Cho làm lại (Amendment 1.15).
+
+## D4 (bổ sung) — Ai được Thêm học viên
+
+* Thêm học viên vào lượt giao chọn tay bỏ qua người có ghi danh `active` **hoặc
+  `exhausted`** của chính lượt giao đó; hộp chọn không hiện họ. Cần cho làm thêm
+  thì dùng **Cho làm lại** (D4.16). Chỉ người bị gỡ khỏi lượt giao (`cancelled`)
+  được thêm lại bằng một ghi danh mới.
+* Một lượt giao **mới** vẫn là một ghi danh mới đủ lượt (D4.9 mục 2).
+
+## Điểm Owner chốt (2026-12-04)
+
+Owner: "Bỏ đi" (bỏ người đã hết lượt khỏi Thêm học viên).
 
 ---
 

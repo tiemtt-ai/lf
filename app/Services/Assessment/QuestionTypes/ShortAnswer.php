@@ -188,17 +188,18 @@ final class ShortAnswer extends QuestionType
 
     /**
      * A short answer as it is compared: one canonical form of each accented letter (Vietnamese typed with combining
-     * marks equals the precomposed text), any run of spaces (also no-break and full-width spaces from IMEs) as one
-     * space, trimmed, lower case. Letters themselves are kept, so `x²` still differs from `x2`.
+     * marks equals the precomposed text), full-width letters and digits as ASCII, the tone of a word-final oa / oe /
+     * uy on one vowel (`hòa` = `hoà`, Amendment 1.17), any run of spaces (also no-break and full-width spaces from
+     * IMEs) as one space, trimmed, lower case. Other letters are kept, so `x²` still differs from `x2`.
      */
     public static function comparableText(?string $text): string
     {
-        $text = (string) $text;
+        $text = TypedText::halfWidth((string) $text);
         if (class_exists(Normalizer::class)) {
             $text = Normalizer::normalize($text, Normalizer::FORM_C) ?: $text;
         }
 
-        return mb_strtolower(trim((string) preg_replace('/[\s\p{Z}]+/u', ' ', $text)));
+        return TypedText::toneOnSecondVowel(mb_strtolower(trim((string) preg_replace('/[\s\p{Z}]+/u', ' ', $text))));
     }
 
     /** Text: accepted answers joined by `|`. Numbers: the type cell says Đáp án số, the answer `2,5 | 3 ± 0,05`. */

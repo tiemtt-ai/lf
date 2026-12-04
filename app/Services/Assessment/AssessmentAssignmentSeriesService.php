@@ -100,7 +100,7 @@ final class AssessmentAssignmentSeriesService
             $type = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $quiz->current_version_id)->value('assessment_type');
             // An exam open for registration is not given (ADR-0036 Amendment 1.7, D4.10), so not scheduled either.
             if ($type === 'exam' && $quiz->registration_open) {
-                throw ValidationException::withMessages(['quiz_id' => __('lf.LF_assessment_assignment_error_exam_open')]);
+                throw ValidationException::withMessages(['quiz_id' => AssessmentAssignmentService::examOpenMessage($user, $quiz)]);
             }
             $sample = now()->startOfMinute();
             try {

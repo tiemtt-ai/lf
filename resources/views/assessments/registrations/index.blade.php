@@ -157,7 +157,12 @@
                                 <p class="ui-caption">{{ $registration->student_email }}</p>
                             </td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_registration_quiz') }}">
-                                <a href="{{ route($quizRoute.'.show', $registration->quiz_id) }}">{{ $registration->quiz_title }}</a>
+                                {{-- A teacher reaches the đề chung they gave through its Lượt giao, not the quiz page (Amendment 1.17). --}}
+                                @if (auth()->user()->role === 'customer_admin' || (int) $registration->quiz_created_by === (int) auth()->id())
+                                    <a href="{{ route($quizRoute.'.show', $registration->quiz_id) }}">{{ $registration->quiz_title }}</a>
+                                @else
+                                    {{ $registration->quiz_title }}
+                                @endif
                                 @if (filled($registration->note))
                                     <p class="ui-caption">{{ $registration->note }}</p>
                                 @endif

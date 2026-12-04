@@ -16,13 +16,12 @@ use Illuminate\View\View;
 /**
  * Ghi danh of the Kiểm tra module, admin and teacher side: the list of registrations and cancelling. Giving a quiz to
  * students is a Lượt giao (ADR-0036 D4, AssessmentAssignmentController). Admins see the tenant, teachers the
- * registrations of their own quizzes.
+ * registrations of their own quizzes and of the Lượt giao they gave (Amendment 1.17).
  */
 final class AssessmentRegistrationController extends Controller
 {
     public function __construct(
         private readonly Registrations $registrations,
-        private readonly Quizzes $quizzes,
     ) {}
 
     public function index(Request $request): View
@@ -60,7 +59,7 @@ final class AssessmentRegistrationController extends Controller
             ->when($filters['source'], fn ($query, $source) => $query->where('r.source', $source))
             ->when($filters['status'], fn ($query, $status) => $query->where('r.status', $status))
             ->select('r.*', 's.name as student_name', 's.email as student_email', 'g.name as granter_name',
-                'z.title as quiz_title', 'v.max_attempts', 'ag.name as assigner_name', 'qa.assigned_by')
+                'z.title as quiz_title', 'z.created_by as quiz_created_by', 'v.max_attempts', 'ag.name as assigner_name', 'qa.assigned_by')
             ->orderByDesc('r.registered_at')
             ->orderByDesc('r.id')
             ->paginate(10)
@@ -69,7 +68,11 @@ final class AssessmentRegistrationController extends Controller
         return view('assessments.registrations.index', [
             'registrations' => $registrations,
             'filters' => $filters,
-            'quizzes' => $this->quizzes->scoped($customerId, $user)->whereNotNull('current_version_id')->orderBy('title')->get(['id', 'title']),
+            // Their own quizzes and the đề chung they gave (Amendment 1.17).
+            'quizzes' => DB::table(Quizzes::TABLE)->where('customer_id', $customerId)->whereNotNull('current_version_id')
+                ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query->where('created_by', $user->id)
+                    ->orWhereIn('id', DB::table(Assignments::TABLE)->where('customer_id', $customerId)->where('assigned_by', $user->id)->select('quiz_id'))))
+                ->orderBy('title')->get(['id', 'title']),
             'routePrefix' => $this->routePrefix($request),
             'quizRoute' => str_replace('registrations', 'quizzes', $this->routePrefix($request)),
             'assignmentRoute' => str_replace('registrations', 'assignments', $this->routePrefix($request)),

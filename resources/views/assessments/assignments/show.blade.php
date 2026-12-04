@@ -183,7 +183,7 @@
                                 @if ($state === 'in_progress')
                                     <p class="ui-caption">{{ __('lf.LF_assessment_assignment_in_progress_since', ['time' => $time($last->started_at)]) }}</p>
                                 @endif
-                                @if ($student->personal_due_at && $assignment->due_at)
+                                @if ($student->personal_due_at && $assignment->due_at && \Illuminate\Support\Carbon::parse($student->personal_due_at)->gt(\Illuminate\Support\Carbon::parse($assignment->due_at)))
                                     <p class="ui-caption">{{ __('lf.LF_assessment_assignment_personal_due', ['time' => $time($student->personal_due_at)]) }}</p>
                                 @endif
                             </td>

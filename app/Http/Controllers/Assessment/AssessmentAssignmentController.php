@@ -166,7 +166,7 @@ final class AssessmentAssignmentController extends Controller
             'student_ids' => ['nullable', 'required_if:target_type,students', 'array', 'max:500'],
             'student_ids.*' => ['integer', 'distinct'],
             ...$this->timeRules(),
-        ]);
+        ], $this->messages(), $this->fields());
         $result = $this->assignments->create($this->customerId(), $request->user(), [
             'quiz_id' => (int) $validated['quiz_id'],
             'target_type' => $validated['target_type'],
@@ -206,7 +206,7 @@ final class AssessmentAssignmentController extends Controller
 
     public function update(Request $request, int $id): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate($this->timeRules());
+        $validated = $request->validate($this->timeRules(), $this->messages(), $this->fields());
         $times = $this->times($validated, false);
         $this->assignments->update($this->customerId(), $request->user(), $id, $times);
         $message = __('lf.LF_assessment_assignment_updated');
@@ -223,8 +223,7 @@ final class AssessmentAssignmentController extends Controller
         $assignment = $this->assignments->find($customerId, $request->user(), $id);
         abort_if($assignment->status !== 'active' || $assignment->target_type !== 'students', 404);
         abort_unless(Assignments::manages($request->user(), $assignment), 403);
-        $holding = DB::table(Registrations::TABLE)->where('customer_id', $customerId)->where('assignment_id', $id)
-            ->where('status', 'active')->pluck('student_id')->map(fn ($studentId) => (int) $studentId)->all();
+        $holding = $this->assignments->holding($customerId, $id);
 
         return view('assessments.assignments.students-dialog', [
             'assignment' => $assignment,
@@ -239,7 +238,7 @@ final class AssessmentAssignmentController extends Controller
         $validated = $request->validate([
             'student_ids' => ['required', 'array', 'min:1', 'max:500'],
             'student_ids.*' => ['integer', 'distinct'],
-        ]);
+        ], $this->messages(), $this->fields());
         $result = $this->assignments->addStudents($this->customerId(), $request->user(), $id, array_map('intval', $validated['student_ids']));
         $message = trans_choice('lf.LF_assessment_assignment_students_added', $result['assigned'], ['count' => $result['assigned']]);
         if ($result['skipped'] > 0) {
@@ -295,6 +294,8 @@ final class AssessmentAssignmentController extends Controller
             'student' => $student,
             // The assignment's own due time while it is ahead, else a day from now.
             'until' => $due === null ? null : ($due->isFuture() ? $due : now()->addDay()->startOfHour()),
+            // Not earlier than the assignment's own due time (Amendment 1.18), nor than now.
+            'untilMin' => $due === null ? null : ($due->isFuture() ? $due : now()),
             'routePrefix' => $this->routePrefix($request),
         ]);
     }
@@ -348,7 +349,8 @@ final class AssessmentAssignmentController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ], [
             'target_type.in' => __('lf.LF_assessment_series_error_cohort_only'),
-        ]);
+            ...$this->messages(),
+        ], $this->fields());
         $due = filled($validated['due_days'] ?? null) || filled($validated['due_hours'] ?? null)
             ? (int) ($validated['due_days'] ?? 0) * 1440 + (int) ($validated['due_hours'] ?? 0) * 60 : null;
         if ($due !== null && ($due < Series::MIN_DUE_MINUTES || $due > Series::MAX_DUE_MINUTES)) {
@@ -405,6 +407,33 @@ final class AssessmentAssignmentController extends Controller
     }
 
     /** @return array<string, list<mixed>> */
+    /** A choice left empty reads as the field the form shows ("Học viên là bắt buộc."), not as the request's key. */
+    private function messages(): array
+    {
+        return [
+            'required_if' => __('validation.required'),
+            'student_ids.min' => __('validation.required'),
+            'weekdays.min' => __('validation.required'),
+        ];
+    }
+
+    /** The labels of the assignment forms, for the validation messages. */
+    private function fields(): array
+    {
+        return [
+            'quiz_id' => __('lf.LF_assessment_registration_quiz'),
+            'cohort_id' => __('lf.LF_assessment_assignment_cohort'),
+            'student_ids' => __('lf.LF_assessment_registration_students'),
+            'opens_at' => __('lf.LF_assessment_assignment_opens_at'),
+            'due_at' => __('lf.LF_assessment_assignment_due_at'),
+            'note' => __('lf.LF_assessment_registration_note'),
+            'weekdays' => __('lf.LF_assessment_series_weekdays'),
+            'open_time' => __('lf.LF_assessment_series_open_time'),
+            'starts_on' => __('lf.LF_assessment_series_starts_on'),
+            'ends_on' => __('lf.LF_assessment_series_ends_on'),
+        ];
+    }
+
     private function timeRules(): array
     {
         return [
