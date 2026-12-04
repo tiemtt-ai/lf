@@ -99,6 +99,13 @@ class AssessmentQuestionMediaTest extends TestCase
             ->assertSeeText('Nhìn hình rồi điền Con vật là (1) ____')
             ->assertDontSeeText('[[image:1]]');
         $this->assertSame(2, DB::table('core_assessment_question_media')->where('question_id', $id)->count());
+
+        // A choice image of a prompt with a table: its rows stay apart on the one line.
+        $this->create([
+            'prompt' => "Chọn số\n| A | B |\n| --- | --- |\n| 1 | 2 |",
+            'option_image_files' => [1 => UploadedFile::fake()->image('lua-chon.png', 30, 30)],
+        ]);
+        $this->assertSame('Chọn số A | B / 1 | 2 — B', DB::table('media_files')->where('original_name', 'lua-chon.png')->value('display_name'));
     }
 
     public function test_a_new_file_replaces_the_old_one_and_remove_only_detaches(): void

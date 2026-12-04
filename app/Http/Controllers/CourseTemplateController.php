@@ -695,6 +695,15 @@ class CourseTemplateController extends Controller
             }
         }
 
+        // An intro image chosen from the library (Chọn từ thư viện, rà 2026-12-04) takes the slot as the Media the slot
+        // keeps, so it passes the same checks: the tenant's ready image, and for a teacher their own or shared (ADR-0021).
+        // It replaces a saved image even one marked for removal; a file uploaded in the same submit wins over it.
+        $libraryImageId = $request->input('intro_image_library_id');
+        if (filled($libraryImageId) && ! isset($input['intro_image_file'])) {
+            $input['intro_image_media_file_id'] = $libraryImageId;
+            $input['remove_intro_image'] = '0';
+        }
+
         $source = $input['intro_video_source'] ?? null;
         if ($source === 'upload') {
             $input['intro_video_embed_url'] = null;

@@ -349,7 +349,8 @@ class AssessmentFormattedContentTest extends TestCase
         $this->assertSame('A<br>B', $html("A\n[[image:2]]\nB"));
         // Not on a line of its own, it is text.
         $this->assertSame('x [[image:2]]', $html('x [[image:2]]', $images));
-        $this->assertStringContainsString('lf-figure--wide lf-figure--placeholder">Ảnh 3</div>', (string) AssessmentMarkup::preview('[[image:3|wide]]'));
+        // The editor's preview numbers its box, for the form to put the picture of image slot 3 in (rà Câu hỏi 2026-12-04).
+        $this->assertStringContainsString('lf-figure--wide lf-figure--placeholder" data-figure="3">Ảnh 3</div>', (string) AssessmentMarkup::preview('[[image:3|wide]]'));
 
         // Choices, statements and transcripts take inline marks only (D7.10.4).
         $this->assertSame('| <strong>a</strong> |', (string) AssessmentMarkup::line('| **a** |', AssessmentMarkup::MARKUP));

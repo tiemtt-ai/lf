@@ -909,7 +909,8 @@ tenant, giáo viên chỉ file của mình hoặc được chia sẻ). Server ki
 chỉ gỡ usage, không xoá file của thư viện.
 
 File tải lên trong form mang tên là đầu đề bài ở dạng chữ trên một dòng (bỏ dấu
-định dạng, `[[image:n]]`; ô trống thành `(1) ____`), thêm "— Ảnh n" cho ảnh đề bài
+định dạng, `[[image:n]]`; ô trống thành `(1) ____`; hàng bảng cách nhau bởi ` / `),
+thêm "— Ảnh n" cho ảnh đề bài
 và "— B" cho ảnh lựa chọn. Cột "Dùng ở" của Thư viện gọi câu hỏi theo cùng cách
 (rà Câu hỏi 2026-12-04).
 
@@ -939,6 +940,9 @@ nó, nút công cụ bấm tiếp coi con trỏ ở sau nó.
 Popup Ảnh ("Chèn ảnh vào nội dung", Owner 2026-12-03) hiện chính các ảnh đang
 có trong mục Tệp bên dưới để bấm chọn, đánh dấu "Đã chèn" ở ảnh đã dùng; nút
 "Tải ảnh lên" trong popup đưa tệp vào ô ảnh trống kế tiếp và chọn luôn ảnh đó.
+Xem trước vẽ ảnh thật của ô ảnh đó, kể cả ảnh vừa chọn chưa lưu (rà Câu hỏi
+2026-12-04); ô chưa có hình (đang xử lý) giữ khung "Ảnh n". Ảnh của lựa chọn nằm cuối hàng
+của lựa chọn như trang làm bài; lựa chọn chỉ có ảnh không ghi "(trống)".
 Popup Công thức: Enter chèn, Esc đóng popup, không có bàn phím ảo của MathLive
 (bảng ký hiệu thay thế). Từ 2026-12-03 (Owner) thanh công cụ chỉ còn một nút
 Công thức (bỏ cả nút x², x₂: số mũ và chỉ số dưới dùng xⁿ, xₙ trong popup; chữ

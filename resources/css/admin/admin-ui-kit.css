@@ -2748,9 +2748,23 @@
 .lf-admin-ui .ui-skeleton-line { display: block; width: 60%; height: 10px; border-radius: 4px; background: var(--ui-color-f2f3f6); }
 .lf-admin-ui .ui-skeleton-line--short { width: 35%; }
 @media (max-width: 640px) {
+    /* A phone (rà Câu hỏi 2026-12-04): the toolbar keeps a margin on both sides, so the tabs may not widen its column
+       past the dialog (they scroll if a language needs more room). */
+    .lf-admin-ui .ui-library-view .ui-library-pick__toolbar { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 0; }
     .lf-admin-ui .ui-library-view .ui-library-pick__toolbar-row { flex-wrap: wrap; }
     .lf-admin-ui .ui-library-view .ui-library-pick__sort { flex-basis: 100%; }
+    .lf-admin-ui .ui-library-pick__tabs { overflow-x: auto; scrollbar-width: none; }
+    .lf-admin-ui .ui-library-pick__tabs .ui-tabs__tab { padding: 8px 10px; }
+    /* A row: the name and its details take the whole width beside the picture; where it is used goes under them, and
+       its list opens across the row. */
+    .lf-admin-ui .ui-library-view .ui-library-pick__item { display: grid; grid-template-columns: 16px 56px minmax(0, 1fr); gap: 6px 12px; }
+    .lf-admin-ui .ui-library-view .ui-library-pick__radio, .lf-admin-ui .ui-library-view .ui-library-pick__thumb { grid-row: span 2; }
     .lf-admin-ui .ui-library-view .ui-library-pick__thumb { width: 56px; }
+    .lf-admin-ui .ui-library-view .ui-library-pick__usage-wrap { position: static; grid-column: 3; justify-self: start; }
+    .lf-admin-ui .ui-library-view .ui-library-pick__popover { left: 12px; right: 12px; width: auto; top: calc(100% - 4px); }
+    .lf-admin-ui .ui-library-pick__owner, .lf-admin-ui .ui-library-pick__share { white-space: nowrap; }
+    /* The whole name: names of one question's images differ only at the end (… — A, … — B), and a phone has no hover. */
+    .lf-admin-ui .ui-library-view .ui-library-pick__name { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* Quiz picker: the library view with rows made for a quiz instead of a media file. Each row is a bordered card with a
@@ -2773,6 +2787,8 @@
 @media (max-width: 640px) {
     .lf-admin-ui .ui-quiz-pick .ui-library-pick__toolbar, .lf-admin-ui .ui-quiz-pick .ui-library-pick__body { padding: 12px 16px; }
     .lf-admin-ui .ui-quiz-pick .ui-library-pick__thumb { width: 36px; }
+    /* The type goes under the name (the library rows' phone grid) as a pill as wide as its word. */
+    .lf-admin-ui .ui-quiz-pick .ui-quiz-pick__type { grid-column: 3; justify-self: start; }
 }
 
 /* Help tips inside UI Kit forms: a small "i" (the kit button sizing must not apply) and a bubble that opens towards the
@@ -3808,6 +3824,13 @@
 .lf-admin-ui .ui-markup-preview-parts__label { flex: none; min-width: 18px; font-weight: 600; color: var(--ui-text); }
 .lf-admin-ui .ui-markup-preview-parts__arrow { margin: 0 4px; color: var(--ui-muted, #6b7280); }
 .lf-admin-ui .ui-markup-preview-parts__empty { color: var(--ui-color-a0a6b1); font-style: italic; }
+/* A choice's image at the end of its row, centred and the size the learner sees (tenant .lf-exam-option, where the
+   text takes the free width): the row takes the width left beside the label, so 40% holds on a phone too. */
+.lf-admin-ui .ui-markup-preview-parts li:has(.ui-markup-preview-parts__image) { align-items: center; }
+.lf-admin-ui .ui-markup-preview-parts__text:has(.ui-markup-preview-parts__image) { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 12px; }
+.lf-admin-ui .ui-markup-preview-parts__words { min-width: 0; overflow-wrap: break-word; }
+/* Named under the list: the dialog's own `.ui-modal img { max-width: 100% }` must not win on a narrow screen. */
+.lf-admin-ui .ui-markup-preview-parts .ui-markup-preview-parts__image { flex: 0 0 auto; margin-left: auto; max-width: min(160px, 40%); max-height: 120px; object-fit: contain; border-radius: 8px; }
 /* [data-markup-preview] and :not([type=hidden]) outweigh the kit's input rule (input:not(…):not(…):not(…)). */
 .lf-admin-ui .ui-markup-toolbar__preview-box[data-markup-preview] :is(input, select).ui-markup-blank:not([type=hidden]) { display: inline-block; width: 140px; min-width: 0; max-width: 100%; height: auto; padding: 4px 10px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-white); margin: 2px 0; font: inherit; line-height: 1.4; vertical-align: baseline; }
 .lf-admin-ui .ui-markup-toolbar__preview-box[data-markup-preview] select.ui-markup-blank--select:not([multiple]):not([size]) { width: auto; min-width: 120px; padding-right: 30px; cursor: pointer;

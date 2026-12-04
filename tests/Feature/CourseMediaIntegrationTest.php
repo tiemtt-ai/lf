@@ -477,6 +477,106 @@ class CourseMediaIntegrationTest extends TestCase
         Storage::disk('media_local')->assertExists($coverImage->storage_key);
     }
 
+    public function test_the_template_form_offers_the_library_for_the_intro_image(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $templateId = $this->createTemplate($customerId, 'Library Form Template', 'library-form-template');
+
+        foreach (['/admin/course-templates/create', "/admin/course-templates/{$templateId}/form"] as $path) {
+            $html = $this->actingAs($admin)->withHeader('X-Requested-With', 'XMLHttpRequest')
+                ->get('https://tenant-a.localhost'.$path)->assertOk()->getContent();
+
+            $this->assertSame(1, substr_count($html, 'name="intro_image_library_id"'), $path);
+            $this->assertSame(1, $this->htmlElementCount($html, '//*[@data-media-slot-field="image"]//button[@data-ui-media-library]'), $path);
+            $this->assertSame(0, $this->htmlElementCount($html, '//*[@data-media-slot-field="video" or @data-media-slot-field="document"]//button[@data-ui-media-library]'), $path);
+            $this->assertSame(1, $this->htmlElementCount($html, '//form//section[contains(concat(" ", @class, " "), " ui-library-view ")]'), $path);
+        }
+    }
+
+    public function test_admin_picks_the_course_template_intro_image_from_the_library(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+
+        $this->actingAs($admin)
+            ->post('https://tenant-a.localhost/admin/course-templates', $this->validTemplateData(['title' => 'Library Cover Template']))
+            ->assertRedirect();
+        $templateId = (int) DB::table('core_course_templates')->where('customer_id', $customerId)
+            ->where('title', 'Library Cover Template')->value('id');
+        $uploaded = $this->assertActiveUsage($customerId, 'course_template', $templateId, 'intro_image');
+        $libraryImageId = $this->createMediaFile($customerId, $admin->id, 'image', 'library-cover.png', 'image/png');
+
+        // The saved image was marked for removal before the pick: the picked one still takes the slot.
+        $this->actingAs($admin)
+            ->put("https://tenant-a.localhost/admin/course-templates/{$templateId}", $this->validTemplateData([
+                'title' => 'Library Cover Template',
+                'intro_image_file' => null,
+                'intro_image_media_file_id' => $uploaded->id,
+                'remove_intro_image' => '1',
+                'intro_image_library_id' => $libraryImageId,
+            ]))
+            ->assertRedirect("https://tenant-a.localhost/admin/course-templates/{$templateId}/edit");
+
+        $this->assertDatabaseHas('core_course_templates', ['id' => $templateId, 'intro_image_media_file_id' => $libraryImageId]);
+        $this->assertSame($libraryImageId, (int) $this->assertActiveUsage($customerId, 'course_template', $templateId, 'intro_image')->id);
+        $this->assertDatabaseMissing('media_file_usages', [
+            'media_file_id' => $uploaded->id, 'owner_type' => 'course_template', 'owner_id' => $templateId, 'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('media_files', ['id' => $uploaded->id, 'status' => 'ready']);
+
+        // A file uploaded in the same submit wins over a pick.
+        $this->actingAs($admin)
+            ->put("https://tenant-a.localhost/admin/course-templates/{$templateId}", $this->validTemplateData([
+                'title' => 'Library Cover Template',
+                'intro_image_file' => UploadedFile::fake()->image('newer-cover.png', 60, 40),
+                'intro_image_media_file_id' => $libraryImageId,
+                'intro_image_library_id' => $uploaded->id,
+            ]))
+            ->assertRedirect();
+        $current = (int) DB::table('core_course_templates')->where('id', $templateId)->value('intro_image_media_file_id');
+        $this->assertNotContains($current, [$libraryImageId, (int) $uploaded->id]);
+    }
+
+    public function test_the_library_pick_of_the_intro_image_keeps_tenant_type_and_sharing_checks(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $teacher = $this->createUser($customerId, 'teacher');
+        $templateId = $this->createTemplate($customerId, 'Teacher Library Template', 'teacher-library-template');
+        $this->createTemplateAssignment($customerId, $templateId, $teacher->id);
+        // The form's category, taken before tenant B exists (validTemplateData reads the newest tenant).
+        $categoryId = $this->validTemplateData()['category_id'];
+        $otherTenantId = $this->createTenant('tenant-b');
+        $otherAdmin = $this->createUser($otherTenantId, 'customer_admin');
+
+        $refused = [
+            'an admin image not shared with the teacher' => $this->createMediaFile($customerId, $admin->id, 'image', 'admin-only.png', 'image/png'),
+            'a video' => $this->createMediaFile($customerId, $teacher->id, 'video', 'own-video.mp4', 'video/mp4'),
+            'another tenant image' => $this->createMediaFile($otherTenantId, $otherAdmin->id, 'image', 'tenant-b.png', 'image/png'),
+        ];
+        foreach ($refused as $case => $mediaId) {
+            $this->actingAs($teacher)
+                ->from("https://tenant-a.localhost/teacher/course-templates/{$templateId}/edit")
+                ->put("https://tenant-a.localhost/teacher/course-templates/{$templateId}", $this->validTemplateData([
+                    'category_id' => $categoryId, 'title' => 'Teacher Library Template', 'intro_image_file' => null, 'intro_image_library_id' => $mediaId,
+                ]))
+                ->assertSessionHasErrors('intro_image_media_file_id')
+                ->assertSessionDoesntHaveErrors('category_id');
+            $this->assertNull(DB::table('core_course_templates')->where('id', $templateId)->value('intro_image_media_file_id'), $case);
+            $this->assertDatabaseMissing('media_file_usages', ['media_file_id' => $mediaId, 'owner_type' => 'course_template']);
+        }
+
+        $ownImageId = $this->createMediaFile($customerId, $teacher->id, 'image', 'own-cover.png', 'image/png');
+        $this->actingAs($teacher)
+            ->put("https://tenant-a.localhost/teacher/course-templates/{$templateId}", $this->validTemplateData([
+                'category_id' => $categoryId, 'title' => 'Teacher Library Template', 'intro_image_file' => null, 'intro_image_library_id' => $ownImageId,
+            ]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect("https://tenant-a.localhost/teacher/course-templates/{$templateId}/edit");
+        $this->assertDatabaseHas('core_course_templates', ['id' => $templateId, 'intro_image_media_file_id' => $ownImageId]);
+    }
+
     public function test_admin_can_update_course_template_from_intro_video_to_image(): void
     {
         $customerId = $this->createTenant();

@@ -219,8 +219,11 @@ final class AssessmentMarkup
         return $found;
     }
 
-    /** The text without its marks, for lists, excerpts and titles; `$blanks` shows `[[n]]` as `(n) ____`. */
-    public static function plain(?string $text, ?string $format, bool $blanks = false): string
+    /**
+     * The text without its marks, for lists, excerpts and titles; `$blanks` shows `[[n]]` as `(n) ____`. A table's rows
+     * stand a line each, or apart by `$rowGlue` where the text goes on one line.
+     */
+    public static function plain(?string $text, ?string $format, bool $blanks = false, string $rowGlue = "\n"): string
     {
         $text = (string) $text;
         if ($format !== self::MARKUP) {
@@ -230,7 +233,8 @@ final class AssessmentMarkup
         $html = (string) preg_replace('/<span class="lf-math" data-tex="([^"]*)">.*?<\/span>/su', '$1',
             self::render($text, $blanks ? fn (int $n) => e(self::blankText($n)) : null));
         // A table reads a row per line, its cells apart by " | " (D7.10.6).
-        $html = (string) preg_replace(['/<div class="lf-table-wrap">/u', '/<\/t[hd]>\s*<t[hd]>/u', '/<\/tr>\s*/u'], ["\n", ' | ', "\n"], $html);
+        $html = (string) preg_replace(['/<div class="lf-table-wrap">/u', '/<\/t[hd]>\s*<t[hd]>/u', '/<\/tr>\s*(?=(?:<\/thead><tbody>)?<tr>)/u', '/<\/tr>\s*/u'],
+            ["\n", ' | ', $rowGlue, "\n"], $html);
         $text = html_entity_decode(strip_tags(str_replace('<br>', "\n", $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return trim((string) preg_replace('/\n{3,}/u', "\n\n", $text), "\n");
@@ -238,11 +242,12 @@ final class AssessmentMarkup
 
     /**
      * The text as `plain()` reads it, on one line and cut to `$limit` characters: the name of a file the text shows, as
-     * the Media library lists it (`Nhìn hình (1) ____ …`, not the marks and lines of the editor).
+     * the Media library lists it (`Nhìn hình (1) ____ …`, not the marks and lines of the editor). A table's rows stay
+     * apart (`A | B / 1 | 2`).
      */
     public static function excerpt(?string $text, ?string $format, bool $blanks, int $limit): string
     {
-        return Str::limit(trim((string) preg_replace('/\s+/u', ' ', self::plain($text, $format, $blanks))), $limit, '…');
+        return Str::limit(trim((string) preg_replace('/\s+/u', ' ', self::plain($text, $format, $blanks, ' / '))), $limit, '…');
     }
 
     /**
@@ -354,8 +359,9 @@ final class AssessmentMarkup
         if ($images === null) {
             return '<br>';
         }
+        // The editor's preview: a numbered box, which the form fills with the picture its image slot n holds.
         if ($images === true) {
-            return '<div class="lf-figure lf-figure--'.$size.' lf-figure--placeholder">'.e(__('lf.LF_assessment_markup_image_alt', ['number' => $n])).'</div>';
+            return '<div class="lf-figure lf-figure--'.$size.' lf-figure--placeholder" data-figure="'.$n.'">'.e(__('lf.LF_assessment_markup_image_alt', ['number' => $n])).'</div>';
         }
         $url = $images[$n]['url'] ?? null;
         if ($url === null) {

@@ -1,12 +1,12 @@
 # LF-Core-Course.md
 
-Version: 3.26
+Version: 3.27
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-11-30
+Last Updated: 2026-12-04
 
 Document Path: core/LF-Core-Course.md
 
@@ -391,6 +391,16 @@ exactly one active Media Usage for the working `course_template`, exact
 Template ID and matching intro slot. Embedded introduction video accepts only
 a canonical HTTPS YouTube or Vimeo source normalized and verified through
 `TrustedVideoUrlService`; upload and embed states remain mutually exclusive.
+
+The introduction image may also be chosen from the Media library (Chọn từ thư
+viện, 2026-12-04): the form sends the picked Media as `intro_image_library_id`,
+which takes the slot as `intro_image_media_file_id` with the same checks as a
+kept one (same tenant, `ready`, `image`; for a teacher only their own Media or
+Media shared with them, [ADR-0021](../adr/ADR-0021-Media-Sharing-Within-Tenant.md)
+D2/D7). It replaces the saved image, even one marked for removal, and a file
+uploaded in the same submit wins over it. The image it replaces keeps its Media
+File; only its usage is detached. Introduction video and document offer upload
+only.
 
 Information that passes readiness is frozen into the immutable Course Template
 Version according to

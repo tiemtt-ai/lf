@@ -143,6 +143,8 @@
                         ];
                     @endphp
                     @php ob_start(); @endphp
+                    {{-- Ảnh giới thiệu: Tải lên, or Chọn từ thư viện (rà 2026-12-04); a Media picked goes as intro_image_library_id
+                         and takes the slot's place on save, through the same checks as a kept one. --}}
                     <div class="ui-field" data-media-slot-field="image">
                         <p class="ui-field__label" id="template-intro-image-label">{{ __('lf.LF_course_template_intro_image') }}</p>
                         <input type="hidden" name="intro_image_media_file_id" value="{{ $formTemplate?->intro_image_media_file_id }}">
@@ -153,6 +155,7 @@
                             :preview-url="$introImageMedia?->signed_url"
                             :mime="$introImageMedia?->mime_type"
                             remove-name="remove_intro_image"
+                            library-name="intro_image_library_id" :library-caption="__('lf.LF_course_template_intro_image')"
                             :view-label="__('lf.LF_media_file_common_preview_action')"
                             :remove-label="__('lf.LF_course_template_remove_current_image')">
                             <x-upload-hint ui-kit :formats="['JPG', 'PNG', 'GIF', 'WEBP', 'SVG']" />

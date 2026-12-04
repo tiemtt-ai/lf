@@ -54,17 +54,75 @@ const renderPreview = async (form) => {
         const response = await fetch(editor.dataset.markupPreviewUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf(form), 'X-Requested-With': 'XMLHttpRequest' },
-            body: JSON.stringify({ text, blanks: field?.hasAttribute('data-markup-blanks') ? blanksOf(form) : undefined, parts: parts.length ? parts : undefined }),
+            body: JSON.stringify({ text, blanks: field?.hasAttribute('data-markup-blanks') ? blanksOf(form) : undefined,
+                parts: parts.length ? parts.map(({ image, ...part }) => part) : undefined }),
         });
         if (!response.ok) {
             throw new Error(String(response.status));
         }
         box.innerHTML = (await response.json()).html;
+        drawFigures(form, box);
+        drawChoiceImages(box, parts);
         drawMath(box);
     } catch {
         box.textContent = editor.dataset.markupError;
     }
 };
+
+// The images the text places, as the form's image slots hold them (rà Câu hỏi 2026-12-04): a file just picked or taken
+// from the Library shows before the question is saved. A slot with no picture yet (empty, being processed) keeps the
+// numbered box the server drew.
+const drawFigures = (form, box) => {
+    const slots = imageSlotsOf(form);
+    box.querySelectorAll('.lf-figure--placeholder[data-figure]').forEach((holder) => {
+        const src = slots.find((slot) => slot.n === Number(holder.dataset.figure))?.src;
+        if (!src) return;
+        holder.replaceWith(el('figure', { class: holder.className.replace('lf-figure--placeholder', '').trim() },
+            el('img', { src, alt: holder.textContent.trim() })));
+    });
+};
+
+// A choice's image as its row shows it (a file just picked, one from the Library, the saved one); none while it is
+// being processed.
+const imageOf = (input) => {
+    const box = input.closest('.ui-question-answers__row')?.querySelector('.ui-question-choice__image');
+    const image = box && box.style.display !== 'none' ? box.querySelector('img') : null;
+    return image?.getAttribute('src') || null;
+};
+
+// Each choice under the prompt with its image beside its text, as the learner sees it (rà Câu hỏi 2026-12-04); a
+// choice that is only an image is not "(trống)". The rows of the preview follow the parts in order.
+const drawChoiceImages = (box, parts) => {
+    const rows = box.querySelectorAll('.ui-markup-preview-parts > li');
+    parts.forEach((part, i) => {
+        const text = part.image ? rows[i]?.querySelector('.ui-markup-preview-parts__text') : null;
+        if (!text) return;
+        // The text keeps its own flow in one box; the image sits beside it.
+        const words = part.text.trim() ? el('span', { class: 'ui-markup-preview-parts__words' }, ...text.childNodes) : null;
+        text.replaceChildren(...[words, el('img', { class: 'ui-markup-preview-parts__image', src: part.image, alt: part.label })].filter(Boolean));
+    });
+};
+
+// An image slot or a choice took another picture (Tải lên, Thư viện) or lost it: the preview draws it.
+document.addEventListener('change', (event) => {
+    const form = event.target.closest?.('form');
+    if (form && event.target.matches?.('input[type="file"][name^="prompt_image"], input[type="file"][name^="option_image_files"]') && editorOf(form)) {
+        schedulePreview(form);
+    }
+});
+document.addEventListener('click', (event) => {
+    const form = event.target.closest?.('.ui-question-choice__image-remove')?.closest('form');
+    if (form && editorOf(form)) {
+        schedulePreview(form);
+    }
+});
+window.addEventListener('library-media', (event) => {
+    const target = event.detail?.target;
+    const form = target?.closest?.('form');
+    if (form && (target.matches?.('[data-markup-image-store] [data-ui-media-slot]') || target.closest?.('.ui-question-answers__row')) && editorOf(form)) {
+        schedulePreview(form);
+    }
+});
 
 // Điền chỗ trống: the blank rows of the form, sent while the prompt is marked [data-markup-blanks] (the type is
 // chosen), so the prompt's preview draws each [[n]] as the student sees it: a field to type in or a list of its choices.
@@ -89,7 +147,8 @@ const partsOf = (form) => {
     const enabled = (selector) => [...form.querySelectorAll(selector)].filter((input) => !input.disabled);
     const letterOf = (input) => input.closest('.ui-question-answers__row')?.querySelector('.ui-question-choice__letter')?.textContent.trim() ?? '';
     return [
-        ...enabled('textarea[name^="options["][name$="[text]"]').map((input) => ({ kind: 'item', label: letterOf(input), text: input.value })),
+        ...enabled('textarea[name^="options["][name$="[text]"]').map((input) => ({ kind: 'item', label: letterOf(input), text: input.value,
+            image: imageOf(input) })),
         ...enabled('input[name^="statements["][name$="[text]"]').map((input) => ({ kind: 'item', label: letterOf(input), text: input.value })),
         ...enabled('input[name^="pairs["][name$="[left]"]').map((input, i) => ({ kind: 'pair', label: `${i + 1}.`, text: input.value,
             answer: form.querySelector(`input[name="${input.name.replace('[left]', '[right]')}"]`)?.value ?? '' })),
