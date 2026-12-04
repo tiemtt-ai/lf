@@ -26,7 +26,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -147,7 +146,7 @@ final class AssessmentQuestionController extends Controller
         $id = $this->questions->save($this->customerId(), $request->user(), null, $data);
 
         try {
-            $this->syncMedia($request, $id, $data['prompt'], $library);
+            $this->syncMedia($request, $id, $data, $library);
             $this->storeOptionImages($request, $id, $data);
             // Added as "Thêm câu" adds it; should that fail (the quiz changed meanwhile), the question is not kept.
             if ($target) {
@@ -200,7 +199,7 @@ final class AssessmentQuestionController extends Controller
      * Files are stored after the question is saved (as for course categories): Media writes to storage, which a
      * database rollback could not undo. The question itself is already valid without its media.
      */
-    private function syncMedia(Request $request, int $questionId, string $prompt, array $library): void
+    private function syncMedia(Request $request, int $questionId, array $data, array $library): void
     {
         $files = [];
         $remove = [];
@@ -210,8 +209,14 @@ final class AssessmentQuestionController extends Controller
         }
 
         $this->promptMedia->sync(
-            'question', $this->customerId(), (int) $request->user()->id, $questionId, $files, $remove, Str::limit($prompt, 120, '…'), $library,
+            'question', $this->customerId(), (int) $request->user()->id, $questionId, $files, $remove, $this->mediaName($data, 120), $library,
         );
+    }
+
+    /** The prompt as the Media library names its files: plain text on one line, a blank as `(1) ____`. */
+    private function mediaName(array $data, int $limit): string
+    {
+        return AssessmentMarkup::excerpt($data['prompt'], $data['content_format'] ?? null, ($data['question_type'] ?? null) === 'fill_blank', $limit);
     }
 
     /** Choice images uploaded in the form, stored once the question is saved and set on their choice. */
@@ -225,7 +230,7 @@ final class AssessmentQuestionController extends Controller
                 'entity_id' => $questionId,
                 'purpose' => 'option_image',
                 // Named after its choice as the editor numbers it (Đánh số): "— B" or "— 2".
-                'display_name' => Str::limit($data['prompt'], 100, '…').' — '.(ListChoiceType::label($data['option_numbering'] ?? 'letter', $sortOrder - 1) ?? chr(64 + $sortOrder)),
+                'display_name' => $this->mediaName($data, 100).' — '.(ListChoiceType::label($data['option_numbering'] ?? 'letter', $sortOrder - 1) ?? chr(64 + $sortOrder)),
             ], (int) $request->user()->id)->id;
             $this->questions->setOptionImage($this->customerId(), $questionId, $sortOrder, $mediaId);
         }
@@ -258,7 +263,7 @@ final class AssessmentQuestionController extends Controller
         $data = $this->validated($request, $id);
         $library = $this->libraryChoices($request, $data, $id);
         $this->questions->save($this->customerId(), $request->user(), $id, $data);
-        $this->syncMedia($request, $id, $data['prompt'], $library);
+        $this->syncMedia($request, $id, $data, $library);
         $this->storeOptionImages($request, $id, $data);
 
         return $this->saved($request, __('lf.LF_assessment_question_updated'));

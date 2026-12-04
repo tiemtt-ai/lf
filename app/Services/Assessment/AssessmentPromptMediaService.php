@@ -194,7 +194,8 @@ final class AssessmentPromptMediaService
                 'entity_type' => $config['entity'],
                 'entity_id' => $ownerId,
                 'purpose' => $mediaRole,
-                'display_name' => $displayName,
+                // Images are told apart by their number in the text ("… — Ảnh 2"), as choice images by their letter.
+                'display_name' => $fileType === 'image' ? $displayName.' — '.__('lf.LF_assessment_markup_image_alt', ['number' => $sortOrder]) : $displayName,
             ], $userId)->id;
 
             DB::transaction(function () use ($kind, $config, $customerId, $userId, $ownerId, $role, $mediaRole, $sortOrder, $fileType, $usageType, $mediaFileId, $libraryId): void {

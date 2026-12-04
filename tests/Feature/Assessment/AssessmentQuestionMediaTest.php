@@ -78,6 +78,29 @@ class AssessmentQuestionMediaTest extends TestCase
             ->assertSee('https://tenant-a.localhost/admin/assessments/questions', false);
     }
 
+    public function test_the_library_names_prompt_images_by_the_prompt_as_text_and_their_number(): void
+    {
+        // Rà Câu hỏi 2026-12-04: the name was the prompt as typed, its lines, `[[1]]` and `[[image:1]]` included.
+        $id = $this->create([
+            'question_type' => 'fill_blank', 'scoring_method' => 'per_part',
+            'prompt' => "Nhìn **hình** rồi điền\n[[image:1]]\nCon vật là [[1]]\n[[image:2]]",
+            'blanks' => [['no' => 1, 'kind' => 'input', 'accepted' => ['mèo']]],
+            'prompt_image_file' => UploadedFile::fake()->image('hinh-1.png', 40, 30),
+            'prompt_image_2_file' => UploadedFile::fake()->image('hinh-2.png', 60, 20),
+        ]);
+
+        $this->assertSame([
+            'Nhìn hình rồi điền Con vật là (1) ____ — '.__('lf.LF_assessment_markup_image_alt', ['number' => 1]),
+            'Nhìn hình rồi điền Con vật là (1) ____ — '.__('lf.LF_assessment_markup_image_alt', ['number' => 2]),
+        ], DB::table('media_files')->orderBy('original_name')->pluck('display_name')->all());
+
+        // Where the library says the file is used, the question reads the same way.
+        $this->actingAs($this->admin)->get('https://tenant-a.localhost/admin/media')->assertOk()
+            ->assertSeeText('Nhìn hình rồi điền Con vật là (1) ____')
+            ->assertDontSeeText('[[image:1]]');
+        $this->assertSame(2, DB::table('core_assessment_question_media')->where('question_id', $id)->count());
+    }
+
     public function test_a_new_file_replaces_the_old_one_and_remove_only_detaches(): void
     {
         $id = $this->create(['prompt_image_file' => UploadedFile::fake()->image('cu.png', 20, 20)]);

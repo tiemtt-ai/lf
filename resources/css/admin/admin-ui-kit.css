@@ -3883,7 +3883,7 @@
 .lf-admin-ui .lf-table-wrap { max-width: 100%; margin: 8px 0; overflow-x: auto; }
 /* Not the admin list table (full width, blue header, right-aligned numbers): a plain table of the content. */
 .lf-admin-ui .lf-table { width: auto; min-width: 0; border-collapse: collapse; white-space: normal; line-height: 1.5; font-variant-numeric: normal; }
-.lf-admin-ui .lf-table th, .lf-admin-ui .lf-table td { min-width: 48px; height: auto; padding: 6px 10px; border: 1px solid var(--ui-border); color: var(--ui-text); text-align: left; vertical-align: baseline; white-space: normal; }
+.lf-admin-ui .lf-table th, .lf-admin-ui .lf-table td { min-width: 48px; height: auto; padding: 6px 10px; border: 1px solid var(--ui-border); color: var(--ui-text); text-align: left; vertical-align: baseline; white-space: normal; overflow-wrap: break-word; }
 .lf-admin-ui .lf-table th { background: var(--ui-color-f7f8fa); font-weight: 600; }
 .lf-admin-ui .lf-figure { margin: 8px 0; }
 .lf-admin-ui .lf-figure img { display: block; max-width: 100%; height: auto; border-radius: 8px; }

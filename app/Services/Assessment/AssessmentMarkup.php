@@ -4,6 +4,7 @@ namespace App\Services\Assessment;
 
 use Closure;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 /**
  * Văn bản có đánh dấu of the Kiểm tra module (ADR-0036 D7, core_assessment_question_contents Amendment 2026-11-27).
@@ -233,6 +234,15 @@ final class AssessmentMarkup
         $text = html_entity_decode(strip_tags(str_replace('<br>', "\n", $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return trim((string) preg_replace('/\n{3,}/u', "\n\n", $text), "\n");
+    }
+
+    /**
+     * The text as `plain()` reads it, on one line and cut to `$limit` characters: the name of a file the text shows, as
+     * the Media library lists it (`Nhìn hình (1) ____ …`, not the marks and lines of the editor).
+     */
+    public static function excerpt(?string $text, ?string $format, bool $blanks, int $limit): string
+    {
+        return Str::limit(trim((string) preg_replace('/\s+/u', ' ', self::plain($text, $format, $blanks))), $limit, '…');
     }
 
     /**

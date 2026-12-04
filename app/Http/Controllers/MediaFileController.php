@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Assessment\AssessmentMarkup;
 use App\Services\MediaService;
 use App\Services\MediaShareBlockedException;
 use App\Services\MediaShareService;
@@ -838,11 +839,14 @@ class MediaFileController extends Controller
         $questionIds = $usages->where('owner_type', 'assessment_question')->pluck('owner_id')->map(fn ($id): int => (int) $id)->unique()->all();
 
         if ($questionIds !== []) {
-            DB::table('core_assessment_question_contents')
-                ->where('customer_id', $customerId)->whereIn('question_id', $questionIds)
-                ->orderBy('id')->get(['question_id', 'prompt'])
+            // As text on one line: not the marks of the editor (`[[1]]`, `[[image:1]]`, `**`), ADR-0036 D7.
+            DB::table('core_assessment_question_contents as c')
+                ->join('core_assessment_questions as q', 'q.id', '=', 'c.question_id')
+                ->where('c.customer_id', $customerId)->whereIn('c.question_id', $questionIds)
+                ->orderBy('c.id')->get(['c.question_id', 'c.prompt', 'c.content_format', 'q.question_type'])
                 ->each(function (object $content) use (&$names): void {
-                    $names['assessment_question:'.$content->question_id] ??= Str::limit((string) $content->prompt, 60);
+                    $names['assessment_question:'.$content->question_id] ??= AssessmentMarkup::excerpt(
+                        $content->prompt, $content->content_format, $content->question_type === 'fill_blank', 60);
                 });
         }
 

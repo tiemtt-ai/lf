@@ -345,6 +345,9 @@ img.lf-exam-media {
     text-align: left;
     /* The first lines of a row on one baseline: a word beside a blank (a taller field) stands level with its text. */
     vertical-align: baseline;
+    /* Words stay whole: the text's `anywhere` would let a narrow column split them, letter by letter on a phone;
+       a table too wide scrolls in .lf-table-wrap instead. */
+    overflow-wrap: break-word;
 }
 
 .lf-table th {
@@ -1223,7 +1226,10 @@ li.lf-exam-option {
     accent-color: var(--student-primary);
 }
 
+/* A field of the editor's preview width (.ui-markup-blank), not the browser's 20 characters: on a phone that
+   took two thirds of the line. A list fits its longest choice. */
 .lf-exam-blank {
+    width: 140px;
     margin: 2px 0;
     min-width: 120px;
     max-width: 100%;
@@ -1237,6 +1243,7 @@ li.lf-exam-option {
 
 /* The site resets selects to appearance: none; a drawn chevron shows the blank opens a list. */
 .lf-exam-blank--select {
+    width: auto;
     padding-right: 30px;
     background-image:
         linear-gradient(45deg, transparent 50%, var(--student-text-soft) 50%),

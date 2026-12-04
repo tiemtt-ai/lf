@@ -908,6 +908,11 @@ tenant, giáo viên chỉ file của mình hoặc được chia sẻ). Server ki
 (cùng tenant, đúng loại, `ready`, quyền dùng) trước khi lưu; chọn file khác thì
 chỉ gỡ usage, không xoá file của thư viện.
 
+File tải lên trong form mang tên là đầu đề bài ở dạng chữ trên một dòng (bỏ dấu
+định dạng, `[[image:n]]`; ô trống thành `(1) ____`), thêm "— Ảnh n" cho ảnh đề bài
+và "— B" cho ảnh lựa chọn. Cột "Dùng ở" của Thư viện gọi câu hỏi theo cùng cách
+(rà Câu hỏi 2026-12-04).
+
 Từ ADR-0036 D7 (2026-11-27) một câu có tối đa 5 ảnh dưới đề bài (mỗi file một
 lần) và mỗi lựa chọn có thể kèm một ảnh (`media_file_id` của lựa chọn); lựa chọn
 chỉ có ảnh cũng hợp lệ. Câu giữ một usage `image` cho mỗi file nó hiện, chỉ gỡ
