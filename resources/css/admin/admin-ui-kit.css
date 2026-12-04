@@ -3800,8 +3800,8 @@
 .lf-admin-ui .ui-question-parts__blank-head .ui-radio-group__options { margin-top: 0; }
 .lf-admin-ui .ui-question-parts__blank-head .ux-row-delete { margin-left: auto; }
 .lf-admin-ui .lf-blank-ref { font-weight: 600; white-space: nowrap; }
-/* Điền chỗ trống in the editor's preview: each blank as the student sees it (tenant .lf-exam-blank), a field or a list. */
-.lf-admin-ui .ui-markup-toolbar__preview-box:has(.ui-markup-blank) { line-height: 2.4; }
+/* Điền chỗ trống in the editor's preview: each blank as the student sees it (tenant .lf-exam-blank), a field or a list.
+   Lines keep the text's spacing; only a line with a blank grows to hold it (rà Câu hỏi 2026-12-04). */
 /* The whole question in the preview (rà UI 2026-12-03): its choices, statements, pairs or items under the prompt. */
 .lf-admin-ui .ui-markup-preview-parts { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
 .lf-admin-ui .ui-markup-preview-parts li { display: flex; align-items: baseline; gap: 8px; }
@@ -3809,7 +3809,7 @@
 .lf-admin-ui .ui-markup-preview-parts__arrow { margin: 0 4px; color: var(--ui-muted, #6b7280); }
 .lf-admin-ui .ui-markup-preview-parts__empty { color: var(--ui-color-a0a6b1); font-style: italic; }
 /* [data-markup-preview] and :not([type=hidden]) outweigh the kit's input rule (input:not(…):not(…):not(…)). */
-.lf-admin-ui .ui-markup-toolbar__preview-box[data-markup-preview] :is(input, select).ui-markup-blank:not([type=hidden]) { display: inline-block; width: 140px; min-width: 0; max-width: 100%; height: auto; padding: 4px 10px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-white); font: inherit; line-height: 1.4; vertical-align: baseline; }
+.lf-admin-ui .ui-markup-toolbar__preview-box[data-markup-preview] :is(input, select).ui-markup-blank:not([type=hidden]) { display: inline-block; width: 140px; min-width: 0; max-width: 100%; height: auto; padding: 4px 10px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-white); margin: 2px 0; font: inherit; line-height: 1.4; vertical-align: baseline; }
 .lf-admin-ui .ui-markup-toolbar__preview-box[data-markup-preview] select.ui-markup-blank--select:not([multiple]):not([size]) { width: auto; min-width: 120px; padding-right: 30px; cursor: pointer;
     background-image: linear-gradient(45deg, transparent 50%, var(--ui-muted) 50%), linear-gradient(135deg, var(--ui-muted) 50%, transparent 50%);
     background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
@@ -3883,7 +3883,7 @@
 .lf-admin-ui .lf-table-wrap { max-width: 100%; margin: 8px 0; overflow-x: auto; }
 /* Not the admin list table (full width, blue header, right-aligned numbers): a plain table of the content. */
 .lf-admin-ui .lf-table { width: auto; min-width: 0; border-collapse: collapse; white-space: normal; line-height: 1.5; font-variant-numeric: normal; }
-.lf-admin-ui .lf-table th, .lf-admin-ui .lf-table td { min-width: 48px; height: auto; padding: 6px 10px; border: 1px solid var(--ui-border); color: var(--ui-text); text-align: left; vertical-align: top; white-space: normal; }
+.lf-admin-ui .lf-table th, .lf-admin-ui .lf-table td { min-width: 48px; height: auto; padding: 6px 10px; border: 1px solid var(--ui-border); color: var(--ui-text); text-align: left; vertical-align: baseline; white-space: normal; }
 .lf-admin-ui .lf-table th { background: var(--ui-color-f7f8fa); font-weight: 600; }
 .lf-admin-ui .lf-figure { margin: 8px 0; }
 .lf-admin-ui .lf-figure img { display: block; max-width: 100%; height: auto; border-radius: 8px; }

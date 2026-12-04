@@ -343,7 +343,8 @@ img.lf-exam-media {
     padding: 6px 10px;
     border: 1px solid var(--student-border);
     text-align: left;
-    vertical-align: top;
+    /* The first lines of a row on one baseline: a word beside a blank (a taller field) stands level with its text. */
+    vertical-align: baseline;
 }
 
 .lf-table th {
@@ -1222,11 +1223,8 @@ li.lf-exam-option {
     accent-color: var(--student-primary);
 }
 
-.lf-exam-blanks {
-    line-height: 2.4;
-}
-
 .lf-exam-blank {
+    margin: 2px 0;
     min-width: 120px;
     max-width: 100%;
     padding: 4px 10px;

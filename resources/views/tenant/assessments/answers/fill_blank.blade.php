@@ -25,4 +25,4 @@
             .' value="'.e(is_string($value) ? $value : '').'" aria-label="'.$label.'" placeholder="('.$no.')">';
     };
 @endphp
-<div class="lf-exam-text lf-exam-question__prompt lf-exam-blanks">{{ \App\Services\Assessment\AssessmentMarkup::html($question->prompt, $question->format, $draw, $figures ?? null) }}</div>
+<div class="lf-exam-text lf-exam-question__prompt">{{ \App\Services\Assessment\AssessmentMarkup::html($question->prompt, $question->format, $draw, $figures ?? null) }}</div>
