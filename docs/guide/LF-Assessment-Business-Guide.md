@@ -367,19 +367,32 @@ Tab Câu hỏi:
   với ô chọn phần thay cho ô trạng thái, danh mục mặc định là danh mục của đề.
   Lưu thì câu luôn **Sẵn sàng**, vào ngân hàng và được thêm vào phần đã chọn;
   câu chưa đủ đáp án thì form báo lỗi. Chỉ đề đơn còn bản nháp sửa được.
+  Trong hộp Thêm câu hỏi, Tạo câu mới mở với phần đang chọn ở hộp đó.
   Ô Điểm điền sẵn điểm chỉ tiêu của phần và đổi theo phần đã chọn; câu vào đề
   bằng đúng điểm ghi trong form.
 * **Ghép tự động**: chọn danh mục và số câu theo từng ô của bảng kỹ năng × độ
   khó; hàng "Chưa ghi kỹ năng" và cột "Chưa ghi độ khó" lấy câu để trống trường
   đó. Phần có chỉ tiêu dạng câu chỉ bốc câu dạng đó. Hệ thống
   bốc ngẫu nhiên, cho xem trước, báo ô nào thiếu câu; bấm thêm thì mới lưu. Tối
-  đa 200 câu một lần. Sau khi thêm, đề là đề cố định như ghép tay.
-* Đặt điểm từng câu, đổi thứ tự, bỏ câu.
+  đa 200 câu một lần. Sau khi thêm, đề là đề cố định như ghép tay. Sửa bảng,
+  danh mục hay "Tính cả danh mục con" sau khi bốc thì danh sách đã bốc bị xoá,
+  phải bốc lại.
+* Trong hộp Thêm câu hỏi và Ghép tự động, phần đang chọn có chỉ tiêu điểm thì
+  mỗi câu ghi điểm đó, ví dụ "0.25 điểm (chỉ tiêu)", vì câu vào phần lấy điểm
+  chỉ tiêu chứ không lấy điểm trong ngân hàng.
+* Đặt điểm từng câu, đổi thứ tự, bỏ câu. Hộp Sửa điểm câu có nút **Sửa câu
+  hỏi** mở form câu hỏi đầy đủ (khi người dùng sửa được câu đó); lưu thì bản
+  nháp của mọi đề đang dùng câu đổi theo, điểm riêng trong đề giữ nguyên.
 
 ## 7.5 Xuất bản và vòng đời
 
 * **Xuất bản** tạo một phiên bản mới, chụp cài đặt, phần, thứ tự, điểm, nội
   dung câu, ngữ liệu, tệp, đáp án, tiêu chí chấm.
+* Nút Xuất bản / Xuất bản lại (đề thường và bài thi tổ hợp) hỏi lại trước khi
+  làm: số phiên bản sẽ tạo, số câu và tổng điểm (bài thi tổ hợp: số chặng),
+  phiên bản không sửa, không xoá được. Khi xuất bản lại, hộp còn nói học viên tự
+  đăng ký bắt đầu làm từ lúc đó dùng bản mới; bài đang làm, lượt giao và khoá
+  học đã có giữ bản của chúng.
 * Xuất bản bị chặn khi: đề chưa có câu; có câu hay ngữ liệu chưa Sẵn sàng; câu
   của một ngữ liệu không liền nhau trong một phần; câu chọn đáp án thiếu đáp án
   đúng; có ảnh hay âm thanh chưa kiểm xong; đề có điểm đạt mà tổng điểm bằng

@@ -121,6 +121,19 @@ final class AssessmentCompositeController extends Controller
             'interview_due_days' => ['nullable', 'required_if:stage_type,interview', 'integer', 'min:1', 'max:'.Composites::MAX_INTERVIEW_DUE_DAYS],
             'choose_count' => ['nullable', 'required_if:stage_type,elective', 'integer', 'min:1', 'max:'.(Composites::MAX_ELECTIVE - 1)],
             'converted_points' => ['nullable', 'required_if:stage_type,elective', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999'],
+        ], [
+            // Errors name the fields as the form does, and say which kind of chặng needs one (rà UI 2026-12-03).
+            'choose_count.required_if' => __('lf.LF_assessment_composite_stage_error_needs', ['field' => __('lf.LF_assessment_composite_stage_choose'), 'type' => __('lf.LF_assessment_composite_stage_type_elective')]),
+            'converted_points.required_if' => __('lf.LF_assessment_composite_stage_error_needs', ['field' => __('lf.LF_assessment_composite_stage_points'), 'type' => __('lf.LF_assessment_composite_stage_type_elective')]),
+            'interview_due_days.required_if' => __('lf.LF_assessment_composite_stage_error_needs', ['field' => __('lf.LF_assessment_composite_interview_due'), 'type' => __('lf.LF_assessment_composite_stage_type_interview')]),
+        ], [
+            'title' => __('lf.LF_assessment_composite_stage_title'),
+            'duration_minutes' => __($request->input('stage_type') === 'interview' ? 'lf.LF_assessment_composite_interview_minutes' : 'lf.LF_assessment_composite_stage_duration'),
+            'break_minutes' => __('lf.LF_assessment_composite_stage_break'),
+            'stage_type' => __('lf.LF_assessment_composite_stage_type'),
+            'interview_due_days' => __('lf.LF_assessment_composite_interview_due'),
+            'choose_count' => __('lf.LF_assessment_composite_stage_choose'),
+            'converted_points' => __('lf.LF_assessment_composite_stage_points'),
         ]);
         $elective = $validated['stage_type'] === 'elective';
         $interview = $validated['stage_type'] === 'interview';

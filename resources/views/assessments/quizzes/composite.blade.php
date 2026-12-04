@@ -358,12 +358,17 @@
             </div>
             @unless ($quiz->status === 'archived')
                 <div class="mk-table-top__actions">
-                    <form method="POST" action="{{ route($routePrefix.'.publish', $quiz->id) }}" class="ui-inline-form">
+                    @php $publishLabel = $currentVersion ? __('lf.LF_assessment_quiz_publish_again') : __('lf.LF_assessment_quiz_publish'); @endphp
+                    {{-- A version cannot be changed or deleted once published, so the button asks first and says what it publishes. --}}
+                    <form method="POST" action="{{ route($routePrefix.'.publish', $quiz->id) }}" class="ui-inline-form"
+                          data-lf-confirm-title="{{ __('lf.LF_assessment_quiz_publish_confirm_title', ['number' => (int) $versions->max('version_no') + 1]) }}"
+                          data-lf-confirm="{{ __($currentVersion ? 'lf.LF_assessment_quiz_publish_confirm_again' : 'lf.LF_assessment_quiz_publish_confirm_first', ['summary' => trans_choice('lf.LF_assessment_composite_publish_summary', $stages->count(), ['count' => $stages->count()])]) }}"
+                          data-lf-confirm-label="{{ $publishLabel }}">
                         @csrf
                         <button type="submit" class="ui-button ui-button--primary cursor-interaction" @disabled($problems !== [])
                                 @if ($problems !== []) data-tooltip="{{ $problems[0] }}" @endif>
                             <x-backend-icon name="check" class="ui-icon" />
-                            {{ $currentVersion ? __('lf.LF_assessment_quiz_publish_again') : __('lf.LF_assessment_quiz_publish') }}
+                            {{ $publishLabel }}
                         </button>
                     </form>
                 </div>

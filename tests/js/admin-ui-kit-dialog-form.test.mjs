@@ -628,6 +628,23 @@ test('without a chosen file the save still uses fetch (no progress UI)', async (
     assert.equal(form.progress.hidden, true);
 });
 
+test('a late close event of a closed form does not empty the form opened after it', async () => {
+    const t = setup();
+    await opened(t);
+    let late = null;
+    t.dialog.close = () => { if (!t.dialog.open) return; t.dialog.open = false; t.dialog.calls.push('close'); late = () => t.dialog.listeners.get('close')?.({ target: t.dialog }); };
+    t.dialog.listeners.get('cancel')({ target: t.dialog, preventDefault() {} });
+    await t.tick();
+    assert.equal(t.dialog.open, false, 'Escape closed it; its close event is still on the way');
+    t.clickOn(t.trigger, 'data-ui-dialog-form-open');
+    t.respond(1, t.html('FORM2'));
+    await t.tick(); await t.tick();
+    assert.equal(t.dialog.open, true);
+    late();
+    await t.tick();
+    assert.equal(t.dialog.children.at(-1), t.forms[1], 'the form shown now keeps its content');
+});
+
 test('opening another form while one is shown (View -> Edit) replaces it and the close of the old one does not tear the new one down', async () => {
     const t = setup();
     await opened(t);

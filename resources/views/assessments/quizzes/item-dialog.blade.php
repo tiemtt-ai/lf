@@ -38,6 +38,14 @@
     </div>
     <footer class="ui-modal__footer">
         <span class="ui-caption ui-field__error" role="alert" data-ui-dialog-form-feedback></span>
+        {{-- The question itself is edited in its own form; saving it changes this draft too (rà UI 2026-12-03). --}}
+        @if ($canEditQuestion)
+            <button type="button" class="ui-button ui-button--outline cursor-interaction ui-picker-create" data-ui-dialog-form-open
+                    data-url="{{ route(\Illuminate\Support\Str::beforeLast($routePrefix, '.').'.questions.edit', $item->question_id) }}">
+                <x-backend-icon name="square-pen" class="ui-icon" />
+                {{ __('lf.LF_assessment_quiz_item_edit_question') }}
+            </button>
+        @endif
         <button type="button" class="ui-button cursor-interaction" data-ui-dialog-form-cancel>{{ __('lf.LF_common_button_cancel') }}</button>
         <button type="submit" class="ui-button ui-button--primary cursor-interaction" data-ui-dialog-form-submit>
             <x-backend-icon name="check" class="ui-icon" />

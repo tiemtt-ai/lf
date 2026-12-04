@@ -21,6 +21,12 @@
           short: [],
           done: false,
           error: '',
+          // A list picked for other settings is not added: changing them asks for a new pick (rà UI 2026-12-03).
+          clearPick() {
+              this.done = false;
+              this.picked = [];
+              this.short = [];
+          },
           count() {
               this.total = [...$root.querySelectorAll('[data-auto-count]')].reduce((sum, input) => sum + Math.max(0, parseInt(input.value, 10) || 0), 0);
           },
@@ -65,7 +71,7 @@
                 <div class="ui-field">
                     <label class="ui-field__label" for="assessment-quiz-auto-section"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_section') }}</label>
                     <select id="assessment-quiz-auto-section" name="quiz_section_id" data-ui-kit-select required {!! $selectLabels !!}
-                            @change="section = $event.target.value; done = false; picked = []; short = []">
+                            @change="section = $event.target.value; clearPick()">
                         @foreach ($sections as $section)
                             <option value="{{ $section->id }}" @selected((int) $chosenSection->id === (int) $section->id)>{{ $section->title }}</option>
                         @endforeach
@@ -80,7 +86,7 @@
             @endif
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-auto-category">{{ __('lf.LF_assessment_question_category') }}</label>
-                <select id="assessment-quiz-auto-category" name="category_id" data-ui-kit-select {!! $selectLabels !!}>
+                <select id="assessment-quiz-auto-category" name="category_id" data-ui-kit-select {!! $selectLabels !!} @change="clearPick()">
                     <option value="">{{ __('lf.LF_assessment_quiz_auto_category_all') }}</option>
                     @foreach ($categories as $category)
                         <option value="{{ $category->id }}">{{ $category->name }}</option>
@@ -94,7 +100,7 @@
                         <small>{{ __('lf.LF_assessment_quiz_auto_with_children_help') }}</small>
                     </span>
                     <span class="ui-switch">
-                        <input id="assessment-quiz-auto-children" type="checkbox" role="switch" name="with_children" value="1" checked>
+                        <input id="assessment-quiz-auto-children" type="checkbox" role="switch" name="with_children" value="1" checked @change="clearPick()">
                         <span></span>
                     </span>
                 </label>
@@ -119,7 +125,7 @@
                                     @foreach ($columns as $column => $columnLabel)
                                         <td>
                                             <input type="number" min="0" max="{{ $max }}" step="1" inputmode="numeric" placeholder="0"
-                                                   name="counts[{{ $row }}][{{ $column }}]" data-auto-count @input="count()"
+                                                   name="counts[{{ $row }}][{{ $column }}]" data-auto-count @input="count(); clearPick()"
                                                    aria-label="{{ $rowLabel.' · '.$columnLabel }}">
                                         </td>
                                     @endforeach

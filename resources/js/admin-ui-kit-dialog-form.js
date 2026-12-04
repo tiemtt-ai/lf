@@ -391,6 +391,9 @@ export function initUiKitDialogForm(scope, deps = {}) {
     const onClose = event => {
         if (event.target !== dialog) return;
         if (replacedCloses > 0) { replacedCloses -= 1; return; }
+        // A close event that arrives once the dialog is open again (Chrome may deliver it late, e.g. ~0.8 s after an Escape)
+        // belongs to the form before: it must not empty the one now shown (rà UI 2026-12-03).
+        if (dialog.open) return;
         seq++;
         abortInFlight();
         teardown();

@@ -175,6 +175,20 @@ class AssessmentQuizAutoTest extends TestCase
             'quiz_section_id' => $section, 'counts' => ['none' => ['none' => 5]],
         ], self::AJAX)->assertOk();
         $this->assertSame([$trueFalse], array_column($response->json('questions'), 'id'));
+        $response->assertJsonPath('questions.0.points', __('lf.LF_assessment_quiz_points_value', ['points' => '1']));
+
+        // Rà UI 2026-12-03: with quota points the preview and the Thêm câu hỏi rows show the points the section gives.
+        DB::table('core_assessment_quiz_sections')->where('id', $section)->update(['quota_points' => '0.25']);
+        $quota = __('lf.LF_assessment_quiz_points_quota', ['points' => '0.25']);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/questions/auto/preview', [
+            'quiz_section_id' => $section, 'counts' => ['none' => ['none' => 5]],
+        ], self::AJAX)->assertOk()->assertJsonPath('questions.0.points', $quota);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/questions/pick', self::AJAX)->assertOk()
+            ->assertSee('data-points="'.__('lf.LF_assessment_quiz_points_value', ['points' => '1']).'" x-text="points($el.dataset.points)">'.$quota.'</span>', false)
+            ->assertSee(Js::from((object) [$section => '0.25'])->toHtml(), false);
+        // Changing the settings drops a list picked for the old ones.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/questions/auto', self::AJAX)->assertOk()
+            ->assertSee('@change="clearPick()"', false)->assertSee('@input="count(); clearPick()"', false);
     }
 
     /** @param  array<string, array<string, int>>  $counts */

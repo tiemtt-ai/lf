@@ -130,7 +130,16 @@ class AssessmentQuizBuilderTest extends TestCase
         $this->assertSame($second, (int) DB::table('core_assessment_quiz_questions')->where('question_id', $c)->value('quiz_section_id'));
 
         $this->actingAs($this->admin)->putJson($base.'/questions/'.$item($a), ['points' => '-1', 'quiz_section_id' => $first], self::AJAX)
-            ->assertUnprocessable()->assertJsonValidationErrors(['points']);
+            ->assertUnprocessable()->assertJsonValidationErrors(['points'])
+            // Rà UI 2026-12-03: named as the form names it.
+            ->assertJsonPath('errors.points.0', __('validation.min.numeric', ['attribute' => __('lf.LF_assessment_question_points'), 'min' => 0]));
+        // The points dialog opens the question form too, and the picker's Tạo câu mới follows the section chosen in it.
+        $this->actingAs($this->admin)->get($base.'/questions/'.$item($a).'/edit', self::AJAX)->assertOk()
+            ->assertSee('data-url="'.self::ADMIN.'/questions/'.$a.'/edit"', false)->assertSeeText(__('lf.LF_assessment_quiz_item_edit_question'));
+        $this->actingAs($this->admin)->get($base.'/questions/pick?section_id='.$second, self::AJAX)->assertOk()
+            ->assertSee('section: \''.$second.'\'', false)
+            ->assertSee('data-url="'.self::ADMIN.'/questions/create?quiz_id='.$quiz.'&amp;section_id='.$second.'"', false)
+            ->assertSee('x-bind:data-url=', false);
         $other = $this->quiz($this->admin);
         $this->actingAs($this->admin)->putJson($base.'/questions/'.$item($a), ['points' => '1', 'quiz_section_id' => $this->sectionIds($other)[0]], self::AJAX)
             ->assertNotFound();
@@ -225,13 +234,22 @@ class AssessmentQuizBuilderTest extends TestCase
         $section = $this->sectionIds($quiz)[0];
         $this->add($quiz, $section, [$this->question($this->admin, 'Một')], [])->assertCreated();
         $base = self::ADMIN.'/quizzes/'.$quiz;
+        // The button asks first, naming the version it makes and what it holds.
+        $points = fn () => rtrim(rtrim(number_format((float) DB::table('core_assessment_quiz_questions')->where('quiz_id', $quiz)->sum('points'), 2, '.', ''), '0'), '.');
+        $this->actingAs($this->admin)->get($base.'?tab=publish')->assertOk()
+            ->assertSee('data-lf-confirm-title="'.e(__('lf.LF_assessment_quiz_publish_confirm_title', ['number' => 1])).'"', false)
+            ->assertSee('data-lf-confirm="'.e(__('lf.LF_assessment_quiz_publish_confirm_first', ['summary' => trans_choice('lf.LF_assessment_quiz_totals', 1, ['count' => 1, 'points' => $points()])])).'"', false)
+            ->assertSee('data-lf-confirm-label="'.e(__('lf.LF_assessment_quiz_publish')).'"', false);
         $this->actingAs($this->admin)->post($base.'/publish')->assertSessionHasNoErrors();
 
         $this->travel(5)->minutes();
         $this->actingAs($this->admin)->get($base)->assertOk()->assertDontSeeText(__('lf.LF_assessment_quiz_unpublished_changes'));
         $this->add($quiz, $section, [$this->question($this->admin, 'Hai')], [])->assertCreated();
         $this->actingAs($this->admin)->get($base)->assertOk()->assertSeeText(__('lf.LF_assessment_quiz_unpublished_changes'))
-            ->assertSeeText(__('lf.LF_assessment_quiz_publish_again'));
+            ->assertSeeText(__('lf.LF_assessment_quiz_publish_again'))
+            ->assertSee('data-lf-confirm-title="'.e(__('lf.LF_assessment_quiz_publish_confirm_title', ['number' => 2])).'"', false)
+            ->assertSee('data-lf-confirm="'.e(__('lf.LF_assessment_quiz_publish_confirm_again', ['summary' => trans_choice('lf.LF_assessment_quiz_totals', 2, ['count' => 2, 'points' => $points()])])).'"', false)
+            ->assertSee('data-lf-confirm-label="'.e(__('lf.LF_assessment_quiz_publish_again')).'"', false);
 
         $this->actingAs($this->admin)->post($base.'/publish')->assertSessionHasNoErrors();
         $versions = DB::table('core_assessment_quiz_versions')->where('quiz_id', $quiz)->orderBy('version_no')->get();

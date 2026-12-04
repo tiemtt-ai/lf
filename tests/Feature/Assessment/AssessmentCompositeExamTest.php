@@ -68,7 +68,14 @@ class AssessmentCompositeExamTest extends TestCase
 
         // An elective stage needs converted points; a fixed stage takes one quiz.
         $this->ajax(self::ADMIN.'/quizzes/'.$exam.'/stages', ['title' => 'Tự chọn', 'duration_minutes' => '20', 'stage_type' => 'elective', 'choose_count' => '1'])
-            ->assertUnprocessable()->assertJsonValidationErrors('converted_points');
+            ->assertUnprocessable()->assertJsonValidationErrors('converted_points')
+            // Rà UI 2026-12-03: said with the form's words.
+            ->assertJsonPath('errors.converted_points.0', __('lf.LF_assessment_composite_stage_error_needs', [
+                'field' => __('lf.LF_assessment_composite_stage_points'), 'type' => __('lf.LF_assessment_composite_stage_type_elective'),
+            ]));
+        $this->ajax(self::ADMIN.'/quizzes/'.$exam.'/stages', ['title' => '', 'duration_minutes' => '0', 'stage_type' => 'fixed'])->assertUnprocessable()
+            ->assertJsonPath('errors.title.0', __('validation.required', ['attribute' => __('lf.LF_assessment_composite_stage_title')]))
+            ->assertJsonPath('errors.duration_minutes.0', __('validation.min.numeric', ['attribute' => __('lf.LF_assessment_composite_stage_duration'), 'min' => 1]));
         $fixed = $this->stage($exam, ['title' => 'Toán', 'duration_minutes' => '10']);
         $elective = $this->stage($exam, ['title' => 'Khoa học', 'duration_minutes' => '20', 'stage_type' => 'elective', 'choose_count' => '1', 'converted_points' => '10']);
 
@@ -93,7 +100,9 @@ class AssessmentCompositeExamTest extends TestCase
         $this->ajax(self::ADMIN.'/quizzes/'.$exam.'/sections', ['title' => 'Phần'])->assertNotFound();
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam.'/duplicate', self::AJAX)->assertNotFound();
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam)->assertOk()
-            ->assertSeeTextInOrder(['Toán', 'Khoa học'])->assertSeeText('Đề Toán')->assertSeeText('Đề Hóa');
+            ->assertSeeTextInOrder(['Toán', 'Khoa học'])->assertSeeText('Đề Toán')->assertSeeText('Đề Hóa')
+            ->assertSee('data-lf-confirm-title="'.e(__('lf.LF_assessment_quiz_publish_confirm_title', ['number' => 1])).'"', false)
+            ->assertSee('data-lf-confirm="'.e(__('lf.LF_assessment_quiz_publish_confirm_first', ['summary' => trans_choice('lf.LF_assessment_composite_publish_summary', 2, ['count' => 2])])).'"', false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes?assessment_type=composite')->assertOk()
             ->assertSeeText(trans_choice('lf.LF_assessment_composite_stage_count', 2, ['count' => 2]))->assertDontSeeText('Đề Lý');
 

@@ -109,7 +109,15 @@ Có:
   câu vừa tạo bị xoá. Chỉ đề đơn người dùng sửa được. Ô Điểm điền sẵn điểm chỉ tiêu
   của phần (hoặc 1) và đổi theo khi chọn phần khác; câu vào đề bằng đúng điểm trong
   form (`addQuestions(..., ownPoints: true)`), còn câu có sẵn thêm bằng "Thêm câu
-  hỏi" hay "Ghép tự động" vẫn lấy điểm chỉ tiêu (rà UI 2026-12-03).
+  hỏi" hay "Ghép tự động" vẫn lấy điểm chỉ tiêu (rà UI 2026-12-03); hai popup đó ghi
+  "n điểm (chỉ tiêu)" ở từng câu khi phần đang chọn có `quota_points`
+  (`AssessmentQuizBuilderController::quotaPoints()`, popup Thêm câu hỏi đổi theo phần
+  chọn), và Ghép tự động xoá danh sách đã bốc khi đổi bảng, danh mục hay danh mục
+  con (`clearPick()`). Nút trong popup
+  Thêm câu hỏi theo phần đang chọn ở popup (`x-bind:data-url`). Hộp Sửa điểm câu
+  (`quizzes.questions.edit`) có nút "Sửa câu hỏi" mở `questions.edit` khi câu thuộc
+  phạm vi người dùng (`AssessmentQuestionService::scoped`); lưu thì trang đề tải lại
+  vùng câu hỏi, điểm riêng trong đề không đổi. Lỗi của hộp gọi ô là Điểm / Phần.
 * **Xem thử** (D12.4): nút trên trang đề đơn mở tab mới `quizzes/{id}/preview`, trang
   làm bài của học viên dựng từ bản nháp như lúc xuất bản sẽ chụp
   (`AssessmentQuizPublishService::draftSnapshot()`, không kiểm điều kiện xuất bản,
@@ -233,6 +241,13 @@ của một ngữ liệu không liền nhau trong một phần, câu chọn đá
 đúng hợp lệ, một ảnh / âm thanh của câu hay ngữ liệu chưa `ready` (đang kiểm
 virus, lỗi hoặc đã xoá: trang làm bài chỉ gắn tệp `ready`), hoặc đề có điểm đạt
 mà tổng điểm bằng 0 (2026-11-27).
+
+Nút Xuất bản / Xuất bản lại của đề thường và bài thi tổ hợp dùng hộp xác nhận
+chung (`data-lf-confirm`): tiêu đề nêu số phiên bản sẽ tạo (`max(version_no) +
+1`), nội dung nêu số câu và tổng điểm (tổ hợp: số chặng) và rằng phiên bản không
+sửa, không xoá được; xuất bản lại còn nói học viên tự đăng ký bắt đầu làm từ lúc
+đó dùng bản mới, còn bài đang làm, lượt giao và khoá học giữ bản đã chốt
+(2026-12-03).
 
 Nguồn soạn thảo đã vào một phiên bản chỉ được lưu trữ, không xoá cứng.
 
@@ -515,7 +530,9 @@ Answer Files (ghi âm)
 * Trang đề có tab **Thông tin** | **Chặng** | **Xuất bản**. Tối đa 10 chặng, đổi
   thứ tự bằng nút lên / xuống. Mỗi chặng có tên, thời gian (phút) và cách chọn đề:
   **Cố định** (đúng một đề) hoặc **Tự chọn** (2–10 đề, học viên chọn K, 1 ≤ K <
-  số đề; bắt buộc điểm quy đổi). Điểm quy đổi để trống thì tính điểm gốc.
+  số đề; bắt buộc điểm quy đổi). Điểm quy đổi để trống thì tính điểm gốc. Lỗi của
+  form chặng gọi ô bằng nhãn form; thiếu ô bắt buộc theo cách chọn đề báo "Chặng
+  Tự chọn phải có Điểm quy đổi." (rà UI 2026-12-03).
 * **Giờ nghỉ** (ADR-0036 Amendment 1.5, D5.9, đợt 3D-1): mỗi chặng có "Nghỉ sau
   chặng" 0–60 phút (0 là không nghỉ); chặng cuối không có giờ nghỉ (màn soạn
   không hiện, xuất bản chép 0). Thời gian của bài thi = tổng giờ chặng + tổng
