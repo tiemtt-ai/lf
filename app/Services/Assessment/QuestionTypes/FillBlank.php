@@ -115,6 +115,14 @@ final class FillBlank extends StructuredType
                 return 'fill_blank_select';
             }
         }
+        // Two choices of one list alike (as typed answers compare) look the same to the learner: refused, a draft keeps
+        // them (rà Kiểm tra 2026-12-05), as for Trắc nghiệm.
+        foreach ($groups as $rows) {
+            $texts = array_map(fn (array $row) => ShortAnswer::comparableText((string) $row['text']), $rows);
+            if ($rows[0]['role'] === 'blank_choice' && count($texts) !== count(array_unique($texts))) {
+                return 'fill_blank_choice_repeat';
+            }
+        }
 
         return null;
     }

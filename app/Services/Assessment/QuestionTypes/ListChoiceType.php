@@ -27,8 +27,29 @@ abstract class ListChoiceType extends ChoiceType
     {
         $numbering = in_array($data['option_numbering'] ?? null, self::NUMBERINGS, true) ? $data['option_numbering'] : 'letter';
 
-        return array_map(fn (array $option, int $i) => $option + ['role' => 'choice', 'label' => self::label($numbering, $i)],
+        // `uploading`: the choice gets a picture with this form, stored after saving (option_uploads, keyed from 1).
+        return array_map(fn (array $option, int $i) => $option + ['role' => 'choice', 'label' => self::label($numbering, $i),
+            'uploading' => isset($data['option_uploads'][$i + 1])],
             array_values($data['options'] ?? []), array_keys(array_values($data['options'] ?? [])));
+    }
+
+    /**
+     * Two choices alike (as typed answers compare) look the same to the learner: refused, a draft keeps them (rà Kiểm tra
+     * 2026-12-05). A choice with a picture is told apart by it, so only choices of text alone are compared.
+     *
+     * @param  list<array<string, mixed>>  $options
+     */
+    protected function repeatsChoice(array $options): bool
+    {
+        $texts = [];
+        foreach ($options as $option) {
+            if (($option['media_file_id'] ?? null) !== null || ($option['uploading'] ?? false)) {
+                continue;
+            }
+            $texts[] = ShortAnswer::comparableText((string) $option['text']);
+        }
+
+        return count($texts) !== count(array_unique($texts));
     }
 
     public function editorState(Collection $options, ?object $question = null): array
@@ -41,9 +62,13 @@ abstract class ListChoiceType extends ChoiceType
         ])->values()->pad(2, ['text' => '', 'correct' => false, 'media_id' => null]), 'choiceNumbering' => self::numberingOf($options)];
     }
 
+    /** Null (left out of the file) past A–F or with a choice picture: Excel would bring back another question. */
     public function exportCells(Collection $options, object $question): ?array
     {
-        $own = $options->values()->take(count(self::OPTION_LETTERS));
+        $own = $options->values();
+        if ($own->count() > count(self::OPTION_LETTERS) || $own->contains(fn (object $option) => isset($option->media_file_id))) {
+            return null;
+        }
 
         return [
             'choices' => $own->map(fn (object $option) => (string) $option->option_text)->all(),

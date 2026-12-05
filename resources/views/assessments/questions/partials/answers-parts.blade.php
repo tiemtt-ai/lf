@@ -9,8 +9,11 @@
          next: 100,
          label(index) { return String.fromCharCode(97 + index); },
      }" x-effect="statementCount = rows.length; if (rows.length !== 4 && scoring === 'thpt_true_false') scoring = null">
-    <span class="ui-field__label">{{ __('lf.LF_assessment_question_statements') }}</span>
-    <p class="ui-caption">{{ __('lf.LF_assessment_question_statements_hint') }}</p>
+    {{-- rà Kiểm tra 2026-12-05: the hint in ⓘ (it also says 4 statements open Lũy tiến), the count on the add button. --}}
+    <span class="ui-field__label ui-field__label--tip">
+        <span>{{ __('lf.LF_assessment_question_statements') }}</span>
+        <x-info-tip :text="__('lf.LF_assessment_question_statements_hint')" />
+    </span>
     <div class="ui-question-answers__error" data-ui-error-slot></div>
     <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_statements') }}">
         <template x-for="(row, index) in rows" :key="row.uid">
@@ -34,6 +37,7 @@
         <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="rows.push({ text: '', answer: '', uid: next++ })" :disabled="rows.length >= 6">
             <x-backend-icon name="plus" class="ui-icon" />
             {{ __('lf.LF_assessment_question_statement_add') }}
+            <span class="ui-question-parts__count" x-text="rows.length + '/6'"></span>
         </button>
     </div>
 </div>
@@ -129,8 +133,12 @@
      }"
      x-init="fill(); prompt()?.addEventListener('input', () => fill()); prompt()?.addEventListener('focus', () => touched = true);
              $watch('type', (now, was) => { if (was === 'fill_blank' && now !== 'fill_blank') leave(); else if (now === 'fill_blank') back(); })" x-on:lf-insert-blank.window="insert()">
-    <span class="ui-field__label">{{ __('lf.LF_assessment_question_blanks') }}</span>
-    <p class="ui-caption">{{ __('lf.LF_assessment_question_blanks_hint') }}</p>
+    {{-- rà Kiểm tra 2026-12-05: the hints in ⓘ (here, and in each blank for its kind), the count on the add button; the
+         red warnings of a blank stay captions. --}}
+    <span class="ui-field__label ui-field__label--tip">
+        <span>{{ __('lf.LF_assessment_question_blanks') }}</span>
+        <x-info-tip :text="__('lf.LF_assessment_question_blanks_hint')" />
+    </span>
     <div class="ui-question-answers__error" data-ui-error-slot></div>
     <div class="ui-question-parts__blanks">
         <template x-for="(row, index) in rows" :key="row.uid">
@@ -142,6 +150,8 @@
                         <label class="ui-check"><input type="radio" :name="'blanks[' + index + '][kind]'" value="input" x-model="row.kind" :disabled="type !== 'fill_blank'"> {{ __('lf.LF_assessment_question_blank_kind_input') }}</label>
                         <label class="ui-check"><input type="radio" :name="'blanks[' + index + '][kind]'" value="select" x-model="row.kind" :disabled="type !== 'fill_blank'"> {{ __('lf.LF_assessment_question_blank_kind_select') }}</label>
                     </span>
+                    <x-info-tip :text="__('lf.LF_assessment_question_blank_accepted_help')" suffix="row.uid"
+                                :expr="'row.kind === \'select\' ? '.\Illuminate\Support\Js::from(__('lf.LF_assessment_question_choices_help_single')).' : '.\Illuminate\Support\Js::from(__('lf.LF_assessment_question_blank_accepted_help'))" />
                     <button type="button" class="ux-row-delete cursor-interaction" x-on:click="remove(index)"
                             :aria-label="@js(__('lf.LF_assessment_question_blank_remove', ['no' => '#'])).replace('#', row.no)">
                         <x-backend-icon name="trash" class="ui-icon" />
@@ -153,7 +163,6 @@
                      answer under it once the row holds one (rà UI 2026-12-03), so the box keeps no button of its own below. --}}
                 <template x-if="row.kind === 'input'">
                     <div class="ui-question-answers">
-                        <p class="ui-caption">{{ __('lf.LF_assessment_question_blank_accepted_help') }}</p>
                         <template x-for="(text, j) in row.accepted" :key="j">
                             <div class="ui-question-answers__row ui-question-answers__row--text">
                                 <input type="text" :name="'blanks[' + index + '][accepted][]'" x-model="row.accepted[j]" maxlength="500" data-ui-error-focus :disabled="type !== 'fill_blank'"
@@ -178,7 +187,6 @@
                 {{-- Học viên chọn: the rows of a choice question, numbered 1, 2…, the right one marked on the left; "+" as above. --}}
                 <template x-if="row.kind === 'select'">
                     <div class="ui-question-answers">
-                        <p class="ui-caption">{{ __('lf.LF_assessment_question_choices_help_single') }}</p>
                         <template x-for="(choice, j) in row.choices" :key="choice.uid">
                             <div class="ui-question-answers__row ui-question-choice ui-question-parts__blank-choice" :class="{ 'is-correct': choice.correct }">
                                 <label class="ui-question-choice__mark cursor-interaction">
@@ -216,6 +224,7 @@
         <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="insert(false)" :disabled="rows.length >= 20">
             <x-backend-icon name="plus" class="ui-icon" />
             {{ __('lf.LF_assessment_question_blank_insert') }}
+            <span class="ui-question-parts__count" x-text="rows.length + '/20'"></span>
         </button>
         {{-- A quiz that shuffles choices shuffles each list too (rà UI 2026-12-03); as for a choice question, this one may keep its order. --}}
         <div class="ui-question-choice__keep" x-show="rows.some((row) => row.kind === 'select')" x-cloak>

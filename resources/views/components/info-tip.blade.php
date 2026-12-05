@@ -3,8 +3,9 @@
      `expr` is an Alpine expression for text that follows the form (the server renders `text` first).
      `align` is the side the bubble prefers. When shown, the bubble is placed against the window (position: fixed),
      so a popup's scrolling body neither cuts it off nor grows a scrollbar for it; it moves to the side or above
-     when there is no room, keeping inside the popup (Owner 2026-12-03). --}}
-@props(['text', 'label' => null, 'align' => 'start', 'expr' => null])
+     when there is no room, keeping inside the popup (Owner 2026-12-03). `suffix` is an Alpine expression that makes the
+     bubble's id unique when the tip sits in an x-for row (rà Kiểm tra 2026-12-05). --}}
+@props(['text', 'label' => null, 'align' => 'start', 'expr' => null, 'suffix' => null])
 @php($tipId = 'lf-info-tip-'.\Illuminate\Support\Str::random(8))
 <span {{ $attributes->merge(['class' => 'lf-info-tip lf-info-tip--'.$align]) }}
       x-data="{ open: false, place() {
@@ -29,8 +30,8 @@
       x-on:keydown.escape="open = false">
     <button type="button" class="lf-info-tip__button" x-ref="button"
             aria-label="{{ $label ?? __('lf.LF_common_info_tip_label') }}"
-            aria-describedby="{{ $tipId }}"
+            @if ($suffix) x-bind:aria-describedby="'{{ $tipId }}-' + ({{ $suffix }})" @else aria-describedby="{{ $tipId }}" @endif
             x-bind:aria-expanded="open.toString()"
             x-on:click.prevent="open = ! open; $nextTick(() => place())">i</button>
-    <span id="{{ $tipId }}" role="tooltip" class="lf-info-tip__bubble" x-ref="bubble" @if ($expr) x-text="{{ $expr }}" @endif>{{ $text }}</span>
+    <span @if ($suffix) x-bind:id="'{{ $tipId }}-' + ({{ $suffix }})" @else id="{{ $tipId }}" @endif role="tooltip" class="lf-info-tip__bubble" x-ref="bubble" @if ($expr) x-text="{{ $expr }}" @endif>{{ $text }}</span>
 </span>

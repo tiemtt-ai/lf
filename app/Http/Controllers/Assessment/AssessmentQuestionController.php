@@ -97,7 +97,7 @@ final class AssessmentQuestionController extends Controller
             ->paginate(10)
             ->withQueryString();
         AssessmentMarkup::plainPrompts($questions->getCollection());
-        // Xuất Excel leaves out the types written only in the form; the list says how many of the filtered ones.
+        // Xuất Excel leaves out what only the form can write; the list says how many of the filtered ones.
         $exportSkipped = $this->questions->scoped($customerId, $user, 'q')
             ->leftJoin('core_assessment_question_contents as c', function ($join) {
                 $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')
@@ -108,7 +108,14 @@ final class AssessmentQuestionController extends Controller
             ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
             ->when($filters['cognitive_level'], fn ($query, $level) => $query->where('q.cognitive_level', $level))
             ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
-            ->whereIn('q.question_type', QuestionTypes::formOnly())->count();
+            ->where(fn ($query) => $query->whereIn('q.question_type', QuestionTypes::formOnly())
+                // Trắc nghiệm past A–F or with a choice picture (ListChoiceType::exportCells, rà Kiểm tra 2026-12-05).
+                ->orWhere(fn ($choice) => $choice->whereIn('q.question_type', ['single_choice', 'multiple_choice'])
+                    ->whereExists(fn ($own) => $own->selectRaw('1')->from('core_assessment_question_options as o')
+                        ->whereColumn('o.question_id', 'q.id')->whereColumn('o.customer_id', 'q.customer_id')
+                        ->groupBy('o.question_id')
+                        ->havingRaw('COUNT(*) > ? OR COUNT(o.media_file_id) > 0', [count(\App\Services\Assessment\QuestionTypes\QuestionType::OPTION_LETTERS)]))))
+            ->count();
 
         return view('assessments.questions.index', [
             'questions' => $questions,
@@ -438,8 +445,8 @@ final class AssessmentQuestionController extends Controller
             // ADR-0036 D10: the transcript of the audio prompt, an essay's length and a recording's time.
             'transcript' => ['nullable', 'string', 'max:50000'],
             'answer_length_unit' => ['nullable', 'string', Rule::in(AnswerLength::UNITS)],
-            'answer_min_length' => ['nullable', 'integer', 'min:0', 'max:100000'],
-            'answer_max_length' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'answer_min_length' => ['nullable', 'integer', 'min:0', 'max:'.AnswerLength::ceiling($request->input('answer_length_unit'))],
+            'answer_max_length' => ['nullable', 'integer', 'min:1', 'max:'.AnswerLength::ceiling($request->input('answer_length_unit'))],
             'recording_max_seconds' => ['nullable', 'integer', 'min:10', 'max:1800'],
             // Amendment 1.3, D10.9: the seconds to prepare before speaking.
             'prepare_seconds' => ['nullable', 'integer', 'min:5', 'max:600'],

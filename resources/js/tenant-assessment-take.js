@@ -241,6 +241,8 @@ root.querySelectorAll('[data-recorder]').forEach((recorder) => {
     const preview = recorder.querySelector('[data-record-preview]');
     const status = recorder.querySelector('[data-record-status]');
     const file = recorder.querySelector('[data-record-file]');
+    const level = recorder.querySelector('[data-record-level]');
+    const quiet = recorder.querySelector('[data-record-quiet]');
     // Thời gian ghi âm tối đa (ADR-0036 D10.4): the clock counts down and the recording stops and is saved at zero.
     const maxSeconds = Number(recorder.dataset.recordMax || 0);
     // Chỉ ghi âm một lần (Amendment 1.3, D10.8): after one recording there is nothing to start again.
@@ -265,6 +267,50 @@ root.querySelectorAll('[data-recorder]').forEach((recorder) => {
         }
         await saving;
     });
+
+    // Mức âm (rà Kiểm tra 2026-12-05): a bar follows the microphone while recording; no sound in the first 5 seconds
+    // (a muted or wrong microphone) shows a warning, which stays after the recording so it can be done again. Returns
+    // what stops it. Without Web Audio, or while the audio context is not running, nothing is drawn or warned.
+    let unlisten = () => {};
+    const listen = (stream) => {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        if (! Context || ! level || ! quiet) return () => {};
+        const context = new Context();
+        context.resume?.().catch(() => {});
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 512;
+        context.createMediaStreamSource(stream).connect(analyser);
+        const samples = new Uint8Array(analyser.fftSize);
+        const bar = level.firstElementChild;
+        const began = Date.now();
+        let heard = false;
+        let frame = null;
+        level.hidden = false;
+        quiet.hidden = true;
+        const draw = () => {
+            if (context.state === 'running') {
+                analyser.getByteTimeDomainData(samples);
+                let peak = 0;
+                for (const value of samples) peak = Math.max(peak, Math.abs(value - 128));
+                const amount = Math.min(1, peak / 64);
+                bar.style.transform = `scaleX(${amount})`;
+                if (amount > 0.05) {
+                    heard = true;
+                    quiet.hidden = true;
+                } else if (! heard && Date.now() - began >= 5000) {
+                    quiet.hidden = false;
+                }
+            }
+            frame = window.requestAnimationFrame(draw);
+        };
+        draw();
+
+        return () => {
+            window.cancelAnimationFrame(frame);
+            context.close().catch(() => {});
+            level.hidden = true;
+        };
+    };
 
     const microphone = async () => {
         try {
@@ -298,6 +344,7 @@ root.querySelectorAll('[data-recorder]').forEach((recorder) => {
         media = new MediaRecorder(stream);
         media.addEventListener('dataavailable', (event) => { if (event.data.size) chunks.push(event.data); });
         media.addEventListener('stop', () => {
+            unlisten();
             stream.getTracks().forEach((track) => track.stop());
             window.clearInterval(tick);
             clock.hidden = true;
@@ -310,6 +357,7 @@ root.querySelectorAll('[data-recorder]').forEach((recorder) => {
             saving = save(blob, `recording.${extensionFor(type)}`);
         });
         media.start();
+        unlisten = listen(stream);
         const began = Date.now();
         clock.textContent = maxSeconds ? labels.labelRecordLeft.replace(':time', clockText(maxSeconds)) : '0:00';
         clock.hidden = false;

@@ -195,6 +195,11 @@ class AssessmentModesFrameworksTest extends TestCase
         $speaking = $this->question(['question_type' => 'speaking', 'prompt' => 'Nói', 'recording_max_seconds' => '90']);
         $this->postQuestion(['question_type' => 'essay', 'prompt' => 'Sai thứ tự', 'answer_length_unit' => 'words',
             'answer_min_length' => '9', 'answer_max_length' => '5'])->assertUnprocessable();
+        // A bound the answer box (20,000 characters) could never meet is refused (rà Kiểm tra 2026-12-05).
+        $this->postQuestion(['question_type' => 'essay', 'prompt' => 'Quá dài', 'answer_length_unit' => 'words', 'answer_min_length' => '5001'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['answer_min_length']);
+        $this->postQuestion(['question_type' => 'essay', 'prompt' => 'Quá dài', 'answer_length_unit' => 'characters', 'answer_max_length' => '20001'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['answer_max_length']);
         // A unit with no bound is refused, not saved as no limit (rà UI 2026-12-03).
         $this->postQuestion(['question_type' => 'essay', 'prompt' => 'Chỉ có đơn vị', 'answer_length_unit' => 'words'])
             ->assertUnprocessable()->assertJsonValidationErrors(['answer_min_length' => __('lf.LF_assessment_question_length_error_empty')]);
@@ -329,13 +334,13 @@ class AssessmentModesFrameworksTest extends TestCase
                 ->assertSee('>'.e(__('lf.LF_assessment_markup_help')).'</span>', false);
             $this->assertDoesNotMatchRegularExpression('/<div class="ui-field"[^>]*\shidden[\s>]/', $form->getContent());
         }
-        // The extra options (graded by hand only) stay folded while none holds a value (rà form 2026-12-02); Giữ nguyên thứ
-        // tự lựa chọn is a checkbox under the choices (rà UI 2026-12-03).
+        // The extra options (graded by hand only) are open from the start: they hold Tự luận's and Nói's main settings (rà
+        // Kiểm tra 2026-12-05); Giữ nguyên thứ tự lựa chọn is a checkbox under the choices (rà UI 2026-12-03).
         $edit = fn () => $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$question.'/edit', self::AJAX)->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/<details class="ui-field--full ui-question-more" x-show="gradedByHand"\s*>/', $edit());
+        $this->assertMatchesRegularExpression('/<details class="ui-field--full ui-question-more" x-show="gradedByHand" open>/', $edit());
         $this->assertDoesNotMatchRegularExpression('/id="assessment-question-form-keep-order"[^>]*checked/s', $edit());
         DB::table('core_assessment_questions')->where('id', $question)->update(['keep_option_order' => true]);
-        $this->assertMatchesRegularExpression('/<details class="ui-field--full ui-question-more" x-show="gradedByHand"\s*>/', $edit());
+        $this->assertMatchesRegularExpression('/<details class="ui-field--full ui-question-more" x-show="gradedByHand" open>/', $edit());
         $this->assertMatchesRegularExpression('/id="assessment-question-form-keep-order"[^>]*checked/s', $edit());
 
         // The quiz form: Số lần nghe and Chỉ ghi âm một lần for any category.

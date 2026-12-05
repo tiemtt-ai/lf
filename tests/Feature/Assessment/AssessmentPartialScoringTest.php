@@ -118,6 +118,11 @@ class AssessmentPartialScoringTest extends TestCase
             ->assertUnprocessable()->assertJsonFragment([__('lf.LF_assessment_question_error_publish_fill_blank_repeat')]);
         $this->saveQuestion(['question_type' => 'fill_blank', 'prompt' => '[[1]] và lại [[1]]', 'status' => 'draft', 'blanks' => [['no' => 1, 'kind' => 'input', 'accepted' => ['x']]]])
             ->assertCreated();
+        // Two choices of one list alike look the same in the learner's list: refused, a draft keeps them.
+        $alike = [['no' => 1, 'kind' => 'select', 'choices' => [['text' => 'Mèo', 'correct' => 1], ['text' => ' mèo ', 'correct' => 0]]]];
+        $this->saveQuestion(['question_type' => 'fill_blank', 'prompt' => 'Con [[1]]', 'blanks' => $alike])
+            ->assertUnprocessable()->assertJsonFragment([__('lf.LF_assessment_question_error_publish_fill_blank_choice_repeat')]);
+        $this->saveQuestion(['question_type' => 'fill_blank', 'prompt' => 'Con [[1]]', 'status' => 'draft', 'blanks' => $alike])->assertCreated();
 
         // Nối cặp and Sắp xếp.
         $match = $this->question(['question_type' => 'matching', 'prompt' => 'Nối', 'pairs' => [['left' => 'H2O', 'right' => 'nước'], ['left' => 'NaCl', 'right' => 'muối']], 'distractors' => ['đường']]);
@@ -327,6 +332,35 @@ class AssessmentPartialScoringTest extends TestCase
         $this->assertSame([1.0, 0.6667, 0.1667, 0.0, 0.0], [$ratio([1, 2, 3]), $ratio([1, 2]), $ratio([1, 2, 4]), $ratio([1, 2, 3, 4, 5]), $ratio([])]);
         $vq->scoring_method = 'all_or_nothing';
         $this->assertSame([1.0, 0.0], [$ratio([1, 2, 3]), $ratio([1, 2])]);
+    }
+
+    public function test_choices_alike_are_refused_and_excel_leaves_out_what_it_cannot_carry(): void
+    {
+        // Two choices alike (case and spacing aside) look the same to the learner: refused, a draft keeps them.
+        foreach (['single_choice', 'multiple_choice'] as $type) {
+            $this->saveQuestion(['question_type' => $type, 'prompt' => 'Trùng', 'options' => [['text' => '5', 'correct' => 1], ['text' => ' 5 ', 'correct' => 0]]])
+                ->assertUnprocessable()->assertJsonFragment([__('lf.LF_assessment_question_error_publish_choice_repeat')]);
+            $this->saveQuestion(['question_type' => $type, 'prompt' => 'Trùng', 'status' => 'draft', 'options' => [['text' => '5', 'correct' => 1], ['text' => '5', 'correct' => 0]]])
+                ->assertCreated();
+        }
+
+        // Seven choices (Excel has A–F) or a choice picture: left out of the file and counted in the list.
+        $letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+        $this->question(['question_type' => 'single_choice', 'prompt' => 'Bảy lựa chọn', 'options' => array_map(fn ($l) => ['text' => $l, 'correct' => (int) ($l === 'G')], $letters)]);
+        $picture = $this->question(['question_type' => 'single_choice', 'prompt' => 'Có ảnh', 'options' => [['text' => 'mèo', 'correct' => 1], ['text' => 'chó', 'correct' => 0]]]);
+        $media = DB::table('media_files')->insertGetId([
+            'customer_id' => $this->customerId, 'uploaded_by' => $this->admin->id, 'file_type' => 'image', 'mime_type' => 'image/png',
+            'original_name' => 'meo.png', 'display_name' => 'meo.png', 'extension' => 'png', 'storage_disk' => 'media_local',
+            'storage_bucket' => 'lf-test-media', 'storage_region' => 'ap-southeast-1', 'storage_key' => 'tenants/'.$this->customerId.'/meo.png',
+            'checksum' => 'sha256:meo', 'file_size_bytes' => 32, 'visibility' => 'private', 'status' => 'ready', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('core_assessment_question_options')->where('question_id', $picture->id)->where('sort_order', 1)->update(['media_file_id' => $media]);
+        $this->question(['question_type' => 'single_choice', 'prompt' => 'Sáu lựa chọn', 'options' => array_map(fn ($l) => ['text' => $l, 'correct' => (int) ($l === 'F')], array_slice($letters, 0, 6))]);
+
+        $exported = $this->export();
+        $this->assertSame(['Trùng', 'Trùng', 'Sáu lựa chọn'], array_column(array_slice($exported, 1), 1));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_question_export_skipped', ['count' => 2]));
     }
 
     public function test_a_true_false_version_frozen_before_d8_is_taken_and_graded_as_before(): void

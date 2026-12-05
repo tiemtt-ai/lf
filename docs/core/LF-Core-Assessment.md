@@ -57,7 +57,9 @@ Có:
     bằng `App\Support\SimpleXlsx` (ZipArchive + XMLReader), không thêm thư viện.
   * Xuất Excel trên trang Câu hỏi: các câu đang thấy theo bộ lọc hiện tại
     (cùng phạm vi danh sách: admin cả tenant, giáo viên câu của mình), đúng các
-    cột của file mẫu nên nhập lại được; tối đa 5.000 câu. Nút theo UI Kit:
+    cột của file mẫu nên nhập lại được; tối đa 5.000 câu. Bỏ qua câu chỉ soạn
+    được bằng form: Nối cặp, Sắp xếp, Trắc nghiệm quá 6 lựa chọn (A–F) hoặc có
+    ảnh trong lựa chọn (2026-12-05); trang ghi số câu bỏ qua. Nút theo UI Kit:
     Nhập Excel (`file-input`), Xuất Excel (`file-output`).
   * Excel từ đợt 2 (ADR-0036 D8, D9): thêm cột Mức độ nhận thức và Cách tính
     điểm (trống = Đúng hết). Đúng / Sai nhiều ý: các ý ở cột lựa chọn, đáp án
@@ -321,8 +323,13 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   `AnswerLength`): trang làm bài đếm khi gõ, trang chấm hiện số đếm và tô màu khi
   lệch; chỉ cảnh báo, không chặn nộp. Form (rà UI 2026-12-03) chỉ hiện Tối
   thiểu / Tối đa khi đã chọn đơn vị, nhãn kèm đơn vị; chọn đơn vị mà để trống cả
-  hai thì báo lỗi thay vì lưu thành không giới hạn. **Ghi âm tối đa** (10–1800 giây) cho câu
-  Nói: hết giờ trang làm bài tự dừng và lưu.
+  hai thì báo lỗi thay vì lưu thành không giới hạn. Giới hạn không vượt sức chứa
+  ô trả lời (20.000 ký tự): tối đa 5.000 từ hoặc 20.000 ký tự
+  (`AnswerLength::CEILINGS`, rà Kiểm tra 2026-12-05). Khối Tùy chọn thêm (chỉ hiện
+  với Tự luận, Nói) mở sẵn vì chứa cài đặt chính của hai dạng. **Ghi âm tối đa** (10–1800 giây) cho câu
+  Nói: hết giờ trang làm bài tự dừng và lưu. Khi ghi âm có thanh mức âm; 5 giây đầu
+  gần như không có tiếng thì báo "Không nghe thấy tiếng, kiểm tra micro" (rà Kiểm
+  tra 2026-12-05, chỉ trên trang làm bài).
 * **Trộn thứ tự** (ADR-0036 Amendment 1.2, D10.6, đợt 3A): hai cài đặt của đề,
   `shuffle_questions` và `shuffle_options`, chụp vào phiên bản; Đề thi điền sẵn
   bật cả hai, Bài tập và Luyện tập tắt; Bài thi tổ hợp không có (đề thành phần
@@ -475,7 +482,10 @@ Sắp xếp và Nối cặp chấm theo chữ của mục (2026-11-30): hai mụ
 cat / saw / the / dog"; hai vế phải cùng là "động vật") là một với học viên nên
 đặt mục nào vào chỗ của mục kia cũng đúng. Hai vế trái giống nhau (so như
 đáp án gõ: không phân biệt hoa thường, khoảng trắng) thì không lưu được câu
-Sẵn sàng, bản nháp vẫn giữ (2026-12-05). Câu Đáp án số hiện dòng cách gõ dưới
+Sẵn sàng, bản nháp vẫn giữ (2026-12-05). Trắc nghiệm cũng vậy với hai lựa chọn
+chỉ có chữ giống nhau (lựa chọn có ảnh không so), và ô chọn của Điền chỗ trống
+có hai lựa chọn giống nhau; đổi Nhiều đáp án sang Một đáp
+án thì chỉ giữ lựa chọn đúng đầu tiên (2026-12-05). Câu Đáp án số hiện dòng cách gõ dưới
 ô trả lời ở trang làm bài ("1.200" được đọc là 1,2, không phải một nghìn hai
 trăm); dấu trừ `−` (U+2212) được đọc như `-`.
 Trang kết quả hiện từng phần (đã chọn / đáp án, theo quyền xem đáp án) và nhãn

@@ -22,9 +22,6 @@
     // ⓘ of Dạng câu (rà Kiểm tra 2026-12-05): what the learner does in the chosen type, with a short example.
     $typeHelps = collect($types::keys())->mapWithKeys(fn (string $type) => [$type => __('lf.LF_assessment_question_type_help_'.$type)]);
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_selection')).'"';
-    // Tùy chọn thêm opens by itself when one of its settings holds a value.
-    $moreOpen = $question && ($question->rubric_id || $question->answer_length_unit || $question->recording_max_seconds
-        || $question->prepare_seconds || $question->allow_file_answer || filled($content?->reference_answer));
 @endphp
 <form class="ui-modal__form ui-question-form" method="POST" enctype="multipart/form-data" novalidate data-modal-columns="3"
       action="{{ $isEdit ? route($routePrefix.'.update', $question->id) : route($routePrefix.'.store') }}"
@@ -33,6 +30,19 @@
           {{-- Choices keep a stable key: a picked image file stays with its row when another row is removed. --}}
           options: @js($choiceOptions->values()).map((option, i) => ({ ...option, preview: null, uid: i })),
           nextUid: 100,
+          {{-- Nhiều đáp án → một đáp án keeps only the first choice marked correct (rà Kiểm tra 2026-12-05): a radio shows one,
+               so two green rows would save as an error the author cannot see. The marks are set again after the switch: the
+               radios share one name, so the browser has unticked rows whose `correct` did not change. --}}
+          init() {
+              this.$watch('type', (type) => {
+                  if (type === 'single_choice') {
+                      const first = this.options.findIndex(option => option.correct);
+                      this.options.forEach((option, i) => option.correct = i === first);
+                  }
+                  this.$nextTick(() => this.$el.querySelectorAll('[name=choice_correct_marker]')
+                      .forEach((marker, i) => marker.checked = Boolean(this.options[i]?.correct)));
+              });
+          },
           watchSlot(item, set) {
               const slot = item.querySelector('[data-ui-media-slot]');
               const read = () => set(slot.dataset.state === 'filled');
@@ -144,7 +154,7 @@
         <div class="ui-modal__grid">
             {{-- Dạng câu | Danh mục | Trạng thái (or the quiz section) | Điểm, then the classification and Cách tính điểm. --}}
             <div class="ui-field--full ui-question-head">
-                <div class="ui-field">
+                <div class="ui-field ui-question-type-field">
                     <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-type"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_type') }}</span> <x-info-tip :text="$typeHelps[$selectedType] ?? ''" :expr="'('.\Illuminate\Support\Js::from($typeHelps).')[type] ?? \'\''" /></label>
                     <select id="assessment-question-form-type" name="question_type" data-ui-kit-select required x-model="type" {!! $selectLabels !!}>
                         @foreach ($types::keys() as $type)
@@ -303,7 +313,12 @@
                  stays one line (Enter does nothing). --}}
             <div class="ui-field ui-field--full" :data-ui-error-for="isChoice ? 'options' : null" x-show="isChoice">
                 <div class="ui-question-choice__head">
-                    <span class="ui-field__label">{{ __('lf.LF_assessment_question_choices') }}</span>
+                    {{-- The hint in ⓘ, the count on the add button (rà Kiểm tra 2026-12-05). --}}
+                    <span class="ui-field__label ui-field__label--tip">
+                        <span>{{ __('lf.LF_assessment_question_choices') }}</span>
+                        <x-info-tip :text="__($selectedType === 'multiple_choice' ? 'lf.LF_assessment_question_choices_help_multiple' : 'lf.LF_assessment_question_choices_help_single')"
+                                    :expr="'type === \'single_choice\' ? '.\Illuminate\Support\Js::from(__('lf.LF_assessment_question_choices_help_single')).' : '.\Illuminate\Support\Js::from(__('lf.LF_assessment_question_choices_help_multiple'))" />
+                    </span>
                     <label class="ui-question-choice__numbering" for="assessment-question-form-numbering">
                         <span>{{ __('lf.LF_assessment_question_numbering') }}</span>
                         <select id="assessment-question-form-numbering" name="option_numbering" x-model="numbering" :disabled="! isChoice" data-ui-kit-select {!! $selectLabels !!}>
@@ -313,7 +328,6 @@
                         </select>
                     </label>
                 </div>
-                <p class="ui-caption" x-text="type === 'single_choice' ? @js(__('lf.LF_assessment_question_choices_help_single')) : @js(__('lf.LF_assessment_question_choices_help_multiple'))"></p>
                 <div class="ui-question-answers__error" data-ui-error-slot></div>
                 <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_choices') }}">
                     <template x-for="(option, index) in options" :key="option.uid">
@@ -375,6 +389,7 @@
                     <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="options.push({ text: '', correct: false, media_id: null, image_url: null, preview: null, uid: nextUid++ })" :disabled="options.length >= 20">
                         <x-backend-icon name="plus" class="ui-icon" />
                         {{ __('lf.LF_assessment_question_choice_add') }}
+                        <span class="ui-question-parts__count" x-text="options.length + '/20'"></span>
                     </button>
                     {{-- Giữ nguyên thứ tự lựa chọn (ADR-0036 D10.6.3): a quiz that shuffles choices leaves this question's alone. --}}
                     <div class="ui-question-choice__keep">
@@ -390,12 +405,14 @@
 @include('assessments.questions.partials.answers-parts')
 
             <div class="ui-field ui-field--full" :data-ui-error-for="type === 'short_answer' ? 'options' : null" x-show="type === 'short_answer'">
-                <span class="ui-field__label">{{ __('lf.LF_assessment_question_accepted_answers') }}</span>
-                {{-- Kiểu chữ or kiểu số (D8.2): numbers are compared as numbers, within the tolerance. --}}
+                {{-- Kiểu chữ or kiểu số (D8.2): numbers are compared as numbers, within the tolerance. Its own label and ⓘ, above
+                     the answers, so it does not read as an answer (rà Kiểm tra 2026-12-05). --}}
+                <span class="ui-field__label ui-field__label--tip"><span>{{ __('lf.LF_assessment_question_answer_kind') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_answer_kind_help')" /></span>
                 <span class="ui-radio-group__options" role="radiogroup" aria-label="{{ __('lf.LF_assessment_question_answer_kind') }}">
                     <label class="ui-check"><input type="radio" name="answer_kind" value="text" x-model="answerKind" :disabled="type !== 'short_answer'"> {{ __('lf.LF_assessment_question_answer_kind_text') }}</label>
                     <label class="ui-check"><input type="radio" name="answer_kind" value="number" x-model="answerKind" :disabled="type !== 'short_answer'"> {{ __('lf.LF_assessment_question_answer_kind_number') }}</label>
                 </span>
+                <span class="ui-field__label">{{ __('lf.LF_assessment_question_accepted_answers') }}</span>
                 <p class="ui-caption" x-text="answerKind === 'number' ? @js(__('lf.LF_assessment_question_number_hint')) : @js(__('lf.LF_assessment_question_accepted_answers_help'))"></p>
                 <div class="ui-question-answers__error" data-ui-error-slot></div>
                 <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_accepted_answers') }}">
@@ -415,6 +432,7 @@
                     <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="answers.push('')" :disabled="answers.length >= 20">
                         <x-backend-icon name="plus" class="ui-icon" />
                         {{ __('lf.LF_assessment_question_accepted_answer_add') }}
+                        <span class="ui-question-parts__count" x-text="answers.length + '/20'"></span>
                     </button>
                 </div>
                 <div class="ui-question-parts__tolerance" x-show="answerKind === 'number'" x-cloak>
@@ -424,8 +442,9 @@
                 </div>
             </div>
 
-            {{-- Tùy chọn thêm: what a type allows beyond its answers, folded; open when one of them holds a value. --}}
-            <details class="ui-field--full ui-question-more" x-show="gradedByHand" @if ($moreOpen) open @endif>
+            {{-- Tùy chọn thêm: what a hand-graded type (Tự luận, Nói) allows beyond its prompt; shown only for them and open
+                 from the start, since it holds their main settings (rà Kiểm tra 2026-12-05). --}}
+            <details class="ui-field--full ui-question-more" x-show="gradedByHand" open>
                 <summary class="ui-question-more__summary cursor-interaction">{{ __('lf.LF_assessment_question_more') }}</summary>
                 <div class="ui-question-more__grid">
                     <div class="ui-field ui-question-more__wide" x-show="gradedByHand">
@@ -441,7 +460,7 @@
 
                     {{-- Giới hạn độ dài (ADR-0036 D10.3): a warning on the take page, never a block. --}}
                     <div class="ui-field" x-show="type === 'essay'" x-cloak>
-                        <label class="ui-field__label" for="assessment-question-form-length-unit">{{ __('lf.LF_assessment_question_length') }}</label>
+                        <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-length-unit"><span>{{ __('lf.LF_assessment_question_length') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_length_help')" /></label>
                         <select id="assessment-question-form-length-unit" name="answer_length_unit" data-ui-kit-select {!! $selectLabels !!} :disabled="type !== 'essay'"
                                 x-on:change="lengthUnit = $event.target.value">
                             <option value="">{{ __('lf.LF_assessment_question_length_none') }}</option>
@@ -452,12 +471,12 @@
                     </div>
                     <div class="ui-field" x-show="type === 'essay' && lengthUnit" x-cloak>
                         <label class="ui-field__label" for="assessment-question-form-length-min" x-text="lengthLabel(@js(__('lf.LF_assessment_question_length_min_label')))">{{ __('lf.LF_assessment_question_length_min_label') }}</label>
-                        <input id="assessment-question-form-length-min" type="number" name="answer_min_length" min="0" max="100000" step="1" inputmode="numeric"
+                        <input id="assessment-question-form-length-min" type="number" name="answer_min_length" min="0" :max="lengthUnit === 'words' ? @js(\App\Services\Assessment\AnswerLength::CEILINGS['words']) : @js(\App\Services\Assessment\AnswerLength::CEILINGS['characters'])" step="1" inputmode="numeric"
                                value="{{ $question?->answer_min_length }}" :disabled="type !== 'essay' || ! lengthUnit">
                     </div>
                     <div class="ui-field" x-show="type === 'essay' && lengthUnit" x-cloak>
                         <label class="ui-field__label" for="assessment-question-form-length-max" x-text="lengthLabel(@js(__('lf.LF_assessment_question_length_max_label')))">{{ __('lf.LF_assessment_question_length_max_label') }}</label>
-                        <input id="assessment-question-form-length-max" type="number" name="answer_max_length" min="1" max="100000" step="1" inputmode="numeric"
+                        <input id="assessment-question-form-length-max" type="number" name="answer_max_length" min="1" :max="lengthUnit === 'words' ? @js(\App\Services\Assessment\AnswerLength::CEILINGS['words']) : @js(\App\Services\Assessment\AnswerLength::CEILINGS['characters'])" step="1" inputmode="numeric"
                                value="{{ $question?->answer_max_length }}" :disabled="type !== 'essay' || ! lengthUnit">
                     </div>
                     {{-- Thời gian ghi âm tối đa (D10.4): the take page stops the recording and saves it. --}}

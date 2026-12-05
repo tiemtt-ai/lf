@@ -17,6 +17,10 @@ final class SingleChoice extends ListChoiceType
 
     public function answerProblem(array $options, array $question = []): ?string
     {
-        return count($options) < 2 || $this->correctCount($options) !== 1 ? 'single' : null;
+        if (count($options) < 2 || $this->correctCount($options) !== 1) {
+            return 'single';
+        }
+
+        return $this->repeatsChoice($options) ? 'choice_repeat' : null;
     }
 }

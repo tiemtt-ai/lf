@@ -495,6 +495,40 @@ li.lf-exam-option {
     background: var(--student-danger);
 }
 
+/* Mức âm (rà Kiểm tra 2026-12-05): a short bar beside the clock while recording. */
+.lf-exam-recorder__level {
+    width: 72px;
+    height: 6px;
+    overflow: hidden;
+    display: inline-block;
+    border-radius: 999px;
+    background: var(--student-border);
+}
+
+.lf-exam-recorder__level[hidden] {
+    display: none;
+}
+
+.lf-exam-recorder__level > span {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: inherit;
+    background: var(--student-green-text);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform .08s linear;
+}
+
+.lf-exam-recorder__quiet {
+    color: var(--student-danger-text);
+    font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lf-exam-recorder__level > span { transition: none; }
+}
+
 .lf-exam-recorder__file {
     display: grid;
     gap: 4px;

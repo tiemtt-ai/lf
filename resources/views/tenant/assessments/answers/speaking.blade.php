@@ -21,6 +21,8 @@
         <button type="button" class="student-button is-outline is-small" data-record-stop hidden>{{ __('lf.LF_assessment_learner_record_stop') }}</button>
         <button type="button" class="student-button is-small" data-record-retry hidden>{{ __('lf.LF_assessment_learner_record_retry') }}</button>
         <span class="lf-exam-recorder__time" data-record-time aria-live="off" hidden>0:00</span>
+        {{-- Mức âm (rà Kiểm tra 2026-12-05): shows the microphone is heard while recording. --}}
+        <span class="lf-exam-recorder__level" data-record-level aria-hidden="true" hidden><span></span></span>
     </div>
     <audio class="lf-exam-media" controls data-record-preview hidden></audio>
     <p class="student-section-copy" data-record-status role="status">{{ match (true) {
@@ -29,6 +31,7 @@
         $prepare => __('lf.LF_assessment_learner_prepare_help', ['time' => sprintf('%d:%02d', intdiv($question->prepare_seconds, 60), $question->prepare_seconds % 60)]),
         default => __('lf.LF_assessment_learner_record_help'),
     } }}</p>
+    <p class="student-section-copy lf-exam-recorder__quiet" data-record-quiet role="alert" hidden>{{ __('lf.LF_assessment_learner_record_quiet') }}</p>
     @if ($question->recording_max_seconds)
         <p class="student-section-copy">{{ __('lf.LF_assessment_learner_record_limit', ['time' => sprintf('%d:%02d', intdiv($question->recording_max_seconds, 60), $question->recording_max_seconds % 60)]) }}</p>
     @endif

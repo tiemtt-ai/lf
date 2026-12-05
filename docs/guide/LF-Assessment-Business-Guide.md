@@ -209,12 +209,12 @@ Chín dạng câu (Đáp án ngắn có thêm kiểu số):
 
 | Dạng | Cách làm | Chấm |
 |---|---|---|
-| Trắc nghiệm một đáp án | Chọn một lựa chọn | Máy |
-| Trắc nghiệm nhiều đáp án | Chọn nhiều lựa chọn | Máy |
+| Trắc nghiệm một đáp án | Chọn một lựa chọn; 2–20 lựa chọn, không được có hai lựa chọn giống nhau | Máy |
+| Trắc nghiệm nhiều đáp án | Chọn nhiều lựa chọn; 2–20 lựa chọn, không được có hai lựa chọn giống nhau | Máy |
 | Đúng / Sai | 1–6 ý, mỗi ý chọn Đúng hoặc Sai | Máy |
 | Điền đáp án ngắn | Gõ chữ; không phân biệt hoa thường, khoảng trắng thừa, chữ số toàn chiều rộng (１２), cách đặt dấu hòa / hoà | Máy, giáo viên sửa điểm được |
 | Đáp án số | Gõ số (`0,5` hay `0.5`), có sai số cho phép | Máy, giáo viên sửa điểm được |
-| Điền chỗ trống | Tối đa 20 ô trong đề bài, mỗi ô xuất hiện một lần; mỗi ô là ô gõ hoặc ô chọn | Máy, giáo viên sửa điểm được |
+| Điền chỗ trống | Tối đa 20 ô trong đề bài, mỗi ô xuất hiện một lần; mỗi ô là ô gõ hoặc ô chọn (2–10 lựa chọn, không được có hai lựa chọn giống nhau) | Máy, giáo viên sửa điểm được |
 | Nối cặp | 2–10 cặp, thêm tối đa 5 vế gây nhiễu | Máy |
 | Sắp xếp | 2–10 mục, xếp bằng nút lên / xuống | Máy |
 | Tự luận | Gõ chữ; có thể cho nộp tệp | Giáo viên |
@@ -236,7 +236,8 @@ Thông tin của một câu:
   Tiêu chí chấm (Tự luận, Nói); Lời thoại (câu có audio; bỏ audio thì lời
   thoại cũng bị xoá khi lưu).
 * Điểm của câu là điểm mặc định khi thêm vào đề; mỗi đề sửa được điểm riêng.
-* Giới hạn độ dài: chọn đơn vị (từ / ký tự) rồi nhập Tối thiểu hoặc Tối đa.
+* Giới hạn độ dài: chọn đơn vị (từ / ký tự) rồi nhập Tối thiểu hoặc Tối đa,
+  không quá 5.000 từ hoặc 20.000 ký tự. Chỉ nhắc học viên, không chặn nộp bài.
 
 Nội dung có định dạng:
 
@@ -288,8 +289,9 @@ Nội dung có định dạng:
 * Tệp mẫu luôn đủ cột. Tệp có dòng tiêu đề đúng tên cột của LF thì thiếu cột
   vẫn nhập được. Để trống Cách tính điểm thì câu tính Đúng hết.
 * **Xuất Excel** xuất các câu đang thấy theo bộ lọc, tối đa 5.000 câu, cùng
-  cột với tệp mẫu nên nhập lại được. Câu Nối cặp, Sắp xếp bị bỏ qua và trang
-  ghi rõ số câu bỏ qua.
+  cột với tệp mẫu nên nhập lại được. Câu Nối cặp, Sắp xếp, câu trắc nghiệm
+  quá 6 lựa chọn (A–F) hoặc có ảnh trong lựa chọn bị bỏ qua và trang ghi rõ số
+  câu bỏ qua.
 
 ---
 

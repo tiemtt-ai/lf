@@ -13,6 +13,17 @@ final class AnswerLength
 {
     public const UNITS = ['words', 'characters'];
 
+    /**
+     * The most a limit may ask for (rà Kiểm tra 2026-12-05): the answer box takes 20,000 characters, about 5,000
+     * Vietnamese words, so a bound above that could never be met.
+     */
+    public const CEILINGS = ['words' => 5000, 'characters' => 20000];
+
+    public static function ceiling(?string $unit): int
+    {
+        return self::CEILINGS[$unit] ?? self::CEILINGS['characters'];
+    }
+
     public static function count(?string $text, string $unit): int
     {
         $text = trim((string) $text);

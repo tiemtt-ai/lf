@@ -123,7 +123,7 @@ final class AssessmentQuestionImportService
             $type = QuestionTypes::get($question->question_type);
             $cells = $type->exportCells($options->get($question->id, collect())->values(), $question);
             if ($cells === null) {
-                continue; // Nối cặp, Sắp xếp: written only in the form.
+                continue; // Nối cặp, Sắp xếp, Trắc nghiệm past A–F or with a choice picture: written only in the form.
             }
             $choices = array_replace(array_fill(0, count(self::OPTION_LETTERS), ''), $cells['choices']);
             $answer = $cells['answer'];
