@@ -3796,6 +3796,12 @@
 .lf-admin-ui .ui-question-choice__field textarea { display: block; width: 100%; min-height: 38px; padding-right: 76px; resize: none; overflow: hidden; line-height: 20px; }
 .lf-admin-ui .ui-question-choice__image-tools { position: absolute; top: 4px; right: 4px; display: inline-flex; gap: 2px; }
 .lf-admin-ui .ui-question-choice__image-tools[x-cloak] { display: none; }
+/* Công thức of a choice (Owner 2026-12-05): ∑ last of the tools in the box, the drawn formulas under it. */
+/* Two tools in the box now (Ảnh, ∑): the frame icons of the popup tiles at the tiles' size. */
+.lf-admin-ui .ui-markup-popup__image--upload .ui-markup-popup__image-frame .ui-icon { width: 22px; height: 22px; }
+.lf-admin-ui .ui-question-choice__image-tools [x-cloak] { display: none; }
+.lf-admin-ui .ui-question-choice__math { margin: 0; padding: 2px 4px 4px; font-size: 14px; line-height: 1.6; color: var(--ui-text); overflow-x: auto; overflow-y: hidden; }
+.lf-admin-ui .ui-question-choice__math[x-cloak] { display: none; }
 .lf-admin-ui .ui-question-choice__image-pick { position: relative; display: inline-flex; padding: 0; border: 0; background: transparent; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; color: var(--ui-muted); }
 .lf-admin-ui .ui-question-choice__image-pick:hover, .lf-admin-ui .ui-question-choice__image-pick:focus-within { background: var(--ui-color-eef0fb); color: var(--ui-primary); }
 .lf-admin-ui .ui-question-choice__image-pick .ui-icon { width: 18px; height: 18px; }

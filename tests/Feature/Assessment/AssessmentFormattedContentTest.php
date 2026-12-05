@@ -84,6 +84,16 @@ class AssessmentFormattedContentTest extends TestCase
             ->assertSee('2\*3\*4', false)
             ->assertSee('data-markup-editor', false)
             ->assertSee('data-markup-field', false);
+
+        // Công thức of a choice (Owner 2026-12-05): every choice ends with a ∑, the toolbar's formula tool, and no switch.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$id.'/edit', self::AJAX)->assertOk()
+            ->assertSee('data-markup-tool="formula"', false)
+            ->assertSee('x-on:click="editFormula(option, $el)"', false)
+            ->assertDontSee('formulaChoices', false)
+            // Ảnh of a choice is one tool whose popup offers Tải lên | Thư viện; the file input stays in the row.
+            ->assertSee('x-on:click="openChoiceImage(index, $el)"', false)
+            ->assertSee('x-ref="choiceImage"', false)
+            ->assertSee(':name="\'option_image_files[\' + index + \']\'"', false);
     }
 
     public function test_preview_renders_the_text_for_authors_only(): void

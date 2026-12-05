@@ -379,6 +379,14 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   Dòng câu trả lời chưa có tệp vẫn là câu bỏ trống. Lần thử trên trình duyệt
   2026-11-28 dùng micro giả lập (luồng âm thanh tạo bằng Web Audio).
 
+Công thức của lựa chọn (Owner 2026-12-05): nút ∑ cuối mỗi ô lựa chọn Trắc nghiệm
+(`data-markup-tool="formula"`, sau nút Ảnh, hiện cả khi lựa chọn có ảnh). Nút
+Ảnh của lựa chọn mở popup "Ảnh của lựa chọn …" (`x-ref="choiceImage"`, cùng kiểu
+`ui-markup-popup--image`) với Tải lên (bấm ô tệp ẩn của dòng) | Thư viện
+(`pickOptionLibrary`) đặt con trỏ vào công thức đầu của lựa chọn rồi dùng công cụ Công thức của
+thanh định dạng; lựa chọn có `\(` hiện dòng vẽ công thức bằng KaTeX dưới ô
+(`.lf-math`, `drawMath` của assessment-markup.js). Không có ô tích bật / tắt.
+
 Xem mẫu trên form câu hỏi (Owner 2026-12-05): liên kết "Xem mẫu" bên phải nhãn Dạng
 câu mở popup của dạng câu đang chọn, gồm mô tả, cách nhập, ảnh form đã điền
 (đánh số 4 bước), ảnh câu đó ở trang làm bài, dưới ảnh đó là Cách tính điểm

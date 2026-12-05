@@ -85,6 +85,45 @@
           get gradedByHand() { return this.handGraded.includes(this.type); },
           get takesFiles() { return this.fileTypes.includes(this.type); },
           get isChoice() { return this.type === 'single_choice' || this.type === 'multiple_choice'; },
+          {{-- Công thức of a choice (Owner 2026-12-05): the ∑ last in each choice opens the formula editor on it; a choice holding a
+               formula draws it on a line under the box. --}}
+          imageChoice: null,
+          imageButton: null,
+          openChoiceImage(index, button) {
+              this.imageChoice = index;
+              this.imageButton = button;
+              this.$refs.choiceImage.showModal();
+          },
+          {{-- Tải lên: the row's own file input; Thư viện: the form's library picker, answering the row's Ảnh button. --}}
+          choiceImageUpload() {
+              this.$refs.choiceImage.close();
+              this.imageButton?.closest('.ui-question-answers__row')?.querySelector('input[type=file]')?.click();
+          },
+          choiceImageLibrary() {
+              this.$refs.choiceImage.close();
+              if (this.imageButton && this.options[this.imageChoice]) this.pickOptionLibrary(this.options[this.imageChoice], this.imageButton, this.imageChoice);
+          },
+          editFormula(option, button) {
+              const box = button.closest('.ui-question-choice__field').querySelector('textarea');
+              box.focus();
+              const at = box.value.indexOf('\\(');
+              const caret = at >= 0 ? at + 2 : box.value.length;
+              box.setSelectionRange(caret, caret);
+          },
+          drawChoiceMath(line, text) {
+              line.replaceChildren();
+              const pattern = /\\\(([\s\S]*?)\\\)/g;
+              let last = 0, found;
+              while ((found = pattern.exec(text ?? '')) !== null) {
+                  line.append(text.slice(last, found.index));
+                  const math = document.createElement('span');
+                  math.className = 'lf-math';
+                  math.dataset.tex = found[1];
+                  line.append(math);
+                  last = pattern.lastIndex;
+              }
+              line.append((text ?? '').slice(last));
+          },
           {{-- Đánh số of the choices (rà UI 2026-12-03): A, B, C or 1, 2, 3. --}}
           numbering: @js($choiceNumbering),
           letter(index) { return this.numbering === 'number' ? String(index + 1) : String.fromCharCode(65 + index); },
@@ -362,19 +401,27 @@
                                               x-on:input="option.text = option.text.replace(/\s*\n\s*/g, ' '); grow($el)"
                                               x-on:keydown.enter.prevent></textarea>
                                     {{-- Ảnh of the choice: Tải lên | Thư viện, the same pair as every file choice of the form. --}}
-                                    <div class="ui-question-choice__image-tools" x-show="! hasOptionImage(option)">
-                                        <label class="ui-question-choice__image-pick cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_choice_image_add') }}">
-                                            <x-backend-icon name="upload" class="ui-icon" />
-                                            <input type="file" accept="image/*" class="sr-only" :name="'option_image_files[' + index + ']'" :disabled="! isChoice"
-                                                   x-on:change="pickOptionImage(option, $event)" :aria-label="@js(__('lf.LF_assessment_question_choice_image_add')) + ' ' + letter(index)">
-                                        </label>
-                                        <button type="button" class="ui-question-choice__image-pick cursor-interaction" data-tooltip="{{ __('lf.LF_assessment_question_choice_image_library') }}"
-                                                aria-haspopup="dialog" :disabled="! isChoice" x-on:click="pickOptionLibrary(option, $el, index)"
-                                                :aria-label="@js(__('lf.LF_assessment_question_choice_image_library')) + ' ' + letter(index)">
-                                            <x-backend-icon name="folder" class="ui-icon" />
+                                    <div class="ui-question-choice__image-tools">
+                                        {{-- Ảnh (Owner 2026-12-05): one tool; its popup offers Tải lên | Thư viện as the toolbar's Ảnh does. The file
+                                             input stays in the row, where the form sends it. --}}
+                                        <button type="button" class="ui-question-choice__image-pick cursor-interaction" x-show="! hasOptionImage(option)" data-tooltip="{{ __('lf.LF_assessment_question_choice_image_button') }}"
+                                                aria-haspopup="dialog" :disabled="! isChoice" x-on:click="openChoiceImage(index, $el)"
+                                                :aria-label="@js(__('lf.LF_assessment_question_choice_image_button')) + ' ' + letter(index)">
+                                            <x-backend-icon name="image" class="ui-icon" />
+                                        </button>
+                                        <input type="file" accept="image/*" class="sr-only" tabindex="-1" :name="'option_image_files[' + index + ']'" :disabled="! isChoice"
+                                               x-on:change="pickOptionImage(option, $event)" :aria-label="@js(__('lf.LF_assessment_question_choice_image_add')) + ' ' + letter(index)">
+                                        {{-- ∑: the toolbar's Công thức tool (assessment-markup.js) on this choice, its formula opened when it has one. --}}
+                                        <button type="button" class="ui-question-choice__image-pick cursor-interaction" data-markup-tool="formula"
+                                                data-tooltip="{{ __('lf.LF_assessment_question_choice_formula') }}" aria-haspopup="dialog" :disabled="! isChoice"
+                                                x-on:click="editFormula(option, $el)"
+                                                :aria-label="@js(__('lf.LF_assessment_question_choice_formula')) + ' ' + letter(index)">
+                                            <x-backend-icon name="sigma" class="ui-icon" />
                                         </button>
                                     </div>
                                 </div>
+                                <p class="ui-question-choice__math" x-show="(option.text ?? '').includes('\\(')" x-cloak
+                                   x-effect="drawChoiceMath($el, option.text)" aria-hidden="true"></p>
                                 <div class="ui-question-choice__image" x-show="hasOptionImage(option)" x-cloak>
                                     <template x-if="optionImage(option)">
                                         <img :src="optionImage(option)" :alt="@js(__('lf.LF_assessment_question_choice_image')) + ' ' + letter(index)">
@@ -396,6 +443,32 @@
                         </div>
                     </template>
                 </div>
+                {{-- The Ảnh popup of a choice: Tải lên | Thư viện, as the toolbar's Ảnh popup (Owner 2026-12-05). --}}
+                <dialog class="ui-modal ui-markup-popup ui-markup-popup--image" x-ref="choiceImage" aria-labelledby="assessment-question-choice-image-title"
+                        x-on:click.self="$el.close()" x-on:keydown.escape.stop>
+                    <div class="ui-modal__form">
+                        <header class="ui-modal__header">
+                            <h3 id="assessment-question-choice-image-title" x-text="@js(__('lf.LF_assessment_question_choice_image_title', ['letter' => '__L__'])).replace('__L__', letter(imageChoice ?? 0))"></h3>
+                            <button type="button" class="ui-modal__close cursor-interaction" aria-label="{{ __('lf.LF_common_button_close') }}" x-on:click="$refs.choiceImage.close()">×</button>
+                        </header>
+                        <div class="ui-modal__body ui-markup-popup__body">
+                            <div class="ui-markup-popup__images">
+                                <button type="button" class="ui-markup-popup__image ui-markup-popup__image--upload cursor-interaction" x-on:click="choiceImageUpload()">
+                                    <span class="ui-markup-popup__image-frame" aria-hidden="true"><x-backend-icon name="upload" class="ui-icon" /></span>
+                                    <span class="ui-markup-popup__image-name">{{ __('lf.LF_media_slot_upload') }}</span>
+                                </button>
+                                <button type="button" class="ui-markup-popup__image ui-markup-popup__image--upload cursor-interaction" x-on:click="choiceImageLibrary()">
+                                    <span class="ui-markup-popup__image-frame" aria-hidden="true"><x-backend-icon name="folder" class="ui-icon" /></span>
+                                    <span class="ui-markup-popup__image-name">{{ __('lf.LF_media_pick_short') }}</span>
+                                </button>
+                            </div>
+                            <p class="ui-caption">{{ __('lf.LF_assessment_question_choice_image_help') }}</p>
+                        </div>
+                        <footer class="ui-modal__footer">
+                            <button type="button" class="ui-button cursor-interaction" x-on:click="$refs.choiceImage.close()">{{ __('lf.LF_common_button_cancel') }}</button>
+                        </footer>
+                    </div>
+                </dialog>
                 <div class="ui-question-choice__after">
                     <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="options.push({ text: '', correct: false, media_id: null, image_url: null, preview: null, uid: nextUid++ })" :disabled="options.length >= 20">
                         <x-backend-icon name="plus" class="ui-icon" />

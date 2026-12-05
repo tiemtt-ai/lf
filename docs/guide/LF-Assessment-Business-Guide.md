@@ -249,6 +249,11 @@ Nội dung có định dạng:
   đậm, nghiêng, gạch chân, chỉ số trên / dưới, công thức toán và hoá học, bảng.
   Có thanh công cụ, trình gõ công thức trực quan và Xem trước. Xem trước của
   câu hỏi hiện cả đề bài và các lựa chọn / ý / cặp / mục như học viên đọc.
+* Ảnh của lựa chọn: nút Ảnh trong ô lựa chọn mở popup "Ảnh của lựa chọn …" với
+  hai ô Tải lên | Thư viện, giống popup Ảnh của nội dung.
+* Công thức trong lựa chọn trắc nghiệm: nút ∑ cuối mỗi ô lựa chọn (sau nút Ảnh)
+  mở trình gõ công thức cho đúng lựa chọn đó (đã có công thức thì mở
+  để sửa); lựa chọn có công thức hiện thêm dòng công thức đã vẽ (½, ¼…) dưới ô.
 * Ảnh: tối đa 5 ảnh cho đề bài, đặt giữa chữ hoặc để dưới đề bài; mỗi lựa chọn
   kèm được một ảnh. Âm thanh: một tệp cho mỗi câu.
 * Ảnh của lựa chọn nhận jpg, jpeg, png, gif, webp. Tệp thay bị từ chối thì câu
