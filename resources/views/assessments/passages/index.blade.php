@@ -157,11 +157,17 @@
                                 <span class="mk-name-line">
                                     <a class="mk-name-text" href="{{ route($routePrefix.'.show', $passage->id) }}">{{ $passage->title }}</a>
                                 </span>
-                                <p class="ui-caption">
-                                    {{ $passage->skill_type ? __('lf.LF_assessment_question_skill_'.$passage->skill_type) : __('lf.LF_assessment_question_not_set') }}
-                                    @if ($passage->difficulty_level) · {{ __('lf.LF_assessment_question_level_'.$passage->difficulty_level) }} @endif
-                                    @if ((int) $passage->media_count > 0) · {{ trans_choice('lf.LF_assessment_question_media_count', (int) $passage->media_count, ['count' => $passage->media_count]) }} @endif
-                                </p>
+                                {{-- Only what is set: Kỹ năng · Độ khó · files; nothing set, no line (rà Kiểm tra 2026-12-05). --}}
+                                @php
+                                    $meta = array_filter([
+                                        $passage->skill_type ? __('lf.LF_assessment_question_skill_'.$passage->skill_type) : null,
+                                        $passage->difficulty_level ? __('lf.LF_assessment_question_level_'.$passage->difficulty_level) : null,
+                                        (int) $passage->media_count > 0 ? trans_choice('lf.LF_assessment_question_media_count', (int) $passage->media_count, ['count' => $passage->media_count]) : null,
+                                    ]);
+                                @endphp
+                                @if ($meta !== [])
+                                    <p class="ui-caption">{{ implode(' · ', $meta) }}</p>
+                                @endif
                             </td>
                             <td @class(['mk-text-cell', 'mk-na' => ! $passage->category_name]) data-label="{{ __('lf.LF_assessment_question_category') }}">
                                 {{ $passage->category_name ?? __('lf.LF_assessment_question_no_category') }}

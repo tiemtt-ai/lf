@@ -262,11 +262,17 @@ Nội dung có định dạng:
 
 * Một ngữ liệu có tên, nội dung, tối đa 5 ảnh, một âm thanh, một video và các
   câu hỏi con.
-* Trang chi tiết ngữ liệu cho thêm, sửa, xoá câu con và đổi thứ tự. Giáo viên
-  sở hữu ngữ liệu sửa được mọi câu con.
+* Trang chi tiết ngữ liệu cho thêm, sửa, xoá câu con và đổi thứ tự (↑ ↓ đổi
+  ngay tại chỗ, không tải lại trang). Thứ tự này dùng khi thêm ngữ liệu vào đề;
+  đề đã có ngữ liệu giữ thứ tự riêng. Giáo viên sở hữu ngữ liệu sửa được mọi
+  câu con.
+* Chỉ câu con Sẵn sàng vào đề cùng ngữ liệu. Trang chi tiết báo số câu chưa Sẵn
+  sàng; chưa có câu nào Sẵn sàng thì ngữ liệu chưa thêm được vào đề.
 * Khi thêm ngữ liệu vào đề, các câu con đi liền nhau trong một phần.
-* Trạng thái như câu hỏi: Nháp → Sẵn sàng → Lưu trữ.
-  Đề có ngữ liệu còn Nháp không xuất bản được.
+* Trạng thái như câu hỏi: Nháp → Sẵn sàng → Lưu trữ. Ngữ liệu mới mặc định
+  Sẵn sàng như câu hỏi; chưa soạn xong thì chọn Nháp. Đề có ngữ liệu còn Nháp
+  không xuất bản được.
+* Câu con mới tự điền sẵn Danh mục, Kỹ năng, Độ khó của ngữ liệu; sửa được.
 * Lời thoại chỉ có khi ngữ liệu có âm thanh; bỏ âm thanh thì lời thoại cũng
   bị xoá khi lưu.
 

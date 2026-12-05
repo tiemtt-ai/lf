@@ -138,6 +138,16 @@ Có:
   trong đề bị loại trước khi cắt, nên không chiếm chỗ của ngữ liệu khác; thêm
   ngữ liệu chỉ nhận ngữ liệu `published`, kể cả yêu cầu không đi qua popup
   (2026-11-27).
+* Ngữ liệu (rà Kiểm tra 2026-12-05): ngữ liệu mới mặc định Sẵn sàng như câu hỏi;
+  câu con mới mở form với Danh mục, Kỹ năng, Độ khó của ngữ liệu (sửa được,
+  câu đã có giữ giá trị riêng); danh sách chỉ ghi Kỹ năng · Độ khó · số tệp đã
+  có dưới tiêu đề, không ghi "Không chọn".
+  Trang chi tiết: khung "Câu hỏi của ngữ liệu" cách khung thông tin 16px, cùng
+  kiểu đầu khung; ⓘ ghi thứ tự là thứ tự khi thêm vào đề (đề đã có giữ thứ tự
+  riêng); cảnh báo số câu con chưa `published` (không vào đề) hoặc "chưa có câu
+  nào Sẵn sàng" (ngữ liệu bị loại khỏi popup thêm câu của đề); Kỹ năng, Độ khó
+  chưa đặt ghi "Chưa đặt" màu xám; ↑ ↓ gửi bằng fetch (`moveQuestion` trả JSON
+  khi được hỏi JSON) rồi tải lại vùng bảng, trang không tải lại.
 * Dòng "Bản nháp có thay đổi chưa xuất bản" trên trang đề cũng hiện khi một câu,
   ngữ liệu hoặc tiêu chí chấm đã có trong đề được sửa ở ngân hàng sau lần xuất
   bản hiện hành (`AssessmentQuizDraftService::bankChangedSince`): phiên bản giữ

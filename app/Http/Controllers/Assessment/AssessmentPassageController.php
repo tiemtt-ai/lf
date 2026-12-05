@@ -157,12 +157,13 @@ final class AssessmentPassageController extends Controller
         ]);
     }
 
-    public function moveQuestion(Request $request, int $id, int $questionId): RedirectResponse
+    public function moveQuestion(Request $request, int $id, int $questionId): JsonResponse|RedirectResponse
     {
         $validated = $request->validate(['direction' => ['required', Rule::in(['up', 'down'])]]);
         $this->passages->moveChild($this->customerId(), $request->user(), $id, $questionId, $validated['direction'] === 'up' ? -1 : 1);
 
-        return back();
+        // The page moves a child in place and fetches the table again; without script the form reloads the page.
+        return $request->expectsJson() ? response()->json(['moved' => true]) : back();
     }
 
     public function bulkDestroy(Request $request): JsonResponse|RedirectResponse

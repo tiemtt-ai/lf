@@ -6,7 +6,11 @@
     // A new question starts Sẵn sàng, the state a quiz takes; one saved unfinished is chosen Nháp (rà UI 2026-12-03).
     $selectedStatus = $question?->status ?? 'published';
     // Tạo câu mới from a quiz (ADR-0036 Amendment 1.11, D12.5): saved Sẵn sàng in the quiz's category, then added to a section.
-    $selectedCategory = (string) ($question?->category_id ?? $target?->quiz->category_id ?? '');
+    // A new child of a passage starts with the passage's Danh mục, Kỹ năng and Độ khó (rà Kiểm tra 2026-12-05); it may change them.
+    $fromPassage = $isEdit ? null : $passage;
+    $selectedCategory = (string) ($question?->category_id ?? $target?->quiz->category_id ?? $fromPassage?->category_id ?? '');
+    $selectedSkill = $question?->skill_type ?? $fromPassage?->skill_type;
+    $selectedLevel = $question?->difficulty_level ?? $fromPassage?->difficulty_level;
     $trimPoints = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
     // Tạo câu mới in a quiz: the points start at the section's chỉ tiêu and follow the section picked; the question goes in
     // with what the form shows (rà UI 2026-12-03).
@@ -218,7 +222,7 @@
                     <select id="assessment-question-form-skill" name="skill_type" data-ui-kit-select {!! $selectLabels !!}>
                         <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
                         @foreach ($service::SKILLS as $skill)
-                            <option value="{{ $skill }}" @selected($question?->skill_type === $skill)>{{ __('lf.LF_assessment_question_skill_'.$skill) }}</option>
+                            <option value="{{ $skill }}" @selected($selectedSkill === $skill)>{{ __('lf.LF_assessment_question_skill_'.$skill) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -227,7 +231,7 @@
                     <select id="assessment-question-form-level" name="difficulty_level" data-ui-kit-select {!! $selectLabels !!}>
                         <option value="">{{ __('lf.LF_assessment_question_not_set') }}</option>
                         @foreach ($service::LEVELS as $level)
-                            <option value="{{ $level }}" @selected($question?->difficulty_level === $level)>{{ __('lf.LF_assessment_question_level_'.$level) }}</option>
+                            <option value="{{ $level }}" @selected($selectedLevel === $level)>{{ __('lf.LF_assessment_question_level_'.$level) }}</option>
                         @endforeach
                     </select>
                 </div>

@@ -70,6 +70,9 @@ class AssessmentPassageManagementTest extends TestCase
             ->assertSeeText(__('lf.LF_assessment_passage_questions_empty'));
         $this->actingAs($this->teacher)->get(self::TEACHER.'/'.$passage->id.'/edit', self::AJAX)->assertOk()
             ->assertSee('value="A day at the zoo"', false);
+        // A new passage starts Sẵn sàng, as a new question does (rà Kiểm tra 2026-12-05).
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/create', self::AJAX)->assertOk()
+            ->assertSee('<option value="published" selected>', false);
 
         $this->actingAs($this->teacher)->putJson(self::TEACHER.'/'.$passage->id, $this->payload(['title' => 'Đổi tên', 'status' => 'published']), self::AJAX)
             ->assertOk()->assertJson(['message' => __('lf.LF_assessment_passage_updated')]);
@@ -96,6 +99,11 @@ class AssessmentPassageManagementTest extends TestCase
             ->assertSeeText('Bài đọc số một')->assertDontSeeText('Bài nghe số hai');
         $this->actingAs($this->admin)->get(self::ADMIN.'?skill_type=listening')->assertOk()
             ->assertSeeText('Bài nghe số hai')->assertDontSeeText('Bài đọc số một');
+        // Under the title only what is set (Kỹ năng · Độ khó): a passage without them has no "Không chọn" line.
+        $this->passage($this->admin, ['title' => 'Chưa phân loại gì']);
+        $this->actingAs($this->admin)->get(self::ADMIN)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_question_skill_listening'))
+            ->assertDontSee('<p class="ui-caption">'.__('lf.LF_assessment_question_not_set'), false);
         // The page explains a passage in a tooltip; no sample sketch.
         $this->actingAs($this->admin)->get(self::ADMIN)->assertOk()
             ->assertSee('data-tooltip="'.e(__('lf.LF_assessment_passages_tip')).'"', false)
@@ -106,10 +114,18 @@ class AssessmentPassageManagementTest extends TestCase
 
     public function test_child_questions_are_added_in_order_and_shown_on_the_passage_page(): void
     {
-        $passage = $this->passage($this->teacher, ['title' => 'Bài đọc']);
+        $category = $this->category('TOPIK I');
+        $passage = $this->passage($this->teacher, ['title' => 'Bài đọc', 'category_id' => $category, 'skill_type' => 'reading', 'difficulty_level' => 'medium']);
 
+        // A new child starts with the passage's Danh mục, Kỹ năng and Độ khó (rà Kiểm tra 2026-12-05).
         $this->actingAs($this->teacher)->get('https://tenant-a.localhost/teacher/assessments/questions/create?passage_id='.$passage, self::AJAX)
-            ->assertOk()->assertSee('name="passage_id" value="'.$passage.'"', false)->assertSeeText('Bài đọc');
+            ->assertOk()->assertSee('name="passage_id" value="'.$passage.'"', false)->assertSeeText('Bài đọc')
+            ->assertSee('<option value="'.$category.'" selected>', false)
+            ->assertSee('<option value="reading" selected>', false)
+            ->assertSee('<option value="medium" selected>', false);
+        // A question that is not a child starts with none of them.
+        $this->actingAs($this->teacher)->get('https://tenant-a.localhost/teacher/assessments/questions/create', self::AJAX)
+            ->assertOk()->assertDontSee('<option value="reading" selected>', false);
 
         $first = $this->child($this->teacher, $passage, 'Câu thứ nhất');
         $second = $this->child($this->teacher, $passage, 'Câu thứ hai');
@@ -133,8 +149,18 @@ class AssessmentPassageManagementTest extends TestCase
         $move($c, 'up')->assertRedirect(self::ADMIN.'/'.$passage);
         $this->assertSame([[$a, 1], [$c, 2], [$b, 3]], $this->order($passage));
 
-        $move($a, 'down');
+        // The page moves in place: asked for JSON, the move answers JSON instead of a redirect.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/'.$passage.'/questions/'.$a.'/move', ['direction' => 'down'], self::AJAX)
+            ->assertOk()->assertJson(['moved' => true]);
         $this->assertSame([[$c, 1], [$a, 2], [$b, 3]], $this->order($passage));
+
+        // A child that is not Sẵn sàng does not go into a quiz with the passage: the page says so (rà Kiểm tra 2026-12-05).
+        $this->actingAs($this->admin)->get(self::ADMIN.'/'.$passage)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_passage_none_ready'))->assertSee('x-on:submit.prevent="move($el)"', false);
+        DB::table('core_assessment_questions')->where('id', $c)->update(['status' => 'published']);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/'.$passage)->assertOk()
+            ->assertSeeText(trans_choice('lf.LF_assessment_passage_not_ready', 2, ['count' => 2]))
+            ->assertDontSeeText(__('lf.LF_assessment_passage_none_ready'));
 
         // The edges do nothing; a deleted child leaves a gap that the next move closes.
         $move($c, 'up');

@@ -36,7 +36,8 @@
     </header>
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
-            {{-- Row one: Tiêu đề and Trạng thái; row two: Danh mục, Kỹ năng, Độ khó (rà UI 2026-12-03). --}}
+            {{-- Row one: Tiêu đề and Trạng thái; row two: Danh mục, Kỹ năng, Độ khó (rà UI 2026-12-03). A new passage starts
+                 Sẵn sàng as a new question does; one saved unfinished is chosen Nháp (rà Kiểm tra 2026-12-05). --}}
             <div class="ui-field ui-field--span-2">
                 <label class="ui-field__label" for="assessment-passage-form-title"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_passage_title') }}</label>
                 <input id="assessment-passage-form-title" type="text" name="title" value="{{ $passage?->title }}" required maxlength="255"
@@ -47,7 +48,7 @@
                     <x-info-tip :text="__('lf.LF_assessment_passage_status_help')" /></label>
                 <select id="assessment-passage-form-status" name="status" data-ui-kit-select required {!! $selectLabels !!}>
                     @foreach (\App\Services\Assessment\AssessmentPassageService::STATUSES as $statusOption)
-                        <option value="{{ $statusOption }}" @selected(($passage?->status ?? 'draft') === $statusOption)>{{ __('lf.LF_assessment_question_status_'.$statusOption) }}</option>
+                        <option value="{{ $statusOption }}" @selected(($passage?->status ?? 'published') === $statusOption)>{{ __('lf.LF_assessment_question_status_'.$statusOption) }}</option>
                     @endforeach
                 </select>
             </div>

@@ -67,15 +67,15 @@
             </div>
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_question_category') }}</dt>
-                <dd>{{ $category ?? __('lf.LF_assessment_question_no_category') }}</dd>
+                <dd @class(['mk-na' => ! $category])>{{ $category ?? __('lf.LF_assessment_question_no_category') }}</dd>
             </div>
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_question_skill') }}</dt>
-                <dd>{{ $passage->skill_type ? __('lf.LF_assessment_question_skill_'.$passage->skill_type) : __('lf.LF_assessment_question_not_set') }}</dd>
+                <dd @class(['mk-na' => ! $passage->skill_type])>{{ $passage->skill_type ? __('lf.LF_assessment_question_skill_'.$passage->skill_type) : __('lf.LF_assessment_passage_unset') }}</dd>
             </div>
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_question_level') }}</dt>
-                <dd>{{ $passage->difficulty_level ? __('lf.LF_assessment_question_level_'.$passage->difficulty_level) : __('lf.LF_assessment_question_not_set') }}</dd>
+                <dd @class(['mk-na' => ! $passage->difficulty_level])>{{ $passage->difficulty_level ? __('lf.LF_assessment_question_level_'.$passage->difficulty_level) : __('lf.LF_assessment_passage_unset') }}</dd>
             </div>
             <div class="ui-summary__item ui-summary__item--wide">
                 <dt>{{ __('lf.LF_assessment_passage_content') }}</dt>
@@ -105,11 +105,43 @@
         </dl>
     </section>
 
-    <section class="mk-section" aria-labelledby="assessment-passage-questions-title">
-        <div class="mk-tablebar">
+    {{-- rà Kiểm tra 2026-12-05: its own card under the info (16px apart, same head), the order hint in ⓘ, a warning when a child
+         is not Sẵn sàng (a passage brings only its ready children into a quiz, and with none it is not offered at all), and
+         ↑ ↓ move a child in place: the table is fetched again, the page does not reload. --}}
+    @php
+        $notReady = $children->where('status', '!=', 'published')->count();
+    @endphp
+    <section class="mk-section ui-passage-questions" aria-labelledby="assessment-passage-questions-title"
+             x-data="{
+                 async move(form) {
+                     const row = form.closest('[data-passage-question]');
+                     const id = row?.dataset.passageQuestion;
+                     const direction = form.querySelector('[name=direction]').value;
+                     const response = await fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin',
+                         headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } }).catch(() => null);
+                     if (! response?.ok) { form.submit(); return; }
+                     const page = this.$root.closest('.lf-admin-ui');
+                     page.addEventListener('ui-live-filter-updated', () => {
+                         const moved = page.querySelector('[data-passage-question=&quot;' + id + '&quot;]');
+                         const same = moved?.querySelector('input[name=direction][value=' + direction + ']')?.form.querySelector('button');
+                         (same && ! same.disabled ? same : moved?.querySelector('button:not(:disabled)'))?.focus();
+                     }, { once: true });
+                     page.querySelector('form[data-ui-live-filter]').requestSubmit();
+                 },
+             }">
+        <div class="mk-tablebar ui-passage-questions__head">
             <div>
-                <h2 id="assessment-passage-questions-title" class="ui-passage-section-title">{{ __('lf.LF_assessment_passage_questions') }}</h2>
-                <p class="ui-caption">{{ __('lf.LF_assessment_passage_questions_help') }}</p>
+                <h2 id="assessment-passage-questions-title" class="ui-passage-section-title ui-field__label--tip">
+                    <span>{{ __('lf.LF_assessment_passage_questions') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_passage_questions_help')" />
+                </h2>
+                <div data-ui-live-region="questions-note">
+                    @if (! $archived && $children->isNotEmpty() && $notReady > 0)
+                        <p class="ui-caption ui-caption--warning" role="status">
+                            {{ $notReady === $children->count() ? __('lf.LF_assessment_passage_none_ready') : trans_choice('lf.LF_assessment_passage_not_ready', $notReady, ['count' => $notReady]) }}
+                        </p>
+                    @endif
+                </div>
             </div>
             <x-ui-list-toolbar :url="route($questionRoute.'.bulk-destroy')" name="ids[]"
                 :label="__('lf.LF_assessment_category_bulk_delete')"
@@ -184,7 +216,7 @@
                             <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
                                 <span class="ui-passage-move">
                                     @foreach (['up' => ! $loop->first, 'down' => ! $loop->last] as $direction => $enabled)
-                                        <form method="POST" action="{{ route($routePrefix.'.questions.move', [$passage->id, $question->id]) }}">
+                                        <form method="POST" action="{{ route($routePrefix.'.questions.move', [$passage->id, $question->id]) }}" x-on:submit.prevent="move($el)">
                                             @csrf
                                             <input type="hidden" name="direction" value="{{ $direction }}">
                                             <button type="submit" class="ux-row-edit cursor-interaction" @disabled(! $enabled)
