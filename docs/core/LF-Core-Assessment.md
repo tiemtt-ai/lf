@@ -59,7 +59,8 @@ Có:
     (cùng phạm vi danh sách: admin cả tenant, giáo viên câu của mình), đúng các
     cột của file mẫu nên nhập lại được; tối đa 5.000 câu. Bỏ qua câu chỉ soạn
     được bằng form: Nối cặp, Sắp xếp, Trắc nghiệm quá 6 lựa chọn (A–F) hoặc có
-    ảnh trong lựa chọn (2026-12-05); trang ghi số câu bỏ qua. Nút theo UI Kit:
+    ảnh trong lựa chọn (2026-12-05); số câu bỏ qua nằm trong ⓘ cạnh nút Xuất Excel
+    (không còn dòng chữ dưới thanh nút). Nút theo UI Kit:
     Nhập Excel (`file-input`), Xuất Excel (`file-output`).
   * Excel từ đợt 2 (ADR-0036 D8, D9): thêm cột Mức độ nhận thức và Cách tính
     điểm (trống = Đúng hết). Đúng / Sai nhiều ý: các ý ở cột lựa chọn, đáp án
@@ -367,6 +368,24 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   âm; "Nói ngay" ghi sớm. Tải lại trang thì đếm tiếp, hết rồi thì hiện Ghi âm.
   Dòng câu trả lời chưa có tệp vẫn là câu bỏ trống. Lần thử trên trình duyệt
   2026-11-28 dùng micro giả lập (luồng âm thanh tạo bằng Web Audio).
+
+Xem mẫu trên form câu hỏi (Owner 2026-12-05): liên kết "Xem mẫu" bên phải nhãn Dạng
+câu mở popup của dạng câu đang chọn, gồm mô tả, cách nhập, ảnh form đã điền
+(đánh số 4 bước), ảnh câu đó ở trang làm bài, dưới ảnh đó là Cách tính điểm
+(các cách của dạng, dùng lại câu giải thích của form, và khi nào bắt buộc chọn)
+cùng Tùy chọn và quy định của dạng (`sample_scoring_note_*`, `sample_options_*`),
+và liên kết tải PDF 9 dạng (mỗi dạng hai trang: cách nhập; học viên thấy, cách
+tính điểm, tùy chọn). Câu mẫu Đúng / Sai có 4 ý (hiện đủ ba cách tính điểm), Tự
+luận bật Cho nộp tệp và giới hạn 30–100 từ, Nói ghi âm tối đa 60 giây. Điền đáp
+án ngắn có hai mẫu, kiểu Chữ và kiểu Số (`*-short_answer_number.png`, câu "Số
+pi" có sai số 0,01): popup mở theo Kiểu đáp án của form và có nút Chữ / Số để
+xem mẫu kia mà không đổi form; PDF thêm một trang kiểu Số.
+Ảnh ở `public/guides/question-types/` (`form-<dạng>.png`, `learner-<dạng>.png`),
+PDF ở `public/guides/LF-Huong-dan-9-dang-cau-hoi.pdf` (bản lưu trong
+`docs/guide`). Ảnh chụp từ 9 câu mẫu và đề nháp "Đề mẫu 9 dạng câu" (trang Xem
+thử) trong dữ liệu demo; đổi giao diện form hoặc trang làm bài thì chụp lại và
+dựng lại PDF bằng `storage/app/question-guide-build/` (`open.js`, `build.php`,
+không đưa vào git).
 
 **Chỉ tiêu phần** (ADR-0036 D11.4). Mẫu đề bị bỏ (Amendment 1.16, D13.2): "Tạo
 đề" mở thẳng form đề, đề mới có một phần. Chỉ tiêu (`quota_*`: số câu, dạng câu,

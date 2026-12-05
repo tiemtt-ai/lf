@@ -1953,6 +1953,8 @@
 .lf-admin-ui .ui-tip[data-tooltip] { cursor: help; }
 @media (prefers-reduced-motion: reduce) { .lf-admin-ui .ui-media-tile__empty, .lf-admin-ui .ui-media-tile__actions, .lf-admin-ui .ui-media-slot__hint { transition: none; } }
 .lf-admin-ui .ui-live-slot { display: contents; }
+/* Xuất Excel of the question list with its ⓘ (what the file leaves out) beside it. */
+.lf-admin-ui .ui-asm-export { display: inline-flex; align-items: center; gap: 6px; }
 /* The filters and the list buttons share one wrapping row (.mk-tablebar): the form adds no box of its own, and the button group is one flex
    item, so it either stays on the filter row or moves down whole, right-aligned. */
 .lf-admin-ui .mk-filter-form { display: contents; }
@@ -4302,6 +4304,31 @@
    classification with Cách tính điểm on the next; the prompt's files as small tiles on one row; what a
    type allows beyond its answers folded under "Tùy chọn thêm". */
 .lf-admin-ui .ui-modal:has(.ui-question-form) { --modal-width: 1240px; }
+/* Xem mẫu (Owner 2026-12-05): a text link at the right of the Dạng câu label; its popup shows the filled form beside the
+   learner's view of the same question, the form image wider as it holds more. */
+.lf-admin-ui .ui-question-type-field__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lf-admin-ui .ui-question-sample__link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--ui-primary); font: inherit; font-size: 13px; }
+.lf-admin-ui .ui-question-sample__link:hover { text-decoration: underline; }
+.lf-admin-ui .ui-question-sample__link:focus-visible { outline: none; border-radius: 3px; box-shadow: 0 0 0 2px var(--ui-focus-ring); }
+.lf-admin-ui .ui-question-sample__link .ui-icon { width: 15px; height: 15px; }
+.lf-admin-ui .ui-question-sample__open { margin-right: auto; }
+.lf-admin-ui .ui-modal.ui-question-sample { --modal-width: 1180px; }
+.lf-admin-ui .ui-question-sample__frame { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); min-height: 0; }
+.lf-admin-ui .ui-question-sample__body { display: grid; gap: 10px; align-content: start; }
+.lf-admin-ui .ui-question-sample__body p { margin: 0; }
+.lf-admin-ui .ui-question-sample__how { padding: 8px 12px; border-left: 3px solid var(--ui-invalid); border-radius: 0 var(--ui-control-radius) var(--ui-control-radius) 0; background: var(--ui-color-fafbfe); font-weight: 600; }
+.lf-admin-ui .ui-question-sample__pair { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 4px; }
+.lf-admin-ui .ui-question-sample__pair figure { margin: 0; display: grid; gap: 6px; }
+.lf-admin-ui .ui-question-sample__pair figcaption { font-weight: 600; color: var(--ui-muted); }
+.lf-admin-ui .ui-question-sample__pair img { display: block; width: 100%; height: auto; border: 1px solid var(--ui-border); border-radius: var(--ui-control-radius); }
+.lf-admin-ui .ui-question-sample__kinds { display: flex; align-items: center; gap: 8px; }
+.lf-admin-ui .ui-question-sample__kinds[x-cloak] { display: none; }
+/* Beside the form image: the learner's view, then Cách tính điểm and the type's options under it. */
+.lf-admin-ui .ui-question-sample__side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.lf-admin-ui .ui-question-sample__rules { display: grid; gap: 12px; }
+.lf-admin-ui .ui-question-sample__rules h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.lf-admin-ui .ui-question-sample__rules ul { margin: 0 0 6px; padding-left: 18px; display: grid; gap: 4px; list-style: disc; }
+@media (max-width: 860px) { .lf-admin-ui .ui-question-sample__pair { grid-template-columns: minmax(0, 1fr); } }
 .lf-admin-ui .ui-question-head { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 22px; align-items: start; min-width: 0; }
 .lf-admin-ui .ui-question-head .ui-question-scoring { margin: 0; padding: 0; border: 0; min-width: 0; }
 /* Three choices (Đúng / Sai) wrap in the narrow column as one compact block. */

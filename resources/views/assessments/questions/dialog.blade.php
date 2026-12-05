@@ -155,7 +155,14 @@
             {{-- Dạng câu | Danh mục | Trạng thái (or the quiz section) | Điểm, then the classification and Cách tính điểm. --}}
             <div class="ui-field--full ui-question-head">
                 <div class="ui-field ui-question-type-field">
-                    <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-type"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_type') }}</span> <x-info-tip :text="$typeHelps[$selectedType] ?? ''" :expr="'('.\Illuminate\Support\Js::from($typeHelps).')[type] ?? \'\''" /></label>
+                    {{-- Xem mẫu sits beside the label of the field it follows, as a text link (Owner 2026-12-05): the bar below
+                         keeps Hủy / Xác nhận only. --}}
+                    <div class="ui-question-type-field__head">
+                        <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-type"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_type') }}</span> <x-info-tip :text="$typeHelps[$selectedType] ?? ''" :expr="'('.\Illuminate\Support\Js::from($typeHelps).')[type] ?? \'\''" /></label>
+                        <button type="button" class="ui-question-sample__link cursor-interaction" aria-haspopup="dialog" x-on:click="$refs.sample.showModal()">
+                            <x-backend-icon name="eye" class="ui-icon" />{{ __('lf.LF_assessment_question_sample_button') }}
+                        </button>
+                    </div>
                     <select id="assessment-question-form-type" name="question_type" data-ui-kit-select required x-model="type" {!! $selectLabels !!}>
                         @foreach ($types::keys() as $type)
                             <option value="{{ $type }}" @selected($selectedType === $type)>{{ __('lf.LF_assessment_question_type_'.$type) }}</option>
@@ -524,6 +531,79 @@
         </div>
     </div>
     <x-media-library-picker />
+    {{-- Xem mẫu (Owner 2026-12-05, opened from the link beside Dạng câu): for someone new, the form of the chosen type filled in with a basic example beside the
+         same question as the learner sees it; the images and the PDF of the 9 types are in public/guides (rebuilt from
+         storage/app/question-guide-build). --}}
+    {{-- Under the images: Cách tính điểm (the methods the type offers, with the form's own hints, and a note on when one must
+         be picked) and the type's options and limits. --}}
+    @php($sampleTypes = collect($types::keys())->mapWithKeys(fn (string $type) => [$type => [
+        'name' => __('lf.LF_assessment_question_type_'.$type), 'how' => __('lf.LF_assessment_question_sample_how_'.$type),
+        'scoring' => count($types::scoringMethods()[$type] ?? []) > 1 ? collect($types::scoringMethods()[$type])->map(fn (string $method) => [
+            'label' => __('lf.LF_assessment_question_scoring_'.$method), 'hint' => $scoringHints[$method][$type] ?? ''])->values() : [],
+        'note' => __('lf.LF_assessment_question_sample_scoring_note_'.$type),
+        'options' => explode("\n", __('lf.LF_assessment_question_sample_options_'.$type))]]))
+    <dialog class="ui-modal ui-question-sample" x-ref="sample" aria-labelledby="assessment-question-sample-title"
+            x-on:click.self="$el.close()" x-on:keydown.escape.stop>
+        <div class="ui-question-sample__frame" x-data="{ samples: @js($sampleTypes), helps: @js($typeHelps), base: @js(asset('guides/question-types')),
+                 {{-- Điền đáp án ngắn has two examples, Chữ and Số: the popup opens on the kind the form has, and its own
+                      switch shows the other without touching the form. --}}
+                 kind: null, numberHow: @js(__('lf.LF_assessment_question_sample_how_short_answer_number')),
+                 get number() { return type === 'short_answer' && (this.kind ?? answerKind) === 'number'; },
+                 get image() { return this.number ? 'short_answer_number' : type; } }"
+             x-init="$watch('answerKind', () => kind = null)">
+            <header class="ui-modal__header">
+                <h3 id="assessment-question-sample-title" x-text="@js(__('lf.LF_assessment_question_sample_title', ['type' => '__T__'])).replace('__T__', samples[type]?.name ?? '')"></h3>
+                <button type="button" class="ui-modal__close cursor-interaction" aria-label="{{ __('lf.LF_assessment_question_sample_close') }}" x-on:click="$refs.sample.close()">×</button>
+            </header>
+            <div class="ui-modal__body ui-question-sample__body">
+                <p x-text="helps[type] ?? ''"></p>
+                <p class="ui-question-sample__how" x-text="number ? numberHow : (samples[type]?.how ?? '')"></p>
+                <div class="ui-question-sample__kinds" role="group" aria-label="{{ __('lf.LF_assessment_question_answer_kind') }}" x-show="type === 'short_answer'" x-cloak>
+                    <span>{{ __('lf.LF_assessment_question_answer_kind') }}:</span>
+                    <button type="button" class="ui-button ui-button--sm cursor-interaction" :class="{ 'ui-button--primary': ! number }" :aria-pressed="(! number).toString()" x-on:click="kind = 'text'">{{ __('lf.LF_assessment_question_answer_kind_text') }}</button>
+                    <button type="button" class="ui-button ui-button--sm cursor-interaction" :class="{ 'ui-button--primary': number }" :aria-pressed="number.toString()" x-on:click="kind = 'number'">{{ __('lf.LF_assessment_question_answer_kind_number') }}</button>
+                </div>
+                <p class="ui-caption">{{ __('lf.LF_assessment_question_sample_steps') }}</p>
+                <div class="ui-question-sample__pair">
+                    <figure>
+                        <figcaption>{{ __('lf.LF_assessment_question_sample_form') }}</figcaption>
+                        <img :src="base + '/form-' + image + '.png'" alt="{{ __('lf.LF_assessment_question_sample_form') }}" loading="lazy">
+                    </figure>
+                    <div class="ui-question-sample__side">
+                    <figure>
+                        <figcaption>{{ __('lf.LF_assessment_question_sample_learner') }}</figcaption>
+                        <img :src="base + '/learner-' + image + '.png'" alt="{{ __('lf.LF_assessment_question_sample_learner') }}" loading="lazy">
+                    </figure>
+                    <div class="ui-question-sample__rules">
+                        <section>
+                            <h4>{{ __('lf.LF_assessment_question_sample_scoring_title') }}</h4>
+                            <ul x-show="(samples[type]?.scoring ?? []).length">
+                                <template x-for="method in samples[type]?.scoring ?? []" :key="method.label">
+                                    <li><b x-text="method.label + ': '"></b><span x-text="method.hint"></span></li>
+                                </template>
+                            </ul>
+                            <p x-text="samples[type]?.note ?? ''"></p>
+                        </section>
+                        <section>
+                            <h4>{{ __('lf.LF_assessment_question_sample_options_title') }}</h4>
+                            <ul>
+                                <template x-for="(line, i) in samples[type]?.options ?? []" :key="i">
+                                    <li x-text="line"></li>
+                                </template>
+                            </ul>
+                        </section>
+                    </div>
+                    </div>
+                </div>
+            </div>
+            <footer class="ui-modal__footer">
+                <a class="ui-button ui-button--outline ui-question-sample__open cursor-interaction" href="{{ asset('guides/LF-Huong-dan-9-dang-cau-hoi.pdf') }}" target="_blank" rel="noopener" download>
+                    <x-backend-icon name="file-pdf" class="ui-icon" />{{ __('lf.LF_assessment_question_sample_download') }}
+                </a>
+                <button type="button" class="ui-button cursor-interaction" x-on:click="$refs.sample.close()">{{ __('lf.LF_assessment_question_sample_close') }}</button>
+            </footer>
+        </div>
+    </dialog>
     <footer class="ui-modal__footer">
         <span class="ui-caption ui-field__error" role="alert" data-ui-dialog-form-feedback></span>
         <button type="button" class="ui-button cursor-interaction" data-ui-dialog-form-cancel>

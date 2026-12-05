@@ -238,6 +238,10 @@ Thông tin của một câu:
 * Điểm của câu là điểm mặc định khi thêm vào đề; mỗi đề sửa được điểm riêng.
 * Giới hạn độ dài: chọn đơn vị (từ / ký tự) rồi nhập Tối thiểu hoặc Tối đa,
   không quá 5.000 từ hoặc 20.000 ký tự. Chỉ nhắc học viên, không chặn nộp bài.
+* Liên kết **Xem mẫu** trên form (bên phải nhãn Dạng câu) mở mẫu của dạng câu
+  đang chọn: form đã điền một ví dụ cơ bản bên cạnh hình câu đó khi học viên làm
+  bài, cách tính điểm, các tùy chọn và quy định của dạng đó, kèm liên kết tải
+  hướng dẫn PDF 9 dạng câu.
 
 Nội dung có định dạng:
 
@@ -290,8 +294,8 @@ Nội dung có định dạng:
   vẫn nhập được. Để trống Cách tính điểm thì câu tính Đúng hết.
 * **Xuất Excel** xuất các câu đang thấy theo bộ lọc, tối đa 5.000 câu, cùng
   cột với tệp mẫu nên nhập lại được. Câu Nối cặp, Sắp xếp, câu trắc nghiệm
-  quá 6 lựa chọn (A–F) hoặc có ảnh trong lựa chọn bị bỏ qua và trang ghi rõ số
-  câu bỏ qua.
+  quá 6 lựa chọn (A–F) hoặc có ảnh trong lựa chọn bị bỏ qua; số câu bỏ qua
+  xem ở ⓘ cạnh nút Xuất Excel.
 
 ---
 

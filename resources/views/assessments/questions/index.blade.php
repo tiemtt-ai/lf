@@ -125,17 +125,19 @@
                     <x-backend-icon name="file-input" class="ui-icon" />
                     {{ __('lf.LF_assessment_question_import') }}
                 </button>
-                {{-- Live slot: the export follows the current filters after a live search. --}}
+                {{-- Live slot: the export follows the current filters after a live search. What it leaves out is an ⓘ beside the
+                     button, not a line under the bar (UI Kit, Owner 2026-12-05). --}}
                 <span class="ui-live-slot" data-ui-live-region="export">
-                    <a class="ui-button ui-button--outline cursor-interaction" download
-                       href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}"
-                       @if ($exportSkipped > 0) data-tooltip="{{ __('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped]) }}" aria-describedby="assessment-question-export-skipped" @endif>
-                        <x-backend-icon name="file-output" class="ui-icon" />
-                        {{ __('lf.LF_assessment_question_export') }}
-                    </a>
-                    @if ($exportSkipped > 0)
-                        <span id="assessment-question-export-skipped" class="ui-caption">{{ __('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped]) }}</span>
-                    @endif
+                    <span class="ui-asm-export">
+                        <a class="ui-button ui-button--outline cursor-interaction" download
+                           href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}">
+                            <x-backend-icon name="file-output" class="ui-icon" />
+                            {{ __('lf.LF_assessment_question_export') }}
+                        </a>
+                        @if ($exportSkipped > 0)
+                            <x-info-tip :text="__('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped])" align="end" />
+                        @endif
+                    </span>
                 </span>
             </x-ui-list-toolbar>
         </div>

@@ -330,7 +330,10 @@ vẫn là nguồn chính. Thư mục này thay `docs/userguide` (2026-12-01); t�
 `LF-Huong-dan-luong-hoc-tap-2026-12-03.docx` (hướng dẫn luồng học tập, bản 1.2) cũng nằm
 ở đây. Tài liệu nghiệp vụ Kiểm tra có bản Word
 `LF-Nghiep-vu-Kiem-tra-2026-12-01.docx`, dựng từ bản Markdown (nguồn dựng ở
-`storage/app/asm-guide-build/`, không đưa vào git).
+`storage/app/asm-guide-build/`, không đưa vào git). Hướng dẫn 9 dạng câu hỏi cho
+người mới là `LF-Huong-dan-9-dang-cau-hoi-2026-12-05.pdf` (form nhập và hình bên
+học viên của từng dạng); bản người dùng tải nằm ở
+`public/guides/LF-Huong-dan-9-dang-cau-hoi.pdf`.
 
 | Document | Purpose |
 | --- | --- |

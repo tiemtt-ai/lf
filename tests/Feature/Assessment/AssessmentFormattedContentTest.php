@@ -524,7 +524,15 @@ class AssessmentFormattedContentTest extends TestCase
         $other = $this->question($multiple);
         $this->assertSame('all_or_nothing', DB::table('core_assessment_questions')->where('id', $other)->value('scoring_method'));
         $this->actingAs($this->admin)->get(self::ADMIN.'/questions/create', self::AJAX)->assertOk()
-            ->assertSee('get scoringValue() { return this.scoringChoices.includes(this.scoring) ? this.scoring : null; }', false);
+            ->assertSee('get scoringValue() { return this.scoringChoices.includes(this.scoring) ? this.scoring : null; }', false)
+            // Xem mẫu: the popup of the chosen type and the PDF of the 9 types, whose files are in public/guides.
+            ->assertSeeText(__('lf.LF_assessment_question_sample_button'))
+            ->assertSee('guides/LF-Huong-dan-9-dang-cau-hoi.pdf', false);
+        $this->assertFileExists(public_path('guides/LF-Huong-dan-9-dang-cau-hoi.pdf'));
+        foreach ([...\App\Services\Assessment\QuestionTypes\QuestionTypes::keys(), 'short_answer_number'] as $type) {
+            $this->assertFileExists(public_path('guides/question-types/form-'.$type.'.png'));
+            $this->assertFileExists(public_path('guides/question-types/learner-'.$type.'.png'));
+        }
     }
 
     // ---- fixtures ----
