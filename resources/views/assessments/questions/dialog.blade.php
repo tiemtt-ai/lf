@@ -19,6 +19,8 @@
     $scoringHints = collect(\App\Services\Assessment\QuestionTypes\Scoring::METHODS)->mapWithKeys(fn (string $method) => [$method => collect($types::scoringMethods())
         ->map(fn ($methods, string $type) => __(\Illuminate\Support\Facades\Lang::has('lf.LF_assessment_question_scoring_hint_'.$method.'_'.$type)
             ? 'lf.LF_assessment_question_scoring_hint_'.$method.'_'.$type : 'lf.LF_assessment_question_scoring_hint_'.$method))]);
+    // ⓘ of Dạng câu (rà Kiểm tra 2026-12-05): what the learner does in the chosen type, with a short example.
+    $typeHelps = collect($types::keys())->mapWithKeys(fn (string $type) => [$type => __('lf.LF_assessment_question_type_help_'.$type)]);
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_selection')).'"';
     // Tùy chọn thêm opens by itself when one of its settings holds a value.
     $moreOpen = $question && ($question->rubric_id || $question->answer_length_unit || $question->recording_max_seconds
@@ -143,7 +145,7 @@
             {{-- Dạng câu | Danh mục | Trạng thái (or the quiz section) | Điểm, then the classification and Cách tính điểm. --}}
             <div class="ui-field--full ui-question-head">
                 <div class="ui-field">
-                    <label class="ui-field__label" for="assessment-question-form-type"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_type') }}</label>
+                    <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-type"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_type') }}</span> <x-info-tip :text="$typeHelps[$selectedType] ?? ''" :expr="'('.\Illuminate\Support\Js::from($typeHelps).')[type] ?? \'\''" /></label>
                     <select id="assessment-question-form-type" name="question_type" data-ui-kit-select required x-model="type" {!! $selectLabels !!}>
                         @foreach ($types::keys() as $type)
                             <option value="{{ $type }}" @selected($selectedType === $type)>{{ __('lf.LF_assessment_question_type_'.$type) }}</option>

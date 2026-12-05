@@ -123,6 +123,13 @@ class AssessmentPartialScoringTest extends TestCase
         $match = $this->question(['question_type' => 'matching', 'prompt' => 'Nối', 'pairs' => [['left' => 'H2O', 'right' => 'nước'], ['left' => 'NaCl', 'right' => 'muối']], 'distractors' => ['đường']]);
         $this->assertSame([['match_left', 'H2O', 0], ['match_right', 'nước', 0], ['match_left', 'NaCl', 0], ['match_right', 'muối', 0], ['match_right', 'đường', 0]], $this->rows($match->id));
         $this->saveQuestion(['question_type' => 'matching', 'prompt' => 'Một cặp', 'pairs' => [['left' => 'a', 'right' => 'b']]])->assertUnprocessable();
+        // Two left items alike (case and spacing aside) cannot be told apart: refused, a draft keeps it; alike right items are fine.
+        $this->saveQuestion(['question_type' => 'matching', 'prompt' => 'Trùng', 'pairs' => [['left' => 'Chó', 'right' => 'sủa'], ['left' => ' chó ', 'right' => 'gáy']]])
+            ->assertUnprocessable()->assertJsonFragment([__('lf.LF_assessment_question_error_publish_matching_left_repeat')]);
+        $this->saveQuestion(['question_type' => 'matching', 'prompt' => 'Trùng', 'status' => 'draft', 'pairs' => [['left' => 'Chó', 'right' => 'sủa'], ['left' => 'chó', 'right' => 'gáy']]])
+            ->assertCreated();
+        $this->saveQuestion(['question_type' => 'matching', 'prompt' => 'Cùng nhóm', 'pairs' => [['left' => 'chó', 'right' => 'động vật'], ['left' => 'mèo', 'right' => 'động vật']]])
+            ->assertCreated();
         $order = $this->question(['question_type' => 'ordering', 'prompt' => 'Xếp', 'order_items' => ['một', 'hai', 'ba']]);
         $this->assertSame([['order_item', 'một', 0], ['order_item', 'hai', 0], ['order_item', 'ba', 0]], $this->rows($order->id));
 
@@ -133,7 +140,7 @@ class AssessmentPartialScoringTest extends TestCase
         $this->actingAs($this->admin)->get(self::ADMIN.'/questions?cognitive_level=comprehension')->assertOk()
             ->assertSeeText('Xét các phát biểu')->assertDontSeeText('Thủ đô');
         $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()->assertSeeText('Thủ đô (1) ____, con (2) ____')
-            ->assertSeeText(__('lf.LF_assessment_question_export_skipped', ['count' => 2]));
+            ->assertSeeText(__('lf.LF_assessment_question_export_skipped', ['count' => 4]));
     }
 
     public function test_versions_freeze_the_new_shapes_without_giving_the_answer_away(): void

@@ -77,7 +77,17 @@ final class Matching extends StructuredType
         [$pairs] = self::parts($options);
         $incomplete = collect($pairs)->contains(fn (array $pair) => trim((string) ($pair['left'] ?? '')) === '' || trim((string) ($pair['right'] ?? '')) === '');
 
-        return count($pairs) < 2 || $incomplete ? 'matching' : $this->draftProblem($options, $question);
+        if (count($pairs) < 2 || $incomplete) {
+            return 'matching';
+        }
+        // Two left-hand items alike (as typed answers compare) cannot be told apart by the learner, yet each is marked
+        // against its own pair: refused, a draft keeps it (rà Kiểm tra 2026-12-05). Alike right-hand items are one item.
+        $lefts = array_map(fn (array $pair) => ShortAnswer::comparableText((string) $pair['left']), $pairs);
+        if (count($lefts) !== count(array_unique($lefts))) {
+            return 'matching_left_repeat';
+        }
+
+        return $this->draftProblem($options, $question);
     }
 
     public function editorState(Collection $options, ?object $question = null): array

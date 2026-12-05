@@ -473,7 +473,9 @@ Sai, Điền chỗ trống, Nối cặp, Sắp xếp lưu ở `response_data` (`
 `structured`); phiên bản Đúng / Sai chụp trước đợt 2 vẫn làm và chấm như cũ.
 Sắp xếp và Nối cặp chấm theo chữ của mục (2026-11-30): hai mục cùng chữ ("the /
 cat / saw / the / dog"; hai vế phải cùng là "động vật") là một với học viên nên
-đặt mục nào vào chỗ của mục kia cũng đúng. Câu Đáp án số hiện dòng cách gõ dưới
+đặt mục nào vào chỗ của mục kia cũng đúng. Hai vế trái giống nhau (so như
+đáp án gõ: không phân biệt hoa thường, khoảng trắng) thì không lưu được câu
+Sẵn sàng, bản nháp vẫn giữ (2026-12-05). Câu Đáp án số hiện dòng cách gõ dưới
 ô trả lời ở trang làm bài ("1.200" được đọc là 1,2, không phải một nghìn hai
 trăm); dấu trừ `−` (U+2212) được đọc như `-`.
 Trang kết quả hiện từng phần (đã chọn / đáp án, theo quyền xem đáp án) và nhãn

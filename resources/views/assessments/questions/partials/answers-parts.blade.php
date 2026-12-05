@@ -235,10 +235,21 @@
          extra: @js($matchDistractors->values()).map((text, i) => ({ text, uid: i })),
          next: 100,
      }">
-    <span class="ui-field__label">{{ __('lf.LF_assessment_question_pairs') }}</span>
-    <p class="ui-caption">{{ __('lf.LF_assessment_question_pairs_hint') }} {{ __('lf.LF_assessment_question_form_only') }}</p>
+    {{-- rà Kiểm tra 2026-12-05: column heads; distractors are right-hand items under the pairs, one row each with the
+         left cell empty; both add buttons on one line with their counts. --}}
+    <span class="ui-field__label ui-field__label--tip">
+        <span>{{ __('lf.LF_assessment_question_pairs') }}</span>
+        <x-info-tip :text="__('lf.LF_assessment_question_pairs_hint')" />
+    </span>
+    <p class="ui-caption">{{ __('lf.LF_assessment_question_form_only') }}</p>
     <div class="ui-question-answers__error" data-ui-error-slot></div>
     <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_pairs') }}">
+        <div class="ui-question-answers__row ui-question-parts__pair ui-question-parts__pair-head" aria-hidden="true">
+            <span></span>
+            <span>{{ trim(__('lf.LF_assessment_question_pair_left', ['no' => ''])) }}</span>
+            <span>{{ trim(__('lf.LF_assessment_question_pair_right', ['no' => ''])) }}</span>
+            <span class="ui-question-parts__pair-head-spacer"></span>
+        </div>
         <template x-for="(pair, index) in pairs" :key="pair.uid">
             <div class="ui-question-answers__row ui-question-parts__pair">
                 <span class="ui-question-parts__label" x-text="(index + 1) + '.'"></span>
@@ -252,19 +263,12 @@
                 </button>
             </div>
         </template>
-    </div>
-    <div>
-        <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="pairs.push({ left: '', right: '', uid: next++ })" :disabled="pairs.length >= 10">
-            <x-backend-icon name="plus" class="ui-icon" />
-            {{ __('lf.LF_assessment_question_pair_add') }}
-        </button>
-    </div>
-    <span class="ui-field__label">{{ __('lf.LF_assessment_question_distractors') }}</span>
-    <div class="ui-question-answers">
         <template x-for="(item, index) in extra" :key="item.uid">
-            <div class="ui-question-answers__row ui-question-answers__row--text">
+            <div class="ui-question-answers__row ui-question-parts__pair">
+                <span></span>
+                <span class="ui-question-parts__distractor-tag">{{ __('lf.LF_assessment_question_distractors') }}</span>
                 <input type="text" :name="'distractors[' + index + ']'" x-model="item.text" maxlength="2000" data-markup-field :disabled="type !== 'matching'"
-                       :aria-label="@js(__('lf.LF_assessment_question_distractors')) + ' ' + (index + 1)">
+                       :aria-label="@js(__('lf.LF_assessment_question_distractors')) + ' ' + (index + 1)" placeholder="{{ __('lf.LF_assessment_question_distractor_placeholder') }}">
                 <button type="button" class="ux-row-delete cursor-interaction" x-on:click="extra.splice(index, 1)"
                         :aria-label="@js(__('lf.LF_assessment_question_choice_remove')) + ' ' + (index + 1)">
                     <x-backend-icon name="trash" class="ui-icon" />
@@ -272,10 +276,16 @@
             </div>
         </template>
     </div>
-    <div>
+    <div class="ui-question-parts__actions">
+        <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="pairs.push({ left: '', right: '', uid: next++ })" :disabled="pairs.length >= 10">
+            <x-backend-icon name="plus" class="ui-icon" />
+            {{ __('lf.LF_assessment_question_pair_add') }}
+            <span class="ui-question-parts__count" x-text="pairs.length + '/10'"></span>
+        </button>
         <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="extra.push({ text: '', uid: next++ })" :disabled="extra.length >= 5">
             <x-backend-icon name="plus" class="ui-icon" />
             {{ __('lf.LF_assessment_question_distractor_add') }}
+            <span class="ui-question-parts__count" x-text="extra.length + '/5'"></span>
         </button>
     </div>
 </div>
@@ -285,16 +295,30 @@
          items: @js($orderItems->values()).map((text, i) => ({ text, uid: i })),
          next: 100,
      }">
-    <span class="ui-field__label">{{ __('lf.LF_assessment_question_order_items') }}</span>
-    <p class="ui-caption">{{ __('lf.LF_assessment_question_order_items_hint') }} {{ __('lf.LF_assessment_question_form_only') }}</p>
+    {{-- rà Kiểm tra 2026-12-05: the order is the answer, so each row moves up / down; hint in ⓘ, count on the add button. --}}
+    <span class="ui-field__label ui-field__label--tip">
+        <span>{{ __('lf.LF_assessment_question_order_items') }}</span>
+        <x-info-tip :text="__('lf.LF_assessment_question_order_items_hint')" />
+    </span>
+    <p class="ui-caption">{{ __('lf.LF_assessment_question_form_only') }}</p>
     <div class="ui-question-answers__error" data-ui-error-slot></div>
     <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_order_items') }}">
         <template x-for="(item, index) in items" :key="item.uid">
-            <div class="ui-question-answers__row">
+            <div class="ui-question-answers__row ui-question-parts__order">
                 <span class="ui-question-parts__label" x-text="(index + 1) + '.'"></span>
                 <input type="text" :name="'order_items[' + index + ']'" x-model="item.text" maxlength="2000" data-markup-field data-ui-error-focus :disabled="type !== 'ordering'"
                        :placeholder="@js(__('lf.LF_assessment_question_order_item', ['no' => ''])) + (index + 1)"
                        :aria-label="@js(__('lf.LF_assessment_question_order_item', ['no' => ''])) + (index + 1)">
+                <span class="ui-question-parts__moves">
+                    <button type="button" class="ui-question-parts__move ui-question-parts__move--up cursor-interaction" x-on:click="items.splice(index - 1, 0, items.splice(index, 1)[0])" :disabled="index === 0"
+                            :aria-label="@js(__('lf.LF_assessment_question_order_item_up')) + ' ' + (index + 1)">
+                        <x-backend-icon name="chevron-down" class="ui-icon" />
+                    </button>
+                    <button type="button" class="ui-question-parts__move cursor-interaction" x-on:click="items.splice(index + 1, 0, items.splice(index, 1)[0])" :disabled="index === items.length - 1"
+                            :aria-label="@js(__('lf.LF_assessment_question_order_item_down')) + ' ' + (index + 1)">
+                        <x-backend-icon name="chevron-down" class="ui-icon" />
+                    </button>
+                </span>
                 <button type="button" class="ux-row-delete cursor-interaction" x-on:click="items.splice(index, 1)" :disabled="items.length <= 2"
                         :aria-label="@js(__('lf.LF_assessment_question_order_item_remove')) + ' ' + (index + 1)">
                     <x-backend-icon name="trash" class="ui-icon" />
@@ -306,6 +330,7 @@
         <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="items.push({ text: '', uid: next++ })" :disabled="items.length >= 10">
             <x-backend-icon name="plus" class="ui-icon" />
             {{ __('lf.LF_assessment_question_order_item_add') }}
+            <span class="ui-question-parts__count" x-text="items.length + '/10'"></span>
         </button>
     </div>
 </div>
