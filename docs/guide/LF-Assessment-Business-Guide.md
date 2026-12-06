@@ -283,13 +283,15 @@ Nội dung có định dạng:
 
 ## 6.4 Tiêu chí chấm
 
-* Một bộ tiêu chí gồm tối đa 20 tiêu chí, mỗi tiêu chí có điểm tối đa.
+* Một bộ tiêu chí gồm tối đa 20 tiêu chí, mỗi tiêu chí có điểm tối đa. Bộ tiêu
+  chí phân loại theo Kỹ năng; danh sách lọc theo tên, Kỹ năng và trạng thái.
 * Gắn vào câu Tự luận hoặc Nói. Khi xuất bản đề, tiêu chí được chụp vào phiên
   bản; sửa bộ tiêu chí sau đó không đổi bài đã làm.
 * Giáo viên chấm từng tiêu chí. Điểm câu = tổng điểm tiêu chí ÷ tổng điểm bộ
   tiêu chí × điểm của câu. Học viên thấy điểm từng tiêu chí.
 * Quản trị quản lý mọi bộ; giáo viên quản lý bộ của mình và dùng được bộ của
-  quản trị.
+  quản trị. Bộ của quản trị có nút **Xem** (biểu tượng mắt) mở popup chỉ đọc:
+  hướng dẫn chung và từng tiêu chí với điểm tối đa, mô tả cách cho điểm.
 * Sửa một bộ đang gắn vào câu hỏi thì các câu đó đổi theo; form ghi rõ số câu
   đang dùng. Đề đã xuất bản giữ tiêu chí cũ đến lần xuất bản sau.
 

@@ -77,6 +77,7 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::get('/rubrics/create', [AssessmentRubricController::class, 'create'])->name('rubrics.create');
         Route::post('/rubrics', [AssessmentRubricController::class, 'store'])->name('rubrics.store');
         Route::delete('/rubrics', [AssessmentRubricController::class, 'bulkDestroy'])->name('rubrics.bulk-destroy');
+        Route::get('/rubrics/{id}', [AssessmentRubricController::class, 'show'])->whereNumber('id')->name('rubrics.show');
         Route::get('/rubrics/{id}/edit', [AssessmentRubricController::class, 'edit'])->whereNumber('id')->name('rubrics.edit');
         Route::put('/rubrics/{id}', [AssessmentRubricController::class, 'update'])->whereNumber('id')->name('rubrics.update');
         Route::post('/rubrics/{id}/toggle-status', [AssessmentRubricController::class, 'toggleStatus'])->whereNumber('id')->name('rubrics.toggle-status');

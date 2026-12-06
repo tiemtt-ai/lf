@@ -3960,6 +3960,7 @@
 .lf-admin-ui .ui-asm-col-author { width: 120px; }
 .lf-admin-ui .ui-asm-col-source { width: 124px; }
 .lf-admin-ui .ui-asm-col-count { width: 84px; }
+.lf-admin-ui .ui-asm-col-points { width: 112px; } /* Tổng điểm of the rubric list: its header fits on one line. */
 .lf-admin-ui .ui-asm-col-quiz-graders { width: 116px; }
 .lf-admin-ui .ui-bulk-lock.ui-bulk-hint { cursor: default; }
 .lf-admin-ui .ui-grader-quiz-names { display: block; overflow: hidden; color: var(--ui-text); text-overflow: ellipsis; white-space: nowrap; }
@@ -4121,6 +4122,14 @@
 .lf-admin-ui .ui-result-rubric__total { margin: 0; }
 .lf-admin-ui .ui-rubric-items { display: grid; gap: 8px; }
 .lf-admin-ui .ui-rubric-items__row { display: grid; grid-template-columns: minmax(0, 1fr) 136px 36px; gap: 8px; align-items: start; padding: 10px; border: 1px solid var(--ui-color-e6e8ee); border-radius: 8px; }
+/* Xem bộ tiêu chí (rà Kiểm tra 2026-12-05): read only, each criterion with its points and how to give them. */
+.lf-admin-ui .ui-rubric-view { display: grid; gap: 16px; }
+.lf-admin-ui .ui-rubric-view h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.lf-admin-ui .ui-rubric-view__text { margin: 0; white-space: pre-line; }
+.lf-admin-ui .ui-rubric-view__items { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.lf-admin-ui .ui-rubric-view__items li { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-control-radius); }
+.lf-admin-ui .ui-rubric-view__head { display: flex; justify-content: space-between; gap: 12px; }
+.lf-admin-ui .ui-rubric-view__head span { flex: none; color: var(--ui-muted); }
 .lf-admin-ui .ui-rubric-items__row textarea { grid-column: 1 / 3; min-height: var(--ui-control-height); resize: none; overflow: hidden; }
 .lf-admin-ui .ui-rubric-items__points { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ui-muted); font-size: 13px; }
 .lf-admin-ui .ui-rubric-items__points input { flex: 1; min-width: 0; }

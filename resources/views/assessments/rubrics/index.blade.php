@@ -17,7 +17,7 @@
      data-msg-delete-error="{{ __('lf.LF_assessment_category_delete_error') }}"
      data-msg-session-expired="{{ __('lf.LF_assessment_category_session_expired') }}">
     @php
-        $hasActiveFilters = $keyword !== '' || $status;
+        $hasActiveFilters = $keyword !== '' || $status || $skill;
     @endphp
 
     <x-ui-list-toasts />
@@ -46,6 +46,18 @@
                             <x-backend-icon name="search" class="ui-icon" />
                         </button>
                     </div>
+                </div>
+
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="assessment-rubric-skill">{{ __('lf.LF_assessment_question_skill') }}</label>
+                    <select id="assessment-rubric-skill" name="skill_type" data-ui-kit-select
+                            data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
+                            data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_filters') }}">
+                        <option value="">{{ __('lf.LF_assessment_passage_all_skills') }}</option>
+                        @foreach (\App\Services\Assessment\AssessmentQuestionService::SKILLS as $skillOption)
+                            <option value="{{ $skillOption }}" @selected($skill === $skillOption)>{{ __('lf.LF_assessment_question_skill_'.$skillOption) }}</option>
+                        @endforeach
+                    </select>
                 </div>
 
                 <div class="ui-field mk-search">
@@ -92,7 +104,7 @@
                     <col class="mk-col-sequence">
                     <col>
                     <col class="ui-asm-col-author">
-                    <col class="ui-asm-col-count">
+                    <col class="ui-asm-col-points">
                     <col class="ui-asm-col-count">
                     <col class="ui-asm-col-status">
                     <col class="mk-col-action">
@@ -168,7 +180,13 @@
                                         <x-backend-icon name="square-pen" class="ui-icon" />
                                     </button>
                                 @else
-                                    <span class="mk-na">—</span>
+                                    {{-- Xem (rà Kiểm tra 2026-12-05): an admin's rubric a teacher may use, read only. --}}
+                                    <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open
+                                            data-url="{{ route($routePrefix.'.show', $rubric->id) }}" aria-haspopup="dialog"
+                                            aria-label="{{ __('lf.LF_assessment_rubric_view') }}: {{ $rubric->title }}"
+                                            data-tooltip="{{ __('lf.LF_assessment_rubric_view') }}">
+                                        <x-backend-icon name="eye" class="ui-icon" />
+                                    </button>
                                 @endif
                             </td>
                         </tr>

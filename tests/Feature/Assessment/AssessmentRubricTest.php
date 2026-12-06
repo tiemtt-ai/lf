@@ -98,8 +98,23 @@ class AssessmentRubricTest extends TestCase
             ->assertSee(self::TEACHER.'/rubrics/'.$mine.'/edit', false)
             ->assertDontSee(self::TEACHER.'/rubrics/'.$adminRubric.'/edit', false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/rubrics')->assertOk()->assertSee('Của người khác');
+        // Lọc Kỹ năng (Owner 2026-12-06): every rubric here is Viết; one set to Nói shows alone under Nói.
+        DB::table('core_assessment_rubrics')->where('id', $mine)->update(['skill_type' => 'speaking']);
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics?skill_type=speaking')->assertOk()
+            ->assertSee('Của tôi')->assertDontSee('Chuẩn trung tâm');
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics?skill_type=writing')->assertOk()
+            ->assertSee('Chuẩn trung tâm')->assertDontSee('>Của tôi<', false)
+            ->assertSee('name="skill_type"', false);
+        DB::table('core_assessment_rubrics')->where('id', $mine)->update(['skill_type' => 'writing']);
 
         $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics/'.$adminRubric.'/edit', self::AJAX)->assertNotFound();
+        // Xem (rà Kiểm tra 2026-12-05): the teacher reads an admin's rubric it may use, never another teacher's.
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics')->assertOk()
+            ->assertSee(self::TEACHER.'/rubrics/'.$adminRubric.'"', false);
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics/'.$adminRubric, self::AJAX)->assertOk()
+            ->assertSeeText('Chuẩn trung tâm')->assertDontSee('name="items[', false);
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics/'.$other, self::AJAX)->assertNotFound();
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics/'.$adminRubric)->assertNotFound();
         $this->actingAs($this->teacher)->putJson(self::TEACHER.'/rubrics/'.$adminRubric, [
             'title' => 'Đổi', 'status' => 'active', 'items' => [['title' => 'A', 'max_points' => '1']],
         ], self::AJAX)->assertNotFound();

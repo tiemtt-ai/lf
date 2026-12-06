@@ -70,7 +70,7 @@
                                    :aria-label="@js(__('lf.LF_assessment_rubric_item_title')) + ' ' + (index + 1)">
                             <span class="ui-rubric-items__points">
                                 <input type="number" :name="'items[' + index + '][max_points]'" x-model="item.max_points" min="0.01" max="9999.99" step="0.01" inputmode="decimal"
-                                       placeholder="{{ __('lf.LF_assessment_rubric_item_points') }}"
+                                       placeholder="{{ __('lf.LF_assessment_rubric_item_points_placeholder') }}"
                                        :aria-label="@js(__('lf.LF_assessment_rubric_item_points')) + ' ' + (index + 1)">
                                 <span aria-hidden="true">{{ __('lf.LF_assessment_rubric_points_unit') }}</span>
                             </span>
@@ -90,6 +90,7 @@
                             :disabled="items.length >= {{ \App\Services\Assessment\AssessmentRubricService::MAX_ITEMS }}">
                         <x-backend-icon name="plus" class="ui-icon" />
                         {{ __('lf.LF_assessment_rubric_item_add') }}
+                        <span class="ui-question-parts__count" x-text="items.length + '/{{ \App\Services\Assessment\AssessmentRubricService::MAX_ITEMS }}'"></span>
                     </button>
                     {{-- The total and how a question's score comes from it (rà UI 2026-12-03). --}}
                     <p class="ui-caption ui-rubric-items__total" aria-live="polite">

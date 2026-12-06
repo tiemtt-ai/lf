@@ -28,8 +28,11 @@ final class AssessmentRubricController extends Controller
         $validated = $request->validate([
             'keyword' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', 'string'],
+            'skill_type' => ['nullable', 'string'],
         ]);
         $keyword = trim($validated['keyword'] ?? '');
+        // Lọc Kỹ năng (Owner 2026-12-06); an unknown value filters nothing.
+        $skill = in_array($validated['skill_type'] ?? null, AssessmentQuestionService::SKILLS, true) ? $validated['skill_type'] : null;
         $status = in_array($validated['status'] ?? null, Rubrics::STATUSES, true) ? $validated['status'] : null;
         $count = fn (string $table, string $column) => fn ($query) => $query->from($table)->selectRaw('count(*)')
             ->whereColumn($table.'.'.$column, 'r.id')->where($table.'.customer_id', $customerId);
@@ -38,6 +41,7 @@ final class AssessmentRubricController extends Controller
             ->leftJoin('users as author', 'author.id', '=', 'r.created_by')
             ->when($keyword !== '', fn ($query) => $query->where('r.title', 'like', '%'.$keyword.'%'))
             ->when($status, fn ($query) => $query->where('r.status', $status))
+            ->when($skill, fn ($query) => $query->where('r.skill_type', $skill))
             ->select('r.*', 'author.name as author_name')
             ->selectSub($count(Rubrics::ITEMS_TABLE, 'rubric_id'), 'item_count')
             ->selectSub($count(AssessmentQuestionService::TABLE, 'rubric_id'), 'question_count')
@@ -50,6 +54,7 @@ final class AssessmentRubricController extends Controller
             'rubrics' => $rubrics,
             'keyword' => $keyword,
             'status' => $status,
+            'skill' => $skill,
             'routePrefix' => $this->routePrefix($request),
             'canEdit' => fn (object $rubric) => $user->role === 'customer_admin' || (int) $rubric->created_by === (int) $user->id,
         ]);
@@ -76,6 +81,23 @@ final class AssessmentRubricController extends Controller
         abort_if(! $rubric, 404);
 
         return $this->dialog($request, $rubric);
+    }
+
+    /**
+     * Xem (rà Kiểm tra 2026-12-05): a rubric this user may use but not edit (a teacher and an admin's rubric), read only, so
+     * its criteria are known before it is picked on a question.
+     */
+    public function show(Request $request, int $id): View
+    {
+        abort_unless($request->ajax(), 404);
+        $customerId = $this->customerId();
+        $rubric = $this->rubrics->usable($customerId, $request->user())->where('r.id', $id)->first();
+        abort_if(! $rubric, 404);
+
+        return view('assessments.rubrics.show', [
+            'rubric' => $rubric,
+            'items' => $this->rubrics->items($customerId, $id),
+        ]);
     }
 
     public function update(Request $request, int $id): JsonResponse|RedirectResponse

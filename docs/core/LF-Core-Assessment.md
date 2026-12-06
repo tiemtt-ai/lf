@@ -387,6 +387,11 @@ Công thức của lựa chọn (Owner 2026-12-05): nút ∑ cuối mỗi ô l�
 thanh định dạng; lựa chọn có `\(` hiện dòng vẽ công thức bằng KaTeX dưới ô
 (`.lf-math`, `drawMath` của assessment-markup.js). Không có ô tích bật / tắt.
 
+Tiêu chí chấm (rà Kiểm tra 2026-12-05): bộ người dùng được dùng nhưng không sửa
+(giáo viên với bộ của quản trị) có nút Xem, `GET …/rubrics/{id}` (ajax,
+`rubrics.show`, phạm vi `usable()`), popup chỉ đọc; nút "Thêm tiêu chí" ghi số
+đếm `n/20`. Danh sách có bộ lọc Kỹ năng (`skill_type`, Owner 2026-12-06).
+
 Xem mẫu trên form câu hỏi (Owner 2026-12-05): liên kết "Xem mẫu" bên phải nhãn Dạng
 câu mở popup của dạng câu đang chọn, gồm mô tả, cách nhập, ảnh form đã điền
 (đánh số 4 bước), ảnh câu đó ở trang làm bài, dưới ảnh đó là Cách tính điểm
