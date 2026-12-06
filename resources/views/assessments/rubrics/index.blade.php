@@ -17,7 +17,7 @@
      data-msg-delete-error="{{ __('lf.LF_assessment_category_delete_error') }}"
      data-msg-session-expired="{{ __('lf.LF_assessment_category_session_expired') }}">
     @php
-        $hasActiveFilters = $keyword !== '' || $status || $skill;
+        $hasActiveFilters = $keyword !== '' || $status || $skill || $categoryId;
     @endphp
 
     <x-ui-list-toasts />
@@ -35,7 +35,7 @@
     <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_rubrics')" :text="__('lf.LF_assessment_rubrics_help')" />
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters">
+        <div class="mk-tablebar mk-tablebar--filters ui-rubric-filterbar">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" role="search" data-ui-live-filter>
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-rubric-keyword">{{ __('lf.LF_common_button_search') }}</label>
@@ -46,6 +46,19 @@
                             <x-backend-icon name="search" class="ui-icon" />
                         </button>
                     </div>
+                </div>
+
+                {{-- Lọc Danh mục (ADR-0026 Amendment 1.1, D8.4): the category chosen only, not its children. --}}
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="assessment-rubric-category">{{ __('lf.LF_assessment_question_category') }}</label>
+                    <select id="assessment-rubric-category" name="category_id" data-ui-kit-select
+                            data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
+                            data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_filters') }}">
+                        <option value="">{{ __('lf.LF_assessment_question_all_categories') }}</option>
+                        @foreach ($categories as $category)
+                            <option value="{{ $category->id }}" @selected($categoryId === (int) $category->id)>{{ $category->name }}</option>
+                        @endforeach
+                    </select>
                 </div>
 
                 <div class="ui-field mk-search">
@@ -149,6 +162,10 @@
                                 <p class="ui-caption">
                                     {{ trans_choice('lf.LF_assessment_rubric_item_count', (int) $rubric->item_count, ['count' => (int) $rubric->item_count]) }}@if ($rubric->skill_type) · {{ __('lf.LF_assessment_question_skill_'.$rubric->skill_type) }}@endif
                                 </p>
+                                {{-- Danh mục under the title, not a column (ADR-0026 Amendment 1.1, D8.4). --}}
+                                @if ($rubric->category_id && isset($paths[(int) $rubric->category_id]))
+                                    <p class="ui-caption" data-rubric-category>{{ implode(\App\Services\Assessment\AssessmentCategoryService::PATH_SEPARATOR, $paths[(int) $rubric->category_id]) }}</p>
+                                @endif
                             </td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_question_author') }}">{{ $rubric->author_name }}</td>
                             <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_rubric_total_short') }}">{{ \App\Services\Assessment\AssessmentRubricService::points((float) $rubric->total_points) }}</td>

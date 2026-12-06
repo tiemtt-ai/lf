@@ -26,6 +26,8 @@ final class AssessmentCategoryService
         'questions' => 'core_assessment_questions',
         'passages' => 'core_assessment_passages',
         'quizzes' => 'core_assessment_quizzes',
+        // ADR-0026 Amendment 1.1 (D8.6): a rubric's category is a RESTRICT foreign key too.
+        'rubrics' => 'core_assessment_rubrics',
     ];
 
     public const PATH_SEPARATOR = ' › ';

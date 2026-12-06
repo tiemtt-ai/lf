@@ -6,7 +6,7 @@ Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-04
+Last Updated: 2026-12-06
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -193,16 +193,18 @@ Học viên dùng mục **Bài thi** trên website của trung tâm, có hai tab
   giáo viên chỉ chọn.
 * Form danh mục gồm tên, danh mục cha, trạng thái, mô tả. Cùng một danh mục
   cha không có hai danh mục trùng tên. Form sửa ghi danh mục đang được bao
-  nhiêu câu hỏi, ngữ liệu, đề, danh mục con dùng.
+  nhiêu câu hỏi, ngữ liệu, đề, bộ tiêu chí chấm, danh mục con dùng. Danh mục
+  còn được dùng thì không xoá được.
 * Danh sách Danh mục xếp theo cây: danh mục cha trước, danh mục con thụt vào
   ngay dưới, cùng cấp xếp theo tên. Cột **Đang dùng** ghi số câu hỏi, ngữ liệu,
-  đề, danh mục con (hoặc "Chưa dùng"), cùng cách ghi với form sửa.
+  đề, bộ tiêu chí chấm, danh mục con (hoặc "Chưa dùng"), cùng cách ghi với form
+  sửa.
 * Ô chọn danh mục ở mọi nơi hiện cả đường dẫn, ví dụ "Tiếng Hàn › TOPIK I".
 * Lưu trữ: danh mục không chọn được cho nội dung mới; nội dung đã gắn vẫn giữ.
-* Danh mục chỉ để sắp xếp và lọc. Form câu hỏi, ngữ liệu, đề không đổi theo
-  danh mục: luôn đủ mọi dạng câu, mọi trường phân loại và mọi công cụ (công
-  thức, âm thanh, ảnh trong lựa chọn, Số lần nghe, Chỉ ghi âm một lần). Trường
-  nào không cần thì để trống.
+* Danh mục chỉ để sắp xếp và lọc. Form câu hỏi, ngữ liệu, đề, tiêu chí chấm
+  không đổi theo danh mục: luôn đủ mọi dạng câu, mọi trường phân loại và mọi
+  công cụ (công thức, âm thanh, ảnh trong lựa chọn, Số lần nghe, Chỉ ghi âm một
+  lần). Trường nào không cần thì để trống.
 * Danh sách Câu hỏi, Ngữ liệu, Đề / Bài tập hiện mọi nội dung người dùng được
   xem; lọc theo danh mục bằng ô lọc.
 
@@ -287,7 +289,15 @@ Nội dung có định dạng:
 ## 6.4 Tiêu chí chấm
 
 * Một bộ tiêu chí gồm tối đa 20 tiêu chí, mỗi tiêu chí có điểm tối đa. Bộ tiêu
-  chí phân loại theo Kỹ năng; danh sách lọc theo tên, Kỹ năng và trạng thái.
+  chí phân loại theo **Danh mục** và Kỹ năng, cả hai không bắt buộc; danh sách
+  lọc theo tên, Danh mục, Kỹ năng và trạng thái.
+* Danh mục để trống là bộ **dùng chung** cho mọi môn. Đường dẫn danh mục hiện
+  dưới tên bộ. Lọc theo một danh mục chỉ ra bộ gắn đúng danh mục đó, không gồm
+  danh mục con. Danh mục không giới hạn câu nào dùng bộ: câu thuộc danh mục nào
+  cũng chọn được mọi bộ.
+* Trên form câu hỏi, ô Tiêu chí chấm đưa lên đầu các bộ cùng danh mục với câu,
+  rồi bộ dùng chung, rồi các bộ khác; đổi Danh mục của câu thì thứ tự đổi theo,
+  bộ đang chọn giữ nguyên.
 * Gắn vào câu Tự luận hoặc Nói. Khi xuất bản đề, tiêu chí được chụp vào phiên
   bản; sửa bộ tiêu chí sau đó không đổi bài đã làm.
 * Giáo viên chấm từng tiêu chí. Điểm câu = tổng điểm tiêu chí ÷ tổng điểm bộ

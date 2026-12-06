@@ -2,7 +2,7 @@
     $isEdit = $category !== null;
     $selectedParentId = (string) ($category?->parent_id ?? '');
     $selectedStatus = $category?->status ?? 'active';
-    $usageText = collect(['questions', 'passages', 'quizzes', 'children'])
+    $usageText = collect(['questions', 'passages', 'quizzes', 'rubrics', 'children'])
         ->filter(fn (string $kind) => ($usage[$kind] ?? 0) > 0)
         ->map(fn (string $kind) => trans_choice('lf.LF_assessment_category_usage_'.$kind, $usage[$kind], ['count' => $usage[$kind]]))
         ->implode(' · ');

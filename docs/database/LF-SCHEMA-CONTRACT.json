@@ -12646,6 +12646,15 @@
           "generated": null
         },
         {
+          "name": "category_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "skill_type",
           "type": "varchar",
           "nullable": true,
@@ -12697,6 +12706,14 @@
       "indexes": [
         {
           "columns": [
+            "category_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
             "created_by"
           ],
           "unique": false,
@@ -12705,6 +12722,14 @@
         {
           "columns": [
             "updated_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "category_id"
           ],
           "unique": false,
           "type": "btree"
@@ -12735,6 +12760,19 @@
         }
       ],
       "foreign_keys": [
+        {
+          "columns": [
+            "category_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_categories",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
         {
           "columns": [
             "created_by"

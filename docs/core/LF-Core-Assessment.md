@@ -6,7 +6,7 @@ Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-12-04
+Last Updated: 2026-12-06
 
 Document Path: core/LF-Core-Assessment.md
 
@@ -88,7 +88,10 @@ Có:
 * Tiêu chí chấm (rubric) theo [ADR-0026](../adr/ADR-0026-Assessment-Rubric.md)
   (Owner duyệt 2026-11-06): bộ tiêu chí dùng lại gắn vào câu tự luận / nói,
   chụp vào phiên bản đề khi xuất bản, giáo viên chấm từng tiêu chí, điểm quy đổi
-  về điểm của câu; học viên thấy điểm từng tiêu chí.
+  về điểm của câu; học viên thấy điểm từng tiêu chí. Amendment 1.1 (Owner duyệt
+  2026-12-06): bộ tiêu chí gắn được một Danh mục (`category_id` NULL = dùng
+  chung), chỉ để sắp xếp và lọc; không vào `rubric_snapshot`, không giới hạn câu
+  nào dùng bộ.
 * Phân công chấm và nộp tệp cho câu tự luận theo
   [ADR-0027](../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md)
   (Owner duyệt 2026-11-07): xem Grading Architecture và Media Integration.
@@ -396,6 +399,17 @@ Tiêu chí chấm (rà Kiểm tra 2026-12-05): bộ người dùng được dùn
 (giáo viên với bộ của quản trị) có nút Xem, `GET …/rubrics/{id}` (ajax,
 `rubrics.show`, phạm vi `usable()`), popup chỉ đọc; nút "Thêm tiêu chí" ghi số
 đếm `n/20`. Danh sách có bộ lọc Kỹ năng (`skill_type`, Owner 2026-12-06).
+
+Danh mục của tiêu chí chấm (ADR-0026 Amendment 1.1, triển khai 2026-12-06):
+form có ô Danh mục (đường dẫn đầy đủ, mặc định "Dùng chung (không danh mục)",
+chọn mới phải `active` cùng tenant, danh mục đang gắn đã lưu trữ vẫn giữ). Danh
+sách lọc `category_id` đúng danh mục được chọn, không gồm danh mục con; đường dẫn
+danh mục hiện dưới tên bộ và trên dòng thông tin của popup Xem. Ô chọn tiêu chí
+trên form câu hỏi xếp theo nhóm: cùng danh mục với câu, dùng chung, còn lại;
+trong nhóm theo tên (`AssessmentRubricService::options`, `title_order`); đổi
+Danh mục của câu thì thứ tự đổi theo mà không mất lựa chọn. Danh mục đếm bộ tiêu
+chí trong cột Đang dùng và chặn xoá khi còn bộ gắn
+(`AssessmentCategoryService::USAGE_TABLES['rubrics']`).
 
 Xem mẫu trên form câu hỏi (Owner 2026-12-05): liên kết "Xem mẫu" bên phải nhãn Dạng
 câu mở popup của dạng câu đang chọn, gồm mô tả, cách nhập, ảnh form đã điền

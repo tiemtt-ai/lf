@@ -2,6 +2,7 @@
 @php
     $points = fn ($value) => \App\Services\Assessment\AssessmentRubricService::points((float) $value);
     $meta = array_filter([
+        $categoryPath,
         $rubric->skill_type ? __('lf.LF_assessment_question_skill_'.$rubric->skill_type) : null,
         __('lf.LF_assessment_rubric_total_short').': '.$points($rubric->total_points),
         __('lf.LF_assessment_rubric_status_label_'.$rubric->status),

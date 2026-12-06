@@ -533,11 +533,19 @@
                 <div class="ui-question-more__grid">
                     <div class="ui-field ui-question-more__wide" x-show="gradedByHand">
                         <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-rubric"><span>{{ __('lf.LF_assessment_question_rubric') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_rubric_help')" /></label>
+                        {{-- ADR-0026 Amendment 1.1 (D8.5): the rubrics of the question's category first, then the shared ones, then
+                             the rest, each by title; picking another category re-sorts them without changing the choice. --}}
                         <select id="assessment-question-form-rubric" name="rubric_id" data-ui-kit-select {!! $selectLabels !!}
-                                :disabled="! gradedByHand">
-                            <option value="">{{ __('lf.LF_assessment_question_rubric_none') }}</option>
+                                :disabled="! gradedByHand"
+                                x-init="const sortRubrics = (category) => {
+                                            const rank = (option) => option.value === '' ? -1 : (category !== '' && option.dataset.rubricCategory === category ? 0 : (option.dataset.rubricCategory === '' ? 1 : 2));
+                                            [...$el.options].sort((a, b) => (category === '' ? 0 : rank(a) - rank(b)) || a.dataset.rubricOrder - b.dataset.rubricOrder)
+                                                .forEach(option => $el.appendChild(option));
+                                        };
+                                        $el.closest('form').querySelector('#assessment-question-form-category')?.addEventListener('change', (event) => sortRubrics(event.target.value));">
+                            <option value="" data-rubric-order="-1">{{ __('lf.LF_assessment_question_rubric_none') }}</option>
                             @foreach ($rubrics as $rubric)
-                                <option value="{{ $rubric->id }}" @selected((string) $question?->rubric_id === (string) $rubric->id)>{{ $rubric->title }} · {{ __('lf.LF_assessment_rubric_points', ['points' => \App\Services\Assessment\AssessmentRubricService::points((float) $rubric->total_points)]) }}@if ($rubric->status === 'archived') ({{ __('lf.LF_assessment_rubric_status_label_archived') }})@endif</option>
+                                <option value="{{ $rubric->id }}" data-rubric-category="{{ $rubric->category_id }}" data-rubric-order="{{ $rubric->title_order }}" @selected((string) $question?->rubric_id === (string) $rubric->id)>{{ $rubric->title }} · {{ __('lf.LF_assessment_rubric_points', ['points' => \App\Services\Assessment\AssessmentRubricService::points((float) $rubric->total_points)]) }}@if ($rubric->status === 'archived') ({{ __('lf.LF_assessment_rubric_status_label_archived') }})@endif</option>
                             @endforeach
                         </select>
                     </div>

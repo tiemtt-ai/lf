@@ -1,12 +1,12 @@
 # Table: core_assessment_categories
 
-Version: 2.3
+Version: 2.4
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-02
+Last Updated: 2026-12-06
 
 Document Path: database/assessment/core_assessment_categories.md
 
@@ -36,7 +36,9 @@ tiếp vào câu hỏi, ngữ liệu và đề. Sau này đề động chọn c�
 ## Relationships
 
 `Customer 1 → N Categories`; `Category 1 → N Child Categories`;
-`Category 1 → N Questions / Passages / Quizzes`.
+`Category 1 → N Questions / Passages / Quizzes`; `Category 1 → N Rubrics`
+(Amendment 1.1 của [ADR-0026](../../adr/ADR-0026-Assessment-Rubric.md), Approved
+2026-12-06).
 
 ## Business Rules
 
@@ -44,8 +46,8 @@ tiếp vào câu hỏi, ngữ liệu và đề. Sau này đề động chọn c�
 * `slug` duy nhất trong tenant. Allowed `status`: `active`, `archived`.
 * Chỉ `customer_admin` tạo, sửa, lưu trữ danh mục; giáo viên chỉ chọn danh mục
   `active`.
-* Danh mục đang được câu hỏi, ngữ liệu, đề hoặc danh mục con dùng chỉ được lưu
-  trữ, không xoá cứng.
+* Danh mục đang được câu hỏi, ngữ liệu, đề, bộ tiêu chí chấm (ADR-0026
+  Amendment 1.1) hoặc danh mục con dùng chỉ được lưu trữ, không xoá cứng.
 * Danh mục chỉ để tổ chức và lọc; không ảnh hưởng chấm điểm.
 
 ## Fields

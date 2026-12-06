@@ -6,7 +6,7 @@ Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-30
+Last Updated: 2026-12-06
 
 Document Path: database/assessment/README.md
 
@@ -26,6 +26,12 @@ Document Path: database/assessment/README.md
 > ADR-0026 và các tài liệu bảng này ngày 2026-11-06. Migration
 > `2026_11_06_000400` đã có, kiểm trên MariaDB 11.4; service, trang Tiêu chí
 > chấm, chấm theo tiêu chí đã làm.
+>
+> **Danh mục cho bộ tiêu chí chấm (ADR-0026 Amendment 1.1, Approved
+> 2026-12-06):** thêm cột `core_assessment_rubrics.category_id` (NULL được, khoá
+> ngoại kép tới danh mục). Tài liệu bảng `core_assessment_rubrics` và
+> `core_assessment_categories` Owner duyệt cùng ngày; đã triển khai 2026-12-06
+> (migration `2026_12_06_000100`).
 
 > **Phân công chấm và tệp bài tự luận ([ADR-0027](../../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md),
 > Approved 2026-11-07):** Owner duyệt ADR-0027 và các tài liệu bảng ngày

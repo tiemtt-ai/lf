@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
+use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentQuestionService;
 use App\Services\Assessment\AssessmentRubricService as Rubrics;
 use App\Support\TenantContext;
@@ -19,7 +20,10 @@ use Illuminate\View\View;
  */
 final class AssessmentRubricController extends Controller
 {
-    public function __construct(private readonly Rubrics $rubrics) {}
+    public function __construct(
+        private readonly Rubrics $rubrics,
+        private readonly AssessmentCategoryService $categories,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -29,11 +33,14 @@ final class AssessmentRubricController extends Controller
             'keyword' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', 'string'],
             'skill_type' => ['nullable', 'string'],
+            'category_id' => ['nullable', 'integer'],
         ]);
         $keyword = trim($validated['keyword'] ?? '');
         // Lọc Kỹ năng (Owner 2026-12-06); an unknown value filters nothing.
         $skill = in_array($validated['skill_type'] ?? null, AssessmentQuestionService::SKILLS, true) ? $validated['skill_type'] : null;
         $status = in_array($validated['status'] ?? null, Rubrics::STATUSES, true) ? $validated['status'] : null;
+        // Lọc Danh mục (ADR-0026 Amendment 1.1, D8.4): the category chosen only, not its children, as on Câu hỏi.
+        $categoryId = isset($validated['category_id']) ? (int) $validated['category_id'] : null;
         $count = fn (string $table, string $column) => fn ($query) => $query->from($table)->selectRaw('count(*)')
             ->whereColumn($table.'.'.$column, 'r.id')->where($table.'.customer_id', $customerId);
 
@@ -42,6 +49,7 @@ final class AssessmentRubricController extends Controller
             ->when($keyword !== '', fn ($query) => $query->where('r.title', 'like', '%'.$keyword.'%'))
             ->when($status, fn ($query) => $query->where('r.status', $status))
             ->when($skill, fn ($query) => $query->where('r.skill_type', $skill))
+            ->when($categoryId, fn ($query, $id) => $query->where('r.category_id', $id))
             ->select('r.*', 'author.name as author_name')
             ->selectSub($count(Rubrics::ITEMS_TABLE, 'rubric_id'), 'item_count')
             ->selectSub($count(AssessmentQuestionService::TABLE, 'rubric_id'), 'question_count')
@@ -55,6 +63,10 @@ final class AssessmentRubricController extends Controller
             'keyword' => $keyword,
             'status' => $status,
             'skill' => $skill,
+            'categoryId' => $categoryId,
+            // The filter offers the active categories with their path, as on Câu hỏi; a rubric shows its own path.
+            'categories' => $this->categories->options($customerId, $categoryId),
+            'paths' => $this->categories->paths($customerId),
             'routePrefix' => $this->routePrefix($request),
             'canEdit' => fn (object $rubric) => $user->role === 'customer_admin' || (int) $rubric->created_by === (int) $user->id,
         ]);
@@ -96,6 +108,7 @@ final class AssessmentRubricController extends Controller
 
         return view('assessments.rubrics.show', [
             'rubric' => $rubric,
+            'categoryPath' => $rubric->category_id ? implode(AssessmentCategoryService::PATH_SEPARATOR, $this->categories->paths($customerId)[(int) $rubric->category_id] ?? []) : null,
             'items' => $this->rubrics->items($customerId, $id),
         ]);
     }
@@ -149,6 +162,8 @@ final class AssessmentRubricController extends Controller
         return view('assessments.rubrics.dialog', [
             'rubric' => $rubric,
             'items' => $items,
+            // Danh mục (ADR-0026 Amendment 1.1, D8.3): active ones with their path; the rubric's own stays when archived.
+            'categories' => $this->categories->options($this->customerId(), $rubric?->category_id),
             // Rà UI 2026-12-03: saving changes every question that uses it; published tests keep their snapshot.
             'questionCount' => $rubric ? $this->rubrics->questionCount($this->customerId(), (int) $rubric->id) : 0,
             'routePrefix' => $this->routePrefix($request),
@@ -161,6 +176,7 @@ final class AssessmentRubricController extends Controller
         $validated = $this->rowErrors(fn () => $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
+            'category_id' => ['nullable', 'integer'],
             'skill_type' => ['nullable', 'string', Rule::in(AssessmentQuestionService::SKILLS)],
             'status' => ['required', 'string', Rule::in(Rubrics::STATUSES)],
             'items' => ['nullable', 'array', 'max:'.Rubrics::MAX_ITEMS],
@@ -196,6 +212,7 @@ final class AssessmentRubricController extends Controller
         return [
             'title' => trim($validated['title']),
             'description' => $nullable($validated['description'] ?? null),
+            'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
             'skill_type' => $validated['skill_type'] ?? null,
             'status' => $validated['status'],
             'items' => $items,

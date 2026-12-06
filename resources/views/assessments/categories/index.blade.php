@@ -117,6 +117,7 @@
                                 'questions' => (int) $category->question_count,
                                 'passages' => (int) $category->passage_count,
                                 'quizzes' => (int) $category->quiz_count,
+                                'rubrics' => (int) $category->rubric_count,
                             ])->filter()->map(fn (int $count, string $reason) => trans_choice('lf.LF_assessment_category_delete_blocked_'.$reason, $count, ['count' => $count]))->first();
                             $isActive = $category->status === 'active';
                         @endphp
@@ -144,7 +145,7 @@
                             </td>
                             {{-- Đang dùng (rà Danh mục 2026-12-06): what holds the category, as the edit dialog says it; the questions first. --}}
                             @php
-                                $uses = collect(['questions' => 'question_count', 'passages' => 'passage_count', 'quizzes' => 'quiz_count', 'children' => 'child_count'])
+                                $uses = collect(['questions' => 'question_count', 'passages' => 'passage_count', 'quizzes' => 'quiz_count', 'rubrics' => 'rubric_count', 'children' => 'child_count'])
                                     ->map(fn (string $column) => (int) $category->{$column})->filter()
                                     ->map(fn (int $count, string $kind) => trans_choice('lf.LF_assessment_category_usage_'.$kind, $count, ['count' => $count]))->values();
                             @endphp

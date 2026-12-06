@@ -4447,3 +4447,7 @@
 .lf-admin-ui .ui-category-name { position: relative; padding-left: calc(var(--ui-category-indent, 0) * 22px); }
 .lf-admin-ui .ui-category-name.is-child::before { content: ""; position: absolute; left: calc(var(--ui-category-indent) * 22px - 14px); top: 2px; width: 8px; height: 9px; border-left: 1px solid var(--ui-color-aeb7e8); border-bottom: 1px solid var(--ui-color-aeb7e8); }
 .lf-admin-ui .ui-category-col-usage { width: 160px; }
+/* Tiêu chí chấm (ADR-0026 Amendment 1.1): four filters (search, Danh mục, Kỹ năng, Trạng thái) keep one row with Thêm / Xóa at 1280px. */
+.lf-admin-ui .ui-rubric-filterbar .mk-search { flex: 1 1 150px; max-width: 190px; }
+.lf-admin-ui .ui-rubric-filterbar .mk-search:first-child { flex: 1 1 200px; max-width: 280px; }
+@media (max-width: 520px) { .lf-admin-ui .ui-rubric-filterbar .mk-search, .lf-admin-ui .ui-rubric-filterbar .mk-search:first-child { flex-basis: 100%; max-width: none; } }

@@ -5,7 +5,7 @@
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 376,
+  "document_count": 377,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -12295,6 +12295,42 @@
         "adr/ADR-0026-Assessment-Rubric.md",
         "database/assessment/README.md",
         "quality/LF-Assessment-Rubric-Proposal.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "quality/LF-Assessment-Rubric-Category-Architecture-Review.md",
+      "title": "LF Assessment Rubric Category Architecture Review",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Approved",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "rubric",
+        "category"
+      ],
+      "keywords": {
+        "vi": [
+          "danh mục tiêu chí chấm",
+          "rà soát tiêu chí chấm"
+        ],
+        "en": [
+          "rubric category architecture review"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_rubrics",
+        "core_assessment_categories"
+      ],
+      "related_documents": [
+        "adr/ADR-0026-Assessment-Rubric.md",
+        "database/assessment/core_assessment_rubrics.md",
+        "database/assessment/core_assessment_categories.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

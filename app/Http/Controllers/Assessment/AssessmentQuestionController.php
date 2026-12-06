@@ -378,8 +378,9 @@ final class AssessmentQuestionController extends Controller
             // Every type's answer fields (QuestionTypes::editorState()): the question's own type filled, the others blank.
             ...$state,
             'scoringMethods' => QuestionTypes::scoringMethods(),
-            'categories' => $this->categories->options($this->customerId(), $question?->category_id ?? $target?->quiz->category_id ?? ($question ? null : $passage?->category_id)),
-            'rubrics' => $this->rubrics->options($this->customerId(), $request->user(), $question?->rubric_id),
+            'categories' => $this->categories->options($this->customerId(), $formCategory = $question?->category_id ?? $target?->quiz->category_id ?? ($question ? null : $passage?->category_id)),
+            // The form's category first in the rubric choices (ADR-0026 Amendment 1.1, D8.5); the form re-sorts on a change.
+            'rubrics' => $this->rubrics->options($this->customerId(), $request->user(), $question?->rubric_id, $formCategory),
             'promptMedia' => $promptMedia,
             'passage' => $passage,
             'target' => $target,

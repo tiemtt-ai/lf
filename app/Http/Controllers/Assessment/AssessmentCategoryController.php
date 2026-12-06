@@ -50,6 +50,7 @@ final class AssessmentCategoryController extends Controller
             ->selectSub($usage('core_assessment_questions'), 'question_count')
             ->selectSub($usage('core_assessment_passages'), 'passage_count')
             ->selectSub($usage('core_assessment_quizzes'), 'quiz_count')
+            ->selectSub($usage('core_assessment_rubrics'), 'rubric_count')
             ->selectSub(fn ($query) => $query->from(AssessmentCategoryService::TABLE.' as children')->selectRaw('count(*)')
                 ->whereColumn('children.parent_id', 'categories.id')->where('children.customer_id', $customerId), 'child_count')
             ->get();

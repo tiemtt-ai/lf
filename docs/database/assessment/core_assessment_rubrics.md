@@ -1,14 +1,22 @@
 # Table: core_assessment_rubrics
 
-Version: 2.0
+Version: 2.1
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-01
+Last Updated: 2026-12-06
 
 Document Path: database/assessment/core_assessment_rubrics.md
+
+> **Amendment 1.1 của [ADR-0026](../../adr/ADR-0026-Assessment-Rubric.md)
+> (ADR Approved 2026-12-06; Owner duyệt tài liệu bảng này cùng ngày, "viết xong
+> code luôn"):**
+> thêm cột `category_id` (D8.1), khoá ngoại kép tới danh mục và index. Đã có
+> migration `2026_12_06_000100_add_category_to_assessment_rubrics` (triển khai
+> 2026-12-06). Rà kiến trúc:
+> [LF-Assessment-Rubric-Category-Architecture-Review](../../quality/LF-Assessment-Rubric-Category-Architecture-Review.md).
 
 ## Purpose
 
@@ -19,7 +27,8 @@ soạn thảo; chấm và xem lại đọc `quiz_version_questions.rubric_snapsh
 ## Relationships
 
 `Customer 1 → N Rubrics`; `Rubric 1 → N Rubric Items`;
-`Rubric 1 → N Questions`; `User 1 → N Rubrics` (người tạo).
+`Rubric 1 → N Questions`; `User 1 → N Rubrics` (người tạo);
+`Category 1 → N Rubrics` (Amendment 1.1, không bắt buộc).
 
 ## Business Rules
 
@@ -36,6 +45,12 @@ soạn thảo; chấm và xem lại đọc `quiz_version_questions.rubric_snapsh
 * Rubric đang được câu hỏi tham chiếu không xoá cứng được (khoá ngoại
   `RESTRICT`), chỉ lưu trữ.
 * Sửa rubric không ảnh hưởng phiên bản đề đã xuất bản và bài đã chấm.
+* `category_id` (Amendment 1.1) NULL được; NULL nghĩa là bộ dùng chung. Danh
+  mục và `skill_type` là hai nhãn độc lập, chỉ để sắp xếp và lọc: không giới
+  hạn rubric gắn vào câu nào, không được chụp vào `rubric_snapshot`, không ảnh
+  hưởng chấm hay phân công chấm.
+* Chọn mới chỉ danh mục `active` cùng tenant; danh mục đang gắn vẫn giữ khi bị
+  lưu trữ. Danh mục đang được rubric dùng không xoá cứng được (`RESTRICT`).
 
 ## Fields
 
@@ -47,6 +62,7 @@ soạn thảo; chấm và xem lại đọc `quiz_version_questions.rubric_snapsh
 | updated_by | BIGINT UNSIGNED NULL | Người sửa gần nhất. |
 | title | VARCHAR(255) NOT NULL | Tên rubric. |
 | description | TEXT NULL | Mô tả, hướng dẫn chung. |
+| category_id | BIGINT UNSIGNED NULL | Danh mục (Amendment 1.1); NULL là bộ dùng chung. |
 | skill_type | VARCHAR(50) NULL | Kỹ năng áp dụng (để lọc). |
 | total_points | DECIMAL(10,2) NOT NULL | Tổng điểm tối đa các tiêu chí. |
 | status | VARCHAR(20) NOT NULL DEFAULT 'active' | Trạng thái. |
@@ -66,6 +82,7 @@ CHECK (total_points > 0);
 ```sql
 INDEX (customer_id, status);
 INDEX (customer_id, created_by);
+INDEX (customer_id, category_id); -- Amendment 1.1
 UNIQUE (id, customer_id);
 ```
 
@@ -75,14 +92,22 @@ UNIQUE (id, customer_id);
 FOREIGN KEY (customer_id) REFERENCES saas_customers(id);
 FOREIGN KEY (created_by) REFERENCES users(id);
 FOREIGN KEY (updated_by) REFERENCES users(id);
+FOREIGN KEY (category_id, customer_id) REFERENCES core_assessment_categories(id, customer_id); -- Amendment 1.1, RESTRICT
 ```
 
 ## Sample Data
 
-`id=4000, customer_id=1, created_by=1, title=Viết TOPIK II câu 54, skill_type=writing, total_points=50.00, status=active`
+`id=4000, customer_id=1, created_by=1, title=Viết TOPIK II câu 54, category_id=1, skill_type=writing, total_points=50.00, status=active`
+`id=4001, customer_id=1, created_by=1, title=Thuyết trình chung, category_id=NULL, skill_type=speaking, total_points=10.00, status=active`
 
 ## Design Notes
 
 So với ADR-0003: bỏ `draft` (tiêu chí kiểm khi lưu) và `metadata`; thêm
 `created_by`, `updated_by` để phân quyền như câu hỏi. Snapshot không nằm ở bảng
 này mà ở phiên bản đề (ADR-0026 D4).
+
+Amendment 1.1: `category_id` đặt sau `description` trong tài liệu; migration
+thêm cột bằng `after('description')`. Khoá ngoại kép theo cùng mẫu
+`category_id` của câu hỏi, ngữ liệu, đề, nên MariaDB tự tạo index cho cặp cột
+nếu thiếu; index `(customer_id, category_id)` khai báo rõ để lọc danh sách.
+Không thêm CHECK.

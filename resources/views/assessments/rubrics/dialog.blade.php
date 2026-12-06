@@ -36,6 +36,19 @@
                 <input id="assessment-rubric-form-title" type="text" name="title" value="{{ $rubric?->title }}" required maxlength="255"
                        placeholder="{{ __('lf.LF_assessment_rubric_title_placeholder') }}">
             </div>
+            {{-- Danh mục (ADR-0026 Amendment 1.1, D8.3): optional, to sort and filter; it never limits which question uses the rubric. --}}
+            <div class="ui-field ui-field--full">
+                <label class="ui-field__label ui-field__label--tip" for="assessment-rubric-form-category">
+                    <span>{{ __('lf.LF_assessment_question_category') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_rubric_category_help')" />
+                </label>
+                <select id="assessment-rubric-form-category" name="category_id" data-ui-kit-select {!! $selectLabels !!}>
+                    <option value="">{{ __('lf.LF_assessment_rubric_category_shared') }}</option>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category->id }}" @selected((string) ($rubric?->category_id ?? '') === (string) $category->id)>{{ $category->name }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-rubric-form-skill">{{ __('lf.LF_assessment_question_skill') }}</label>
                 <select id="assessment-rubric-form-skill" name="skill_type" data-ui-kit-select {!! $selectLabels !!}>

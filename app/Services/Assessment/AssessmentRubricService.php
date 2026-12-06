@@ -26,7 +26,7 @@ final class AssessmentRubricService
     public const MAX_ITEMS = 20;
 
     /**
-     * @param  array{title: string, description: string|null, skill_type: string|null, status: string,
+     * @param  array{title: string, description: string|null, category_id: int|null, skill_type: string|null, status: string,
      *     items: list<array{title: string, description: string|null, max_points: string}>}  $data
      */
     public function save(int $customerId, User $user, ?int $rubricId, array $data): int
@@ -36,14 +36,18 @@ final class AssessmentRubricService
         }
 
         return DB::transaction(function () use ($customerId, $user, $rubricId, $data): int {
+            $current = null;
             if ($rubricId !== null) {
-                abort_if(! $this->editable($customerId, $user)->where('id', $rubricId)->lockForUpdate()->exists(), 404);
+                $current = $this->editable($customerId, $user)->where('id', $rubricId)->lockForUpdate()->first(['id', 'category_id']);
+                abort_if(! $current, 404);
             }
+            $this->assertCategory($customerId, $data['category_id'], $current?->category_id);
 
             $now = now();
             $values = [
                 'title' => $data['title'],
                 'description' => $data['description'],
+                'category_id' => $data['category_id'],
                 'skill_type' => $data['skill_type'],
                 'total_points' => number_format(array_sum(array_map(fn (array $item) => (float) $item['max_points'], $data['items'])), 2, '.', ''),
                 'status' => $data['status'],
@@ -78,6 +82,24 @@ final class AssessmentRubricService
 
             return $rubricId;
         });
+    }
+
+    /**
+     * Danh mục of a rubric (ADR-0026 Amendment 1.1, D8.3): a new choice must be an active category of the tenant; the
+     * rubric's current one stays valid when archived, as on a question.
+     */
+    private function assertCategory(int $customerId, ?int $categoryId, mixed $currentCategoryId): void
+    {
+        if ($categoryId === null || $categoryId === (int) $currentCategoryId) {
+            return;
+        }
+
+        $ok = DB::table(AssessmentCategoryService::TABLE)
+            ->where('customer_id', $customerId)->where('id', $categoryId)->where('status', 'active')->exists();
+
+        if (! $ok) {
+            throw ValidationException::withMessages(['category_id' => __('lf.LF_assessment_question_error_category')]);
+        }
     }
 
     public function toggleStatus(int $customerId, User $user, int $rubricId): string
@@ -148,18 +170,31 @@ final class AssessmentRubricService
      * Choices for the question form: active usable rubrics, plus the question's current one even when archived or
      * no longer usable, so saving an untouched question keeps it.
      */
-    public function options(int $customerId, User $user, mixed $keepId = null): Collection
+    public function options(int $customerId, User $user, mixed $keepId = null, mixed $categoryId = null): Collection
     {
         // The current rubric is kept even when the user may not choose it: another teacher's that an admin picked, or one
         // whose creator is no longer an admin. Left out, the select would fall back to "none" and an untouched save
         // would drop it.
-        return DB::table(self::TABLE.' as r')
+        $rubrics = DB::table(self::TABLE.' as r')
             ->where('r.customer_id', $customerId)
             ->where(fn ($query) => $query
                 ->whereIn('r.id', $this->usable($customerId, $user, 'u')->where('u.status', 'active')->select('u.id'))
                 ->when($keepId, fn ($query, $id) => $query->orWhere('r.id', (int) $id)))
             ->orderBy('r.title')
-            ->get(['r.id', 'r.title', 'r.total_points', 'r.status']);
+            ->get(['r.id', 'r.title', 'r.total_points', 'r.status', 'r.category_id'])
+            // The title order, kept so the question form can re-sort by another category and still keep each group by title.
+            ->each(function (object $rubric, int $index): void {
+                $rubric->title_order = $index;
+            });
+
+        // ADR-0026 Amendment 1.1 (D8.5): the question's category first, then the shared ones (no category), then the rest,
+        // each group by title; every rubric stays choosable. No category on the question keeps the title order.
+        if (! $categoryId) {
+            return $rubrics;
+        }
+        $rank = fn (object $rubric): int => (int) $rubric->category_id === (int) $categoryId ? 0 : ($rubric->category_id === null ? 1 : 2);
+
+        return $rubrics->sortBy([fn (object $a, object $b) => $rank($a) <=> $rank($b)])->values();
     }
 
     /** A new choice must be an active rubric the user may use; the question's current rubric always stays valid. */

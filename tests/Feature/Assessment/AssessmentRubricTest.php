@@ -146,7 +146,7 @@ class AssessmentRubricTest extends TestCase
 
         // The owner's form still offers it, selected; saving untouched keeps it, and it stays out of new questions.
         $this->actingAs($this->teacher)->get(self::TEACHER.'/questions/'.$questionId.'/edit', self::AJAX)->assertOk()
-            ->assertSee('<option value="'.$other.'" selected', false);
+            ->tap(fn ($response) => $this->assertMatchesRegularExpression('/<option value="'.$other.'" [^>]*selected/', $response->getContent()));
         $this->actingAs($this->teacher)->putJson(self::TEACHER.'/questions/'.$questionId, $this->questionPayload(['rubric_id' => $other]), self::AJAX)->assertOk();
         $this->assertSame($other, (int) DB::table('core_assessment_questions')->where('id', $questionId)->value('rubric_id'));
         $this->actingAs($this->teacher)->get(self::TEACHER.'/questions/create', self::AJAX)->assertOk()->assertDontSee('Của người khác');
@@ -156,7 +156,7 @@ class AssessmentRubricTest extends TestCase
         $this->actingAs($this->teacher)->putJson(self::TEACHER.'/questions/'.$questionId, $this->questionPayload(['rubric_id' => $adminRubric]), self::AJAX)->assertOk();
         DB::table('users')->where('id', $this->admin->id)->update(['role' => 'teacher']);
         $this->actingAs($this->teacher)->get(self::TEACHER.'/questions/'.$questionId.'/edit', self::AJAX)->assertOk()
-            ->assertSee('<option value="'.$adminRubric.'" selected', false);
+            ->tap(fn ($response) => $this->assertMatchesRegularExpression('/<option value="'.$adminRubric.'" [^>]*selected/', $response->getContent()));
     }
 
     public function test_question_keeps_its_rubric_only_for_essay_and_speaking_and_blocks_deleting_it(): void
@@ -252,6 +252,59 @@ class AssessmentRubricTest extends TestCase
         $this->assertSame(10.0, AssessmentRubricService::score($snapshot, [1 => 1, 2 => 2], 10)['score']);
         $this->expectException(ValidationException::class);
         AssessmentRubricService::score($snapshot, [1 => '0.555', 2 => 1], 10);
+    }
+
+    public function test_a_rubric_sits_in_a_category_to_sort_and_filter_only(): void
+    {
+        // ADR-0026 Amendment 1.1: Danh mục and Kỹ năng are two optional labels; neither limits the questions a rubric serves.
+        $math = $this->category('Toán');
+        $geometry = $this->category('Hình học', $math);
+        $literature = $this->category('Ngữ văn');
+        $archived = $this->category('Cũ', null, 'archived');
+        $payload = fn (string $title, ?int $category) => [
+            'title' => $title, 'status' => 'active', 'category_id' => $category,
+            'items' => [['title' => 'Lập luận', 'max_points' => '5']],
+        ];
+
+        // A teacher files a rubric under an active category; an archived one is refused for a new choice.
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/rubrics', $payload('Lời giải hình', $geometry), self::AJAX)->assertCreated();
+        $geometryRubric = (int) DB::table('core_assessment_rubrics')->max('id');
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/rubrics', $payload('Sai', $archived), self::AJAX)->assertUnprocessable()->assertJsonValidationErrors('category_id');
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/rubrics', $payload('Thuyết trình chung', null), self::AJAX)->assertCreated();
+        $shared = (int) DB::table('core_assessment_rubrics')->max('id');
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/rubrics', $payload('Nghị luận', $literature), self::AJAX)->assertCreated();
+        $literatureRubric = (int) DB::table('core_assessment_rubrics')->max('id');
+        $this->assertSame($geometry, (int) DB::table('core_assessment_rubrics')->where('id', $geometryRubric)->value('category_id'));
+
+        // Its category, once archived, stays on an untouched save.
+        DB::table('core_assessment_categories')->where('id', $geometry)->update(['status' => 'archived']);
+        $this->actingAs($this->teacher)->putJson(self::TEACHER.'/rubrics/'.$geometryRubric, $payload('Lời giải hình', $geometry), self::AJAX)->assertOk();
+        DB::table('core_assessment_categories')->where('id', $geometry)->update(['status' => 'active']);
+
+        // The list filters by the category chosen only, not its children, and shows the path under the title.
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics?category_id='.$geometry)->assertOk()
+            ->assertSeeText('Lời giải hình')->assertSeeText('Toán › Hình học')->assertDontSeeText('Nghị luận');
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics?category_id='.$math)->assertOk()->assertDontSeeText('Lời giải hình');
+
+        // The question form lists the question's category first, then the shared ones, then the rest; all stay choosable.
+        $this->question($this->teacher, ['category_id' => $literature])->assertCreated();
+        $questionId = (int) DB::table('core_assessment_questions')->max('id');
+        $html = $this->actingAs($this->teacher)->get(self::TEACHER.'/questions/'.$questionId.'/edit', self::AJAX)->assertOk()->getContent();
+        $at = fn (int $id) => strpos($html, '<option value="'.$id.'" data-rubric-category');
+        $this->assertTrue($at($literatureRubric) < $at($shared) && $at($shared) < $at($geometryRubric));
+        $this->actingAs($this->teacher)->putJson(self::TEACHER.'/questions/'.$questionId, $this->questionPayload(['category_id' => $literature, 'rubric_id' => $geometryRubric]), self::AJAX)->assertOk();
+
+        // A category a rubric uses cannot be deleted.
+        $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/categories', ['ids' => [$geometry]], self::AJAX)->assertStatus(409)
+            ->assertJsonFragment(['message' => '«Hình học» — '.trans_choice('lf.LF_assessment_category_delete_blocked_rubrics', 1, ['count' => 1])]);
+    }
+
+    private function category(string $name, ?int $parent = null, string $status = 'active'): int
+    {
+        return DB::table('core_assessment_categories')->insertGetId([
+            'customer_id' => $this->customerId, 'parent_id' => $parent, 'name' => $name, 'slug' => \Illuminate\Support\Str::slug($name).'-'.uniqid(),
+            'status' => $status, 'framework' => $parent ? null : 'general', 'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     /** @param  list<array<string, string>>|null  $items */
