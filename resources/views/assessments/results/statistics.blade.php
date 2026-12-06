@@ -18,7 +18,8 @@
 @endphp
 <div id="assessment-result-statistics" class="lf-admin-ui lf-admin-ui--list" data-assessment-section="results" data-ui-dialog-form-scope>
     <x-ui-list-toasts />
-    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_results')" :text="__('lf.LF_assessment_statistics_help')" />
+    {{-- The three tabs share one heading text so the tab row stays put; how Thống kê counts sits under the quiz picker (rà Thống kê 2026-12-06). --}}
+    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_results')" :text="__('lf.LF_assessment_results_help')" />
 
     @include('assessments.results.partials.tabs', ['activeTab' => 'statistics'])
 
@@ -43,6 +44,7 @@
                         </select>
                     </div>
                 </form>
+                <p class="ui-caption ui-asm-stats-help">{{ __('lf.LF_assessment_statistics_help') }}</p>
             </div>
 
             <div data-ui-live-region="summary">
@@ -94,6 +96,8 @@
                 <div>
                     <h2 id="assessment-statistics-questions-title">{{ __('lf.LF_assessment_statistics_questions') }}</h2>
                     <p class="ui-caption">{{ __('lf.LF_assessment_statistics_questions_help', ['easy' => (int) \App\Services\Assessment\AssessmentStatisticsService::EASY_AT, 'hard' => (int) \App\Services\Assessment\AssessmentStatisticsService::HARD_AT, 'min' => \App\Services\Assessment\AssessmentStatisticsService::MIN_FOR_LEVEL]) }}</p>
+                    {{-- The rows read fully graded students only: say so while some wait, or "3 đã nộp" above and "2" per question look wrong. A live region, so it follows the quiz picked. --}}
+                    <p class="ui-caption ui-asm-stats-counted" data-ui-live-region="questions-counted">@if ($summary['pending'] > 0){{ __('lf.LF_assessment_statistics_questions_counted', ['graded' => $summary['graded'], 'pending' => $summary['pending']]) }}@endif</p>
                 </div>
             </div>
             <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ __('lf.LF_assessment_statistics_questions') }}" tabindex="0">
@@ -149,7 +153,6 @@
                                     @if ($row['level'])
                                         <span @class(array_filter(['ui-status', $levelClass[$row['level']]]))>{{ __('lf.LF_assessment_statistics_level_'.$row['level']) }}</span>
                                     @elseif ($row['rate'] !== null)
-                                        <span class="mk-na">—</span>
                                         <p class="ui-caption">{{ __('lf.LF_assessment_statistics_level_too_few') }}</p>
                                     @else
                                         <span class="mk-na">—</span>

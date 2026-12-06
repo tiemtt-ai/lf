@@ -165,11 +165,12 @@ final class AssessmentQuizBuilderController extends Controller
         return response()->json(['message' => __('lf.LF_assessment_quiz_section_deleted')]);
     }
 
-    public function moveSection(Request $request, int $id, int $sectionId): RedirectResponse
+    public function moveSection(Request $request, int $id, int $sectionId): JsonResponse|RedirectResponse
     {
         $this->drafts->moveSection($this->customerId(), $request->user(), $id, $sectionId, $this->direction($request));
 
-        return back();
+        // The page moves in place and fetches its live regions again; without script the form reloads the page.
+        return $request->expectsJson() ? response()->json(['moved' => true]) : back();
     }
 
     // ---- Chosen questions ----
@@ -388,11 +389,12 @@ final class AssessmentQuizBuilderController extends Controller
         return response()->json(['message' => __('lf.LF_assessment_quiz_item_updated')]);
     }
 
-    public function moveItem(Request $request, int $id, int $itemId): RedirectResponse
+    public function moveItem(Request $request, int $id, int $itemId): JsonResponse|RedirectResponse
     {
         $this->drafts->moveItem($this->customerId(), $request->user(), $id, $itemId, $this->direction($request));
 
-        return back();
+        // The page moves in place and fetches its live regions again; without script the form reloads the page.
+        return $request->expectsJson() ? response()->json(['moved' => true]) : back();
     }
 
     public function removeItems(Request $request, int $id): JsonResponse

@@ -68,6 +68,7 @@
                         @endforeach
                     </select>
                 </div>
+                @if ($filters['tab'] !== 'pending')
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-result-status">{{ __('lf.LF_assessment_category_status') }}</label>
                     <select id="assessment-result-status" name="status" data-ui-kit-select {!! $selectLabels !!}>
@@ -77,6 +78,7 @@
                         @endforeach
                     </select>
                 </div>
+                @endif
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-result-grader">{{ __('lf.LF_assessment_grader_column') }}</label>
                     <select id="assessment-result-grader" name="grader" data-ui-kit-select {!! $selectLabels !!}>
@@ -135,7 +137,7 @@
                                 <p class="ui-caption ui-result-email" title="{{ $attempt->student_email }}">{{ $attempt->student_email }}</p>
                             </td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_registration_quiz') }}">
-                                {{ $attempt->quiz_title }}
+                                <span class="ui-result-quiz-title" title="{{ $attempt->quiz_title }}">{{ $attempt->quiz_title }}</span>
                                 <p class="ui-caption">{{ __('lf.LF_assessment_quiz_version_number', ['number' => $attempt->version_no]) }} · {{ __('lf.LF_assessment_result_attempt_no', ['number' => $attempt->attempt_no]) }}</p>
                                 @if ($attempt->composite_title)
                                     <p class="ui-caption" data-result-composite>{{ __('lf.LF_assessment_composite_result_in', ['exam' => $attempt->composite_title, 'number' => $attempt->composite_stage_no]) }}</p>
@@ -143,7 +145,8 @@
                                     <p class="ui-caption">{{ __('lf.LF_assessment_composite') }}</p>
                                 @endif
                                 @if ($attempt->enrollment_id || $attempt->composite_enrollment_id)
-                                    <p class="ui-caption" data-result-course>{{ __('lf.LF_assessment_result_course_source', ['course' => $attempt->course_title ?? '—']) }}</p>
+                                    @php $courseLine = __('lf.LF_assessment_result_course_source', ['course' => $attempt->course_title ?? '—']); @endphp
+                                    <p class="ui-caption ui-result-course" title="{{ $courseLine }}" data-result-course>{{ $courseLine }}</p>
                                 @endif
                             </td>
                             <td class="mk-text-cell ui-asm-nowrap" data-label="{{ __('lf.LF_assessment_result_submitted_at') }}">

@@ -8,6 +8,7 @@ use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -51,10 +52,21 @@ final class AssessmentCategoryController extends Controller
             ->selectSub($usage('core_assessment_quizzes'), 'quiz_count')
             ->selectSub(fn ($query) => $query->from(AssessmentCategoryService::TABLE.' as children')->selectRaw('count(*)')
                 ->whereColumn('children.parent_id', 'categories.id')->where('children.customer_id', $customerId), 'child_count')
-            ->orderByDesc('categories.created_at')
-            ->orderByDesc('categories.id')
-            ->paginate(10)
-            ->withQueryString();
+            ->get();
+        // Rà Danh mục 2026-12-06: the list reads as the tree (a parent, then its children indented below), not newest
+        // first; a tenant has few categories, so the whole filtered set is ordered and paged here.
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $ordered = $this->categories->inTreeOrder($customerId, $categories);
+        // Indent under a parent that is listed: a search hit whose parent is filtered out starts at the left edge.
+        $parents = $ordered->pluck('parent_id', 'id');
+        $ordered->each(function (object $row) use ($parents): void {
+            $row->indent = 0;
+            for ($id = $row->parent_id; $id !== null && $parents->has($id) && $row->indent < $row->depth; $id = $parents[$id]) {
+                $row->indent++;
+            }
+        });
+        $categories = new LengthAwarePaginator($ordered->forPage($page, 10)->values(), $ordered->count(), 10, $page,
+            ['path' => $request->url(), 'query' => $request->query()]);
 
         return view('assessments.categories.index', [
             'categories' => $categories,

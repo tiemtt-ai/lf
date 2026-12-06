@@ -218,8 +218,27 @@
     </section>
 
     {{-- Câu hỏi: the draft, its sections and chosen questions. --}}
+    {{-- ↑ ↓ of a section or a question move it in place (rà Kiểm tra 2026-12-06): the move is sent with fetch, the page's live
+         regions are fetched again, and the focus goes back to the moved row's arrow; without script the form reloads. --}}
     <section id="assessment-quiz-tab-questions" class="mk-section" aria-labelledby="assessment-quiz-questions-title"
-             @if ($activeTab !== 'questions') hidden @endif>
+             @if ($activeTab !== 'questions') hidden @endif
+             x-data="{
+                 async move(form) {
+                     const key = form.dataset.move;
+                     const response = await fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin',
+                         headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } }).catch(() => null);
+                     if (! response?.ok) { form.submit(); return; }
+                     const page = this.$root.closest('.lf-admin-ui');
+                     page.addEventListener('ui-live-filter-updated', () => {
+                         const [id, direction] = key.split(':');
+                         const other = direction === 'up' ? 'down' : 'up';
+                         const button = (dir) => page.querySelector('form[data-move=&quot;' + id + ':' + dir + '&quot;] button');
+                         const same = button(direction);
+                         (same && ! same.disabled ? same : button(other))?.focus();
+                     }, { once: true });
+                     page.querySelector('form[data-ui-live-filter]').requestSubmit();
+                 },
+             }">
         <div class="mk-tablebar">
             <div>
                 <h2 id="assessment-quiz-questions-title" class="ui-passage-section-title">{{ __('lf.LF_assessment_quiz_questions') }}</h2>
@@ -306,7 +325,8 @@
                                 <td class="ux-action-cell">
                                     <span class="ui-passage-move">
                                         @foreach (['up' => ! $loop->first, 'down' => ! $loop->last] as $direction => $enabled)
-                                            <form method="POST" action="{{ route($routePrefix.'.sections.move', [$quiz->id, $section->id]) }}">
+                                            <form method="POST" action="{{ route($routePrefix.'.sections.move', [$quiz->id, $section->id]) }}"
+                                                  data-move="section-{{ $section->id }}:{{ $direction }}" x-on:submit.prevent="move($el)">
                                                 @csrf
                                                 <input type="hidden" name="direction" value="{{ $direction }}">
                                                 <button type="submit" class="ux-row-edit cursor-interaction" @disabled(! $enabled)
@@ -369,7 +389,8 @@
                                 <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
                                     <span class="ui-passage-move">
                                         @foreach (['up' => ! $loop->first, 'down' => ! $loop->last] as $direction => $enabled)
-                                            <form method="POST" action="{{ route($routePrefix.'.questions.move', [$quiz->id, $item->id]) }}">
+                                            <form method="POST" action="{{ route($routePrefix.'.questions.move', [$quiz->id, $item->id]) }}"
+                                                  data-move="item-{{ $item->id }}:{{ $direction }}" x-on:submit.prevent="move($el)">
                                                 @csrf
                                                 <input type="hidden" name="direction" value="{{ $direction }}">
                                                 <button type="submit" class="ux-row-edit cursor-interaction" @disabled(! $enabled)

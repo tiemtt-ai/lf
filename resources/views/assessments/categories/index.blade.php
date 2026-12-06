@@ -92,7 +92,7 @@
                     <col class="mk-col-sequence">
                     <col>
                     <col>
-                    <col class="ui-asm-col-count">
+                    <col class="ui-category-col-usage">
                     <col class="ui-asm-col-status">
                     <col class="mk-col-action">
                 </colgroup>
@@ -104,7 +104,7 @@
                         <th scope="col" class="mk-sequence">{{ __('lf.table_no') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_category_name') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_category_parent') }}</th>
-                        <th scope="col" class="mk-count-cell">{{ __('lf.LF_assessment_category_question_count') }}</th>
+                        <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_category_in_use') }}</th>
                         <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_category_status') }}</th>
                         <th scope="col" class="ux-action-cell">{{ __('lf.table_actions') }}</th>
                     </tr>
@@ -133,14 +133,30 @@
                             </td>
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $categories->firstItem() + $loop->index }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_category_name') }}">
-                                <span class="mk-name-line"><span class="mk-name-text">{{ $category->name }}</span></span>
-                                <p class="ui-caption">{{ $category->slug }}</p>
+                                {{-- Tree order (rà Danh mục 2026-12-06): a child sits indented under its parent. --}}
+                                <div @class(['ui-category-name', 'is-child' => $category->indent > 0]) style="--ui-category-indent: {{ $category->indent }}">
+                                    <span class="mk-name-line"><span class="mk-name-text">{{ $category->name }}</span></span>
+                                    <p class="ui-caption">{{ $category->slug }}</p>
+                                </div>
                             </td>
                             <td @class(['mk-text-cell', 'mk-na' => ! $category->parent_name]) data-label="{{ __('lf.LF_assessment_category_parent') }}">
                                 {{ $category->parent_name ?? __('lf.LF_assessment_category_root') }}
                             </td>
-                            <td @class(['mk-count-cell', 'mk-na' => (int) $category->question_count === 0]) data-label="{{ __('lf.LF_assessment_category_question_count') }}">
-                                {{ number_format((int) $category->question_count) }}
+                            {{-- Đang dùng (rà Danh mục 2026-12-06): what holds the category, as the edit dialog says it; the questions first. --}}
+                            @php
+                                $uses = collect(['questions' => 'question_count', 'passages' => 'passage_count', 'quizzes' => 'quiz_count', 'children' => 'child_count'])
+                                    ->map(fn (string $column) => (int) $category->{$column})->filter()
+                                    ->map(fn (int $count, string $kind) => trans_choice('lf.LF_assessment_category_usage_'.$kind, $count, ['count' => $count]))->values();
+                            @endphp
+                            <td @class(['mk-text-cell', 'mk-na' => $uses->isEmpty()]) data-label="{{ __('lf.LF_assessment_category_in_use') }}">
+                                @if ($uses->isEmpty())
+                                    {{ __('lf.LF_assessment_category_unused') }}
+                                @else
+                                    {{ $uses->first() }}
+                                    @if ($uses->count() > 1)
+                                        <p class="ui-caption">{{ $uses->slice(1)->implode(' · ') }}</p>
+                                    @endif
+                                @endif
                             </td>
                             <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_category_status') }}">
                                 <form method="POST" action="{{ route($routePrefix.'.toggle-status', $category->id) }}">

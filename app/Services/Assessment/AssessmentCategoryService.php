@@ -67,6 +67,19 @@ final class AssessmentCategoryService
     /** The rows named by their path and ordered as the tree reads: a parent, then its children, each level by name. */
     private function withPaths(int $customerId, Collection $rows): Collection
     {
+        return $this->inTreeOrder($customerId, $rows)->map(function (object $row): object {
+            $row->name = implode(self::PATH_SEPARATOR, $row->path);
+
+            return $row;
+        });
+    }
+
+    /**
+     * The rows in tree order (a parent, then its children, each level by name), each with its `path` (names from the
+     * root) and `depth` (0 for a root). The Danh mục list reads this order (rà Danh mục 2026-12-06).
+     */
+    public function inTreeOrder(int $customerId, Collection $rows): Collection
+    {
         $paths = $this->paths($customerId);
         $collator = class_exists(\Collator::class) ? new \Collator(app()->getLocale()) : null;
         $compare = fn (string $a, string $b): int => $collator ? (int) $collator->compare($a, $b) : strnatcasecmp($a, $b);
@@ -86,7 +99,7 @@ final class AssessmentCategoryService
         return $rows
             ->map(function (object $row) use ($paths): object {
                 $row->path = $paths[(int) $row->id] ?? [(string) $row->name];
-                $row->name = implode(self::PATH_SEPARATOR, $row->path);
+                $row->depth = count($row->path) - 1;
 
                 return $row;
             })

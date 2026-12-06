@@ -121,6 +121,13 @@ class AssessmentQuizBuilderTest extends TestCase
 
         $this->actingAs($this->admin)->from($base)->post($base.'/questions/'.$item($c).'/move', ['direction' => 'up'])->assertRedirect($base);
         $this->assertSame([$a, $c, $b], array_column($this->items($quiz), 0));
+        // In place (rà Kiểm tra 2026-12-06): asked for JSON, the move answers JSON; the page's arrows send it with fetch.
+        $this->actingAs($this->admin)->postJson($base.'/questions/'.$item($c).'/move', ['direction' => 'down'], self::AJAX)
+            ->assertOk()->assertJson(['moved' => true]);
+        $this->assertSame([$a, $b, $c], array_column($this->items($quiz), 0));
+        $this->actingAs($this->admin)->postJson($base.'/questions/'.$item($c).'/move', ['direction' => 'up'], self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->get($base.'?tab=questions')->assertOk()
+            ->assertSee('data-move="item-'.$item($c).':up" x-on:submit.prevent="move($el)"', false);
 
         // A second section; moving C there puts it at that section's end and closes the gap.
         $this->actingAs($this->admin)->postJson($base.'/sections', ['title' => 'Nghe', 'skill_type' => 'listening'], self::AJAX)->assertCreated();
@@ -160,7 +167,7 @@ class AssessmentQuizBuilderTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['title', 'skill_type']);
         [$first, $second] = $this->sectionIds($quiz);
 
-        $this->actingAs($this->admin)->post($base.'/sections/'.$second.'/move', ['direction' => 'up']);
+        $this->actingAs($this->admin)->postJson($base.'/sections/'.$second.'/move', ['direction' => 'up'], self::AJAX)->assertOk()->assertJson(['moved' => true]);
         $this->assertSame([$second, $first], $this->sectionIds($quiz));
         $this->actingAs($this->admin)->putJson($base.'/sections/'.$second, ['title' => 'Đọc hiểu'], self::AJAX)->assertOk();
         $this->assertSame('Đọc hiểu', DB::table('core_assessment_quiz_sections')->where('id', $second)->value('title'));

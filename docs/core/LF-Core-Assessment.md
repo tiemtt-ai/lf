@@ -387,6 +387,11 @@ Công thức của lựa chọn (Owner 2026-12-05): nút ∑ cuối mỗi ô l�
 thanh định dạng; lựa chọn có `\(` hiện dòng vẽ công thức bằng KaTeX dưới ô
 (`.lf-math`, `drawMath` của assessment-markup.js). Không có ô tích bật / tắt.
 
+Đề / Bài tập (rà Kiểm tra 2026-12-06): danh sách nhường chỗ cho cột Tên đề (các
+cột khác hẹp lại, tên xuống tối đa 2 dòng, `ui-asm-table--quizzes`); ↑ ↓ của phần
+và câu trong tab Câu hỏi gửi bằng fetch (`moveSection`, `moveItem` trả JSON khi
+được hỏi JSON) rồi tải lại các vùng của trang, không tải lại trang.
+
 Tiêu chí chấm (rà Kiểm tra 2026-12-05): bộ người dùng được dùng nhưng không sửa
 (giáo viên với bộ của quản trị) có nút Xem, `GET …/rubrics/{id}` (ajax,
 `rubrics.show`, phạm vi `usable()`), popup chỉ đọc; nút "Thêm tiêu chí" ghi số

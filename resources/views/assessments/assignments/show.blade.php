@@ -32,60 +32,63 @@
 
     <form method="GET" action="{{ route($routePrefix.'.show', $assignment->id) }}" data-ui-live-filter hidden></form>
 
-    <section class="mk-section ui-framework__identity ui-quiz-identity" aria-labelledby="assessment-assignment-title" data-ui-live-region="identity">
-        <div class="ui-version__identity">
-            <p class="ui-version__eyebrow">
-                {{ __('lf.LF_assessment_quiz_type_'.$version->assessment_type) }} · {{ __('lf.LF_assessment_assignment_version', ['number' => $version->version_no]) }}
-            </p>
-            <h2 id="assessment-assignment-title">{{ $version->title }}</h2>
-            <div class="ui-version__chips">
-                <span @class(['ui-status', 'ui-status--active' => $active, 'ui-status--archived' => ! $active])>{{ __('lf.LF_assessment_assignment_status_'.$assignment->status) }}</span>
+    {{-- Rà Giao bài 2026-12-06: title and buttons on one row, the details in a grid below; three columns squeezed five buttons. --}}
+    <section class="mk-section ui-assignment-head" aria-labelledby="assessment-assignment-title" data-ui-live-region="identity">
+        <div class="ui-framework__identity">
+            <div class="ui-version__identity">
+                <p class="ui-version__eyebrow">
+                    {{ __('lf.LF_assessment_quiz_type_'.$version->assessment_type) }} · {{ __('lf.LF_assessment_assignment_version', ['number' => $version->version_no]) }}
+                </p>
+                <h2 id="assessment-assignment-title">{{ $version->title }}</h2>
+                <div class="ui-version__chips">
+                    <span @class(['ui-status', 'ui-status--active' => $active, 'ui-status--archived' => ! $active])>{{ __('lf.LF_assessment_assignment_status_'.$assignment->status) }}</span>
+                </div>
             </div>
-        </div>
-        @if ($active || $previewUrl)
-            <div class="ui-enroll-head__actions">
-                @if ($previewUrl)
-                    <a class="ui-button ui-button--outline cursor-interaction" href="{{ $previewUrl }}" target="_blank" rel="noopener">
-                        <x-backend-icon name="eye" class="ui-icon" />
-                        {{ __('lf.LF_assessment_preview') }}
-                    </a>
-                @endif
-                @if ($active)
-                @if ($manages && $assignment->target_type === 'students')
-                    <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
-                            data-url="{{ route($routePrefix.'.students', $assignment->id) }}" aria-haspopup="dialog">
-                        <x-backend-icon name="user-plus" class="ui-icon" />
-                        {{ __('lf.LF_assessment_assignment_add_students') }}
+            @if ($active || $previewUrl)
+                <div class="ui-enroll-head__actions">
+                    @if ($previewUrl)
+                        <a class="ui-button ui-button--outline cursor-interaction" href="{{ $previewUrl }}" target="_blank" rel="noopener">
+                            <x-backend-icon name="eye" class="ui-icon" />
+                            {{ __('lf.LF_assessment_preview') }}
+                        </a>
+                    @endif
+                    @if ($active)
+                    @if ($manages && $assignment->target_type === 'students')
+                        <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
+                                data-url="{{ route($routePrefix.'.students', $assignment->id) }}" aria-haspopup="dialog">
+                            <x-backend-icon name="user-plus" class="ui-icon" />
+                            {{ __('lf.LF_assessment_assignment_add_students') }}
+                        </button>
+                    @endif
+                    {{-- Nhắc học viên chưa nộp (ADR-0037 D4.3): off with its reason under "Nhắc học viên". --}}
+                    <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-confirm-post
+                            data-url="{{ route($routePrefix.'.remind', $assignment->id) }}"
+                            data-confirm-title="{{ __('lf.LF_assessment_assignment_remind_title') }}"
+                            data-confirm-message="{{ __('lf.LF_assessment_assignment_remind_confirm', ['quiz' => $version->title, 'count' => $reminder['pending']]) }}"
+                            data-confirm-label="{{ __('lf.LF_assessment_assignment_remind_send') }}" data-confirm-tone="primary"
+                            @disabled($reminder['issue'] !== null)>
+                        <x-backend-icon name="bell" class="ui-icon" />
+                        {{ __('lf.LF_assessment_assignment_remind') }}
                     </button>
-                @endif
-                {{-- Nhắc học viên chưa nộp (ADR-0037 D4.3): off with its reason under "Nhắc học viên". --}}
-                <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-confirm-post
-                        data-url="{{ route($routePrefix.'.remind', $assignment->id) }}"
-                        data-confirm-title="{{ __('lf.LF_assessment_assignment_remind_title') }}"
-                        data-confirm-message="{{ __('lf.LF_assessment_assignment_remind_confirm', ['quiz' => $version->title, 'count' => $reminder['pending']]) }}"
-                        data-confirm-label="{{ __('lf.LF_assessment_assignment_remind_send') }}" data-confirm-tone="primary"
-                        @disabled($reminder['issue'] !== null)>
-                    <x-backend-icon name="bell" class="ui-icon" />
-                    {{ __('lf.LF_assessment_assignment_remind') }}
-                </button>
-                @if ($manages)
-                <button type="button" class="ui-button ui-button--danger-outline cursor-interaction" data-ui-confirm-post
-                        data-url="{{ route($routePrefix.'.cancel', $assignment->id) }}"
-                        data-confirm-title="{{ __('lf.LF_assessment_assignment_cancel_title') }}"
-                        data-confirm-message="{{ __('lf.LF_assessment_assignment_cancel_confirm', ['quiz' => $version->title]) }} {{ trans_choice('lf.LF_assessment_assignment_cancel_open', $openCount, ['count' => $openCount]) }} @if ($interviewCount > 0) {{ trans_choice('lf.LF_assessment_assignment_cancel_interviews', $interviewCount, ['count' => $interviewCount]) }}@endif"
-                        data-confirm-label="{{ __('lf.LF_assessment_assignment_cancel') }}">
-                    {{ __('lf.LF_assessment_assignment_cancel') }}
-                </button>
-                <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
-                        data-url="{{ route($routePrefix.'.edit', $assignment->id) }}" aria-haspopup="dialog">
-                    <x-backend-icon name="square-pen" class="ui-icon" />
-                    {{ __('lf.LF_assessment_assignment_edit') }}
-                </button>
-                @endif
-                @endif
-            </div>
-        @endif
-        <dl class="ui-summary ui-quiz-summary">
+                    @if ($manages)
+                    <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
+                            data-url="{{ route($routePrefix.'.edit', $assignment->id) }}" aria-haspopup="dialog">
+                        <x-backend-icon name="square-pen" class="ui-icon" />
+                        {{ __('lf.LF_assessment_assignment_edit') }}
+                    </button>
+                    <button type="button" class="ui-button ui-button--danger-outline cursor-interaction" data-ui-confirm-post
+                            data-url="{{ route($routePrefix.'.cancel', $assignment->id) }}"
+                            data-confirm-title="{{ __('lf.LF_assessment_assignment_cancel_title') }}"
+                            data-confirm-message="{{ __('lf.LF_assessment_assignment_cancel_confirm', ['quiz' => $version->title]) }} {{ trans_choice('lf.LF_assessment_assignment_cancel_open', $openCount, ['count' => $openCount]) }} @if ($interviewCount > 0) {{ trans_choice('lf.LF_assessment_assignment_cancel_interviews', $interviewCount, ['count' => $interviewCount]) }}@endif"
+                            data-confirm-label="{{ __('lf.LF_assessment_assignment_cancel') }}">
+                        {{ __('lf.LF_assessment_assignment_cancel') }}
+                    </button>
+                    @endif
+                    @endif
+                </div>
+            @endif
+        </div>
+        <dl class="ui-summary ui-assignment-facts">
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_assignment_target') }}</dt>
                 <dd>{{ $assignment->target_type === 'cohort' ? $cohort : __('lf.LF_assessment_assignment_target_students') }}</dd>
@@ -120,7 +123,7 @@
                 </div>
             @endif
             @if (filled($assignment->note))
-                <div class="ui-summary__item">
+                <div class="ui-summary__item ui-summary__item--wide">
                     <dt>{{ __('lf.LF_assessment_registration_note') }}</dt>
                     <dd>{{ $assignment->note }}</dd>
                 </div>

@@ -88,6 +88,10 @@ class AssessmentStatisticsTest extends TestCase
         $this->assertStringContainsString(trans_choice('lf.LF_assessment_statistics_based_on', 1, ['count' => 1]), $html);
         $this->assertStringContainsString(trans_choice('lf.LF_assessment_statistics_attempt_count', 3, ['count' => 3]), $html);
         $this->assertStringContainsString(__('lf.LF_assessment_statistics_level_too_few'), $html);
+        // Rà Thống kê 2026-12-06: the rows say they count the graded student only, and the tabs share one heading text.
+        $this->assertStringContainsString(__('lf.LF_assessment_statistics_questions_counted', ['graded' => 1, 'pending' => 2]), $html);
+        $this->assertStringContainsString(e(__('lf.LF_assessment_results_help')), $html);
+        $this->assertStringContainsString(e(__('lf.LF_assessment_statistics_help')), $html);
         $this->assertStringContainsString(__('lf.LF_assessment_statistics_rate_heading'), $html);
         $this->assertStringContainsString('Chọn đáp án đúng', $html);
     }

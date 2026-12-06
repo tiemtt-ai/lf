@@ -194,6 +194,9 @@ Học viên dùng mục **Bài thi** trên website của trung tâm, có hai tab
 * Form danh mục gồm tên, danh mục cha, trạng thái, mô tả. Cùng một danh mục
   cha không có hai danh mục trùng tên. Form sửa ghi danh mục đang được bao
   nhiêu câu hỏi, ngữ liệu, đề, danh mục con dùng.
+* Danh sách Danh mục xếp theo cây: danh mục cha trước, danh mục con thụt vào
+  ngay dưới, cùng cấp xếp theo tên. Cột **Đang dùng** ghi số câu hỏi, ngữ liệu,
+  đề, danh mục con (hoặc "Chưa dùng"), cùng cách ghi với form sửa.
 * Ô chọn danh mục ở mọi nơi hiện cả đường dẫn, ví dụ "Tiếng Hàn › TOPIK I".
 * Lưu trữ: danh mục không chọn được cho nội dung mới; nội dung đã gắn vẫn giữ.
 * Danh mục chỉ để sắp xếp và lọc. Form câu hỏi, ngữ liệu, đề không đổi theo
@@ -405,7 +408,8 @@ Tab Câu hỏi:
 * Trong hộp Thêm câu hỏi và Ghép tự động, phần đang chọn có chỉ tiêu điểm thì
   mỗi câu ghi điểm đó, ví dụ "0.25 điểm (chỉ tiêu)", vì câu vào phần lấy điểm
   chỉ tiêu chứ không lấy điểm trong ngân hàng.
-* Đặt điểm từng câu, đổi thứ tự, bỏ câu. Hộp Sửa điểm câu có nút **Sửa câu
+* Đặt điểm từng câu, đổi thứ tự (↑ ↓ đổi ngay tại chỗ, không tải lại trang; cả
+  câu lẫn phần), bỏ câu. Hộp Sửa điểm câu có nút **Sửa câu
   hỏi** mở form câu hỏi đầy đủ (khi người dùng sửa được câu đó); lưu thì bản
   nháp của mọi đề đang dùng câu đổi theo, điểm riêng trong đề giữ nguyên.
 
@@ -552,6 +556,10 @@ Giao cho lớp:
 
 Quản lý lượt giao:
 
+* Đầu trang lượt giao: tên đề, trạng thái và các nút (Xem thử, Thêm học viên,
+  Nhắc học viên, Sửa, Huỷ đứng cuối); bên dưới là thông tin của lượt giao
+  (Giao cho, Giờ mở, Hạn hoặc Giờ đóng, Số lượt làm, Người giao, Nhắc học viên,
+  Ghi chú).
 * Trang lượt giao liệt kê từng học viên: đã làm, chưa làm, "Chưa mở trang",
   "Đang làm từ …", nộp muộn, **điểm chính thức** kèm số lượt đã nộp, và số lượt
   đã làm đề đó ngoài lượt giao này.
@@ -683,7 +691,8 @@ vế phải trùng chữ thì chọn chữ đó cho cả hai vế trái đều �
 
 * Bài có câu Tự luận hoặc Nói vào tab **Chờ chấm**. Giáo viên xem bài viết, tệp
   nộp, nghe ghi âm, cho điểm (0 đến điểm tối đa của câu) và nhận xét; có tiêu
-  chí chấm thì cho điểm từng tiêu chí.
+  chí chấm thì cho điểm từng tiêu chí. Tab Chờ chấm chỉ có bài đã nộp nên không
+  có ô lọc Trạng thái; câu chưa chấm ghi "Chờ chấm · — / điểm tối đa".
 * Mỗi lần chấm lại được lưu thành lịch sử; điểm bài tính lại từ điểm hiện hành.
 * Chấm xong mọi câu chờ thì bài chuyển "Đã chấm xong" và xét Đạt / Chưa đạt.
 * Mỗi câu bấm lưu riêng, trang không tải lại nên điểm đang gõ ở câu khác không
@@ -756,7 +765,9 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
   viên đã nộp kèm tổng số lượt, điểm trung bình, thấp nhất – cao nhất, tỉ lệ
   đạt; từng câu có tỉ lệ làm đúng (hoặc điểm trung bình với câu chấm tay) và
   nhãn Dễ (từ 85%) / Khó (từ 30% trở xuống) khi có từ 5 bài trở lên. Học viên
-  chưa có lượt chấm xong chỉ vào số "Chờ chấm".
+  chưa có lượt chấm xong chỉ vào số "Chờ chấm"; khi còn người chờ chấm, bảng
+  từng câu ghi "Tính trên N học viên đã chấm xong; M học viên chờ chấm chưa được
+  tính". Cách tính này ghi ngay cạnh ô chọn đề.
 * Thống kê của Bài thi tổ hợp gồm phân bố điểm và số liệu từng chặng (điểm
   trung bình, số bài bỏ chặng, số người chọn từng đề ở chặng tự chọn).
 * Trang bài làm hiện câu trả lời theo thứ tự học viên đã thấy, lịch sử chấm, số

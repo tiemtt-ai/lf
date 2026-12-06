@@ -133,7 +133,8 @@ final class AssessmentResultController extends Controller
         return [
             'keyword' => trim($validated['keyword'] ?? ''),
             'quiz_id' => isset($validated['quiz_id']) ? (int) $validated['quiz_id'] : null,
-            'status' => in_array($validated['status'] ?? null, ['in_progress', 'submitted', 'graded'], true) ? $validated['status'] : null,
+            // Chờ chấm holds submitted attempts only (an attempt turns pending on submit), so it has no status filter (rà Kết quả 2026-12-06).
+            'status' => $tab !== 'pending' && in_array($validated['status'] ?? null, ['in_progress', 'submitted', 'graded'], true) ? $validated['status'] : null,
             'tab' => $tab,
             'grader' => $grader,
         ];

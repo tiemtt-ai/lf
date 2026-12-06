@@ -131,11 +131,12 @@
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ __('lf.LF_navigation_menu_assessment_quizzes') }}" tabindex="0">
-            <table class="ui-asm-table" aria-labelledby="admin-page-title">
+            {{-- rà Kiểm tra 2026-12-06: the title column comes first (the others narrower), the title wraps to two lines. --}}
+            <table class="ui-asm-table ui-asm-table--quizzes" aria-labelledby="admin-page-title">
                 <colgroup>
                     <col class="ui-col-check">
                     <col class="mk-col-sequence">
-                    <col>
+                    <col class="ui-asm-col-quiz-title">
                     <col class="ui-asm-col-category">
                     @if ($showAuthor)<col class="ui-asm-col-author">@endif
                     <col class="ui-asm-col-count">
@@ -181,7 +182,7 @@
                             </td>
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $quizzes->firstItem() + $loop->index }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_quiz_title') }}">
-                                <span class="mk-name-line"><a class="mk-name-text" href="{{ route($routePrefix.'.show', $quiz->id) }}">{{ $quiz->title }}</a></span>
+                                <span class="mk-name-line"><a class="mk-name-text" href="{{ route($routePrefix.'.show', $quiz->id) }}" title="{{ $quiz->title }}">{{ $quiz->title }}</a></span>
                                 <p class="ui-caption">
                                     @if ($quiz->quiz_kind === 'composite')
                                         {{ __('lf.LF_assessment_composite') }}

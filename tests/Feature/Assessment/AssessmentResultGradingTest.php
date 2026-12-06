@@ -107,9 +107,16 @@ class AssessmentResultGradingTest extends TestCase
 
         $this->actingAs($this->admin)->get(self::ADMIN.'/results?tab=pending')->assertOk()
             ->assertSee('data-assessment-section="results"', false)
-            ->assertSeeText('Học viên Lan')->assertSeeText(__('lf.LF_assessment_result_grading_pending'));
+            ->assertSeeText('Học viên Lan')->assertSeeText(__('lf.LF_assessment_result_grading_pending'))
+            // Rà Kết quả 2026-12-06: Chờ chấm holds submitted attempts only, so it has no status filter and ignores one.
+            ->assertDontSee('id="assessment-result-status"', false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results?tab=pending&status=graded')->assertOk()->assertSeeText('Học viên Lan');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results')->assertOk()->assertSee('id="assessment-result-status"', false);
         $page = self::ADMIN.'/results/'.$attempt->id;
         $this->actingAs($this->admin)->get($page)->assertOk()
+            // An ungraded answer reads "— / max", and a right choice the student picked carries both labels apart.
+            ->assertSeeText(__('lf.LF_assessment_result_grading_pending').' · — /')
+            ->assertSeeText(__('lf.LF_assessment_result_chosen').' · '.__('lf.LF_assessment_result_correct_answer'))
             ->assertSeeText('Bài viết của em')->assertSeeText('Chọn đáp án đúng')->assertSeeText(__('lf.LF_assessment_result_answers_help'))
             ->assertSeeText(__('lf.LF_assessment_result_accepted', ['answers' => 'Seoul / 서울']))
             ->assertSee('results/'.$attempt->id.'/answers/'.$answer($q['essay'])->id.'/grade', false);

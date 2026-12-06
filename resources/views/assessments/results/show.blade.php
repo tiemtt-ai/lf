@@ -254,7 +254,8 @@
                         'ui-status--completed' => $manual && $answer?->grading_status === 'graded',
                     ])>
                         @if ($answer?->grading_status === 'pending')
-                            {{ __('lf.LF_assessment_result_grading_pending') }} · {{ $trim($question->points) }}
+                            {{-- "— / 5", like "3 / 5" once graded: a bare "· 5" read as a score (rà Kết quả 2026-12-06). --}}
+                            {{ __('lf.LF_assessment_result_grading_pending') }} · — / {{ $trim($question->points) }}
                         @elseif ($answer && $answer->score !== null)
                             {{ $trim($answer->score) }} / {{ $trim($question->points) }}
                         @else
@@ -305,10 +306,7 @@
                                 @if (isset($option['media']['media_file_id']) && ($mediaUrls[$option['media']['media_file_id']] ?? null))
                                     <img class="ui-result-option__image" src="{{ $mediaUrls[$option['media']['media_file_id']] }}" alt="{{ __('lf.LF_assessment_question_choice_image') }} {{ $option['label'] }}" loading="lazy">
                                 @endif
-                                <span class="ui-caption">
-                                    @if ($isChosen) {{ __('lf.LF_assessment_result_chosen') }} @endif
-                                    @if ($isRight) {{ __('lf.LF_assessment_result_correct_answer') }} @endif
-                                </span>
+                                <span class="ui-caption">{{ implode(' · ', array_filter([$isChosen ? __('lf.LF_assessment_result_chosen') : null, $isRight ? __('lf.LF_assessment_result_correct_answer') : null])) }}</span>
                             </li>
                         @endforeach
                     </ul>

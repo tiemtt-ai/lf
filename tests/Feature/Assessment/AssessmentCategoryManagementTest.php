@@ -59,6 +59,27 @@ class AssessmentCategoryManagementTest extends TestCase
         $this->assertSame(2, substr_count($html, 'class="ui-bulk-lock"'));
     }
 
+    public function test_index_reads_as_the_tree_and_says_what_uses_each_category(): void
+    {
+        // Rà Danh mục 2026-12-06: a parent, then its children indented below, each level by name; not newest first.
+        $b = $this->category('Bậc B');
+        $child = $this->category('Con của B', $b);
+        $this->category('Bậc A');
+        $this->question($child);
+
+        $html = $this->actingAs($this->admin)->get(self::BASE)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_category_in_use'))
+            ->assertSeeText(trans_choice('lf.LF_assessment_category_usage_children', 1, ['count' => 1]))
+            ->assertSeeText(trans_choice('lf.LF_assessment_category_usage_questions', 1, ['count' => 1]))
+            ->assertSeeText(__('lf.LF_assessment_category_unused'))
+            ->getContent();
+        $this->assertMatchesRegularExpression('/Bậc A.*Bậc B.*--ui-category-indent: 1">\s*<span class="mk-name-line"><span class="mk-name-text">Con của B/s', $html);
+
+        // A search hit whose parent is not listed starts at the left edge.
+        $this->actingAs($this->admin)->get(self::BASE.'?keyword=Con')->assertOk()
+            ->assertSee('--ui-category-indent: 0', false)->assertDontSee('--ui-category-indent: 1', false);
+    }
+
     public function test_index_filters_by_keyword_and_status(): void
     {
         $this->category('Nghe hiểu');
