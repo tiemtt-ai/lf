@@ -234,7 +234,8 @@ class AssessmentModesFrameworksTest extends TestCase
     {
         // ADR-0036 Amendment 1.16 D13.2: no Mẫu đề, Tạo đề opens the form; a template key sent anyway is ignored.
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create', self::AJAX)->assertOk()
-            ->assertSee('id="assessment-quiz-form-title"', false)->assertDontSee('name="template"', false);
+            ->assertSee('id="assessment-quiz-form-title"', false)->assertDontSee('name="template"', false)
+            ->assertDontSee('ui-modal__section-title', false); // no group headings, only item labels (rà UI 2026-12-07)
         $this->adminJson(self::ADMIN.'/quizzes', $this->quizPayload(['assessment_type' => 'exam', 'duration_minutes' => '90', 'template' => 'thpt_math']))->assertCreated();
         $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
         $sections = DB::table('core_assessment_quiz_sections')->where('quiz_id', $quiz)->orderBy('sort_order')->get();

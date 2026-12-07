@@ -158,13 +158,17 @@ class AssessmentLearnerTest extends TestCase
 
         // Immediately: score and answers, explanation, but never the reference answer.
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
-            ->assertSeeText('4 / 10')->assertSeeText(__('lf.LF_assessment_learner_score_provisional'))
+            // Rà học viên 2026-12-06: the mark stays "— / 10" until graded; the 4 points so far are told as such
+            // (the essay and the recorded speaking answer wait for the teacher).
+            ->assertSee('data-exam-score-pending', false)->assertDontSeeText('4 / 10')
+            ->assertSeeText(__('lf.LF_assessment_learner_score_provisional_count', ['score' => '4', 'count' => 2]))
             ->assertSeeText('Giải thích bí mật')->assertSeeText('Seoul / 서울')->assertDontSeeText('Đáp án mẫu bí mật')
             ->assertSeeText(__('lf.LF_assessment_learner_review_help'));
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)
             ->assertRedirect(self::SITE.'/assessments/attempts/'.$attempt.'/result');
         $this->actingAs($this->student)->postJson($save, ['question' => $vq[$q['single']]->id, 'option_keys' => [1]], self::AJAX)->assertStatus(409);
         $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_learner_pending_score', ['max' => '10']))
             ->assertSeeText(__('lf.LF_assessment_registration_status_exhausted'))->assertSeeText(__('lf.LF_assessment_learner_attempts_used_up'))
             ->assertDontSee('/assessments/'.$quiz.'/register', false);
         // The catalogue offers no second registration either (ADR-0036 D4.9).

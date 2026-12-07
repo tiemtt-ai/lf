@@ -84,7 +84,7 @@ final class NotificationTypes
     public static function url(object $row): ?string
     {
         return match ($row->type) {
-            self::ASSIGNMENT_OPENED, self::ASSIGNMENT_DUE_SOON, self::ASSIGNMENT_REMINDER => route('student.assessments.mine').'#assignment-'.(int) $row->subject_id,
+            self::ASSIGNMENT_OPENED, self::ASSIGNMENT_DUE_SOON, self::ASSIGNMENT_REMINDER => route('student.assessments.mine', ['assignment' => (int) $row->subject_id]).'#assignment-'.(int) $row->subject_id,
             // The exam page shows the ca, or the ca to choose (ADR-0038 D3.5).
             self::INTERVIEW_REMINDER, self::INTERVIEW_CANCELLED, self::INTERVIEW_CHANGED => route('student.assessments.attempts.show', (int) $row->subject_id),
             self::SCORE_UPDATED => route('student.assessments.attempts.result', (int) $row->subject_id),

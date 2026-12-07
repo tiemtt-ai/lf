@@ -23,6 +23,7 @@ use DateTimeInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,9 @@ final class AssessmentLearnerController extends Controller
         'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ];
+
+    /** Cards a page of "Bài kiểm tra của tôi" (rà học viên 2026-12-06). */
+    private const MINE_PER_PAGE = 10;
 
     public function __construct(
         private readonly Learner $learner,
@@ -86,10 +90,40 @@ final class AssessmentLearnerController extends Controller
         $customerId = $this->customerId();
         $studentId = (int) $request->user()->id;
         $this->learner->closeOverdue($customerId, $studentId);
+        $validated = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'assignment' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        // Rà học viên 2026-12-06: what can still be taken comes first, the nearest due time first (none last); then
+        // the rest as before. Ten a page, so weekly assignments do not make one long page.
+        $registrations = $this->learner->myRegistrations($customerId, $studentId)->values()
+            ->map(fn (object $registration, int $index) => [$registration, $index])
+            ->sort(function (array $a, array $b): int {
+                [$x, $i] = $a;
+                [$y, $j] = $b;
+                $rank = fn (object $r): int => $r->status === 'active' && $r->assignment_status !== 'cancelled' ? 0 : 1;
+                $due = fn (object $r): int => $rank($r) === 0 && $r->assignment_due_at ? strtotime((string) $r->assignment_due_at) : PHP_INT_MAX;
+
+                return [$rank($x), $due($x), $i] <=> [$rank($y), $due($y), $j];
+            })
+            ->map(fn (array $pair) => $pair[0])->values();
+
+        $perPage = self::MINE_PER_PAGE;
+        $page = (int) ($validated['page'] ?? 1);
+        // A reminder leads to its assignment (ADR-0037 D4.4): open the page that holds it.
+        if (isset($validated['assignment'])) {
+            $at = $registrations->search(fn (object $r) => (int) $r->assignment_id === (int) $validated['assignment']);
+            $page = $at === false ? $page : intdiv((int) $at, $perPage) + 1;
+        }
+        $page = min($page, max(1, (int) ceil($registrations->count() / $perPage)));
 
         return view('tenant.assessments.mine', [
             'tenant' => TenantContext::customer(),
-            'registrations' => $this->learner->myRegistrations($customerId, $studentId),
+            'registrations' => new LengthAwarePaginator($registrations->forPage($page, $perPage)->values(), $registrations->count(), $perPage, $page, [
+                'path' => route('student.assessments.mine'),
+                'pageName' => 'page',
+            ]),
         ]);
     }
 

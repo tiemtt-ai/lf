@@ -294,8 +294,8 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   điểm, đáp án, nhận xét khi lượt làm ở trạng thái `graded`; "Sau khi chấm: chỉ
   điểm" (`score_only`) hiện điểm và nhận xét, không hiện đáp án; đề chỉ có câu
   tự chấm được chấm ngay khi nộp.
-* Form đề (rà UI 2026-12-03) chia ba nhóm Thông tin / Làm bài / Kết quả; mô tả
-  dưới Loại chỉ nói điều không đổi được: Bài tập nộp sau hạn vẫn được (ghi nộp
+* Form đề (rà UI 2026-12-03, 2026-12-07) không có tiêu đề nhóm, chỉ nhãn từng
+  mục; mô tả dưới Loại chỉ nói điều không đổi được: Bài tập nộp sau hạn vẫn được (ghi nộp
   muộn), Đề thi bắt buộc có giờ, đóng đúng giờ, mở đăng ký được; cả hai tính vào
   Kết quả học tập. Không nhắc cài đặt mặc định vì người soạn sửa được.
 * Bài tập mặc định "Sau khi chấm: chỉ điểm" (rà UI 2026-12-03): điểm chính thức
@@ -743,7 +743,7 @@ Answer Files (ghi âm)
   mới. Trang chi tiết lượt giao có nút **Nhắc học viên** gửi người chưa nộp, tối
   đa một lần mỗi 12 giờ, tắt khi lượt giao đã huỷ, chưa mở, đã đóng hoặc không
   còn ai. Học viên xem ở chuông trên header site học viên; bấm thông báo mở thẻ
-  bài ở trang Bài kiểm tra của tôi. Lượt giao cho lớp không gửi (và nút Nhắc
+  bài ở trang Bài kiểm tra của tôi (mở đúng trang chứa thẻ, rà 2026-12-06). Lượt giao cho lớp không gửi (và nút Nhắc
   không đếm) thành viên lớp có ghi danh của lượt giao đã bị huỷ riêng ở trang
   Ghi danh, vì người đó không làm được bài (sửa 2026-12-02).
 * Lượt giao chốt phiên bản hiện hành của đề lúc giao; lượt làm, số lượt và điểm
@@ -964,6 +964,23 @@ phải mục menu: menu học viên giữ nguyên 8 mục theo Guardrails. Hai t
 đề" và "Bài kiểm tra của tôi" chỉ hiện với học viên đã đăng nhập. Trang làm bài và kết
 quả nằm dưới `/assessments/attempts/{id}`; mục Assessments trên menu vẫn được
 đánh dấu đang chọn.
+
+Rà phía học viên 2026-12-06:
+
+* "Bài kiểm tra của tôi" xếp đề còn làm được (ghi danh `active`, lượt giao chưa
+  huỷ) trước, hạn gần nhất trước, không hạn sau cùng; các đề còn lại giữ thứ tự
+  cũ (hết lượt, rồi trạng thái khác; mới đăng ký trước). 10 thẻ một trang
+  (`AssessmentLearnerController::MINE_PER_PAGE`). Liên kết của thông báo lượt
+  giao là `/assessments/my?assignment={id}#assignment-{id}`: trang tự mở đúng
+  trang chứa thẻ đó.
+* Thẻ có từ 2 lượt đã nộp trở lên ghi **Điểm chính thức** (D9.7, tính trên các
+  lượt được xem điểm; Luyện tập không có).
+* Lượt chờ chấm ghi "Chờ chấm · — / tổng", không ghi điểm tạm tính như điểm
+  thật. Trang kết quả (cả Bài thi tổ hợp) hiện "— / tổng" và dòng "Tạm tính X
+  điểm từ câu đã chấm; còn N câu chờ giáo viên chấm".
+* Lượt giao đã huỷ: thẻ mang nhãn "Lượt giao đã huỷ" và "Lượt giao này đã bị
+  huỷ." (kể cả ghi danh đã hết lượt), không ghi giờ đóng, không bảo "báo giáo
+  viên".
 
 ---
 

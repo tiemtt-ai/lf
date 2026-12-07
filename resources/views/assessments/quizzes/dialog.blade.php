@@ -68,8 +68,7 @@
     </header>
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
-            {{-- Three groups (rà UI 2026-12-03): what the quiz is, how it is taken, what the learner sees after. --}}
-            <h4 class="ui-modal__section-title">{{ __('lf.LF_assessment_quiz_group_info') }}</h4>
+            {{-- No group headings, only item labels (rà UI 2026-12-07). --}}
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label" for="assessment-quiz-form-title"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_title') }}</label>
                 <input id="assessment-quiz-form-title" type="text" name="title" value="{{ $quiz?->title }}" required maxlength="255"
@@ -102,7 +101,6 @@
                 <textarea id="assessment-quiz-form-description" name="description" rows="4" maxlength="5000"
                           placeholder="{{ __('lf.LF_assessment_quiz_description_placeholder') }}">{{ $quiz?->description }}</textarea>
             </div>
-            <h4 class="ui-modal__section-title">{{ __('lf.LF_assessment_quiz_group_attempt') }}</h4>
             @unless ($composite)
             <div class="ui-field">
                 <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-form-duration"><span><span class="ui-field__required" aria-hidden="true" x-show="mode === 'exam'" @if ($mode !== 'exam') x-cloak @endif>*</span>{{ __('lf.LF_assessment_quiz_duration') }}</span>
@@ -164,7 +162,10 @@
                 </label>
             </div>
             @endunless
-            <h4 class="ui-modal__section-title">{{ __('lf.LF_assessment_quiz_group_result') }}</h4>
+            @if ($composite)
+            {{-- An Đề tổng hợp has no switch rows: Hiện kết quả starts its own row instead of sitting beside Số lượt làm. --}}
+            <div class="ui-modal__row-break" aria-hidden="true"></div>
+            @endif
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-form-result"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_show_result') }}</label>
                 <select id="assessment-quiz-form-result" name="show_result_mode" data-ui-kit-select required {!! $selectLabels !!}

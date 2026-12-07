@@ -88,7 +88,7 @@ class AssessmentAssignmentNotificationTest extends TestCase
             ->assertJson(['unread' => 1, 'items' => [['text' => __('lf.LF_notification_assignment_opened_due', ['quiz' => $title, 'time' => '05/12/2026 17:00']), 'icon' => 'open', 'read' => false]]]);
         $id = $list->json('items.0.id');
         $this->actingAs($this->student)->postJson(self::SITE.'/notifications/'.$id.'/open', [], self::AJAX)->assertOk()
-            ->assertJson(['url' => route('student.assessments.mine').'#assignment-'.$assignment, 'unread' => 0]);
+            ->assertJson(['url' => route('student.assessments.mine', ['assignment' => $assignment]).'#assignment-'.$assignment, 'unread' => 0]);
         $this->actingAs($this->student)->getJson(self::SITE.'/notifications/count', self::AJAX)->assertExactJson(['unread' => 0]);
 
         // Nobody opens another person's row.

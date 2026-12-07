@@ -650,8 +650,13 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
 # 10. Học viên làm bài
 
 * **Bài kiểm tra của tôi** hiện đề đã đăng ký hoặc được giao, số lượt còn lại, hạn /
-  giờ đóng, kết quả từng lần, điểm chính thức và lý do chưa làm được (chưa mở,
-  đã đóng, lượt giao bị huỷ, đã rời lớp).
+  giờ đóng, kết quả từng lần, điểm chính thức (khi đã nộp từ 2 lượt) và lý do
+  chưa làm được (chưa mở, đã đóng, lượt giao bị huỷ, đã rời lớp).
+* Đề còn làm được đứng đầu, đề có hạn gần nhất trước, đề không có hạn sau cùng;
+  đề đã hết lượt hoặc bị huỷ ở dưới. Mỗi trang 10 đề. Bấm thông báo lượt giao
+  thì mở đúng trang có đề đó.
+* Lượt chờ chấm ghi "Chờ chấm · — / tổng điểm". Đề của lượt giao đã huỷ mang
+  nhãn **Lượt giao đã huỷ**.
 * **Tự lưu**: câu trả lời lưu theo từng câu trong lúc làm. Thoát ra rồi mở lại
   thì làm tiếp. Mở cùng bài ở tab hoặc thiết bị khác không ghi đè câu đã trả
   lời ở nơi kia.
@@ -753,6 +758,9 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
 * Trang kết quả hiện theo cài đặt **Hiện kết quả** của đề: điểm, Đạt / Chưa
   đạt, đáp án, giải thích, lời thoại, nhận xét, điểm từng tiêu chí, nhãn "Đúng
   một phần".
+* Bài còn câu chờ chấm hiện điểm "— / tổng điểm" và dòng "Tạm tính X điểm từ
+  câu đã chấm; còn N câu chờ giáo viên chấm"; điểm và Đạt / Chưa đạt có khi giáo
+  viên chấm xong.
 * **Đề thi được giao** giữ đáp án, giải thích, điểm từng câu và nhận xét tới
   Giờ đóng cộng thời gian làm bài. Trước đó học viên chỉ thấy tổng điểm và Đạt /
   Chưa đạt; trang ghi "Đáp án và nhận xét hiện từ …". Còn bài đang làm được

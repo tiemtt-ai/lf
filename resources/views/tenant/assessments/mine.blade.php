@@ -38,13 +38,21 @@
                     // Lượt giao (ADR-0036 D4): not open yet, closed, or no longer in the class.
                     $issue = $registration->assignment_issue;
                     $canStart = $registration->status === 'active' && $registration->quiz_status !== 'archived' && $registration->title !== null && $left > 0 && ! $issue;
+                    // A cancelled Lượt giao says so, used up or not (rà học viên 2026-12-06): the teacher gives no more attempts to it.
+                    $assignmentCancelled = $registration->assignment_id && $registration->assignment_status === 'cancelled';
+                    // Điểm chính thức (ADR-0036 Amendment 1.14, D9.7) once there are two attempts or more; none for Luyện tập.
+                    $official = $registration->assessment_type !== 'practice' && $registration->attempts->where('status', '!=', 'in_progress')->count() > 1
+                        ? \App\Services\Assessment\AssessmentAttemptService::official($registration->attempts->filter(fn ($attempt) => (bool) ($attempt->visible['score'] ?? false)))
+                        : null;
                 @endphp
                 {{-- #assignment-{id}: where a reminder of the assignment leads (ADR-0037 D4.4). --}}
                 <article class="student-card lf-exam-row" aria-labelledby="registration-{{ $registration->id }}" @if ($registration->assignment_id) id="assignment-{{ $registration->assignment_id }}" @endif>
                     <div class="lf-exam-row__main">
                         <div class="lf-exam-card__top">
                             <span @class(['student-badge', 'is-green' => in_array($registration->assessment_type, ['exercise', 'practice'], true)])>{{ $registration->quiz_kind === 'composite' ? __('lf.LF_assessment_composite') : __('lf.LF_assessment_quiz_type_'.($registration->assessment_type ?? 'exam')) }}</span>
-                            @if ($registration->status === 'active' && $registration->quiz_status === 'archived' && ! $open)
+                            @if ($assignmentCancelled && ! $open)
+                                <span class="lf-exam-state is-cancelled" data-assignment-cancelled>{{ __('lf.LF_assessment_assignment_cancelled_label') }}</span>
+                            @elseif ($registration->status === 'active' && $registration->quiz_status === 'archived' && ! $open)
                                 <span class="lf-exam-state is-cancelled">{{ __('lf.LF_my_learning_exam_quiz_archived') }}</span>
                             @else
                                 <span @class(['lf-exam-state', 'is-'.$registration->status])>{{ __('lf.LF_assessment_registration_status_'.$registration->status) }}</span>
@@ -60,8 +68,11 @@
                             <li>{{ $registration->duration_minutes ? __('lf.LF_assessment_learner_fact_minutes', ['minutes' => $registration->duration_minutes]) : __('lf.LF_assessment_learner_fact_untimed') }}</li>
                             <li>{{ $registration->max_attempts === null ? __('lf.LF_assessment_learner_attempts_used_unlimited', ['used' => $registration->attempts_used]) : __('lf.LF_assessment_learner_attempts_used', ['used' => $registration->attempts_used, 'max' => ((int) $registration->max_attempts + (int) ($registration->extra_attempts ?? 0))]) }}</li>
                             <li>{{ __('lf.LF_assessment_learner_source_'.$registration->source) }} · {{ $date($registration->registered_at) }}</li>
-                            @if ($registration->assignment_id && $registration->assignment_due_at)
+                            @if ($registration->assignment_id && $registration->assignment_due_at && ! $assignmentCancelled)
                                 <li>{{ __($registration->assessment_type === 'exam' ? 'lf.LF_assessment_learner_closes_at' : 'lf.LF_assessment_learner_due_at', ['time' => $date($registration->assignment_due_at)]) }}</li>
+                            @endif
+                            @if ($official)
+                                <li data-official-score>{{ __('lf.LF_my_learning_exam_score') }}: <strong>{{ $trim($official->score) }} / {{ $trim($official->max_score) }}</strong></li>
                             @endif
                         </ul>
 
@@ -73,10 +84,12 @@
                                         <span>
                                             @if ($attempt->status === 'in_progress')
                                                 {{ __('lf.LF_assessment_result_status_in_progress') }}
+                                            @elseif ($attempt->visible['score'] && $attempt->status !== 'graded')
+                                                {{-- Rà học viên 2026-12-06: "0 / 15 · Chờ chấm" read as a mark of 0. --}}
+                                                {{ __('lf.LF_assessment_learner_pending_score', ['max' => $trim($attempt->max_score)]) }}
                                             @elseif ($attempt->visible['score'])
                                                 {{ $trim($attempt->score) }} / {{ $trim($attempt->max_score) }}
-                                                @if ($attempt->status !== 'graded') · {{ __('lf.LF_assessment_learner_waiting_grading') }}
-                                                @elseif ($attempt->passed !== null) · {{ $attempt->passed ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}
+                                                @if ($attempt->passed !== null) · {{ $attempt->passed ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}
                                                 @endif
                                             @else
                                                 {{ $attempt->status === 'graded' ? __('lf.LF_assessment_learner_submitted_short') : __('lf.LF_assessment_learner_waiting_grading') }}
@@ -105,6 +118,8 @@
                             @if ($registration->duration_minutes)
                                 <p class="student-section-copy">{{ __('lf.LF_assessment_learner_timer_note', ['minutes' => $registration->duration_minutes]) }}</p>
                             @endif
+                        @elseif ($assignmentCancelled)
+                            <p class="student-section-copy">{{ __('lf.LF_assessment_assignment_issue_cancelled') }}</p>
                         @elseif ($issue && $registration->status === 'active' && $left > 0)
                             <p class="student-section-copy">{{ __('lf.LF_assessment_assignment_issue_'.$issue['reason'], ['time' => $issue['at']?->format('d/m/Y H:i')]) }}</p>
                         @elseif ($registration->status === 'exhausted')
@@ -115,5 +130,6 @@
                 </article>
             @endforeach
         </div>
+        @include('tenant.partials.catalog-pages', ['pages' => $registrations])
     @endif
 @endsection

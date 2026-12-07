@@ -50,7 +50,18 @@
         </div>
 
         <div class="lf-exam-score">
-            @if ($visible['score'])
+            @if ($visible['score'] && ! $graded)
+                {{-- Rà học viên 2026-12-06: a big "0 / 15" read as the final mark; the mark stays open until graded. --}}
+                <p class="lf-exam-score__value" data-exam-score-pending>—<span> / {{ $trim($attempt->max_score) }}</span></p>
+                <p class="lf-exam-score__meta">
+                    @php
+                        $waiting = $answers->where('grading_status', 'pending')->count();
+                    @endphp
+                    {{ $waiting > 0
+                        ? __('lf.LF_assessment_learner_score_provisional_count', ['score' => $trim($attempt->score), 'count' => $waiting])
+                        : __('lf.LF_assessment_learner_score_provisional', ['score' => $trim($attempt->score)]) }}
+                </p>
+            @elseif ($visible['score'])
                 <p class="lf-exam-score__value">{{ $trim($attempt->score) }}<span> / {{ $trim($attempt->max_score) }}</span></p>
                 <p class="lf-exam-score__meta">
                     {{ $trim($attempt->score_percentage) }}%
@@ -63,8 +74,6 @@
                     @if ($verdict !== null)
                         · <strong @class(['is-pass' => $verdict['passed'], 'is-fail' => ! $verdict['passed']]) data-exam-verdict="{{ $verdict['passed'] ? 'passed' : 'failed' }}">{{ $verdict['passed'] ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}</strong>
                         ({{ __('lf.LF_assessment_result_pass_mark', ['mark' => $trim($verdict['threshold'])]) }})
-                    @elseif (! $graded)
-                        · {{ __('lf.LF_assessment_learner_score_provisional') }}
                     @endif
                 </p>
             @else

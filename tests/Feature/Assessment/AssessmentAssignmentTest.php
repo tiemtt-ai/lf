@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /**
@@ -365,9 +366,63 @@ class AssessmentAssignmentTest extends TestCase
         $left = (int) DB::table('core_assessment_attempts')->max('id');
         DB::table('core_assessment_quiz_registrations')->where('id', $second)->update(['status' => 'cancelled', 'cancelled_at' => now()]);
         $this->assertThrows(fn () => app(AssessmentAttemptService::class)->saveAnswer($this->customerId, $left, 1, ['option_keys' => []]),
-            \Illuminate\Validation\ValidationException::class);
+            ValidationException::class);
         $this->artisan('assessment:close-overdue')->assertSuccessful();
         $this->assertSame('registration_cancelled', DB::table('core_assessment_attempts')->where('id', $left)->value('submit_reason'));
+    }
+
+    public function test_my_page_puts_the_nearest_due_first_ten_a_page_with_the_official_score_and_a_cancelled_assignment(): void
+    {
+        // Rà học viên 2026-12-06: what can be taken comes first, nearest due time first, none last; ten a page.
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '', 'max_attempts' => '2', 'show_result_mode' => 'immediately']);
+        $registrationAfter = function (array $extra) use ($exercise): int {
+            $this->assignQuiz($this->admin, $exercise, [$this->student], $extra)->assertCreated();
+
+            return (int) DB::table('core_assessment_quiz_registrations')->max('id');
+        };
+        $later = $registrationAfter(['due_at' => '2026-12-05T17:00']);
+        $none = $registrationAfter([]);
+        $sooner = $registrationAfter(['due_at' => '2026-12-03T17:00']);
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()
+            ->assertSeeInOrder(['id="registration-'.$sooner.'"', 'id="registration-'.$later.'"', 'id="registration-'.$none.'"'], false);
+
+        // Two attempts: the better one is the điểm chính thức (ADR-0036 Amendment 1.14, D9.7).
+        $question = (int) DB::table('core_assessment_quiz_version_questions')->value('id');
+        $right = json_decode((string) DB::table('core_assessment_quiz_version_questions')->where('id', $question)->value('correct_answer_snapshot'), true)['option_keys'];
+        foreach ([$right, []] as $keys) {
+            $this->start($sooner)->assertRedirect();
+            $attempt = (int) DB::table('core_assessment_attempts')->max('id');
+            $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => [$question => ['present' => '1', 'option_keys' => $keys]]])->assertRedirect();
+        }
+        $page = $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk();
+        $this->assertMatchesRegularExpression('/data-official-score>\s*'.preg_quote(__('lf.LF_my_learning_exam_score'), '/').': <strong>1 \/ 1<\/strong>/u', $page->getContent());
+        $this->assertSame(1, substr_count($page->getContent(), 'data-official-score'));
+
+        // Used up, then its Lượt giao cancelled: the card says so, not "ask the teacher for another attempt".
+        $assignment = (int) DB::table('core_assessment_quiz_registrations')->where('id', $sooner)->value('assignment_id');
+        $this->assertSame('exhausted', DB::table('core_assessment_quiz_registrations')->where('id', $sooner)->value('status'));
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/cancel', [], self::AJAX)->assertOk();
+        $card = $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_assignment_cancelled_label'))->assertSeeText(__('lf.LF_assessment_assignment_issue_cancelled'))
+            ->assertDontSeeText(__('lf.LF_assessment_learner_attempts_used_up'))
+            // No longer to be taken: after the open ones.
+            ->assertSeeInOrder(['id="registration-'.$later.'"', 'id="registration-'.$none.'"', 'id="registration-'.$sooner.'"'], false);
+
+        // Ten a page; a reminder's link opens the page that holds its assignment (ADR-0037 D4.4).
+        foreach (range(1, 9) as $day) {
+            $registrationAfter(['due_at' => '2026-12-'.sprintf('%02d', 10 + $day).'T17:00']);
+        }
+        // Page 1: the one due on 5/12 and the nine due later; page 2: the one with no due time, then the cancelled one.
+        $last = (int) DB::table('core_assessment_quiz_registrations')->max('id');
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()
+            ->assertSee('id="registration-'.$last.'"', false)->assertDontSee('id="registration-'.$none.'"', false)
+            ->assertSee('/assessments/my?page=2', false);
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/my?page=2')->assertOk()
+            ->assertSeeInOrder(['id="registration-'.$none.'"', 'id="registration-'.$sooner.'"'], false)
+            ->assertDontSee('id="registration-'.$later.'"', false);
+        $noneAssignment = (int) DB::table('core_assessment_quiz_registrations')->where('id', $none)->value('assignment_id');
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/my?assignment='.$noneAssignment)->assertOk()
+            ->assertSee('id="registration-'.$none.'"', false)->assertDontSee('id="registration-'.$later.'"', false);
     }
 
     public function test_the_form_shows_what_the_quiz_sets_and_marks_an_exam_open_for_registration(): void
