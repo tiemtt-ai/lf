@@ -105,6 +105,30 @@ class AssessmentGraderAssignmentTest extends TestCase
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/graders?ids[]='.$first)->assertNotFound();
     }
 
+    public function test_the_grader_column_warns_only_on_a_published_quiz_and_a_composite_exam_shows_a_dash(): void
+    {
+        // Rà lại 2026-12-07: a draft without graders is the normal state; a Bài thi tổ hợp is graded in its component quizzes.
+        $this->quiz($this->admin);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', ['title' => 'Đề viết nháp', 'assessment_type' => 'exam', 'duration_minutes' => '60',
+            'max_attempts' => '1', 'show_result_mode' => 'after_grading'], self::AJAX)->assertCreated();
+        $draft = (int) DB::table('core_assessment_quizzes')->max('id');
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/questions', ['question_type' => 'essay', 'default_points' => '4', 'prompt' => 'Viết', 'status' => 'published'], self::AJAX)->assertCreated();
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$draft.'/questions', [
+            'quiz_section_id' => (int) DB::table('core_assessment_quiz_sections')->where('quiz_id', $draft)->value('id'),
+            'question_ids' => [(int) DB::table('core_assessment_questions')->max('id')]], self::AJAX)->assertCreated();
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', ['title' => 'Bài thi tổ hợp', 'assessment_type' => 'exam', 'quiz_kind' => 'composite',
+            'max_attempts' => '1', 'show_result_mode' => 'after_grading'], self::AJAX)->assertCreated();
+
+        $page = $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes')->assertOk()->getContent();
+        $none = 'tabindex="0" data-tooltip="'.__('lf.LF_assessment_grader_none_tip').'"';
+        $this->assertSame(1, substr_count($page, 'class="ui-tip ui-status ui-status--inactive" '.$none), 'the published quiz warns');
+        $this->assertSame(1, substr_count($page, 'class="ui-tip ui-caption" '.$none), 'the draft only says Chưa có');
+        $this->assertStringContainsString('data-tooltip="'.__('lf.LF_assessment_grader_composite_tip').'"', $page);
+        $this->assertStringNotContainsString('class="ui-caption ui-tip" tabindex="0" data-tooltip="'.__('lf.LF_assessment_grader_not_needed_tip').'"', $page);
+        // The caption under the title breaks only between its parts.
+        $this->assertStringContainsString('<span class="ui-asm-meta-part">'.__('lf.LF_assessment_composite').' ·</span>', $page);
+    }
+
     public function test_only_quizzes_with_something_to_grade_by_hand_take_graders_and_the_list_filters_by_question_type(): void
     {
         $lan = $this->createUser($this->customerId, 'teacher', 'Cô Lan');

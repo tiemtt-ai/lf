@@ -237,8 +237,11 @@ final class AssessmentCompositeAttemptService
             if (count(array_unique($componentQuizIds)) !== (int) $versionStage->choose_count || $picked->count() !== (int) $versionStage->choose_count) {
                 throw ValidationException::withMessages(['quiz_ids' => __('lf.LF_assessment_composite_error_choose_count', ['count' => $versionStage->choose_count])]);
             }
+            // The chosen quizzes start now, not when the stage did: the time spent reading the list is not theirs
+            // (rà logic 2026-12-07); the deadline stays the stage's.
+            $now = now();
             foreach ($picked as $item) {
-                $this->createChild($customerId, $attempt, $stage, $item);
+                $this->createChild($customerId, $attempt, $stage, $item, $now);
             }
 
             return $stage;
@@ -715,7 +718,8 @@ final class AssessmentCompositeAttemptService
         return DB::table(self::STAGES_TABLE)->find($stage->id);
     }
 
-    private function createChild(int $customerId, object $attempt, object $stage, object $item): void
+    /** A child attempt of the stage; it starts with the stage unless `$startedAt` says when (an elective choice). */
+    private function createChild(int $customerId, object $attempt, object $stage, object $item, ?CarbonInterface $startedAt = null): void
     {
         $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $item->component_version_id)->first();
         $now = now();
@@ -728,7 +732,7 @@ final class AssessmentCompositeAttemptService
             'attempt_no' => 1,
             'status' => 'in_progress',
             'grading_status' => 'not_required',
-            'started_at' => $stage->started_at,
+            'started_at' => $startedAt ?? $stage->started_at,
             'deadline_at' => $stage->deadline_at,
             'max_score' => $version->total_points,
             // Each component keeps the shuffle settings of its frozen version (ADR-0036 D10.6.1).

@@ -187,10 +187,24 @@
     {{-- Chặng: each stage with its clock, rule and quizzes; done in order, one after the other. --}}
     <section id="assessment-quiz-tab-stages" class="mk-section" aria-labelledby="assessment-composite-stages-title"
              @if ($activeTab !== 'stages') hidden @endif>
-        <div class="mk-tablebar">
+        <div class="mk-tablebar ui-composite-stagebar">
             <div>
                 <h2 id="assessment-composite-stages-title" class="ui-passage-section-title">{{ __('lf.LF_assessment_composite_tab_stages') }}</h2>
-                <p class="ui-caption" data-ui-live-region="totals">{{ __('lf.LF_assessment_composite_stages_help', ['max' => \App\Services\Assessment\AssessmentCompositeService::MAX_STAGES]) }}</p>
+                <div data-ui-live-region="totals">
+                    <p class="ui-caption">{{ __('lf.LF_assessment_composite_stages_help', ['max' => \App\Services\Assessment\AssessmentCompositeService::MAX_STAGES]) }}</p>
+                    @if ($stages->isNotEmpty())
+                        {{-- The sitting at a glance (rà UI 2026-12-07): stages, clock with its breaks, the most the exam can give. --}}
+                        @php
+                            $breakMinutes = (int) $timedStages->slice(0, -1)->sum('break_minutes');
+                            $totalPoints = $stages->sum(fn ($stage) => $stageMax($stage));
+                        @endphp
+                        <p class="ui-composite-totals">
+                            <span>{{ trans_choice('lf.LF_assessment_composite_stage_count', $stages->count(), ['count' => $stages->count()]) }}</span>
+                            <span class="ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_composite_tip_total_minutes') }}" aria-description="{{ __('lf.LF_assessment_composite_tip_total_minutes') }}" data-tooltip-align="start" data-tooltip-placement="bottom">{{ __('lf.LF_assessment_quiz_minutes', ['count' => $minutes]) }}@if ($breakMinutes > 0) ({{ __('lf.LF_assessment_composite_totals_breaks', ['count' => $breakMinutes]) }})@endif</span>
+                            <span class="ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_composite_tip_total_points') }}" aria-description="{{ __('lf.LF_assessment_composite_tip_total_points') }}" data-tooltip-align="start" data-tooltip-placement="bottom">{{ __('lf.LF_assessment_composite_totals_points', ['points' => $trim($totalPoints)]) }}</span>
+                        </p>
+                    @endif
+                </div>
             </div>
             <div class="mk-table-top__actions">
                 <button type="button" class="ui-button ui-button--outline cursor-interaction"
@@ -232,25 +246,51 @@
                         <tr class="ui-quiz-section-row">
                             <th scope="rowgroup" colspan="2" class="mk-text-cell">
                                 <span class="ui-quiz-section-title">{{ __('lf.LF_assessment_composite_stage_number', ['number' => $loop->iteration]) }}: {{ $stage->title }}</span>
-                                <span class="ui-caption">
-                                    @if ($interview)
-                                        {{ __('lf.LF_assessment_composite_stage_type_interview') }}
-                                        · {{ __('lf.LF_assessment_composite_interview_minutes_value', ['count' => $stage->duration_minutes]) }}
-                                        · {{ __('lf.LF_assessment_composite_interview_due_value', ['count' => (int) $stage->interview_due_days]) }}
-                                    @else
-                                    {{ __('lf.LF_assessment_quiz_minutes', ['count' => $stage->duration_minutes]) }}
-                                    @endif
-                                    @if (! $interview && ! $loop->last && ! $nextIsInterview && (int) $stage->break_minutes > 0)
-                                        · {{ __('lf.LF_assessment_composite_stage_break_value', ['count' => (int) $stage->break_minutes]) }}
-                                    @endif
-                                    @unless ($interview)
-                                    · {{ $elective ? __('lf.LF_assessment_composite_stage_rule_elective', ['choose' => $stage->choose_count, 'count' => $stage->items->count()]) : __('lf.LF_assessment_composite_stage_type_fixed') }}
-                                    @endunless
-                                    · {{ $stage->converted_points !== null ? __('lf.LF_assessment_composite_stage_points_value', ['points' => $trim($stage->converted_points)]) : __('lf.LF_assessment_composite_stage_points_raw') }}
+                                @php
+                                    // Each fact of the stage names itself in a tooltip (rà UI 2026-12-07): [text, explanation].
+                                    $converted = $stage->converted_points !== null ? $trim($stage->converted_points) : null;
+                                    $meta = [];
+                                    if ($interview) {
+                                        $meta[] = [__('lf.LF_assessment_composite_stage_type_interview'), __('lf.LF_assessment_composite_stage_type_interview_help')];
+                                        $meta[] = [__('lf.LF_assessment_composite_interview_minutes_value', ['count' => $stage->duration_minutes]), __('lf.LF_assessment_composite_tip_interview_minutes')];
+                                        $meta[] = [__('lf.LF_assessment_composite_interview_due_value', ['count' => (int) $stage->interview_due_days]), __('lf.LF_assessment_composite_tip_interview_due', ['count' => (int) $stage->interview_due_days])];
+                                    } else {
+                                        $meta[] = [__('lf.LF_assessment_quiz_minutes', ['count' => $stage->duration_minutes]), __('lf.LF_assessment_composite_tip_minutes')];
+                                        if (! $loop->last && ! $nextIsInterview && (int) $stage->break_minutes > 0) {
+                                            $meta[] = [__('lf.LF_assessment_composite_stage_break_value', ['count' => (int) $stage->break_minutes]), __('lf.LF_assessment_composite_tip_break')];
+                                        }
+                                        $meta[] = $elective
+                                            ? [__('lf.LF_assessment_composite_stage_rule_elective', ['choose' => $stage->choose_count, 'count' => $stage->items->count()]), __('lf.LF_assessment_composite_tip_elective', ['choose' => $stage->choose_count])]
+                                            : [__('lf.LF_assessment_composite_stage_type_fixed'), __('lf.LF_assessment_composite_stage_type_fixed_help')];
+                                    }
+                                    $meta[] = $converted !== null
+                                        ? [__('lf.LF_assessment_composite_stage_points_value', ['points' => $converted]), __('lf.LF_assessment_composite_tip_converted', ['points' => $converted])]
+                                        : [__('lf.LF_assessment_composite_stage_points_raw'), __('lf.LF_assessment_composite_tip_raw')];
+                                    // What publishing will refuse for this stage (AssessmentCompositeService::problems()), shown where it is fixed.
+                                    $count = $stage->items->count();
+                                    $missing = $elective ? ($count < 2 || (int) $stage->choose_count >= $count) : $count !== 1;
+                                @endphp
+                                <span class="ui-caption ui-composite-meta">
+                                    @foreach ($meta as [$text, $tip])
+                                        <span class="ui-tip" tabindex="0" data-tooltip="{{ $tip }}" aria-description="{{ $tip }}" data-tooltip-align="start" data-tooltip-placement="bottom">{{ $text }}</span>@unless ($loop->last)<span aria-hidden="true"> · </span>@endunless
+                                    @endforeach
                                 </span>
                             </th>
-                            <td class="mk-count-cell">{{ $stage->items->isNotEmpty() || $stage->converted_points !== null ? $trim($stageMax($stage)) : '—' }}</td>
-                            <td class="ux-action-cell"></td>
+                            <td class="mk-count-cell">
+                                @if ($stage->items->isNotEmpty() || $converted !== null)
+                                    <span class="ui-tip" tabindex="0" data-tooltip="{{ $converted !== null ? __('lf.LF_assessment_composite_tip_stage_points_converted') : __('lf.LF_assessment_composite_tip_stage_points_raw') }}" aria-description="{{ $converted !== null ? __('lf.LF_assessment_composite_tip_stage_points_converted') : __('lf.LF_assessment_composite_tip_stage_points_raw') }}" data-tooltip-placement="bottom"><strong>{{ $trim($stageMax($stage)) }}</strong></span>
+                                @else
+                                    <span class="mk-na">—</span>
+                                @endif
+                            </td>
+                            <td class="ux-action-cell">
+                                @if ($missing)
+                                    @php
+                                        $missingTip = $elective ? __('lf.LF_assessment_composite_tip_missing_elective', ['min' => max(2, (int) $stage->choose_count + 1)]) : __('lf.LF_assessment_composite_tip_missing_fixed');
+                                    @endphp
+                                    <span class="ui-status ui-status--inactive ui-tip" tabindex="0" data-tooltip="{{ $missingTip }}" aria-description="{{ $missingTip }}" data-tooltip-placement="bottom">{{ __('lf.LF_assessment_composite_stage_missing') }}</span>
+                                @endif
+                            </td>
                             <td class="ux-action-cell">
                                 <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open
                                         data-url="{{ route($routePrefix.'.stages.quizzes.pick', [$quiz->id, $stage->id]) }}" aria-haspopup="dialog"
@@ -297,15 +337,21 @@
                                     <span class="mk-name-line"><a class="mk-name-text" href="{{ route($routePrefix.'.show', $item->component_quiz_id) }}">{{ $item->title }}</a></span>
                                     <p class="ui-caption">
                                         @if ($item->assessment_type){{ __('lf.LF_assessment_quiz_type_'.$item->assessment_type) }}@endif
-                                        @if ($item->version_no) ·{{ __('lf.LF_assessment_quiz_version_number', ['number' => $item->version_no]) }} · {{ trans_choice('lf.LF_assessment_quiz_totals', (int) $item->question_count, ['count' => $item->question_count, 'points' => $trim($item->total_points)]) }} @endif
+                                        @if ($item->version_no) · {{ __('lf.LF_assessment_quiz_version_number', ['number' => $item->version_no]) }} · {{ trans_choice('lf.LF_assessment_quiz_totals', (int) $item->question_count, ['count' => $item->question_count, 'points' => $trim($item->total_points)]) }} @endif
                                     </p>
                                 </td>
-                                <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_question_points') }}">{{ $item->total_points !== null ? $trim($item->total_points) : '—' }}</td>
+                                <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_question_points') }}">
+                                    @if ($item->total_points !== null && $converted !== null)
+                                        <span class="ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_composite_tip_item_points', ['points' => $trim($item->total_points), 'converted' => $converted]) }}" aria-description="{{ __('lf.LF_assessment_composite_tip_item_points', ['points' => $trim($item->total_points), 'converted' => $converted]) }}" data-tooltip-placement="bottom">{{ $trim($item->total_points) }}</span>
+                                    @else
+                                        {{ $item->total_points !== null ? $trim($item->total_points) : '—' }}
+                                    @endif
+                                </td>
                                 <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_category_status') }}">
                                     @if ($ready)
-                                        <span class="ui-status ui-status--active">{{ __('lf.LF_assessment_quiz_status_published') }}</span>
+                                        <span class="ui-status ui-status--active ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_composite_tip_item_ready', ['number' => $item->version_no]) }}" aria-description="{{ __('lf.LF_assessment_composite_tip_item_ready', ['number' => $item->version_no]) }}" data-tooltip-placement="bottom">{{ __('lf.LF_assessment_quiz_status_published') }}</span>
                                     @else
-                                        <span class="ui-status ui-status--inactive" data-tooltip="{{ __('lf.LF_assessment_composite_item_not_ready_help') }}">{{ __('lf.LF_assessment_quiz_status_'.$item->status) }}</span>
+                                        <span class="ui-status ui-status--inactive ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_composite_item_not_ready_help') }}" aria-description="{{ __('lf.LF_assessment_composite_item_not_ready_help') }}" data-tooltip-placement="bottom">{{ __('lf.LF_assessment_quiz_status_'.$item->status) }}</span>
                                     @endif
                                 </td>
                                 <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">

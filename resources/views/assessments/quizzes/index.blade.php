@@ -183,17 +183,18 @@
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $quizzes->firstItem() + $loop->index }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_quiz_title') }}">
                                 <span class="mk-name-line"><a class="mk-name-text" href="{{ route($routePrefix.'.show', $quiz->id) }}" title="{{ $quiz->title }}">{{ $quiz->title }}</a></span>
-                                <p class="ui-caption">
-                                    @if ($quiz->quiz_kind === 'composite')
-                                        {{ __('lf.LF_assessment_composite') }}
-                                        · {{ trans_choice('lf.LF_assessment_composite_stage_count', (int) $quiz->stage_count, ['count' => $quiz->stage_count]) }}
-                                    @else
-                                    {{ __('lf.LF_assessment_quiz_type_'.$quiz->assessment_type) }}
-                                    · {{ $quiz->duration_minutes ? __('lf.LF_assessment_quiz_minutes', ['count' => $quiz->duration_minutes]) : __('lf.LF_assessment_quiz_no_time_limit') }}
-                                    @endif
-                                    · {{ $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $quiz->max_attempts, ['count' => $quiz->max_attempts]) }}
-                                    @if ($quiz->registration_open) · {{ __('lf.LF_assessment_quiz_registration_open') }} @endif
-                                </p>
+                                @php
+                                    // Each part keeps to one line; the caption breaks only after a "·" (rà lại 2026-12-07).
+                                    $metaParts = array_values(array_filter([
+                                        $quiz->quiz_kind === 'composite' ? __('lf.LF_assessment_composite') : __('lf.LF_assessment_quiz_type_'.$quiz->assessment_type),
+                                        $quiz->quiz_kind === 'composite'
+                                            ? trans_choice('lf.LF_assessment_composite_stage_count', (int) $quiz->stage_count, ['count' => $quiz->stage_count])
+                                            : ($quiz->duration_minutes ? __('lf.LF_assessment_quiz_minutes', ['count' => $quiz->duration_minutes]) : __('lf.LF_assessment_quiz_no_time_limit')),
+                                        $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $quiz->max_attempts, ['count' => $quiz->max_attempts]),
+                                        $quiz->registration_open ? __('lf.LF_assessment_quiz_registration_open') : null,
+                                    ]));
+                                @endphp
+                                <p class="ui-caption">@foreach ($metaParts as $part)<span class="ui-asm-meta-part">{{ $part }}{{ $loop->last ? '' : ' ·' }}</span>{{ $loop->last ? '' : ' ' }}@endforeach</p>
                             </td>
                             <td @class(['mk-text-cell', 'mk-na' => ! $quiz->category_name]) data-label="{{ __('lf.LF_assessment_question_category') }}">
                                 {{ $quiz->category_name ?? __('lf.LF_assessment_question_no_category') }}
@@ -203,12 +204,16 @@
                             @endif
                             <td @class(['mk-count-cell', 'mk-na' => (int) $quiz->question_count === 0]) data-label="{{ __('lf.LF_assessment_quiz_question_count') }}">{{ $quiz->quiz_kind === 'composite' ? '—' : number_format((int) $quiz->question_count) }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_grader_column') }}">
-                                @if (! $needsGrading)
+                                {{-- Rà lại 2026-12-07: a Bài thi tổ hợp is graded in its component quizzes; "Chưa có" is a warning only
+                                     once the quiz is published, a draft without graders is the normal state. --}}
+                                @if ($quiz->quiz_kind === 'composite')
+                                    <span class="mk-na ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_grader_composite_tip') }}" aria-description="{{ __('lf.LF_assessment_grader_composite_tip') }}">—</span>
+                                @elseif (! $needsGrading)
                                     <span class="ui-caption ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_grader_not_needed_tip') }}" aria-description="{{ __('lf.LF_assessment_grader_not_needed_tip') }}">{{ __('lf.LF_assessment_grader_not_needed') }}</span>
                                 @elseif ((int) $quiz->grader_count > 0)
                                     {{ trans_choice('lf.LF_assessment_grader_count', (int) $quiz->grader_count, ['count' => $quiz->grader_count]) }}
                                 @else
-                                    <span class="ui-status ui-status--inactive ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_grader_none_tip') }}" aria-description="{{ __('lf.LF_assessment_grader_none_tip') }}">{{ __('lf.LF_assessment_grader_none_quiz') }}</span>
+                                    <span @class(['ui-tip', 'ui-status ui-status--inactive' => $quiz->status === 'published', 'ui-caption' => $quiz->status !== 'published']) tabindex="0" data-tooltip="{{ __('lf.LF_assessment_grader_none_tip') }}" aria-description="{{ __('lf.LF_assessment_grader_none_tip') }}">{{ __('lf.LF_assessment_grader_none_quiz') }}</span>
                                 @endif
                             </td>
                             <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_category_status') }}">

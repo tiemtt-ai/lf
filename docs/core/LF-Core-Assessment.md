@@ -391,7 +391,8 @@ thanh định dạng; lựa chọn có `\(` hiện dòng vẽ công thức bằn
 (`.lf-math`, `drawMath` của assessment-markup.js). Không có ô tích bật / tắt.
 
 Đề / Bài tập (rà Kiểm tra 2026-12-06): danh sách nhường chỗ cho cột Tên đề (các
-cột khác hẹp lại, tên xuống tối đa 2 dòng, `ui-asm-table--quizzes`); ↑ ↓ của phần
+cột khác hẹp lại, tên xuống tối đa 2 dòng, `ui-asm-table--quizzes`; rà lại
+2026-12-07: ô cách lề 12px, dòng mô tả dưới tên chỉ xuống dòng sau dấu "·"); ↑ ↓ của phần
 và câu trong tab Câu hỏi gửi bằng fetch (`moveSection`, `moveItem` trả JSON khi
 được hỏi JSON) rồi tải lại các vùng của trang, không tải lại trang.
 
@@ -613,7 +614,10 @@ Answer Files (ghi âm)
   **Cố định** (đúng một đề) hoặc **Tự chọn** (2–10 đề, học viên chọn K, 1 ≤ K <
   số đề; bắt buộc điểm quy đổi). Điểm quy đổi để trống thì tính điểm gốc. Lỗi của
   form chặng gọi ô bằng nhãn form; thiếu ô bắt buộc theo cách chọn đề báo "Chặng
-  Tự chọn phải có Điểm quy đổi." (rà UI 2026-12-03).
+  Tự chọn phải có Điểm quy đổi." (rà UI 2026-12-03). Tab Chặng (rà UI 2026-12-07):
+  dưới mô tả có tổng số chặng, thời gian (kèm giờ nghỉ) và tổng điểm; mỗi thông số
+  của chặng (giờ, nghỉ, cách chọn đề, quy đổi) và điểm, trạng thái của đề có
+  tooltip giải nghĩa; chặng chưa đủ đề để xuất bản hiện nhãn "Thiếu đề".
 * **Giờ nghỉ** (ADR-0036 Amendment 1.5, D5.9, đợt 3D-1): mỗi chặng có "Nghỉ sau
   chặng" 0–60 phút (0 là không nghỉ); chặng cuối không có giờ nghỉ (màn soạn
   không hiện, xuất bản chép 0). Thời gian của bài thi = tổng giờ chặng + tổng
@@ -640,7 +644,8 @@ Answer Files (ghi âm)
   tải lại lúc hết nghỉ, `assessment:close-overdue` quét cả bài thi đang nghỉ.
 * Chặng cố định tạo lượt làm con của đề ngay khi bắt đầu; chặng tự chọn tạo K
   lượt làm con khi học viên chọn (một lần, không đổi). Lượt làm con không có
-  ghi danh, hạn bằng hạn của chặng. Không chọn đề thì chặng được 0 điểm.
+  ghi danh, hạn bằng hạn của chặng; lượt làm con của chặng tự chọn bắt đầu lúc
+  học viên chọn, không phải lúc chặng bắt đầu (sửa 2026-12-07). Không chọn đề thì chặng được 0 điểm.
 * Điểm chặng = điểm đạt ÷ điểm tối đa × điểm quy đổi (hoặc điểm gốc), có khi mọi
   lượt làm con của chặng đã chấm xong. Điểm bài thi = tổng điểm chặng; bài thi
   `graded` khi mọi lượt làm con đã chấm. Chấm lại lượt làm con tính lại bài thi.
@@ -933,7 +938,8 @@ Tổng điểm, đạt / không đạt
   hay lưu điểm, nên không chặn giáo viên khác (2026-11-27).
 * Danh sách bài làm có cột Người chấm và bộ lọc theo người chấm; giáo viên ở tab
   Chờ chấm mặc định thấy "Của tôi và chưa ai nhận". Danh sách đề có cột Người
-  chấm (số giáo viên, "Chưa có"). Popup Giao chấm xếp giáo viên đang giữ ít bài
+  chấm (số giáo viên, "Chưa có"; nhãn cảnh báo chỉ ở đề đã xuất bản, đề nháp ghi
+  chữ thường; bài thi tổ hợp ghi "—" vì chấm ở đề thành phần — rà lại 2026-12-07). Popup Giao chấm xếp giáo viên đang giữ ít bài
   lên trước và ghi số đề đã chọn mỗi người đang chấm.
 
 Khi có AI (sau này), quy tắc của ADR-0003 áp dụng: AI chỉ là đề xuất, giáo viên

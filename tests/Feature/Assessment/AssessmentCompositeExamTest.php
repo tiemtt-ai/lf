@@ -87,6 +87,14 @@ class AssessmentCompositeExamTest extends TestCase
         $add($fixed, [$first, $second])->assertUnprocessable();
         $add($fixed, [$first])->assertCreated();
         $add($elective, [$first])->assertUnprocessable();
+        // Rà UI 2026-12-07: the stage that publishing would refuse says so on its row; each fact explains itself.
+        $page = $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam.'?tab=stages')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_composite_stage_missing'))
+            ->assertSee('data-tooltip="'.__('lf.LF_assessment_composite_tip_missing_elective', ['min' => 2]).'"', false)
+            ->assertSee('data-tooltip="'.__('lf.LF_assessment_composite_tip_converted', ['points' => 10]).'"', false)
+            ->assertSee('data-tooltip="'.__('lf.LF_assessment_composite_stage_type_fixed_help').'"', false)
+            ->getContent();
+        $this->assertSame(1, substr_count($page, '>'.__('lf.LF_assessment_composite_stage_missing').'<'), 'the fixed stage has its one quiz');
 
         // Not publishable yet: the elective stage has no quiz.
         $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/publish')->assertSessionHasErrors();
@@ -168,10 +176,14 @@ class AssessmentCompositeExamTest extends TestCase
         $choose = self::SITE.'/assessments/attempts/'.$attempt.'/stages/'.$stages[1]->id.'/choose';
         $this->actingAs($this->student)->post($choose, ['quiz_ids' => [$second, $third]])->assertSessionHasErrors('quiz_ids');
         $this->actingAs($this->student)->post($choose, ['quiz_ids' => [$first]])->assertSessionHasErrors('quiz_ids');
+        // Rà logic 2026-12-07: the chosen quiz starts when it is chosen, not when the stage did.
+        $this->travel(3)->minutes();
         $this->actingAs($this->student)->post($choose, ['quiz_ids' => [$second]])->assertRedirect(route('student.assessments.attempts.show', $attempt));
         $this->actingAs($this->student)->post($choose, ['quiz_ids' => [$third]])->assertSessionHasErrors('quiz_ids');
         $essayAttempt = DB::table('core_assessment_attempts')->where('attempt_stage_id', $stages[1]->id)->first();
         $this->assertSame([$second, (string) $stages[1]->deadline_at], [(int) $essayAttempt->quiz_id, (string) $essayAttempt->deadline_at]);
+        $this->assertSame(now()->format('Y-m-d H:i:s'), Carbon::parse($essayAttempt->started_at)->format('Y-m-d H:i:s'));
+        $this->assertTrue(Carbon::parse($essayAttempt->started_at)->gt(Carbon::parse($stages[1]->started_at)));
 
         $essayQuestion = (int) DB::table('core_assessment_quiz_version_questions')->where('quiz_version_id', $essayAttempt->quiz_version_id)->value('id');
         $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$essayAttempt->id.'/submit', ['answers' => [
@@ -260,7 +272,9 @@ class AssessmentCompositeExamTest extends TestCase
         }
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam.'?tab=stages')->assertOk()
             ->assertSeeText(__('lf.LF_assessment_composite_stage_break_value', ['count' => 5]))
-            ->assertDontSeeText(__('lf.LF_assessment_composite_stage_break_value', ['count' => 7]));
+            ->assertDontSeeText(__('lf.LF_assessment_composite_stage_break_value', ['count' => 7]))
+            ->assertSeeText(__('lf.LF_assessment_composite_totals_breaks', ['count' => 5]))
+            ->assertSee('data-tooltip="'.__('lf.LF_assessment_composite_tip_break').'"', false);
         $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/publish')->assertSessionHasNoErrors();
 
         // The last stage has no break; the sitting is the stages and the break between them (D5.9.5).
