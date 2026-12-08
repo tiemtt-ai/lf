@@ -7,7 +7,7 @@
 @php
     $user = auth()->user();
     $isStudent = $user?->role === 'student';
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $filtered = $filters['keyword'] !== '' || $filters['category_id'];
     $chip = fn (?int $categoryId) => route('tenant.assessments', array_filter(['keyword' => $filters['keyword'], 'category_id' => $categoryId]));
 @endphp

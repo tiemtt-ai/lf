@@ -632,7 +632,8 @@ Answer Files (ghi âm)
   Thống kê Từng chặng có cột "Số bài liệt" khi có chặng đặt điểm liệt; trong khoá
   học, lượt làm bị liệt không làm Activity đạt. Trang kết quả của học viên có tooltip
   (rê chuột hoặc chạm) ở điểm chặng đã quy đổi ("Điểm gốc 2 / 3, quy đổi …") và ở nhãn
-  "Liệt" (2026-12-08).
+  "Liệt" (2026-12-08). Các trang Kiểm tra của học viên viết số thập phân theo ngôn
+  ngữ (`App\Support\ScoreNumber`): tiếng Việt dấu phẩy ("120,83"), tiếng Anh dấu chấm.
 * **Cách tính tổng** (D5.12): Cộng các chặng (mặc định) hoặc Trung bình các chặng;
   Làm tròn tổng 0,25 / 0,5 / 1 (điểm giữa làm tròn lên) hoặc không làm tròn. Điểm
   tối đa = tổng hoặc trung bình điểm tối đa các chặng; tab Thông tin hiện điểm đạt

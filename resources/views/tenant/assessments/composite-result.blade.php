@@ -9,7 +9,7 @@
 
 @section('content')
 @php
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $date = fn ($value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i') : '—';
     $graded = $attempt->status === 'graded';
     // Chờ thi Nói (ADR-0038 D7): the timed stages are done, the interview is not.

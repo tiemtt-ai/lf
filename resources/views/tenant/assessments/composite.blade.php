@@ -9,7 +9,7 @@
 
 @section('content')
 @php
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $date = fn ($value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i') : '—';
     // The chặng Nói hẹn giờ is outside the clock (ADR-0038 D1): the last timed stage ends the timed part.
     $lastTimedId = (int) $stages->whereNull('interview_due_at')->last()?->id;

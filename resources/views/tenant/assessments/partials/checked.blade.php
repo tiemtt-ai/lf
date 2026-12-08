@@ -1,6 +1,6 @@
 {{-- A question checked in practice (ADR-0036 D10.5): its result in place of the answer fields; it can no longer change. --}}
 @php
-    $trim ??= fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim ??= \App\Support\ScoreNumber::format(...);
     $chosen = collect(json_decode((string) ($answer?->selected_option_keys ?? '[]'), true) ?: [])->map(fn ($k) => (int) $k);
     $right = collect($question->correct['option_keys'] ?? [])->map(fn ($k) => (int) $k);
     $partial = $answer && (float) $answer->score > 0 && ! $answer->is_correct;

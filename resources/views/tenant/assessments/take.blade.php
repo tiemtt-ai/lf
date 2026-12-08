@@ -19,7 +19,7 @@
 @php
     // Xem thử (ADR-0036 Amendment 1.11, D12.4): the draft as a student sees it; nothing is sent or saved.
     $preview ??= false;
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $lastSection = null;
     $lastPassage = null;
     $answeredCount = $questions->where('answered', true)->count();
