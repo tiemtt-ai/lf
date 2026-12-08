@@ -4883,6 +4883,8 @@ return [
     'LF_assessment_composite_result_eliminated' => 'failed stage :stages',
     'LF_assessment_composite_stage_eliminated' => 'Failed',
     'LF_assessment_composite_tip_eliminated' => 'The stage score is not above the failing mark :score: the exam is not passed.',
+    'LF_assessment_composite_learner_tip_proportional' => 'Raw points :score / :max, converted proportionally to the stage scale of :points points.',
+    'LF_assessment_composite_learner_tip_table' => 'Raw points :score / :max, looked up in the conversion table for the stage score.',
     'LF_assessment_statistics_eliminated' => 'Failed stage',
     'LF_assessment_composite_pass_points' => '≈ :points / :max points',
     'LF_assessment_composite_stage_table_value' => 'Conversion table, :count rows',

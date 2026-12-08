@@ -108,8 +108,22 @@
                     <div class="lf-exam-stage__head">
                         <h3 id="exam-stage-{{ $stage->id }}" class="lf-exam-card__title">{{ __('lf.LF_assessment_composite_stage_number', ['number' => $stage->stage_no]) }}: {{ $stage->version->title }}</h3>
                         @if ($visible['score'] && $stage->score !== null)
-                            <strong class="lf-exam-stage__score">{{ $trim($stage->score) }} / {{ $trim($stage->max_score) }}
-                                @if ((int) $stage->is_eliminated === 1)<span class="lf-exam-stage__eliminated is-fail" data-stage-eliminated>{{ __('lf.LF_assessment_composite_stage_eliminated') }}</span>@endif
+                            @php
+                                // The score of a converted stage is not the quiz's own (2 / 3 → 33,33 / 50): say how it came (ADR-0036 D5.11).
+                                $method = $stage->version->score_method ?? 'raw';
+                                $scoreTip = $method !== 'raw' && $stage->raw_max_score !== null && (float) $stage->raw_max_score > 0
+                                    ? __('lf.LF_assessment_composite_learner_tip_'.$method, ['score' => $trim($stage->raw_score), 'max' => $trim($stage->raw_max_score), 'points' => $trim($stage->max_score)])
+                                    : null;
+                                $eliminatedTip = (int) $stage->is_eliminated === 1
+                                    ? __('lf.LF_assessment_composite_tip_eliminated', ['score' => $trim($stage->version->eliminatory_score)]) : null;
+                            @endphp
+                            <strong class="lf-exam-stage__score">
+                                @if ($scoreTip)
+                                    <span class="lf-exam-tip" tabindex="0" data-tooltip="{{ $scoreTip }}" aria-description="{{ $scoreTip }}">{{ $trim($stage->score) }} / {{ $trim($stage->max_score) }}</span>
+                                @else
+                                    {{ $trim($stage->score) }} / {{ $trim($stage->max_score) }}
+                                @endif
+                                @if ($eliminatedTip)<span class="lf-exam-stage__eliminated lf-exam-tip is-fail" tabindex="0" data-stage-eliminated data-tooltip="{{ $eliminatedTip }}" aria-description="{{ $eliminatedTip }}">{{ __('lf.LF_assessment_composite_stage_eliminated') }}</span>@endif
                             </strong>
                         @endif
                     </div>

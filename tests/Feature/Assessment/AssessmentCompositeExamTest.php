@@ -556,7 +556,10 @@ class AssessmentCompositeExamTest extends TestCase
             ->assertSeeText(__('lf.LF_assessment_composite_result_eliminated', ['stages' => '2']));
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
             ->assertSee('data-exam-verdict="failed"', false)->assertSee('data-stage-eliminated', false)
-            ->assertSeeText(__('lf.LF_assessment_composite_result_eliminated', ['stages' => '2']));
+            ->assertSeeText(__('lf.LF_assessment_composite_result_eliminated', ['stages' => '2']))
+            // The learner reads how a converted stage score came and why a stage fails (tooltips, 2026-12-08).
+            ->assertSee(__('lf.LF_assessment_composite_learner_tip_table', ['score' => '3', 'max' => '4']))
+            ->assertSee(__('lf.LF_assessment_composite_tip_eliminated', ['score' => '4']));
         $stats = app(AssessmentStatisticsService::class)->forComposite($this->customerId, $this->admin, $exam);
         $this->assertSame([null, 1, null], array_column($stats['stages'], 'eliminated'));
         $this->assertEquals(0.0, $stats['summary']['pass_rate']);

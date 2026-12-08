@@ -77,7 +77,7 @@ class AssessmentAuthoringShortcutsTest extends TestCase
                 ->assertSeeInOrder(['Hình thức', 'Đối tượng', 'Kỳ thi'])
                 ->assertSeeText('Quiz trong khoá học')
                 ->assertSeeText('Thi thử tốt nghiệp THPT (từ 2025)')
-                ->assertSeeText('chưa ra band IELTS, bậc VSTEP')
+                ->assertSeeText('Người soạn tự dán bảng quy đổi. Chưa xếp bậc (A1–C2).')
                 ->assertSeeText('không có camera, không khoá trình duyệt');
         }
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create', self::AJAX)->assertOk()

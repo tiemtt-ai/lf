@@ -4883,6 +4883,8 @@ return [
     'LF_assessment_composite_result_eliminated' => 'liệt chặng :stages',
     'LF_assessment_composite_stage_eliminated' => 'Liệt',
     'LF_assessment_composite_tip_eliminated' => 'Điểm chặng không vượt điểm liệt :score: bài thi Không đạt.',
+    'LF_assessment_composite_learner_tip_proportional' => 'Điểm gốc :score / :max, quy đổi tỉ lệ về thang :points điểm của chặng.',
+    'LF_assessment_composite_learner_tip_table' => 'Điểm gốc :score / :max, tra bảng quy đổi ra điểm chặng.',
     'LF_assessment_statistics_eliminated' => 'Số bài liệt',
     'LF_assessment_composite_pass_points' => '≈ :points / :max điểm',
     'LF_assessment_composite_stage_table_value' => 'Bảng quy đổi :count dòng',

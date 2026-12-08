@@ -1090,6 +1090,39 @@ li.lf-exam-option {
     white-space: nowrap;
 }
 
+/* A short explanation on hover, keyboard focus or a tap (the span takes focus): how a stage score came, why it fails. */
+.lf-exam-tip[data-tooltip] {
+    position: relative;
+    cursor: help;
+    text-decoration: underline dotted;
+    text-underline-offset: 4px;
+}
+
+.lf-exam-tip[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 5;
+    width: max-content;
+    max-width: min(260px, 80vw);
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #1f2937;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    display: none;
+    pointer-events: none;
+}
+
+.lf-exam-tip[data-tooltip]:is(:hover, :focus-visible, :focus)::after {
+    display: block;
+}
+
 /* Điểm liệt of a stage (ADR-0036 Amendment 1.20, D5.13). */
 .lf-exam-stage__eliminated {
     margin-left: 8px;
