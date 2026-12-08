@@ -58,6 +58,9 @@
                 <col class="ui-asm-col-score">
                 <col class="ui-asm-col-score">
                 <col class="ui-asm-col-attempts">
+                @if ($hasEliminatory = collect($stats['stages'])->contains(fn ($stage) => $stage['eliminated'] !== null))
+                    <col class="ui-asm-col-attempts">
+                @endif
             </colgroup>
             <thead>
                 <tr>
@@ -66,6 +69,9 @@
                     <th scope="col" class="mk-count-cell">{{ __('lf.LF_assessment_statistics_average') }}</th>
                     <th scope="col" class="mk-count-cell">{{ __('lf.LF_assessment_statistics_range') }}</th>
                     <th scope="col" class="mk-count-cell">{{ __('lf.LF_assessment_statistics_skipped') }}</th>
+                    @if ($hasEliminatory)
+                        <th scope="col" class="mk-count-cell">{{ __('lf.LF_assessment_statistics_eliminated') }}</th>
+                    @endif
                 </tr>
             </thead>
             @forelse ($stats['stages'] as $stage)
@@ -81,6 +87,9 @@
                         <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_statistics_average') }}">{{ $points($stage['average']) }}</td>
                         <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_statistics_range') }}">{{ $points($stage['lowest']) }} – {{ $points($stage['highest']) }}</td>
                         <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_statistics_skipped') }}">{{ $stage['skipped'] }}</td>
+                        @if ($hasEliminatory)
+                            <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_statistics_eliminated') }}">{{ $stage['eliminated'] ?? '—' }}</td>
+                        @endif
                     </tr>
                     @foreach ($stage['choices'] ?? [] as $choice)
                         <tr class="ui-asm-stats-choice">
@@ -92,6 +101,9 @@
                             <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_statistics_average') }}">{{ $percent($choice['average']) }}</td>
                             <td class="mk-count-cell"></td>
                             <td class="mk-count-cell"></td>
+                            @if ($hasEliminatory)
+                                <td class="mk-count-cell"></td>
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>

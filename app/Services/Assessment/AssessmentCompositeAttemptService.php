@@ -525,23 +525,31 @@ final class AssessmentCompositeAttemptService
             $graded = $stage->status === 'submitted' && $mine->every(fn (object $child) => $child->status === 'graded');
             $pending = $pending || $stage->status !== 'submitted' || ! $graded;
             $manual = $manual || $mine->contains('grading_status', 'completed');
-            $values = ['raw_score' => null, 'raw_max_score' => null, 'score' => null];
+            $values = ['raw_score' => null, 'raw_max_score' => null, 'score' => null, 'is_eliminated' => null];
+            $versionStage = $versionStages->get($stage->version_stage_id);
             if ($graded) {
                 $raw = (float) $mine->sum(fn (object $child) => (float) $child->score);
                 $rawMax = (float) $mine->sum(fn (object $child) => (float) $child->max_score);
-                $converted = $versionStages->get($stage->version_stage_id)?->converted_points;
-                $score = $converted === null ? $raw : ($rawMax > 0 ? $raw / $rawMax * (float) $converted : 0.0);
+                // By the stage's own method (Amendment 1.20, D5.11); a stage passed with no quiz taken gives 0 (D5.3).
+                $score = $mine->isEmpty() ? 0.0 : CompositeScoring::stageScore($versionStage, $raw, $rawMax, (float) $stage->max_score);
                 $values = [
                     'raw_score' => number_format($raw, 2, '.', ''),
                     'raw_max_score' => number_format($rawMax, 2, '.', ''),
-                    'score' => number_format(min($score, (float) $stage->max_score), 2, '.', ''),
+                    'score' => number_format($score, 2, '.', ''),
+                    // Điểm liệt (D5.13): at or below it the stage fails the exam.
+                    'is_eliminated' => $versionStage?->eliminatory_score === null ? null
+                        : (int) (round($score, 2) <= (float) $versionStage->eliminatory_score),
                 ];
             }
             DB::table(self::STAGES_TABLE)->where('id', $stage->id)->update($values + ['updated_at' => $now]);
             $stage->score = $values['score'];
+            $stage->is_eliminated = $values['is_eliminated'];
         }
 
-        $score = (float) $stages->sum(fn (object $stage) => (float) $stage->score);
+        $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('id', $attempt->quiz_version_id)
+            ->first(['pass_score_percentage', 'total_method', 'total_rounding']);
+        // Added or averaged, then rounded (D5.12); a stage not graded yet counts 0 until it is.
+        $score = CompositeScoring::total($stages->map(fn (object $stage) => (float) $stage->score)->all(), $version?->total_method, $version?->total_rounding);
         $max = (float) $attempt->max_score;
         $percentage = $max > 0 ? round(min(100, $score / $max * 100), 2) : 0.0;
         $ended = $attempt->status !== 'in_progress';
@@ -552,12 +560,16 @@ final class AssessmentCompositeAttemptService
         ];
         if ($ended) {
             $status = $pending ? 'submitted' : 'graded';
-            $pass = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('id', $attempt->quiz_version_id)->value('pass_score_percentage');
+            $pass = $version?->pass_score_percentage;
+            // With a failing mark on any stage the exam is always judged: no stage failed, and the pass mark if any (D5.13.2).
+            $judged = $pass !== null || $versionStages->contains(fn (object $versionStage) => $versionStage->eliminatory_score !== null);
             $values += [
                 'status' => $status,
                 'grading_status' => $pending ? 'pending' : ($manual ? 'completed' : 'not_required'),
                 'graded_at' => $pending ? null : ($attempt->graded_at ?? $now),
-                'passed' => $status === 'graded' && $pass !== null ? $percentage >= (float) $pass : null,
+                'passed' => $status === 'graded' && $judged
+                    ? ! $stages->contains(fn (object $stage) => (int) $stage->is_eliminated === 1) && ($pass === null || $percentage >= (float) $pass)
+                    : null,
             ];
         }
         DB::table(AssessmentAttemptService::TABLE)->where('id', $attemptId)->update($values);
@@ -565,6 +577,24 @@ final class AssessmentCompositeAttemptService
             // A course attempt moves its Activity Progress when it ends and when it is graded (ADR-0032 Amendment 1.3).
             $this->attempts->courseProgress($attempt);
         }
+    }
+
+    /**
+     * The composite attempts among these with a stage at or below its failing mark (ADR-0036 Amendment 1.20, D5.13):
+     * they do not pass, in a course either, whatever their percentage.
+     *
+     * @param  iterable<int|string>  $attemptIds
+     * @return array<int, true> keyed by attempt id
+     */
+    public static function eliminatedIds(int $customerId, iterable $attemptIds): array
+    {
+        $ids = collect($attemptIds)->map(fn ($id) => (int) $id)->filter()->values()->all();
+        if ($ids === []) {
+            return [];
+        }
+
+        return DB::table(self::STAGES_TABLE)->where('customer_id', $customerId)->whereIn('attempt_id', $ids)
+            ->where('is_eliminated', 1)->distinct()->pluck('attempt_id')->mapWithKeys(fn ($id) => [(int) $id => true])->all();
     }
 
     /** A child attempt was graded again: its stage and composite are counted again, under the composite's lock. */

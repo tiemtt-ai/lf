@@ -6,7 +6,7 @@ Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-11-28
+Last Updated: 2026-12-08
 
 Proposal Date: 2026-11-11
 
@@ -341,6 +341,12 @@ Owner duyệt cả ba điểm ngày 2026-11-28:
   (`AssessmentResultController::listQuery()`).
 * Test: `AssessmentCompositeExamTest::test_a_course_quiz_activity_takes_a_composite_exam_and_a_cancelled_enrollment_closes_it`;
   đã thử trên trình duyệt (bài học → làm bài → giờ nghỉ → kết quả → thẻ Quiz).
+
+**Ghi chú 2026-12-08 (ADR-0036 Amendment 1.20, D5.13.5).** Bài thi tổ hợp có chặng bị
+liệt (`core_assessment_attempt_stages.is_eliminated = 1`) là Chưa đạt trong khóa học dù
+`score_percentage` đạt ngưỡng Activity: luật `pass` ở trên thành "một lần `graded` đạt
+ngưỡng và không bị liệt" (`CourseProgressRecorder`, `CourseQuizVerdict`). Không đổi schema
+của khóa học.
 
 ---
 

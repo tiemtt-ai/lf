@@ -5535,6 +5535,15 @@
           "generated": null
         },
         {
+          "name": "is_eliminated",
+          "type": "tinyint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "created_at",
           "type": "timestamp",
           "nullable": true,
@@ -5677,6 +5686,9 @@
         },
         {
           "expression": "`submit_reason` is null or `submit_reason` in ('student','timeout','enrollment_cancelled','examiner','absent','registration_cancelled')"
+        },
+        {
+          "expression": "`is_eliminated` is null or `is_eliminated` in (0,1)"
         }
       ],
       "triggers": [],
@@ -10835,6 +10847,33 @@
           "generated": null
         },
         {
+          "name": "score_method",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'raw'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "score_table",
+          "type": "json",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "eliminatory_score",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "created_at",
           "type": "timestamp",
           "nullable": true,
@@ -10923,7 +10962,19 @@
           "expression": "`converted_points` is null or `converted_points` > 0"
         },
         {
-          "expression": "`choose_count` is null or `converted_points` is not null"
+          "expression": "`score_method` in ('raw','proportional','table')"
+        },
+        {
+          "expression": "`score_method` = 'proportional' = (`converted_points` is not null)"
+        },
+        {
+          "expression": "`score_method` = 'table' = (`score_table` is not null)"
+        },
+        {
+          "expression": "`choose_count` is null or `score_method` <> 'raw'"
+        },
+        {
+          "expression": "`eliminatory_score` is null or `eliminatory_score` >= 0"
         },
         {
           "expression": "`break_minutes` between 0 and 60"
@@ -11570,6 +11621,33 @@
           "generated": null
         },
         {
+          "name": "score_method",
+          "type": "varchar",
+          "nullable": false,
+          "default": "'raw'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "score_table",
+          "type": "json",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "eliminatory_score",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "max_points",
           "type": "decimal",
           "nullable": false,
@@ -11667,7 +11745,19 @@
           "expression": "`converted_points` is null or `converted_points` > 0"
         },
         {
-          "expression": "`choose_count` is null or `converted_points` is not null"
+          "expression": "`score_method` in ('raw','proportional','table')"
+        },
+        {
+          "expression": "`score_method` = 'proportional' = (`converted_points` is not null)"
+        },
+        {
+          "expression": "`score_method` = 'table' = (`score_table` is not null)"
+        },
+        {
+          "expression": "`choose_count` is null or `score_method` <> 'raw'"
+        },
+        {
+          "expression": "`eliminatory_score` is null or `eliminatory_score` >= 0"
         },
         {
           "expression": "`max_points` >= 0"
@@ -11836,6 +11926,24 @@
           "type": "decimal",
           "nullable": false,
           "default": null,
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "total_method",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "total_rounding",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
           "unsigned": false,
           "auto_increment": false,
           "generated": null
@@ -12017,6 +12125,12 @@
         },
         {
           "expression": "`record_once` in (0,1)"
+        },
+        {
+          "expression": "`total_method` is null or `total_method` in ('sum','average')"
+        },
+        {
+          "expression": "`total_rounding` is null or `total_rounding` in (0.25,0.50,1.00)"
         }
       ],
       "triggers": [],
@@ -12104,6 +12218,24 @@
           "type": "varchar",
           "nullable": false,
           "default": "'single'",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "total_method",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "total_rounding",
+          "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
           "unsigned": false,
           "auto_increment": false,
           "generated": null
@@ -12435,6 +12567,12 @@
         },
         {
           "expression": "`record_once` in (0,1)"
+        },
+        {
+          "expression": "`total_method` is null or `total_method` in ('sum','average')"
+        },
+        {
+          "expression": "`total_rounding` is null or `total_rounding` in (0.25,0.50,1.00)"
         }
       ],
       "triggers": [],

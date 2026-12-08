@@ -4362,6 +4362,21 @@
 .lf-admin-ui .ui-question-sample__link:focus-visible { outline: none; border-radius: 3px; box-shadow: 0 0 0 2px var(--ui-focus-ring); }
 .lf-admin-ui .ui-question-sample__link .ui-icon { width: 15px; height: 15px; }
 .lf-admin-ui .ui-question-sample__open { margin-right: auto; }
+/* Dùng cho việc gì? of Đề / Bài tập (Owner 2026-12-08). */
+.lf-admin-ui .ui-page-head__text .ui-question-sample__link { margin-left: 4px; font-size: 14px; vertical-align: baseline; }
+.lf-admin-ui .ui-modal.ui-quiz-uses { --modal-width: 1080px; }
+.lf-admin-ui .ui-quiz-uses__frame { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); min-height: 0; }
+.lf-admin-ui .ui-quiz-uses__body { display: grid; gap: 12px; align-content: start; }
+.lf-admin-ui .ui-quiz-uses__table :is(th, td) { text-align: left; vertical-align: top; white-space: normal; }
+.lf-admin-ui .ui-quiz-uses__table .ui-quiz-uses__name { width: 22%; font-weight: 600; color: var(--ui-text); }
+.lf-admin-ui .ui-quiz-uses__note { margin: 10px 0 0; }
+.lf-admin-ui .ui-quiz-uses__body > .ui-tabs { margin-top: 0; }
+/* Cách tính điểm of a chặng (ADR-0036 Amendment 1.20). */
+.lf-admin-ui .ui-chip.is-disabled { opacity: .45; cursor: not-allowed; }
+.lf-admin-ui .ui-composite-table-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.lf-admin-ui .ui-composite-table-head .ui-field__label { margin: 0; }
+.lf-admin-ui .ui-composite-table-head .ui-composite-table-copy, .lf-admin-ui .ui-composite-table-head .ui-select { max-width: 320px; }
+.lf-admin-ui .ui-composite-table-input { font-family: var(--ui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); tab-size: 12; }
 .lf-admin-ui .ui-modal.ui-question-sample { --modal-width: 1180px; }
 .lf-admin-ui .ui-question-sample__frame { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); min-height: 0; }
 .lf-admin-ui .ui-question-sample__body { display: grid; gap: 10px; align-content: start; }

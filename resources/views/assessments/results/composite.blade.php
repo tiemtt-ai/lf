@@ -57,7 +57,16 @@
                         <span class="ui-caption ui-framework-description">
                             @if ($attempt->passed !== null)
                                 {{ $attempt->passed ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}
-                                ({{ __('lf.LF_assessment_result_pass_mark', ['mark' => $trim($version->pass_score_percentage)]) }})
+                                @if ($version->pass_score_percentage !== null)
+                                    ({{ __('lf.LF_assessment_result_pass_mark', ['mark' => $trim($version->pass_score_percentage)]) }})
+                                @endif
+                                {{-- Điểm liệt (ADR-0036 Amendment 1.20, D5.13). --}}
+                                @php
+                                    $eliminatedStages = $stages->filter(fn ($stage) => (int) $stage->is_eliminated === 1)->pluck('stage_no')->implode(', ');
+                                @endphp
+                                @if (! $attempt->passed && $eliminatedStages !== '')
+                                    · {{ __('lf.LF_assessment_composite_result_eliminated', ['stages' => $eliminatedStages]) }}
+                                @endif
                             @elseif ($attempt->status !== 'graded')
                                 {{ __('lf.LF_assessment_result_score_provisional') }}
                             @endif
@@ -114,12 +123,17 @@
                                         · {{ __('lf.LF_assessment_composite_stage_type_interview') }}
                                         @if (in_array($stage->submit_reason, ['absent', 'timeout'], true)) · {{ __('lf.LF_assessment_interview_reason_'.$stage->submit_reason) }} @endif
                                     @elseif ($stage->submit_reason === 'timeout') · {{ __('lf.LF_assessment_result_reason_timeout') }} @endif
-                                    @if ($stage->version->converted_points !== null && $stage->raw_max_score !== null && (float) $stage->raw_max_score > 0)
+                                    @if (($stage->version->score_method ?? 'raw') !== 'raw' && $stage->raw_max_score !== null && (float) $stage->raw_max_score > 0)
                                         · {{ __('lf.LF_assessment_composite_result_raw', ['score' => $trim($stage->raw_score), 'max' => $trim($stage->raw_max_score)]) }}
                                     @endif
                                 </span>
                             </th>
-                            <td class="mk-count-cell"><strong>{{ $stage->score !== null ? $trim($stage->score) : '—' }}</strong> / {{ $trim($stage->max_score) }}</td>
+                            <td class="mk-count-cell"><strong>{{ $stage->score !== null ? $trim($stage->score) : '—' }}</strong> / {{ $trim($stage->max_score) }}
+                                @if ((int) $stage->is_eliminated === 1)
+                                    <span class="ui-status ui-status--inactive ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_composite_tip_eliminated', ['score' => $trim($stage->version->eliminatory_score)]) }}"
+                                          aria-description="{{ __('lf.LF_assessment_composite_tip_eliminated', ['score' => $trim($stage->version->eliminatory_score)]) }}" data-tooltip-placement="bottom">{{ __('lf.LF_assessment_composite_stage_eliminated') }}</span>
+                                @endif
+                            </td>
                             <td class="ux-action-cell">
                                 <span @class(['ui-status', 'ui-status--active' => $stage->status === 'submitted', 'ui-status--draft' => $stage->status !== 'submitted'])>{{ __('lf.LF_assessment_composite_stage_status_'.$stage->status) }}</span>
                             </td>

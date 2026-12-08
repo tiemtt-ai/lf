@@ -32,7 +32,10 @@
     // The sitting: timed stages and the breaks between them; a chặng Nói hẹn giờ is outside the clock (ADR-0038 D1.4).
     $timedStages = $stages->where('stage_mode', 'timed')->values();
     $minutes = (int) $timedStages->sum('duration_minutes') + (int) $timedStages->slice(0, -1)->sum('break_minutes');
-    $stageMax = fn ($stage) => $stage->converted_points !== null ? (float) $stage->converted_points : (float) ($stage->items->first()->total_points ?? 0);
+    $scoring = \App\Services\Assessment\CompositeScoring::class;
+    // What a stage gives (ADR-0036 Amendment 1.20, D5.11) and the exam: sum or average of them (D5.12).
+    $stageMax = fn ($stage) => $scoring::stageMax($stage, (float) ($stage->items->first()->total_points ?? 0));
+    $examMax = $scoring::totalMax($stages->map($stageMax)->values()->all(), $quiz->total_method);
 @endphp
 <div id="assessment-quiz-page" class="lf-admin-ui lf-admin-ui--list" data-ui-dialog-form-scope data-ui-row-actions
      data-assessment-section="quizzes" data-assessment-quiz="{{ $quiz->id }}"
@@ -169,7 +172,17 @@
             </div>
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_quiz_pass_score') }}</dt>
-                <dd>{{ $quiz->pass_score_percentage !== null ? $trim($quiz->pass_score_percentage).'%' : __('lf.LF_assessment_quiz_no_pass_score') }}</dd>
+                <dd>
+                    {{ $quiz->pass_score_percentage !== null ? $trim($quiz->pass_score_percentage).'%' : __('lf.LF_assessment_quiz_no_pass_score') }}
+                    @if ($quiz->pass_score_percentage !== null && $examMax > 0)
+                        {{-- The mark in points too (D5.12.3): "≈ 6,5 / 9". --}}
+                        <span class="ui-caption">{{ __('lf.LF_assessment_composite_pass_points', ['points' => $scoring::show($scoring::round($examMax * (float) $quiz->pass_score_percentage / 100, $quiz->total_rounding ?? '0.01')), 'max' => $scoring::show($examMax)]) }}</span>
+                    @endif
+                </dd>
+            </div>
+            <div class="ui-summary__item">
+                <dt>{{ __('lf.LF_assessment_composite_total_method') }}</dt>
+                <dd>{{ __('lf.LF_assessment_composite_total_method_'.($quiz->total_method ?? 'sum')) }}@if ($quiz->total_rounding !== null) · {{ __('lf.LF_assessment_composite_total_rounding_step', ['step' => $scoring::show((float) $quiz->total_rounding)]) }}@endif</dd>
             </div>
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_quiz_show_result') }}</dt>
@@ -196,12 +209,12 @@
                         {{-- The sitting at a glance (rà UI 2026-12-07): stages, clock with its breaks, the most the exam can give. --}}
                         @php
                             $breakMinutes = (int) $timedStages->slice(0, -1)->sum('break_minutes');
-                            $totalPoints = $stages->sum(fn ($stage) => $stageMax($stage));
+                            $totalPoints = $examMax;
                         @endphp
                         <p class="ui-composite-totals">
                             <span>{{ trans_choice('lf.LF_assessment_composite_stage_count', $stages->count(), ['count' => $stages->count()]) }}</span>
                             <span class="ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_composite_tip_total_minutes') }}" aria-description="{{ __('lf.LF_assessment_composite_tip_total_minutes') }}" data-tooltip-align="start" data-tooltip-placement="bottom">{{ __('lf.LF_assessment_quiz_minutes', ['count' => $minutes]) }}@if ($breakMinutes > 0) ({{ __('lf.LF_assessment_composite_totals_breaks', ['count' => $breakMinutes]) }})@endif</span>
-                            <span class="ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_composite_tip_total_points') }}" aria-description="{{ __('lf.LF_assessment_composite_tip_total_points') }}" data-tooltip-align="start" data-tooltip-placement="bottom">{{ __('lf.LF_assessment_composite_totals_points', ['points' => $trim($totalPoints)]) }}</span>
+                            <span class="ui-tip" tabindex="0" data-tooltip="{{ __(($quiz->total_method ?? 'sum') === 'average' ? 'lf.LF_assessment_composite_tip_total_points_average' : 'lf.LF_assessment_composite_tip_total_points') }}" aria-description="{{ __(($quiz->total_method ?? 'sum') === 'average' ? 'lf.LF_assessment_composite_tip_total_points_average' : 'lf.LF_assessment_composite_tip_total_points') }}" data-tooltip-align="start" data-tooltip-placement="bottom">{{ __('lf.LF_assessment_composite_totals_points', ['points' => $trim($totalPoints)]) }}</span>
                         </p>
                     @endif
                 </div>
@@ -263,9 +276,16 @@
                                             ? [__('lf.LF_assessment_composite_stage_rule_elective', ['choose' => $stage->choose_count, 'count' => $stage->items->count()]), __('lf.LF_assessment_composite_tip_elective', ['choose' => $stage->choose_count])]
                                             : [__('lf.LF_assessment_composite_stage_type_fixed'), __('lf.LF_assessment_composite_stage_type_fixed_help')];
                                     }
-                                    $meta[] = $converted !== null
-                                        ? [__('lf.LF_assessment_composite_stage_points_value', ['points' => $converted]), __('lf.LF_assessment_composite_tip_converted', ['points' => $converted])]
-                                        : [__('lf.LF_assessment_composite_stage_points_raw'), __('lf.LF_assessment_composite_tip_raw')];
+                                    $method = $stage->score_method ?? ($converted !== null ? 'proportional' : 'raw');
+                                    $meta[] = match ($method) {
+                                        'proportional' => [__('lf.LF_assessment_composite_stage_points_value', ['points' => $converted]), __('lf.LF_assessment_composite_tip_converted', ['points' => $converted])],
+                                        'table' => [__('lf.LF_assessment_composite_stage_table_value', ['count' => count($scoring::decode($stage->score_table))]), __('lf.LF_assessment_composite_tip_table')],
+                                        default => [__('lf.LF_assessment_composite_stage_points_raw'), __('lf.LF_assessment_composite_tip_raw')],
+                                    };
+                                    if ($stage->eliminatory_score !== null) {
+                                        $meta[] = [__('lf.LF_assessment_composite_stage_eliminatory_value', ['score' => $scoring::show((float) $stage->eliminatory_score)]),
+                                            __('lf.LF_assessment_composite_tip_eliminatory', ['score' => $scoring::show((float) $stage->eliminatory_score)])];
+                                    }
                                     // What publishing will refuse for this stage (AssessmentCompositeService::problems()), shown where it is fixed.
                                     $count = $stage->items->count();
                                     $missing = $elective ? ($count < 2 || (int) $stage->choose_count >= $count) : $count !== 1;
@@ -277,8 +297,11 @@
                                 </span>
                             </th>
                             <td class="mk-count-cell">
-                                @if ($stage->items->isNotEmpty() || $converted !== null)
-                                    <span class="ui-tip" tabindex="0" data-tooltip="{{ $converted !== null ? __('lf.LF_assessment_composite_tip_stage_points_converted') : __('lf.LF_assessment_composite_tip_stage_points_raw') }}" aria-description="{{ $converted !== null ? __('lf.LF_assessment_composite_tip_stage_points_converted') : __('lf.LF_assessment_composite_tip_stage_points_raw') }}" data-tooltip-placement="bottom"><strong>{{ $trim($stageMax($stage)) }}</strong></span>
+                                @if ($stage->items->isNotEmpty() || $method !== 'raw')
+                                    @php
+                                        $pointsTip = $method === 'raw' ? __('lf.LF_assessment_composite_tip_stage_points_raw') : __('lf.LF_assessment_composite_tip_stage_points_converted');
+                                    @endphp
+                                    <span class="ui-tip" tabindex="0" data-tooltip="{{ $pointsTip }}" aria-description="{{ $pointsTip }}" data-tooltip-placement="bottom"><strong>{{ $trim($stageMax($stage)) }}</strong></span>
                                 @else
                                     <span class="mk-na">—</span>
                                 @endif

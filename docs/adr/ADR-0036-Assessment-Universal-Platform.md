@@ -1,12 +1,12 @@
 # ADR-0036 — Assessment Universal Platform
 
-Version: 1.19
+Version: 1.20
 
 Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-04
+Last Updated: 2026-12-08
 
 Proposal Date: 2026-11-27
 
@@ -410,6 +410,7 @@ rubric (ADR-0026); phân công chấm và nộp tệp (ADR-0027); Quiz trong kho
 | 3D-2 | Gắn Bài thi tổ hợp vào khoá học | [ADR-0032 Amendment 1.3](ADR-0032-Course-Quiz-Activity.md), xong 2026-11-28 |
 | 3D-3 | Chặng Nói theo lịch hẹn | [ADR-0038](ADR-0038-Assessment-Speaking-Interview-Stage.md), xong 2026-11-28 |
 | 3E | Trình gõ công thức trực quan; bảng; ảnh xen giữa chữ | Amendment 1.6, xong 2026-11-28 |
+| 3F | Bảng quy đổi điểm chặng, cách tính tổng, điểm liệt | Amendment 1.20, xong 2026-12-08 |
 
 * Mỗi đợt có database docs riêng và được rà trước khi viết migration, theo
   Architecture Workflow của dự án.
@@ -1521,6 +1522,114 @@ thêm lại người hết lượt có từ trước Cho làm lại (Amendment 1
 ## Điểm Owner chốt (2026-12-04)
 
 Owner: "Bỏ đi" (bỏ người đã hết lượt khỏi Thêm học viên).
+
+---
+
+# Amendment 1.20 — Bảng quy đổi điểm, cách tính tổng, điểm liệt (Approved 2026-12-08)
+
+> Đã làm 2026-12-08 (đợt 3F): migration `2026_12_08_000100_add_assessment_composite_scoring` (kiểm trên MariaDB 11.4, lên / xuống), test `CompositeScoringTest`, `AssessmentCompositeExamTest`; thử trên trình duyệt.
+
+Rà Bài thi tổ hợp ngày 2026-12-08: phần tổ chức (chặng, đồng hồ, tự chọn, giờ
+nghỉ, chặng Nói hẹn giờ) đáp ứng thi thử THPT, đánh giá năng lực, thi 4 kỹ năng;
+phần **tính điểm** thì chưa. D5.5 chỉ có quy đổi tỉ lệ thuận và tổng là phép cộng:
+
+* Không ra được band IELTS, điểm TOEIC, bậc VSTEP: các kỳ thi này đổi số câu đúng
+  sang điểm theo **bảng**, không tỉ lệ thuận (IELTS Nghe 30/40 câu → band 7,0,
+  không phải 6,75).
+* IELTS, VSTEP lấy **trung bình** các kỹ năng rồi làm tròn đến 0,5; LF chỉ cộng.
+* Không có **điểm liệt**: thi thử THPT (môn ≤ 1,0 điểm thì trượt dù tổng cao) và
+  các kỳ thi đòi mỗi phần tối thiểu không xét đạt đúng được.
+
+Owner yêu cầu ngày 2026-12-08 ("ok làm"). Thêm D5.11, D5.12, D5.13; sửa D5.5.
+Mọi cài đặt mới mặc định như hiện nay; phiên bản và lượt làm có sẵn không đổi.
+
+## D5.11 — Cách tính điểm chặng
+
+1. Mỗi chặng chọn một trong ba cách: **Điểm gốc** (như hiện nay), **Quy đổi tỉ lệ**
+   (điểm quy đổi của D5.5, như hiện nay) hoặc **Theo bảng quy đổi**. Chặng Tự chọn
+   phải có Quy đổi tỉ lệ hoặc Theo bảng (thay quy tắc "bắt buộc điểm quy đổi").
+2. **Bảng quy đổi** là các dòng "Từ điểm gốc → Điểm chặng", ví dụ IELTS Nghe:
+   `0 → 0`, `…`, `30 → 7`, `32 → 7,5`, `35 → 8`, `37 → 8,5`, `39 → 9`. Điểm gốc của
+   chặng (tổng điểm các lượt làm con, như `raw_score` hiện nay) rơi vào dòng có
+   "Từ điểm gốc" lớn nhất không vượt nó. Điểm gốc lẻ (điểm từng phần) vẫn tra được.
+3. Luật của bảng: 2–201 dòng; dòng đầu từ 0; "Từ điểm gốc" tăng dần; Điểm chặng
+   không giảm, ≥ 0 (TOEIC bắt đầu từ 5 được); tối đa hai chữ số thập phân. Điểm tối
+   đa của chặng là Điểm chặng của dòng cuối.
+4. **Nhập bảng:** dán hai cột từ Excel vào ô nhập, hoặc **Chép bảng từ chặng khác**
+   (chặng của bài thi tổ hợp mà người soạn mở được). LF không dựng sẵn bảng của
+   IELTS, TOEIC…: trung tâm tự nhập bảng mình dùng.
+5. **Khi xuất bản**, chặng dùng bảng phải có các đề thành phần **cùng tổng điểm**
+   (chặng Tự chọn), và "Từ điểm gốc" của dòng cuối không vượt điểm tối đa gốc của
+   chặng (chặng Tự chọn: K × tổng điểm một đề). Sai thì chặn xuất bản, báo rõ chặng.
+6. Bảng chốt vào phiên bản khi xuất bản (D5.6). Chấm lại, sửa đáp án lượt làm con
+   thì tra lại bảng của phiên bản đó.
+
+## D5.12 — Cách tính tổng
+
+1. Bài thi tổ hợp có **Cách tính tổng**: **Cộng** (mặc định, như hiện nay) hoặc
+   **Trung bình** các chặng (chặng bỏ, 0 điểm, vẫn tính).
+2. **Làm tròn tổng**: Không (mặc định) | 0,25 | 0,5 | 1, đến bội gần nhất, **điểm
+   giữa làm tròn lên** (IELTS: 6,25 → 6,5; 6,75 → 7; 6,125 → 6). Chỉ làm tròn tổng,
+   không làm tròn điểm chặng.
+3. Điểm tối đa của bài thi: Cộng thì tổng điểm tối đa các chặng (như hiện nay);
+   Trung bình thì trung bình điểm tối đa các chặng. Tỉ lệ % và Ngưỡng đạt tính trên
+   tổng đã làm tròn; ô Ngưỡng đạt (%) của bài thi tổ hợp ghi kèm số điểm tương ứng
+   ("≈ 6,5 / 9").
+4. Chốt vào phiên bản khi xuất bản. Đề đơn không có hai cài đặt này.
+
+## D5.13 — Điểm liệt
+
+1. Mỗi chặng có ô **Điểm liệt** (để trống là không có): điểm chặng (sau quy đổi)
+   **nhỏ hơn hoặc bằng** Điểm liệt thì chặng bị liệt, như quy chế THPT ("≤ 1,0").
+   0 ≤ Điểm liệt < điểm tối đa của chặng; chặng Điểm gốc kiểm khi xuất bản.
+2. Bài thi có ít nhất một chặng đặt Điểm liệt thì luôn xét đạt: **Đạt** khi không
+   chặng nào liệt **và** đạt Ngưỡng đạt (nếu có). Chặng bỏ (0 điểm) là liệt.
+3. Chỉ xét khi bài thi đã chấm xong (như đạt hiện nay). Trang kết quả (quản trị,
+   giáo viên, học viên) ghi "Liệt" ở chặng và "Không đạt — liệt chặng …" ở tổng,
+   theo cách hiện kết quả (cùng chỗ với điểm chặng, D4.8 mục 9).
+4. **Thống kê** (D5.10): mỗi chặng có thêm "Số bài liệt"; tỉ lệ đạt đã tính liệt.
+5. **Khoá học** (ADR-0032 Amendment 1.3): hoạt động Quiz điều kiện "Đạt" dùng bài
+   thi tổ hợp thì lượt làm có chặng liệt **không đạt**, dù % vượt ngưỡng của hoạt
+   động. Ghi bổ sung vào ADR-0032 khi làm.
+
+## D5.5 (sửa)
+
+5. **Kết quả.** Điểm từng chặng và tổng điểm. Điểm chặng theo D5.11, tổng theo
+   D5.12, đạt theo D5.13. Chưa có thang chuẩn hoá theo độ khó câu hỏi.
+
+## Ngoài phạm vi
+
+* **Xếp loại / bậc** theo tổng (VSTEP B1–C1, CEFR, Giỏi – Khá): vẫn để ngỏ như mục
+  "thang xếp loại" của Ngoài phạm vi.
+* Thư viện bảng quy đổi dùng chung của trung tâm; bảng dựng sẵn của kỳ thi quốc tế.
+* Thi nhiều ngày, thi thích ứng, ghép đề của giáo viên khác.
+
+## Dữ liệu
+
+* `core_assessment_quiz_stages`, `core_assessment_quiz_version_stages`: thêm
+  `score_method` (`raw`, `proportional`, `table`), `score_table` (JSON, bảng
+  quy đổi), `eliminatory_score` (Điểm liệt). `converted_points` giữ nguyên, chỉ có
+  khi `proportional`.
+* `core_assessment_quizzes`, `core_assessment_quiz_versions`: thêm `total_method`
+  (`sum`, `average`), `total_rounding` (0,25 | 0,5 | 1 | NULL); NULL ở đề đơn.
+* `core_assessment_attempt_stages`: thêm `is_eliminated` (chặng bị liệt; NULL khi
+  chưa có điểm hoặc chặng không đặt Điểm liệt).
+* Dòng có sẵn: chặng có `converted_points` nhận `proportional`, còn lại `raw`; bài
+  thi tổ hợp nhận `sum`, không làm tròn. Không tính lại lượt làm cũ.
+* Chi tiết ở các tài liệu bảng (Amendment 2026-12-08). Mức rà HIGH
+  ([LF-Regression-Audit](../quality/LF-Regression-Audit.md)): đổi cách chấm, snapshot
+  phiên bản, đạt trong khoá học.
+
+## Điểm Owner chốt (2026-12-08)
+
+Owner: "Duyệt" — duyệt toàn văn, tài liệu database và năm điểm:
+
+1. Bảng quy đổi gắn từng chặng, nhập bằng dán từ Excel hoặc chép từ chặng khác;
+   chưa có thư viện bảng dùng chung, không dựng sẵn bảng IELTS / TOEIC.
+2. Cách tính tổng Cộng | Trung bình; làm tròn 0,25 | 0,5 | 1, điểm giữa làm tròn lên.
+3. Điểm liệt theo nghĩa "≤" như THPT; chặng bỏ là liệt.
+4. Liệt thì không đạt cả trong khoá học (ADR-0032).
+5. Xếp loại / bậc để sau.
 
 ---
 

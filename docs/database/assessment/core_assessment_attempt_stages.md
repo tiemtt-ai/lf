@@ -187,6 +187,24 @@ CHECK chk_asm_ats_reason (submit_reason IS NULL
   `enrollment_cancelled` dùng từ 2026-12-01 cho trường hợp này); lịch `booked` huỷ
   với `cancel_reason = enrollment_cancelled` như ADR-0038 D5.4.
 
+## Amendment 2026-12-08 (ADR-0036 Amendment 1.20, D5.11–D5.13, Approved — Owner 2026-12-08) — chặng bị liệt
+
+Đã làm 2026-12-08: migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4.
+
+| Field | Type | Meaning |
+|---|---|---|
+| is_eliminated | TINYINT(1) NULL | 1 = chặng bị liệt; 0 = không; NULL khi `score` NULL hoặc chặng phiên bản không có `eliminatory_score`. |
+
+* Đặt sau cột `max_score`. Dòng có sẵn nhận NULL.
+* `score` tính theo `score_method` của chặng phiên bản (`table`: tra `score_table` bằng `raw_score`).
+  `is_eliminated` ghi cùng lúc với `score`, cùng lúc tính lại tổng (chấm lại, sửa đáp án).
+* Lượt làm tổ hợp `passed` (D5.13): chặng nào `is_eliminated = 1` thì 0; có chặng đặt Điểm liệt thì
+  luôn xét đạt kể cả khi `pass_score_percentage` NULL. Khoá học đọc cột này để xét Đạt (ADR-0032).
+
+```sql
+CHECK chk_asm_ats_eliminated (is_eliminated IS NULL OR is_eliminated IN (0,1));
+```
+
 ## Sample Data
 
 `id=4400, customer_id=1, attempt_id=9000, version_stage_id=4200, stage_no=1, status=submitted, started_at=2026-12-05 01:00:00, deadline_at=2026-12-05 02:15:00, submitted_at=2026-12-05 02:05:00, submit_reason=student, raw_score=38.00, raw_max_score=50.00, score=38.00, max_score=50.00`

@@ -11,6 +11,7 @@
             </span>
         @endif
     </h2>
-    <p class="ui-page-head__text">{{ $text }}</p>
+    {{-- `after`: an optional link that ends the description line, e.g. "Dùng cho việc gì?" of Đề / Bài tập. --}}
+    <p class="ui-page-head__text">{{ $text }}@isset($after) {{ $after }}@endisset</p>
     {{ $slot }}
 </header>

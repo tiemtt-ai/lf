@@ -206,6 +206,26 @@ CHECK (record_once IN (0,1));
   gian chuẩn bị ([core_assessment_quiz_version_questions](core_assessment_quiz_version_questions.md)
   Amendment D10.9). Không đổi cột của bảng đó.
 
+## Amendment 2026-12-08 (ADR-0036 Amendment 1.20, D5.12, Approved — Owner 2026-12-08) — cách tính tổng của Bài thi tổ hợp
+
+Đã làm 2026-12-08: migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4.
+
+| Field | Type | Meaning |
+|---|---|---|
+| total_method | VARCHAR(20) NULL | Bài thi tổ hợp: `sum` cộng điểm chặng, `average` trung bình; NULL ở đề đơn. |
+| total_rounding | DECIMAL(3,2) NULL | Làm tròn tổng đến bội `0.25`, `0.50`, `1.00`, điểm giữa làm tròn lên; NULL = không làm tròn. |
+
+```sql
+CHECK chk_asm_qv_total_method (total_method IS NULL OR total_method IN ('sum','average'));
+CHECK chk_asm_qv_total_rounding (total_rounding IS NULL OR total_rounding IN (0.25, 0.50, 1.00));
+```
+
+* Xuất bản chép từ đề. Phiên bản tổ hợp có sẵn nhận `sum`, NULL; phiên bản đề đơn NULL, NULL.
+* `total_points` của phiên bản tổ hợp: `sum` = tổng `max_points` các chặng (như hiện nay); `average` =
+  trung bình `max_points` các chặng (thay quy tắc của Amendment D5).
+* Lượt làm tổ hợp: `score` = tổng (hoặc trung bình, chặng bỏ tính 0) điểm chặng, làm tròn theo
+  `total_rounding`; `score_percentage` tính trên `score` đã làm tròn.
+
 ## Sample Data
 
 `id=2500, customer_id=1, quiz_id=2000, version_no=2, title=TOPIK I - Đề 01, assessment_type=exam, duration_minutes=60, max_attempts=2, pass_score_percentage=70.00, show_result_mode=after_grading, total_points=100.00, question_count=40, published_by=20, listen_limit=2`

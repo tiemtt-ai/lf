@@ -612,12 +612,29 @@ Answer Files (ghi âm)
 * Trang đề có tab **Thông tin** | **Chặng** | **Xuất bản**. Tối đa 10 chặng, đổi
   thứ tự bằng nút lên / xuống. Mỗi chặng có tên, thời gian (phút) và cách chọn đề:
   **Cố định** (đúng một đề) hoặc **Tự chọn** (2–10 đề, học viên chọn K, 1 ≤ K <
-  số đề; bắt buộc điểm quy đổi). Điểm quy đổi để trống thì tính điểm gốc. Lỗi của
-  form chặng gọi ô bằng nhãn form; thiếu ô bắt buộc theo cách chọn đề báo "Chặng
-  Tự chọn phải có Điểm quy đổi." (rà UI 2026-12-03). Tab Chặng (rà UI 2026-12-07):
+  số đề; phải quy đổi). Lỗi của form chặng gọi ô bằng nhãn form (rà UI 2026-12-03).
+  Tab Chặng (rà UI 2026-12-07):
   dưới mô tả có tổng số chặng, thời gian (kèm giờ nghỉ) và tổng điểm; mỗi thông số
   của chặng (giờ, nghỉ, cách chọn đề, quy đổi) và điểm, trạng thái của đề có
   tooltip giải nghĩa; chặng chưa đủ đề để xuất bản hiện nhãn "Thiếu đề".
+* **Cách tính điểm chặng** (ADR-0036 Amendment 1.20, D5.11, đợt 3F): **Điểm gốc**,
+  **Quy đổi tỉ lệ** (điểm đạt ÷ điểm tối đa của đề × điểm quy đổi) hoặc **Theo bảng
+  quy đổi** (dòng "từ điểm gốc → điểm chặng"; 2–201 dòng, dòng đầu từ 0, điểm gốc
+  tăng dần, điểm chặng không giảm; tra dòng có điểm gốc lớn nhất không vượt điểm
+  đạt). Bảng dán được hai cột từ Excel (Tab, `;` hoặc khoảng trắng, dấu phẩy thập
+  phân) hoặc chép từ chặng khác của bài thi người dùng sửa được; LF không có bảng
+  sẵn. Chặng Tự chọn không dùng Điểm gốc. Xuất bản chặng theo bảng cần các đề trong
+  chặng cùng tổng điểm và điểm gốc của dòng cuối không vượt K × tổng điểm đó.
+* **Điểm liệt** (D5.13): mỗi chặng có thể đặt; điểm chặng (sau quy đổi) ≤ điểm liệt
+  thì bài thi Không đạt dù tổng cao; chặng bỏ (0 điểm) cũng liệt. Bài thi có điểm
+  liệt luôn có kết luận Đạt / Không đạt kể cả khi không đặt điểm đạt. Trang kết quả
+  (quản trị và học viên) hiện nhãn "Liệt" ở chặng và "liệt chặng n" cạnh Chưa đạt;
+  Thống kê Từng chặng có cột "Số bài liệt" khi có chặng đặt điểm liệt; trong khoá
+  học, lượt làm bị liệt không làm Activity đạt.
+* **Cách tính tổng** (D5.12): Cộng các chặng (mặc định) hoặc Trung bình các chặng;
+  Làm tròn tổng 0,25 / 0,5 / 1 (điểm giữa làm tròn lên) hoặc không làm tròn. Điểm
+  tối đa = tổng hoặc trung bình điểm tối đa các chặng; tab Thông tin hiện điểm đạt
+  quy ra điểm ("≈ 6,5 / 9 điểm").
 * **Giờ nghỉ** (ADR-0036 Amendment 1.5, D5.9, đợt 3D-1): mỗi chặng có "Nghỉ sau
   chặng" 0–60 phút (0 là không nghỉ); chặng cuối không có giờ nghỉ (màn soạn
   không hiện, xuất bản chép 0). Thời gian của bài thi = tổng giờ chặng + tổng
@@ -646,15 +663,16 @@ Answer Files (ghi âm)
   lượt làm con khi học viên chọn (một lần, không đổi). Lượt làm con không có
   ghi danh, hạn bằng hạn của chặng; lượt làm con của chặng tự chọn bắt đầu lúc
   học viên chọn, không phải lúc chặng bắt đầu (sửa 2026-12-07). Không chọn đề thì chặng được 0 điểm.
-* Điểm chặng = điểm đạt ÷ điểm tối đa × điểm quy đổi (hoặc điểm gốc), có khi mọi
-  lượt làm con của chặng đã chấm xong. Điểm bài thi = tổng điểm chặng; bài thi
+* Điểm chặng tính theo cách tính điểm của chặng, có khi mọi lượt làm con của chặng
+  đã chấm xong. Điểm bài thi theo cách tính tổng (cộng hoặc trung bình, rồi làm
+  tròn); bài thi
   `graded` khi mọi lượt làm con đã chấm. Chấm lại lượt làm con tính lại bài thi.
 * Kết quả & Chấm bài: tab Tất cả liệt kê bài thi, không liệt kê lượt làm con; Chờ
   chấm liệt kê lượt làm con (kèm "Trong bài thi tổ hợp … · Chặng n"), không liệt
   kê bài thi. Thống kê của đề thành phần không tính lượt làm con. Thống kê của
   bài thi tổ hợp (D5.10, đợt 3D-1) thay bảng từng câu bằng **Phân bố điểm** (10
   khoảng 10%) và **Từng chặng** (điểm tối đa, trung bình, thấp nhất – cao nhất
-  theo điểm tính vào tổng, số bài bỏ chặng; chặng tự chọn kèm số người chọn và
+  theo điểm tính vào tổng, số bài bỏ chặng, số bài liệt; chặng tự chọn kèm số người chọn và
   điểm trung bình % của từng đề); chỉ tính bài đã chấm xong. Giáo viên tạo
   bài thi đọc được lượt làm con của nó. Kết quả của lượt làm con hiện theo cách
   hiện kết quả của bài thi, sau khi bài thi kết thúc.
@@ -1212,6 +1230,7 @@ Cập nhật 2026-11-30.
 | Cộng giờ cho bài đang làm và Cho làm lại (thêm một lượt, hạn riêng) cho từng học viên trên trang lượt giao; trang làm bài theo hạn mới (ADR-0036 Amendment 1.15, D4.16) | Đã làm 2026-12-02 (migration `2026_12_02_000300_add_retake_to_assessment_quiz_registrations`; test `AssessmentStudentActionsTest`) |
 | Sửa sau rà soát 2026-12-02 (12 lỗi): mỗi ô Điền chỗ trống một lần trong đề bài (câu cũ có ô lặp vẫn vẽ ô đầu, chỗ sau thành (n) ____); Nối cặp có vế phải trùng chữ chọn được cho cả hai; Kiểm tra (Luyện tập) giữ câu văn của Điền chỗ trống; hết giờ hoặc bấm Nộp: dừng ghi âm, chờ tệp đang gửi tối đa 15 giây; Quiz trong khoá: bài đang làm luôn làm tiếp được dù truy cập vừa đóng (ghi danh khoá huỷ thì không); Đề thi đang mở đăng ký không Sửa lượt giao sang hạn còn hiệu lực, không Cho làm lại, và hạn riêng còn chạy tính là đang giao (D4.10); sửa đáp án: dưới Cho điểm tất cả đáp án là lần Đổi đáp án đúng gần nhất, kết thúc được mà không thêm đáp án (D9.6); ca hỏi thi: đếm chỗ và giờ trùng của giám khảo đọc có khoá, ca đã Hoàn tất / Vắng giữ giờ, ca đang hỏi giữ giám khảo; lượt giao đã huỷ (ghi danh đã hết lượt) không Hẹn lại, close-overdue đóng nốt; xuất bản lại bỏ chặng Nói thì vẫn mở ca cho thí sinh phiên bản cũ đang chờ (`AssessmentInterviewService::interviewStage()`) | Đã làm 2026-12-02 (không đổi schema; test `AssessmentPartialScoringTest`, `AssessmentModesFrameworksTest`, `CourseQuizActivityTest`, `AssessmentStudentActionsTest`, `AssessmentKeyCorrectionTest`, `AssessmentInterviewStageTest`; đã thử trên trình duyệt 2026-12-02, ghi âm lúc hết giờ thử bằng micro giả). Cùng lượt thử: nút Sửa đáp án ở trang Bài làm và Thống kê trước đó không mở hộp (thiếu khung hộp thoại) và lưu xong trang không hiện điểm mới; đã sửa, lưu xong trang tải lại kèm thông báo |
 | Năm việc sau rà toàn module lần hai (ADR-0036 Amendment 1.17): người giao đề chung thấy và huỷ ghi danh của lượt giao mình ở tab Ghi danh; mở đăng ký xét phiên bản đã chốt lúc giao; điểm chặng của bài thi tổ hợp hiện khi đáp án còn bị giữ (chỉ đổi tài liệu); chấm câu gõ coi chữ / số toàn chiều rộng và hai cách đặt dấu oa, oe, uy là một | Đã làm 2026-12-04 (không đổi schema; test `AssessmentRegistrationManagementTest`, `AssessmentStudentActionsTest`, `AssessmentLearnerTest`) |
+| Đợt 3F (ADR-0036 Amendment 1.20, D5.11–D5.13): bảng quy đổi điểm chặng, cách tính tổng (cộng / trung bình, làm tròn), điểm liệt | Đã làm 2026-12-08 (`score_method`, `score_table`, `eliminatory_score` ở `core_assessment_quiz_stages`, `core_assessment_quiz_version_stages`; `total_method`, `total_rounding` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `is_eliminated` ở `core_assessment_attempt_stages`; migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4; test `CompositeScoringTest`, `AssessmentCompositeExamTest`) |
 | Mọi mục "Không có" ở Phạm vi giai đoạn 1 | Chưa làm |
 
 Kiểm chứng: [LF-Assessment-Learner-Regression-Audit](../quality/LF-Assessment-Learner-Regression-Audit.md).

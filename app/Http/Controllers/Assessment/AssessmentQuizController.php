@@ -8,6 +8,7 @@ use App\Services\Assessment\AssessmentCompositeService;
 use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentQuestionService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
+use App\Services\Assessment\CompositeScoring;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -284,6 +285,9 @@ final class AssessmentQuizController extends Controller
             'record_once' => ['nullable', 'boolean'],
             'pass_score_percentage' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'show_result_mode' => ['required', 'string', Rule::in(Quizzes::RESULT_MODES)],
+            // Bài thi tổ hợp only (ADR-0036 Amendment 1.20, D5.12); a single quiz ignores them.
+            'total_method' => ['nullable', 'string', Rule::in(CompositeScoring::TOTAL_METHODS)],
+            'total_rounding' => ['nullable', Rule::in(['0.25', '0.5', '0.50', '1', '1.00'])],
         ], [], [
             // Errors name the fields as the form does (rà UI 2026-12-03), not by their keys.
             'title' => __('lf.LF_assessment_quiz_title'),
@@ -298,6 +302,8 @@ final class AssessmentQuizController extends Controller
             'record_once' => __('lf.LF_assessment_quiz_record_once'),
             'pass_score_percentage' => __('lf.LF_assessment_quiz_pass_score'),
             'show_result_mode' => __('lf.LF_assessment_quiz_show_result'),
+            'total_method' => __('lf.LF_assessment_composite_total_method'),
+            'total_rounding' => __('lf.LF_assessment_composite_total_rounding'),
         ]);
         $description = trim((string) ($validated['description'] ?? ''));
 
@@ -314,6 +320,8 @@ final class AssessmentQuizController extends Controller
             'record_once' => (bool) ($validated['record_once'] ?? false),
             'pass_score_percentage' => isset($validated['pass_score_percentage']) ? (string) $validated['pass_score_percentage'] : null,
             'show_result_mode' => $validated['show_result_mode'],
+            'total_method' => $validated['total_method'] ?? null,
+            'total_rounding' => isset($validated['total_rounding']) ? number_format((float) $validated['total_rounding'], 2, '.', '') : null,
         ];
     }
 

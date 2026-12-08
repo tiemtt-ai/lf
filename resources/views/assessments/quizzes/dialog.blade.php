@@ -183,6 +183,31 @@
                 <input id="assessment-quiz-form-pass" type="number" name="pass_score_percentage" min="0" max="100" step="0.01" inputmode="decimal"
                        value="{{ $passScore }}" placeholder="{{ __('lf.LF_assessment_quiz_no_pass_score') }}">
             </div>
+            @if ($composite)
+            {{-- Cách tính tổng, Làm tròn tổng (ADR-0036 Amendment 1.20, D5.12): IELTS, VSTEP average the skills and round to 0,5. --}}
+            @php
+                $rounding = $quiz?->total_rounding !== null ? number_format((float) $quiz->total_rounding, 2, '.', '') : '';
+            @endphp
+            <div class="ui-field">
+                <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-form-total-method"><span>{{ __('lf.LF_assessment_composite_total_method') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_composite_total_method_help')" /></label>
+                <select id="assessment-quiz-form-total-method" name="total_method" data-ui-kit-select {!! $selectLabels !!}>
+                    @foreach (\App\Services\Assessment\CompositeScoring::TOTAL_METHODS as $totalMethod)
+                        <option value="{{ $totalMethod }}" @selected(($quiz->total_method ?? 'sum') === $totalMethod)>{{ __('lf.LF_assessment_composite_total_method_'.$totalMethod) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="ui-field">
+                <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-form-total-rounding"><span>{{ __('lf.LF_assessment_composite_total_rounding') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_composite_total_rounding_help')" /></label>
+                <select id="assessment-quiz-form-total-rounding" name="total_rounding" data-ui-kit-select {!! $selectLabels !!}>
+                    <option value="" @selected($rounding === '')>{{ __('lf.LF_assessment_composite_total_rounding_none') }}</option>
+                    @foreach (\App\Services\Assessment\CompositeScoring::ROUNDINGS as $step)
+                        <option value="{{ $step }}" @selected($rounding === $step)>{{ __('lf.LF_assessment_composite_total_rounding_step', ['step' => \App\Services\Assessment\CompositeScoring::show((float) $step)]) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            @endif
         </div>
     </div>
     <footer class="ui-modal__footer">

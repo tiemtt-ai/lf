@@ -11,7 +11,7 @@ final class CourseQuizVerdict
 {
     /**
      * @param  object  $activity  Version Activity with `completion_rule` and `completion_threshold`
-     * @param  object  $attempt  with `status` and `score_percentage`
+     * @param  object  $attempt  with `status`, `score_percentage` and, for a composite, `eliminated`
      * @param  array{score: bool}  $visible  what the learner may see of the attempt
      * @return array{passed: bool, threshold: float}|null
      */
@@ -24,6 +24,8 @@ final class CourseQuizVerdict
         // Same default as CourseProgressRecorder::quizChanged().
         $threshold = (float) ($activity->completion_threshold ?? 100);
 
-        return ['passed' => (float) $attempt->score_percentage >= $threshold, 'threshold' => $threshold];
+        // A Bài thi tổ hợp with a stage at or below its failing mark does not pass (ADR-0036 Amendment 1.20, D5.13.5);
+        // the caller marks it `eliminated`.
+        return ['passed' => (float) $attempt->score_percentage >= $threshold && ! ($attempt->eliminated ?? false), 'threshold' => $threshold];
     }
 }

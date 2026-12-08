@@ -1021,7 +1021,8 @@ final class AssessmentLearnerController extends Controller
 
         return [
             // In a course, Đạt / Chưa đạt follows the Activity's threshold, not the quiz's (ADR-0032 Amendment 1.1).
-            'verdict' => $activity ? CourseQuizVerdict::of($activity, $attempt, $visible) : null,
+            'verdict' => $activity ? CourseQuizVerdict::of($activity, (object) ((array) $attempt + [
+                'eliminated' => isset(Composites::eliminatedIds($customerId, [$attempt->id])[(int) $attempt->id])]), $visible) : null,
             'back' => $class ?? route('student.courses.lessons.show', [$attempt->enrollment_id, $lessonId]),
             'back_label' => __($class ? 'lf.LF_my_learning_quiz_back_class' : 'lf.LF_my_learning_quiz_back_lesson'),
             'retry' => $retry

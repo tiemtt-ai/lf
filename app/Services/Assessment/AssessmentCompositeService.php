@@ -102,7 +102,7 @@ final class AssessmentCompositeService
      *
      * A chặng Nói hẹn giờ (ADR-0038 D1) holds one quiz, has no break and stays last; a composite has at most one.
      *
-     * @param  array{title: string, duration_minutes: int, break_minutes: int, choose_count: int|null, converted_points: string|null, stage_mode: string, interview_due_days: int|null}  $data
+     * @param  array{title: string, duration_minutes: int, break_minutes: int, choose_count: int|null, converted_points: string|null, score_method: string, score_table: string|null, eliminatory_score: string|null, stage_mode: string, interview_due_days: int|null}  $data
      */
     public function saveStage(int $customerId, User $user, int $quizId, ?int $stageId, array $data): int
     {
@@ -126,6 +126,9 @@ final class AssessmentCompositeService
                 'break_minutes' => $interview ? 0 : $data['break_minutes'],
                 'choose_count' => $interview ? null : $data['choose_count'],
                 'converted_points' => $data['converted_points'],
+                'score_method' => $data['score_method'],
+                'score_table' => $data['score_table'],
+                'eliminatory_score' => $data['eliminatory_score'],
                 'stage_mode' => $data['stage_mode'],
                 'interview_due_days' => $interview ? $data['interview_due_days'] : null,
                 'updated_at' => $now,
@@ -294,6 +297,7 @@ final class AssessmentCompositeService
             if ($stage->choose_count !== null && ($count < 2 || (int) $stage->choose_count >= $count)) {
                 $errors[] = __('lf.LF_assessment_composite_publish_error_elective', ['stage' => $stage->title]);
             }
+            $errors = [...$errors, ...$this->scoringProblems($stage)];
             foreach ($stage->items as $item) {
                 if ($item->status !== 'published' || $item->current_version_id === null || $item->quiz_kind !== 'single'
                     || $item->assessment_type === 'practice') {
@@ -305,6 +309,53 @@ final class AssessmentCompositeService
         }
 
         return array_values(array_unique($errors));
+    }
+
+    /**
+     * What the stage's scoring needs from its quizzes (Amendment 1.20, D5.11.5, D5.13.1): a table reads raw points, so
+     * its quizzes are worth the same and its last row is within reach; a failing mark is below the stage's maximum.
+     *
+     * @return list<string>
+     */
+    private function scoringProblems(object $stage): array
+    {
+        $totals = $stage->items->pluck('total_points')->filter(fn ($points) => $points !== null)->map(fn ($points) => (float) $points);
+        if ($totals->isEmpty()) {
+            return [];
+        }
+        $errors = [];
+        $rawMax = $totals->first() * ($stage->choose_count ?? 1);
+        if (($stage->score_method ?? 'raw') === 'table') {
+            if ($totals->unique()->count() > 1) {
+                $errors[] = __('lf.LF_assessment_composite_publish_error_table_totals', ['stage' => $stage->title]);
+            } elseif ((collect(CompositeScoring::decode($stage->score_table))->last()['from'] ?? 0) > $rawMax + 0.000001) {
+                $errors[] = __('lf.LF_assessment_composite_publish_error_table_reach', ['stage' => $stage->title, 'max' => CompositeScoring::show($rawMax)]);
+            }
+        }
+        if ($stage->eliminatory_score !== null && (float) $stage->eliminatory_score >= CompositeScoring::stageMax($stage, $totals->first())) {
+            $errors[] = __('lf.LF_assessment_composite_publish_error_eliminatory', ['stage' => $stage->title,
+                'max' => CompositeScoring::show(CompositeScoring::stageMax($stage, $totals->first()))]);
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Draft stages with a conversion table that this user may copy into another stage ("Chép bảng từ chặng khác",
+     * D5.11.4): in the composites the user can open, newest first.
+     *
+     * @return Collection<int, object>
+     */
+    public function tables(int $customerId, User $user, ?int $exceptStageId): Collection
+    {
+        return $this->quizzes->scoped($customerId, $user, 'z')
+            ->join(self::STAGES_TABLE.' as s', function ($join): void {
+                $join->on('s.quiz_id', '=', 'z.id')->on('s.customer_id', '=', 'z.customer_id');
+            })
+            ->where('z.quiz_kind', 'composite')->where('s.score_method', 'table')
+            ->when($exceptStageId !== null, fn ($query) => $query->where('s.id', '<>', $exceptStageId))
+            ->orderByDesc('s.updated_at')->limit(50)
+            ->get(['s.id', 's.title', 's.score_table', 'z.title as quiz_title']);
     }
 
     /** A component of the published version has a newer version since: publishing the composite again would take it. */
@@ -356,7 +407,7 @@ final class AssessmentCompositeService
             ->pluck('i.component_quiz_id')->map(fn ($id) => (int) $id);
     }
 
-    /** @param  array{title: string, duration_minutes: int, break_minutes: int, choose_count: int|null, converted_points: string|null, stage_mode: string, interview_due_days: int|null}  $data */
+    /** @param  array{title: string, duration_minutes: int, break_minutes: int, choose_count: int|null, converted_points: string|null, score_method: string, score_table: string|null, eliminatory_score: string|null, stage_mode: string, interview_due_days: int|null}  $data */
     private function assertStage(array $data, int $itemCount): void
     {
         if ($data['stage_mode'] === 'interview') {
@@ -367,16 +418,37 @@ final class AssessmentCompositeService
                 throw ValidationException::withMessages(['stage_type' => __('lf.LF_assessment_composite_error_fixed_one')]);
             }
 
+            $this->assertEliminatory($data);
+
             return;
         }
-        if ($data['choose_count'] !== null && $data['converted_points'] === null) {
-            throw ValidationException::withMessages(['converted_points' => __('lf.LF_assessment_composite_error_elective_points')]);
+        // An elective stage weighs every choice the same: a proportional conversion or a table (Amendment 1.20, D5.11.1).
+        if ($data['choose_count'] !== null && $data['score_method'] === 'raw') {
+            throw ValidationException::withMessages(['score_method' => __('lf.LF_assessment_composite_error_elective_points')]);
         }
+        $this->assertEliminatory($data);
         if ($data['choose_count'] === null && $itemCount > 1) {
             throw ValidationException::withMessages(['choose_count' => __('lf.LF_assessment_composite_error_fixed_one')]);
         }
         if ($data['choose_count'] !== null && $itemCount > 0 && $data['choose_count'] >= $itemCount && $itemCount >= 2) {
             throw ValidationException::withMessages(['choose_count' => __('lf.LF_assessment_composite_error_choose', ['count' => $itemCount])]);
+        }
+    }
+
+    /**
+     * Điểm liệt (Amendment 1.20, D5.13.1) is below the most the stage gives; a raw stage is checked when published, the
+     * first time its maximum is known.
+     *
+     * @param  array{converted_points: string|null, score_method: string, score_table: string|null, eliminatory_score: string|null}  $data
+     */
+    private function assertEliminatory(array $data): void
+    {
+        if ($data['eliminatory_score'] === null || $data['score_method'] === 'raw') {
+            return;
+        }
+        $max = CompositeScoring::stageMax((object) $data, 0.0);
+        if ((float) $data['eliminatory_score'] >= $max) {
+            throw ValidationException::withMessages(['eliminatory_score' => __('lf.LF_assessment_composite_error_eliminatory', ['max' => CompositeScoring::show($max)])]);
         }
     }
 

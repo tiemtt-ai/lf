@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCompositeService as Composites;
+use App\Services\Assessment\CompositeScoring;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -105,13 +106,18 @@ final class AssessmentCompositeController extends Controller
         return view('assessments.quizzes.stage-dialog', [
             'quizId' => $quizId,
             'stage' => $stage,
+            'tables' => $this->composites->tables($this->customerId(), $request->user(), $stage ? (int) $stage->id : null),
             'routePrefix' => $this->routePrefix($request),
         ]);
     }
 
-    /** @return array{title: string, duration_minutes: int, break_minutes: int, choose_count: int|null, converted_points: string|null, stage_mode: string, interview_due_days: int|null} */
+    /** @return array{title: string, duration_minutes: int, break_minutes: int, choose_count: int|null, converted_points: string|null, score_method: string, score_table: string|null, eliminatory_score: string|null, stage_mode: string, interview_due_days: int|null} */
     private function validatedStage(Request $request): array
     {
+        // Cách tính điểm (ADR-0036 Amendment 1.20, D5.11). A form without the field still says it by the points it sends.
+        if (! $request->filled('score_method')) {
+            $request->merge(['score_method' => $request->filled('converted_points') || $request->input('stage_type') === 'elective' ? 'proportional' : 'raw']);
+        }
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:'.Composites::MAX_STAGE_MINUTES],
@@ -120,11 +126,15 @@ final class AssessmentCompositeController extends Controller
             'stage_type' => ['required', Rule::in(['fixed', 'elective', 'interview'])],
             'interview_due_days' => ['nullable', 'required_if:stage_type,interview', 'integer', 'min:1', 'max:'.Composites::MAX_INTERVIEW_DUE_DAYS],
             'choose_count' => ['nullable', 'required_if:stage_type,elective', 'integer', 'min:1', 'max:'.(Composites::MAX_ELECTIVE - 1)],
-            'converted_points' => ['nullable', 'required_if:stage_type,elective', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999'],
+            'score_method' => ['required', Rule::in(CompositeScoring::METHODS)],
+            'converted_points' => ['nullable', 'required_if:score_method,proportional', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999'],
+            'score_table' => ['nullable', 'required_if:score_method,table', 'string', 'max:10000'],
+            'eliminatory_score' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999'],
         ], [
             // Errors name the fields as the form does, and say which kind of chặng needs one (rà UI 2026-12-03).
             'choose_count.required_if' => __('lf.LF_assessment_composite_stage_error_needs', ['field' => __('lf.LF_assessment_composite_stage_choose'), 'type' => __('lf.LF_assessment_composite_stage_type_elective')]),
-            'converted_points.required_if' => __('lf.LF_assessment_composite_stage_error_needs', ['field' => __('lf.LF_assessment_composite_stage_points'), 'type' => __('lf.LF_assessment_composite_stage_type_elective')]),
+            'converted_points.required_if' => __('lf.LF_assessment_composite_stage_error_needs', ['field' => __('lf.LF_assessment_composite_stage_points'), 'type' => __('lf.LF_assessment_composite_score_method_proportional')]),
+            'score_table.required_if' => __('lf.LF_assessment_composite_stage_error_needs', ['field' => __('lf.LF_assessment_composite_score_table'), 'type' => __('lf.LF_assessment_composite_score_method_table')]),
             'interview_due_days.required_if' => __('lf.LF_assessment_composite_stage_error_needs', ['field' => __('lf.LF_assessment_composite_interview_due'), 'type' => __('lf.LF_assessment_composite_stage_type_interview')]),
         ], [
             'title' => __('lf.LF_assessment_composite_stage_title'),
@@ -134,6 +144,9 @@ final class AssessmentCompositeController extends Controller
             'interview_due_days' => __('lf.LF_assessment_composite_interview_due'),
             'choose_count' => __('lf.LF_assessment_composite_stage_choose'),
             'converted_points' => __('lf.LF_assessment_composite_stage_points'),
+            'score_method' => __('lf.LF_assessment_composite_score_method'),
+            'score_table' => __('lf.LF_assessment_composite_score_table'),
+            'eliminatory_score' => __('lf.LF_assessment_composite_eliminatory'),
         ]);
         $elective = $validated['stage_type'] === 'elective';
         $interview = $validated['stage_type'] === 'interview';
@@ -143,7 +156,10 @@ final class AssessmentCompositeController extends Controller
             'duration_minutes' => (int) $validated['duration_minutes'],
             'break_minutes' => (int) ($validated['break_minutes'] ?? 0),
             'choose_count' => $elective ? (int) $validated['choose_count'] : null,
-            'converted_points' => isset($validated['converted_points']) ? (string) $validated['converted_points'] : null,
+            'converted_points' => $validated['score_method'] === 'proportional' ? (string) $validated['converted_points'] : null,
+            'score_method' => $validated['score_method'],
+            'score_table' => $validated['score_method'] === 'table' ? CompositeScoring::encode(CompositeScoring::parseTable((string) $validated['score_table'])) : null,
+            'eliminatory_score' => isset($validated['eliminatory_score']) ? (string) $validated['eliminatory_score'] : null,
             'stage_mode' => $interview ? 'interview' : 'timed',
             'interview_due_days' => $interview ? (int) $validated['interview_due_days'] : null,
         ];

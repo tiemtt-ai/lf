@@ -316,6 +316,24 @@ CHECK (record_once IN (0,1));
 * Nhân bản đề chép cột. Mẫu đề (D11) chỉ mang chế độ; ô điền theo chế độ.
 * Đề không có câu Nói vẫn lưu được giá trị; không có tác dụng.
 
+## Amendment 2026-12-08 (ADR-0036 Amendment 1.20, D5.12, Approved — Owner 2026-12-08) — cách tính tổng của Bài thi tổ hợp
+
+Đã làm 2026-12-08: migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4.
+
+| Field | Type | Meaning |
+|---|---|---|
+| total_method | VARCHAR(20) NULL | Bài thi tổ hợp: `sum` cộng điểm chặng, `average` trung bình; NULL ở đề đơn. |
+| total_rounding | DECIMAL(3,2) NULL | Làm tròn tổng đến bội `0.25`, `0.50`, `1.00`, điểm giữa làm tròn lên; NULL = không làm tròn. |
+
+```sql
+CHECK chk_asm_quiz_total_method (total_method IS NULL OR total_method IN ('sum','average'));
+CHECK chk_asm_quiz_total_rounding (total_rounding IS NULL OR total_rounding IN (0.25, 0.50, 1.00));
+```
+
+* Đặt sau cột `quiz_kind`. Đề `composite` có sẵn nhận `sum`; đề `single` giữ NULL. Tạo bài thi tổ hợp
+  mới nhận `sum`, kiểm ở ứng dụng (`total_method` NOT NULL khi `quiz_kind = composite`).
+* `total_rounding` chỉ có ở đề `composite`.
+
 ## Sample Data
 
 `id=2000, customer_id=1, category_id=1, created_by=20, title=TOPIK I - Đề 01, assessment_type=exam, duration_minutes=60, max_attempts=2, pass_score_percentage=70.00, show_result_mode=after_grading, registration_open=true, current_version_id=2500, status=published, listen_limit=2`

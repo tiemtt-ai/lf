@@ -251,8 +251,8 @@ final class AssessmentQuizPublishService
 
     /**
      * Bài thi tổ hợp (ADR-0036 D5.6): freezes the stages and, for each component, the version it has now. The version
-     * is an exam with no questions: its time is the sum of the stages' and of the breaks between them, its points the sum of their maximums (the
-     * converted points, or a fixed stage's component total). Called inside publish()'s transaction, the quiz locked.
+     * is an exam with no questions: its time is the sum of the stages' and of the breaks between them, its points the sum
+     * (or the average, Amendment 1.20) of their maximums. Called inside publish()'s transaction, the quiz locked.
      */
     private function publishComposite(int $customerId, User $user, object $quiz): int
     {
@@ -270,10 +270,10 @@ final class AssessmentQuizPublishService
         if ($errors !== []) {
             throw ValidationException::withMessages(['publish' => $errors]);
         }
-        $max = fn (object $stage): float => $stage->converted_points !== null
-            ? (float) $stage->converted_points
-            : (float) $stage->items->first()->total_points;
-        $total = $stages->sum($max);
+        // A stage gives its converted points, its table's last score or its component's total (Amendment 1.20, D5.11);
+        // the exam adds or averages them (D5.12).
+        $max = fn (object $stage): float => CompositeScoring::stageMax($stage, (float) $stage->items->first()->total_points);
+        $total = CompositeScoring::totalMax($stages->map($max)->values()->all(), $quiz->total_method);
         // A chặng Nói hẹn giờ is outside the clock (ADR-0038 D1.4): the sitting is the timed stages and their breaks.
         $timed = $stages->where('stage_mode', 'timed')->values();
         if ($quiz->pass_score_percentage !== null && $total <= 0) {
@@ -295,6 +295,8 @@ final class AssessmentQuizPublishService
             'pass_score_percentage' => $quiz->pass_score_percentage,
             'show_result_mode' => $quiz->show_result_mode,
             'total_points' => number_format($total, 2, '.', ''),
+            'total_method' => $quiz->total_method ?? 'sum',
+            'total_rounding' => $quiz->total_rounding,
             'question_count' => 0,
             'sections_snapshot' => '[]',
             'passages_snapshot' => null,
@@ -315,6 +317,9 @@ final class AssessmentQuizPublishService
                 'interview_due_days' => $stage->interview_due_days,
                 'choose_count' => $stage->choose_count,
                 'converted_points' => $stage->converted_points,
+                'score_method' => $stage->score_method,
+                'score_table' => $stage->score_table,
+                'eliminatory_score' => $stage->eliminatory_score,
                 'max_points' => number_format($max($stage), 2, '.', ''),
                 'created_at' => $now,
                 'updated_at' => $now,

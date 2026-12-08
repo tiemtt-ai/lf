@@ -66,13 +66,16 @@ class AssessmentCompositeExamTest extends TestCase
         $third = $this->quiz([$this->choiceQuestion()], ['title' => 'Đề Hóa']);
         $practice = $this->quiz([$this->choiceQuestion()], ['title' => 'Đề luyện', 'assessment_type' => 'practice', 'max_attempts' => '']);
 
-        // An elective stage needs converted points; a fixed stage takes one quiz.
+        // An elective stage needs converted points (Quy đổi tỉ lệ, or a table since Amendment 1.20); a fixed stage takes one quiz.
         $this->ajax(self::ADMIN.'/quizzes/'.$exam.'/stages', ['title' => 'Tự chọn', 'duration_minutes' => '20', 'stage_type' => 'elective', 'choose_count' => '1'])
             ->assertUnprocessable()->assertJsonValidationErrors('converted_points')
             // Rà UI 2026-12-03: said with the form's words.
             ->assertJsonPath('errors.converted_points.0', __('lf.LF_assessment_composite_stage_error_needs', [
-                'field' => __('lf.LF_assessment_composite_stage_points'), 'type' => __('lf.LF_assessment_composite_stage_type_elective'),
+                'field' => __('lf.LF_assessment_composite_stage_points'), 'type' => __('lf.LF_assessment_composite_score_method_proportional'),
             ]));
+        // … and cannot be scored by raw points.
+        $this->ajax(self::ADMIN.'/quizzes/'.$exam.'/stages', ['title' => 'Tự chọn', 'duration_minutes' => '20', 'stage_type' => 'elective', 'choose_count' => '1', 'score_method' => 'raw'])
+            ->assertUnprocessable()->assertJsonPath('errors.score_method.0', __('lf.LF_assessment_composite_error_elective_points'));
         $this->ajax(self::ADMIN.'/quizzes/'.$exam.'/stages', ['title' => '', 'duration_minutes' => '0', 'stage_type' => 'fixed'])->assertUnprocessable()
             ->assertJsonPath('errors.title.0', __('validation.required', ['attribute' => __('lf.LF_assessment_composite_stage_title')]))
             ->assertJsonPath('errors.duration_minutes.0', __('validation.min.numeric', ['attribute' => __('lf.LF_assessment_composite_stage_duration'), 'min' => 1]));
@@ -508,6 +511,157 @@ class AssessmentCompositeExamTest extends TestCase
         $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/publish')
             ->assertSessionHasErrors(['publish' => __('lf.LF_assessment_composite_publish_error_component', ['quiz' => 'Đề thi thật'])]);
         $this->assertNull(DB::table('core_assessment_quizzes')->where('id', $exam)->value('current_version_id'));
+    }
+
+    public function test_an_ielts_style_exam_looks_up_its_bands_averages_rounds_and_fails_on_a_stage_failing_mark(): void
+    {
+        // ADR-0036 Amendment 1.20: Nghe and Đọc by a band table, Viết by its raw points out of 9; the average rounded to 0,5.
+        $listening = $this->quiz(array_map(fn () => $this->choiceQuestion(), range(1, 4)), ['title' => 'Đề Nghe']);
+        $reading = $this->quiz(array_map(fn () => $this->choiceQuestion(), range(1, 4)), ['title' => 'Đề Đọc']);
+        $writing = $this->quiz([$this->question(['question_type' => 'essay', 'prompt' => 'Viết bài luận', 'default_points' => '9'])], ['title' => 'Đề Viết']);
+        $bands = "0\t0\n1\t4\n2\t5,5\n3\t7\n4\t9";
+        $exam = $this->publishedComposite([
+            [['title' => 'Nghe', 'duration_minutes' => '30', 'score_method' => 'table', 'score_table' => $bands], [$listening]],
+            [['title' => 'Đọc', 'duration_minutes' => '60', 'score_method' => 'table', 'score_table' => $bands, 'eliminatory_score' => '4'], [$reading]],
+            [['title' => 'Viết', 'duration_minutes' => '60', 'score_method' => 'raw'], [$writing]],
+        ], ['pass_score_percentage' => '60', 'total_method' => 'average', 'total_rounding' => '0.5', 'show_result_mode' => 'after_grading']);
+
+        $version = DB::table('core_assessment_quiz_versions')->where('quiz_id', $exam)->sole();
+        $this->assertSame(['9.00', 'average', '0.50'], [number_format((float) $version->total_points, 2, '.', ''), $version->total_method,
+            number_format((float) $version->total_rounding, 2, '.', '')]);
+        $frozen = DB::table('core_assessment_quiz_version_stages')->where('quiz_version_id', $version->id)->orderBy('stage_no')->get();
+        $this->assertSame(['table', 'table', 'raw'], $frozen->pluck('score_method')->all());
+        $this->assertSame([null, '4.00', null], $frozen->map(fn ($stage) => $stage->eliminatory_score === null ? null : number_format((float) $stage->eliminatory_score, 2, '.', ''))->all());
+        $this->assertSame(['9.00', '9.00', '9.00'], $frozen->map(fn ($stage) => number_format((float) $stage->max_points, 2, '.', ''))->all());
+
+        $attempt = $this->startAsStudent($this->register($exam));
+        $stages = fn () => DB::table('core_assessment_attempt_stages')->where('attempt_id', $attempt)->orderBy('stage_no')->get();
+        // Nghe 3 of 4 → band 7; Đọc 1 of 4 → band 4, at the failing mark.
+        $this->answerCorrect(DB::table('core_assessment_attempts')->where('attempt_stage_id', $stages()[0]->id)->first(), 3);
+        $this->answerCorrect(DB::table('core_assessment_attempts')->where('attempt_stage_id', $stages()[1]->id)->first(), 1);
+        $essay = DB::table('core_assessment_attempts')->where('attempt_stage_id', $stages()[2]->id)->first();
+        $this->answerStage($essay, ['text' => 'Bài luận của em']);
+        $answer = (int) DB::table('core_assessment_answers')->where('attempt_id', $essay->id)->value('id');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/results/'.$essay->id.'/answers/'.$answer.'/grade', ['score' => '6'])->assertSessionHasNoErrors();
+
+        $this->assertSame([['3.00', '7.00', null], ['1.00', '4.00', 1], ['6.00', '6.00', null]], $stages()->map(fn ($stage) => [
+            number_format((float) $stage->raw_score, 2, '.', ''), number_format((float) $stage->score, 2, '.', ''),
+            $stage->is_eliminated === null ? null : (int) $stage->is_eliminated])->all());
+        // (7 + 4 + 6) ÷ 3 = 5,67 → 5,5 of 9 = 61,11%: above the pass mark, yet Đọc fails the exam.
+        $row = DB::table('core_assessment_attempts')->find($attempt);
+        $this->assertSame(['graded', '5.50', '61.11', 0], [$row->status, number_format((float) $row->score, 2, '.', ''),
+            number_format((float) $row->score_percentage, 2, '.', ''), (int) $row->passed]);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$attempt)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_composite_stage_eliminated'))
+            ->assertSeeText(__('lf.LF_assessment_composite_result_eliminated', ['stages' => '2']));
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
+            ->assertSee('data-exam-verdict="failed"', false)->assertSee('data-stage-eliminated', false)
+            ->assertSeeText(__('lf.LF_assessment_composite_result_eliminated', ['stages' => '2']));
+        $stats = app(AssessmentStatisticsService::class)->forComposite($this->customerId, $this->admin, $exam);
+        $this->assertSame([null, 1, null], array_column($stats['stages'], 'eliminated'));
+        $this->assertEquals(0.0, $stats['summary']['pass_rate']);
+
+        // Graded again: Viết 9 → (7 + 4 + 9) ÷ 3 = 6,67 → 6,5; still failed by Đọc.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/results/'.$essay->id.'/answers/'.$answer.'/grade', ['score' => '9'])->assertSessionHasNoErrors();
+        $row = DB::table('core_assessment_attempts')->find($attempt);
+        $this->assertSame(['6.50', 0], [number_format((float) $row->score, 2, '.', ''), (int) $row->passed]);
+    }
+
+    public function test_authoring_checks_the_table_the_failing_mark_and_what_publishing_needs_of_them(): void
+    {
+        $exam = $this->composite($this->admin, ['total_method' => 'average', 'total_rounding' => '0.25', 'pass_score_percentage' => '70']);
+        $this->assertSame(['average', '0.25'], [DB::table('core_assessment_quizzes')->where('id', $exam)->value('total_method'),
+            number_format((float) DB::table('core_assessment_quizzes')->where('id', $exam)->value('total_rounding'), 2, '.', '')]);
+        $url = self::ADMIN.'/quizzes/'.$exam.'/stages';
+        $this->ajax($url, ['title' => 'Nghe', 'duration_minutes' => '30', 'stage_type' => 'fixed', 'score_method' => 'table'])->assertUnprocessable()
+            ->assertJsonPath('errors.score_table.0', __('lf.LF_assessment_composite_stage_error_needs', [
+                'field' => __('lf.LF_assessment_composite_score_table'), 'type' => __('lf.LF_assessment_composite_score_method_table')]));
+        $this->ajax($url, ['title' => 'Nghe', 'duration_minutes' => '30', 'stage_type' => 'fixed', 'score_method' => 'table', 'score_table' => "0\t0\n5\t9\n4\t9,5"])->assertUnprocessable()
+            ->assertJsonPath('errors.score_table.0', __('lf.LF_assessment_composite_table_error_rising', ['line' => 3]));
+        $this->ajax($url, ['title' => 'Nghe', 'duration_minutes' => '30', 'stage_type' => 'fixed', 'score_method' => 'table', 'score_table' => "0\t0\n5\t9", 'eliminatory_score' => '9'])
+            ->assertUnprocessable()->assertJsonPath('errors.eliminatory_score.0', __('lf.LF_assessment_composite_error_eliminatory', ['max' => '9']));
+        $this->ajax($url, ['title' => 'Toán', 'duration_minutes' => '30', 'stage_type' => 'fixed', 'score_method' => 'proportional', 'converted_points' => '10', 'eliminatory_score' => '10'])
+            ->assertUnprocessable()->assertJsonValidationErrors('eliminatory_score');
+
+        // An elective stage by table needs quizzes of one total, and its last row within K × that total.
+        $two = $this->quiz([$this->choiceQuestion(), $this->choiceQuestion()], ['title' => 'Đề hai câu']);
+        $three = $this->quiz([$this->choiceQuestion(), $this->choiceQuestion(), $this->choiceQuestion()], ['title' => 'Đề ba câu']);
+        $twoMore = $this->quiz([$this->choiceQuestion(), $this->choiceQuestion()], ['title' => 'Đề hai câu nữa']);
+        $elective = $this->stage($exam, ['title' => 'Tự chọn', 'duration_minutes' => '30', 'stage_type' => 'elective', 'choose_count' => '1',
+            'score_method' => 'table', 'score_table' => "0\t0\n1\t5\n3\t9"]);
+        $this->ajax($url.'/'.$elective.'/quizzes', ['quiz_ids' => [$two, $three]])->assertCreated();
+        $raw = $this->stage($exam, ['title' => 'Điểm gốc', 'duration_minutes' => '10', 'score_method' => 'raw', 'eliminatory_score' => '5']);
+        $this->ajax($url.'/'.$raw.'/quizzes', ['quiz_ids' => [$twoMore]])->assertCreated();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/publish')->assertSessionHasErrors('publish');
+        $errors = session('errors')->get('publish');
+        $this->assertContains(__('lf.LF_assessment_composite_publish_error_table_totals', ['stage' => 'Tự chọn']), $errors);
+        $this->assertContains(__('lf.LF_assessment_composite_publish_error_eliminatory', ['stage' => 'Điểm gốc', 'max' => '2']), $errors);
+
+        $item = (int) DB::table('core_assessment_quiz_stage_items')->where('stage_id', $elective)->where('component_quiz_id', $three)->value('id');
+        $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/quizzes/'.$exam.'/stage-items/'.$item, [], self::AJAX)->assertOk();
+        $other = $this->quiz([$this->choiceQuestion(), $this->choiceQuestion()], ['title' => 'Đề hai câu khác']);
+        $this->ajax($url.'/'.$elective.'/quizzes', ['quiz_ids' => [$other]])->assertCreated();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/publish')->assertSessionHasErrors('publish');
+        $this->assertContains(__('lf.LF_assessment_composite_publish_error_table_reach', ['stage' => 'Tự chọn', 'max' => '2']), session('errors')->get('publish'));
+
+        // The edit form gives the table back; another stage offers it to copy; the Info tab gives the pass mark in points.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam.'/stages/'.$elective.'/edit', self::AJAX)->assertOk()
+            ->assertSee("0\t0\n1\t5\n3\t9", false)->assertSee('value="table"', false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam.'/stages/create', self::AJAX)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_composite_score_table_copy'))->assertSee('· Tự chọn', false);
+        // A teacher is offered only the tables of the exams they may edit.
+        $own = $this->composite($this->teacher);
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/quizzes/'.$own.'/stages/create', self::AJAX)->assertOk()
+            ->assertDontSeeText(__('lf.LF_assessment_composite_score_table_copy'))->assertDontSee('· Tự chọn', false);
+        $this->ajax($url.'/'.$elective, ['_method' => 'PUT', 'title' => 'Tự chọn', 'duration_minutes' => '30', 'stage_type' => 'elective', 'choose_count' => '1',
+            'score_method' => 'table', 'score_table' => "0\t0\n1\t5\n2\t9"])->assertOk();
+        $this->ajax($url.'/'.$raw, ['_method' => 'PUT', 'title' => 'Điểm gốc', 'duration_minutes' => '10', 'stage_type' => 'fixed', 'score_method' => 'raw', 'eliminatory_score' => '1'])->assertOk();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$exam.'/publish')->assertSessionHasNoErrors();
+        // Average of 9 and 2 = 5,5; 70% of it = 3,85 → 3,75 by the rounding of 0,25.
+        $this->assertSame('5.50', number_format((float) DB::table('core_assessment_quiz_versions')->where('quiz_id', $exam)->value('total_points'), 2, '.', ''));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_composite_pass_points', ['points' => '3,75', 'max' => '5,5']))
+            ->assertSeeText(__('lf.LF_assessment_composite_total_method_average'));
+    }
+
+    public function test_in_a_course_a_composite_failing_a_stage_does_not_pass_the_activity(): void
+    {
+        $first = $this->quiz([$this->choiceQuestion(), $this->choiceQuestion()], ['title' => 'Đề Toán']);
+        $second = $this->quiz([$this->choiceQuestion(), $this->choiceQuestion()], ['title' => 'Đề Văn']);
+        // Thi thử THPT: each subject out of 10, a subject at 1,0 or below fails the exam (điểm liệt).
+        $exam = $this->publishedComposite([
+            [['title' => 'Toán', 'duration_minutes' => '10', 'score_method' => 'proportional', 'converted_points' => '10', 'eliminatory_score' => '1'], [$first]],
+            [['title' => 'Văn', 'duration_minutes' => '10', 'score_method' => 'proportional', 'converted_points' => '10', 'eliminatory_score' => '1'], [$second]],
+        ], ['max_attempts' => '1', 'show_result_mode' => 'immediately']);
+        $version = (int) DB::table('core_assessment_quizzes')->where('id', $exam)->value('current_version_id');
+        [$product, $courseVersion, $lesson] = $this->course();
+        $activity = DB::table('core_course_template_version_activities')->insertGetId([
+            'customer_id' => $this->customerId, 'template_version_id' => $courseVersion, 'version_lesson_id' => $lesson,
+            'source_template_activity_id' => 98002, 'title_snapshot' => 'Thi thử', 'activity_type' => 'quiz',
+            'assessment_quiz_id_snapshot' => $exam, 'assessment_quiz_version_id_snapshot' => $version, 'completion_rule' => 'pass',
+            'completion_threshold' => 40, 'sort_order' => 1, 'is_required' => true, 'unlock_rule_snapshot' => 'none', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $enrollment = $this->enroll($this->student, $product, $courseVersion);
+        $attempt = $this->courseStart(self::SITE.'/my-courses/'.$enrollment.'/activities/'.$activity.'/attempts');
+        $stages = DB::table('core_assessment_attempt_stages')->where('attempt_id', $attempt)->orderBy('stage_no')->get();
+        // Toán 2 of 2 = 10, Văn 0 of 2 = 0: 50% is above the Activity's 40%, yet Văn is at the failing mark.
+        $this->answerCorrect(DB::table('core_assessment_attempts')->where('attempt_stage_id', $stages[0]->id)->first(), 2);
+        $this->answerCorrect(DB::table('core_assessment_attempts')->where('attempt_stage_id', $stages[1]->id)->first(), 0);
+        $row = DB::table('core_assessment_attempts')->find($attempt);
+        $this->assertSame(['graded', '50.00', 0], [$row->status, number_format((float) $row->score_percentage, 2, '.', ''), (int) $row->passed]);
+        $progress = DB::table('core_course_activity_progress')->where('enrollment_id', $enrollment)->where('version_activity_id', $activity)->sole();
+        $this->assertSame(['in_progress', 0], [$progress->status, (int) $progress->passed]);
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
+            ->assertSee('data-exam-verdict="failed"', false)->assertSeeText(__('lf.LF_assessment_composite_result_eliminated', ['stages' => '2']));
+    }
+
+    /** Hands in a stage attempt of choice questions, the first $correct of them right. */
+    private function answerCorrect(object $child, int $correct): void
+    {
+        $questions = DB::table('core_assessment_quiz_version_questions')->where('quiz_version_id', $child->quiz_version_id)->orderBy('id')->pluck('id');
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$child->id.'/submit', ['answers' => $questions->mapWithKeys(fn ($id, $i) => [
+            $id => ['present' => '1', 'option_keys' => [$i < $correct ? '2' : '1']],
+        ])->all()])->assertRedirect();
     }
 
     private function publishedComposite(array $stages, array $settings = []): int

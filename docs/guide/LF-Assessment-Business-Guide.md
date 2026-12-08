@@ -1,12 +1,12 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.8
+Version: 1.10
 
 Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-06
+Last Updated: 2026-12-08
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -72,6 +72,14 @@ giao mình; mở đăng ký xét chế độ của phiên bản đã giao; bài 
 từng chặng cả khi đáp án còn bị giữ; chấm câu gõ coi chữ số toàn chiều rộng và hai
 cách đặt dấu (hòa / hoà) là một.
 
+Bản 1.9 (2026-12-08): thêm [mục 2.1](#21-dùng-kiểm-tra-cho-việc-gì), hình thức, đối
+tượng, kỳ thi và cách tổ chức mà module đáp ứng; popup "Dùng cho việc gì?" ở trang
+Đề / Bài tập.
+
+Bản 1.10 (2026-12-08): Bài thi tổ hợp có cách tính điểm chặng (Điểm gốc, Quy đổi
+tỉ lệ, Theo bảng quy đổi), điểm liệt, cách tính tổng (cộng / trung bình, làm tròn)
+— [mục 8](#8-bài-thi-tổ-hợp); cập nhật bảng kỳ thi ở mục 2.1.
+
 ---
 
 # 2. Tổng quan
@@ -110,6 +118,61 @@ Hai nguyên tắc xuyên suốt:
    bản cũ.
 2. Giờ làm bài, số lượt và điểm do máy chủ quyết định. Đáp án không gửi cho học
    viên trước khi bài kết thúc.
+
+## 2.1 Dùng Kiểm tra cho việc gì
+
+Mục này giúp trung tâm chọn đúng hình thức cho từng việc. Chỉ ghi những gì đã có
+trên code; phần chưa làm được ghi ở cột Lưu ý và ở [mục 15](#15-chưa-có).
+
+Trong app, liên kết **Dùng cho việc gì?** cuối dòng mô tả của trang Đề / Bài tập
+mở popup ba tab Hình thức | Đối tượng | Kỳ thi với cùng nội dung (rút gọn); sửa mục
+này thì sửa cả chữ của popup. Ô ⓘ của Chế độ và popup Tạo bài thi tổ hợp có thêm
+một vế "Dùng cho …".
+
+**Theo hình thức**
+
+| Hình thức | Dùng cho | Ví dụ |
+|---|---|---|
+| Luyện tập | Tự ôn, bấm Kiểm tra từng câu để biết đúng sai ngay; không tính vào Kết quả học tập | Ôn từ vựng, luyện dạng bài, đề ôn trước kỳ thi |
+| Bài tập | Bài về nhà, bài sau buổi học; có hạn nộp, làm nhiều lượt | Bài tập về nhà tiểu học, bài tập chương, bài viết nộp ảnh hoặc tệp |
+| Đề thi | Bài kiểm tra một môn hoặc một kỹ năng, có giờ làm, khung giờ mở – đóng, trộn câu, ghi lại số lần rời trang | Kiểm tra 15 phút, 1 tiết, giữa kỳ, cuối kỳ, thi thử một môn |
+| Bài thi tổ hợp | Kỳ thi nhiều phần làm liền trong một buổi, mỗi phần có giờ riêng; có phần tự chọn, giờ nghỉ, thi Nói theo ca với giám khảo | Thi thử THPT nhiều môn, đánh giá năng lực, thi thử 4 kỹ năng ngoại ngữ |
+| Quiz trong khoá học | Kiểm tra cuối bài, cuối chương; đặt điều kiện Đạt để qua bài | Bài kiểm tra sau mỗi chương của khoá tự học hoặc lớp |
+
+**Theo đối tượng**
+
+| Đối tượng | Việc thường dùng | Dạng câu và công cụ hợp |
+|---|---|---|
+| Tiểu học (lớp 1–5) | Bài tập về nhà, kiểm tra cuối tuần, cuối kỳ | Trắc nghiệm có ảnh, Đúng / Sai, Điền chỗ trống (ô chọn), Nối cặp, Sắp xếp, câu có âm thanh |
+| THCS, THPT | Kiểm tra thường xuyên và định kỳ, thi thử vào lớp 10, thi thử tốt nghiệp THPT | Trắc nghiệm, Đúng / Sai 4 ý chấm Lũy tiến, Đáp án số (phần trả lời ngắn của đề THPT), công thức toán và hoá học, Tự luận nộp ảnh bài giải; Mức độ nhận thức để lập ma trận đề |
+| Luyện thi đại học | Đề thi thử tốt nghiệp, đánh giá năng lực / tư duy | Như THPT; Bài thi tổ hợp cho đề nhiều phần có phần tự chọn |
+| Sinh viên | Kiểm tra giữa kỳ, cuối kỳ, bài tập nộp tệp | Trắc nghiệm, Tự luận nộp tệp (PDF, DOCX, ảnh), chấm theo Tiêu chí chấm |
+| Trung tâm ngoại ngữ | Bài tập 4 kỹ năng, kiểm tra cuối khoá, thi thử chứng chỉ | Nghe giới hạn số lần nghe, Nói ghi âm có thời gian chuẩn bị, Viết chấm theo Tiêu chí chấm, chặng Nói hẹn giờ có giám khảo |
+
+**Theo kỳ thi**
+
+| Kỳ thi | Cách dựng | Lưu ý |
+|---|---|---|
+| Kiểm tra 15 phút, 1 tiết, giữa kỳ, cuối kỳ | Một Đề thi, giao cho lớp có giờ mở – đóng | Ghép tự động theo kỹ năng × độ khó khi soạn |
+| Thi thử tốt nghiệp THPT (từ 2025) | Mỗi môn một Đề thi ba phần (trắc nghiệm, Đúng / Sai, trả lời ngắn); hoặc cả kỳ là một Bài thi tổ hợp: Toán, Văn là chặng cố định, môn chọn là chặng Tự chọn; mỗi chặng quy đổi về thang 10, điểm liệt 1 | Chặng "chọn 2 trong N" dùng chung một khoảng giờ; muốn mỗi môn chọn có giờ riêng thì làm hai chặng "chọn 1" với hai bộ đề nhân bản, hệ thống không chặn chọn trùng môn. Cả kỳ làm liền trong một buổi |
+| Đánh giá năng lực / tư duy | Bài thi tổ hợp, mỗi phần một chặng có giờ riêng, phần tự chọn là chặng Tự chọn, điểm quy đổi theo thang của kỳ thi; đề một buổi không chia giờ thì dùng một Đề thi nhiều phần | Quy đổi tỉ lệ; thang không tuyến tính thì dùng bảng quy đổi |
+| Thi thử vào lớp 10 | Mỗi môn một Đề thi | Chưa gom các môn thi ở nhiều ngày thành một kỳ thi |
+| Thi thử IELTS, VSTEP, Cambridge | Bài thi tổ hợp: Nghe → Đọc → Viết làm liền, Nói là chặng hẹn giờ có giám khảo; Nghe, Đọc theo bảng quy đổi ra band, tổng là trung bình làm tròn 0,5 | Người soạn tự dán bảng quy đổi; chưa xếp bậc (A1–C2) |
+| Thi thử TOEIC Nghe – Đọc | Bài thi tổ hợp hai chặng, mỗi chặng theo bảng quy đổi (5–495), tổng là phép cộng | Người soạn tự dán bảng quy đổi |
+| Kiểm tra đầu vào | Một Đề thi, mở đăng ký hoặc giao | Không tự xếp lớp hay xếp loại theo điểm |
+| Thi học sinh giỏi nhiều vòng trong một buổi | Bài thi tổ hợp | |
+
+**Theo cách tổ chức**
+
+* **Thi tại lớp cùng giờ:** Đề thi giao cho lớp, Giờ mở – Giờ đóng; Cộng giờ cho
+  từng học viên khi cần.
+* **Làm ở nhà:** Bài tập có hạn nộp; giao lặp lại hằng tuần cho bài tập đều đặn.
+* **Thi thử mở rộng:** mở đăng ký để học viên tự đăng ký (mỗi người một lần).
+* **Trong khoá học:** Quiz là một hoạt động của bài học.
+* **Thi Nói trực tiếp:** chặng Nói hẹn giờ, ca tại trung tâm hoặc trực tuyến.
+* **Giám sát:** chỉ có trộn câu, trộn lựa chọn và ghi lại số lần rời trang; không
+  có camera, không khoá trình duyệt. Kỳ thi quan trọng nên tổ chức trong phòng có
+  giám thị.
 
 ---
 
@@ -459,8 +522,21 @@ Dùng cho kỳ thi nhiều phần làm liên tiếp, có thể có phần tự c
   chặng (0–60 phút) và cách chọn đề:
   * **Cố định**: đúng một đề.
   * **Tự chọn**: 2–10 đề, học viên chọn K đề (1 ≤ K < số đề) khi bắt đầu chặng,
-    không đổi lại. Bắt buộc có điểm quy đổi.
+    không đổi lại. Phải quy đổi (tỉ lệ hoặc theo bảng).
   * **Nói hẹn giờ**: xem [mục 8.2](#82-chặng-nói-hẹn-giờ).
+* **Cách tính điểm chặng**:
+  * **Điểm gốc**: điểm đạt trên đề.
+  * **Quy đổi tỉ lệ**: điểm đạt ÷ điểm tối đa của đề × điểm quy đổi.
+  * **Theo bảng quy đổi**: mỗi dòng "từ điểm gốc → điểm chặng"; điểm đạt rơi vào
+    dòng có điểm gốc lớn nhất không vượt nó. Dán hai cột từ Excel hoặc chép bảng
+    từ chặng khác. Dòng đầu từ 0, điểm gốc tăng dần, điểm chặng không giảm, tối
+    đa 201 dòng. Khi xuất bản, các đề của chặng phải cùng tổng điểm.
+* **Điểm liệt** (không bắt buộc): điểm chặng nhỏ hơn hoặc bằng số này thì bài thi
+  Không đạt dù tổng cao; chặng bỏ không làm cũng liệt. Bài thi có điểm liệt luôn
+  có kết luận Đạt / Không đạt, kể cả khi không đặt điểm đạt.
+* **Cách tính tổng** (tab Thông tin): Cộng các chặng hoặc Trung bình các chặng;
+  Làm tròn tổng 0,25 / 0,5 / 1 (điểm giữa làm tròn lên: 6,25 → 6,5) hoặc không
+  làm tròn.
 * Đề thành phần là đề đơn đã xuất bản, không phải Luyện tập. Chế độ xét theo
   phiên bản đã xuất bản: đề xuất bản là Luyện tập rồi đổi bản nháp sang Đề thi
   thì chưa ghép được cho tới khi xuất bản lại. Giáo viên chỉ ghép
@@ -479,8 +555,10 @@ Dùng cho kỳ thi nhiều phần làm liên tiếp, có thể có phần tự c
   cả khi học viên vắng mặt. Chặng trôi qua không làm được 0 điểm.
 * Trong giờ nghỉ, học viên bấm **Vào chặng sau** để vào sớm. Hết giờ nghỉ thì
   chặng sau tự chạy.
-* Điểm chặng = điểm đạt ÷ điểm tối đa × điểm quy đổi (không đặt quy đổi thì
-  tính điểm gốc). Điểm bài thi = tổng điểm các chặng. Bài thi chấm xong khi mọi
+* Điểm chặng tính theo cách tính điểm của chặng; điểm bài thi theo cách tính
+  tổng. Chặng bị liệt hiện nhãn "Liệt" ở trang kết quả, bài thi ghi "Chưa đạt ·
+  liệt chặng n"; trong khoá học, bài bị liệt không làm hoạt động đạt. Thống kê
+  Từng chặng có cột "Số bài liệt". Bài thi chấm xong khi mọi
   lượt làm con đã chấm xong; chấm lại một lượt làm con thì bài thi tính lại.
 
 ## 8.2 Chặng Nói hẹn giờ
@@ -853,7 +931,9 @@ Các giới hạn chính:
   soạn).
 * Gói đề, bán đề, thanh toán.
 * Chia sẻ câu hỏi và đề giữa các giáo viên.
-* Xếp loại, thang điểm chuẩn hoá cho Bài thi tổ hợp.
+* Xếp loại / bậc (A1–C2, Giỏi – Khá) cho Bài thi tổ hợp; bảng quy đổi có sẵn của
+  IELTS, TOEIC (người soạn tự dán bảng).
+* Kỳ thi nhiều ngày (trừ chặng Nói hẹn giờ), thi thích ứng theo kết quả phần trước.
 * Tính năng AI (tạo câu hỏi, gợi ý chấm, nhận xét).
 * Nhập đề từ Word; nhập ngữ liệu, ảnh, âm thanh, Nối cặp, Sắp xếp từ Excel.
 * Thông báo qua email.

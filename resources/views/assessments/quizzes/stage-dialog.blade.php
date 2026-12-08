@@ -7,10 +7,17 @@
     };
     $composites = \App\Services\Assessment\AssessmentCompositeService::class;
     $points = $stage?->converted_points !== null && $isEdit ? rtrim(rtrim((string) $stage->converted_points, '0'), '.') : '';
+    $scoring = \App\Services\Assessment\CompositeScoring::class;
+    // Cách tính điểm (ADR-0036 Amendment 1.20, D5.11): raw, proportional or a table; an elective stage cannot be raw.
+    $method = $stage->score_method ?? ($points !== '' ? 'proportional' : ($type === 'elective' ? 'proportional' : 'raw'));
+    $tableText = $isEdit && $stage->score_table !== null ? $scoring::text($stage->score_table) : '';
+    $eliminatory = $isEdit && $stage->eliminatory_score !== null ? $scoring::show((float) $stage->eliminatory_score) : '';
+    $copies = $tables->map(fn ($row) => ['label' => $row->quiz_title.' · '.$row->title, 'text' => $scoring::text($row->score_table)])->values();
 @endphp
 {{-- Chặng of a Bài thi tổ hợp (ADR-0036 D5): its own clock, one quiz or K of N, and the points it is worth; or a chặng
      Nói hẹn giờ (ADR-0038 D1), outside the clock, taken with an examiner at a booked ca. --}}
-<form class="ui-modal__form" method="POST" novalidate data-modal-columns="2" x-data="{ type: @js($type) }"
+<form class="ui-modal__form" method="POST" novalidate data-modal-columns="2" x-data="{ type: @js($type), method: @js($method), copies: @js($copies) }"
+      x-effect="if (type === 'elective' && method === 'raw') method = 'proportional'"
       action="{{ $isEdit ? route($routePrefix.'.stages.update', [$quizId, $stage->id]) : route($routePrefix.'.stages.store', $quizId) }}">
     @csrf
     @if ($isEdit)
@@ -58,12 +65,51 @@
                 <input id="assessment-composite-stage-choose" type="number" name="choose_count" min="1" max="{{ \App\Services\Assessment\AssessmentCompositeService::MAX_ELECTIVE - 1 }}"
                        step="1" inputmode="numeric" value="{{ $stage?->choose_count }}" x-bind:disabled="type !== 'elective'">
             </div>
-            <div class="ui-field">
-                <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-points"><span><span class="ui-field__required" aria-hidden="true" x-show="type === 'elective'" @if ($type !== 'elective') x-cloak @endif>*</span>{{ __('lf.LF_assessment_composite_stage_points') }}</span>
+            <div class="ui-field ui-field--full">
+                <span class="ui-field__label ui-field__label--tip"><span id="assessment-composite-stage-method">{{ __('lf.LF_assessment_composite_score_method') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_composite_score_method_'.$method.'_help')"
+                                :expr="'('.\Illuminate\Support\Js::from(collect($scoring::METHODS)->mapWithKeys(fn ($option) => [$option => __('lf.LF_assessment_composite_score_method_'.$option.'_help')])).')[method]'" /></span>
+                <div class="ui-chip-list" role="radiogroup" aria-labelledby="assessment-composite-stage-method">
+                    @foreach ($scoring::METHODS as $option)
+                        <label class="ui-chip cursor-interaction" @if ($option === 'raw') x-bind:class="{ 'is-disabled': type === 'elective' }" @endif>
+                            <input type="radio" name="score_method" value="{{ $option }}" x-model="method" @checked($method === $option)
+                                   @if ($option === 'raw') x-bind:disabled="type === 'elective'" @endif>
+                            <x-backend-icon name="check" class="ui-chip__check" />
+                            {{ __('lf.LF_assessment_composite_score_method_'.$option) }}
+                        </label>
+                    @endforeach
+                </div>
+                <p class="ui-caption" x-show="type === 'elective'" @if ($type !== 'elective') x-cloak @endif>{{ __('lf.LF_assessment_composite_score_method_elective_note') }}</p>
+            </div>
+            <div class="ui-field" x-show="method === 'proportional'" @if ($method !== 'proportional') x-cloak @endif>
+                <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-points"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_composite_stage_points') }}</span>
                     <x-info-tip :text="__($type === 'elective' ? 'lf.LF_assessment_composite_stage_points_help_elective' : 'lf.LF_assessment_composite_stage_points_help')"
                                 :expr="'type === \'elective\' ? '.\Illuminate\Support\Js::from(__('lf.LF_assessment_composite_stage_points_help_elective')).' : '.\Illuminate\Support\Js::from(__('lf.LF_assessment_composite_stage_points_help'))" /></label>
                 <input id="assessment-composite-stage-points" type="number" name="converted_points" min="0.01" max="999999" step="0.01" inputmode="decimal"
-                       value="{{ $points }}" placeholder="{{ __('lf.LF_assessment_composite_stage_points_raw') }}">
+                       value="{{ $points }}" x-bind:disabled="method !== 'proportional'">
+            </div>
+            <div class="ui-field ui-field--full" x-show="method === 'table'" @if ($method !== 'table') x-cloak @endif>
+                <div class="ui-composite-table-head">
+                    <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-table"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_composite_score_table') }}</span>
+                        <x-info-tip :text="__('lf.LF_assessment_composite_score_table_help', ['max' => $scoring::MAX_TABLE_ROWS])" /></label>
+                    @if ($copies->isNotEmpty())
+                        <select class="ui-composite-table-copy" aria-label="{{ __('lf.LF_assessment_composite_score_table_copy') }}" data-ui-kit-select
+                                x-on:change="if ($event.target.value !== '') { $refs.table.value = copies[$event.target.value].text; $refs.table.dispatchEvent(new Event('input', { bubbles: true })); }">
+                            <option value="">{{ __('lf.LF_assessment_composite_score_table_copy') }}</option>
+                            @foreach ($copies as $i => $copy)
+                                <option value="{{ $i }}">{{ $copy['label'] }}</option>
+                            @endforeach
+                        </select>
+                    @endif
+                </div>
+                <textarea id="assessment-composite-stage-table" name="score_table" rows="8" x-ref="table" class="ui-composite-table-input" spellcheck="false"
+                          placeholder="{{ __('lf.LF_assessment_composite_score_table_placeholder') }}" x-bind:disabled="method !== 'table'">{{ $tableText }}</textarea>
+            </div>
+            <div class="ui-field">
+                <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-eliminatory"><span>{{ __('lf.LF_assessment_composite_eliminatory') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_composite_eliminatory_help')" /></label>
+                <input id="assessment-composite-stage-eliminatory" type="number" name="eliminatory_score" min="0" max="999999" step="0.01" inputmode="decimal"
+                       value="{{ $eliminatory !== '' ? str_replace(',', '.', $eliminatory) : '' }}" placeholder="{{ __('lf.LF_assessment_composite_eliminatory_none') }}">
             </div>
             <div class="ui-field" x-show="type === 'interview'" @if ($type !== 'interview') x-cloak @endif>
                 <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-due"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_composite_interview_due') }}</span>

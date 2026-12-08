@@ -126,6 +126,32 @@ CHECK chk_asm_qs_interview_shape (stage_mode = 'timed' OR (choose_count IS NULL 
 * Mỗi bài thi tối đa một chặng `interview`, đứng cuối (`sort_order` lớn nhất), và
   ít nhất một chặng `timed`: kiểm ở ứng dụng khi lưu chặng và khi xuất bản.
 
+## Amendment 2026-12-08 (ADR-0036 Amendment 1.20, D5.11–D5.13, Approved — Owner 2026-12-08) — cách tính điểm chặng, điểm liệt
+
+Đã làm 2026-12-08: migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4.
+
+| Field | Type | Meaning |
+|---|---|---|
+| score_method | VARCHAR(20) NOT NULL DEFAULT 'raw' | Cách tính điểm chặng: `raw` điểm gốc, `proportional` quy đổi tỉ lệ (`converted_points`), `table` theo bảng (`score_table`). |
+| score_table | JSON NULL | Bảng quy đổi, chỉ khi `table`: `[{"from":0,"score":0},{"from":30,"score":7},{"from":39,"score":9}]`. |
+| eliminatory_score | DECIMAL(10,2) NULL | Điểm liệt: điểm chặng ≤ giá trị này là liệt; NULL = không có. |
+
+```sql
+CHECK chk_asm_qs_score_method (score_method IN ('raw','proportional','table'));
+CHECK chk_asm_qs_method_points ((score_method = 'proportional') = (converted_points IS NOT NULL));
+CHECK chk_asm_qs_method_table ((score_method = 'table') = (score_table IS NOT NULL));
+CHECK chk_asm_qs_elective_method (choose_count IS NULL OR score_method <> 'raw');
+CHECK chk_asm_qs_eliminatory (eliminatory_score IS NULL OR eliminatory_score >= 0);
+```
+
+* Đặt sau cột `converted_points`. Dòng có sẵn: có `converted_points` thì `proportional`, còn lại `raw`.
+  `chk_asm_qs_elective_method` thay `chk_asm_qs_elective_points`.
+* `score_table` (kiểm ở ứng dụng, cột JSON tự có `json_valid`): 2–201 dòng; dòng đầu `from = 0`;
+  `from` tăng dần; `score` không giảm, ≥ 0, tối đa hai chữ số thập phân. Tra: dòng có `from` lớn nhất
+  ≤ điểm gốc.
+* `eliminatory_score` < điểm tối đa của chặng (kiểm ở ứng dụng).
+* Kiểm khi lưu chặng; với `raw` thì Điểm liệt kiểm khi xuất bản (lúc đó mới biết điểm tối đa gốc).
+
 ## Sample Data
 
 `id=4000, customer_id=1, quiz_id=2100, title=Tư duy định lượng, sort_order=1, duration_minutes=75, choose_count=NULL, converted_points=50.00`

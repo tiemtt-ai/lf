@@ -122,7 +122,7 @@ final class AssessmentStatisticsService
             ->get(['vs.stage_no', 'vs.title', 'vs.choose_count', 'vs.max_points', 'v.version_no'])
             ->groupBy('stage_no')->map(fn (Collection $rows) => $rows->first())->sortKeys();
         $rows = $attemptIds->isEmpty() ? collect() : DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)
-            ->where('customer_id', $customerId)->whereIn('attempt_id', $attemptIds)->get(['id', 'stage_no', 'score', 'max_score']);
+            ->where('customer_id', $customerId)->whereIn('attempt_id', $attemptIds)->get(['id', 'stage_no', 'score', 'max_score', 'is_eliminated']);
         $children = $rows->isEmpty() ? collect() : DB::table(AssessmentAttemptService::TABLE.' as c')
             ->join(AssessmentQuizService::TABLE.' as z', function ($join): void {
                 $join->on('z.id', '=', 'c.quiz_id')->on('z.customer_id', '=', 'c.customer_id');
@@ -150,6 +150,9 @@ final class AssessmentStatisticsService
                 // Bỏ chặng: not one answer in any of the stage's quizzes (or no quiz chosen).
                 'skipped' => $mine->filter(fn (object $row) => $childrenOf->get($row->id, collect())
                     ->every(fn (object $child) => ! $answered->has($child->id)))->count(),
+                // Số bài liệt (ADR-0036 Amendment 1.20, D5.13.4); null when no version of the stage had a failing mark.
+                'eliminated' => $mine->contains(fn (object $row) => $row->is_eliminated !== null)
+                    ? $mine->filter(fn (object $row) => (int) $row->is_eliminated === 1)->count() : null,
                 'choices' => $stage->choose_count === null ? null : $kids->groupBy('quiz_id')
                     ->map(fn (Collection $group) => [
                         'title' => (string) $group->first()->title,

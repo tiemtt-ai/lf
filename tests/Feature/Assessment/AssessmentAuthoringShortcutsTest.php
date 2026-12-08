@@ -66,6 +66,26 @@ class AssessmentAuthoringShortcutsTest extends TestCase
         $this->assertStringContainsString('/admin/assessments/interviews"', $menu());
     }
 
+    public function test_the_quiz_list_says_what_each_format_is_for(): void
+    {
+        // Dùng cho việc gì? (Owner 2026-12-08): a link after the list's description opens the three tables, for admin and
+        // teacher alike; the mode tip and the composite popup carry one line of uses each.
+        foreach ([self::ADMIN, self::TEACHER] as $base) {
+            $user = $base === self::ADMIN ? $this->admin : $this->teacher;
+            $this->actingAs($user)->get($base.'/quizzes')->assertOk()
+                ->assertSeeInOrder(['ui-page-head__text', 'Dùng cho việc gì?', 'id="assessment-quiz-uses"'], false)
+                ->assertSeeInOrder(['Hình thức', 'Đối tượng', 'Kỳ thi'])
+                ->assertSeeText('Quiz trong khoá học')
+                ->assertSeeText('Thi thử tốt nghiệp THPT (từ 2025)')
+                ->assertSeeText('chưa ra band IELTS, bậc VSTEP')
+                ->assertSeeText('không có camera, không khoá trình duyệt');
+        }
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create', self::AJAX)->assertOk()
+            ->assertSee('Dùng cho bài về nhà, bài sau buổi học.', false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create?kind=composite', self::AJAX)->assertOk()
+            ->assertSeeText('thi thử THPT nhiều môn, đánh giá năng lực');
+    }
+
     public function test_the_student_page_is_called_bai_kiem_tra_cua_toi(): void
     {
         $student = $this->createUser('student');

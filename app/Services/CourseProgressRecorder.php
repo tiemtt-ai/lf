@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Assessment\AssessmentCompositeAttemptService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -242,7 +243,7 @@ class CourseProgressRecorder
             $course = $this->lockCourse($customerId, $enrollment);
             $attempts = DB::table('core_assessment_attempts')
                 ->where('customer_id', $customerId)->where('enrollment_id', $enrollment->id)->where('version_activity_id', $activity->id)
-                ->get(['status', 'started_at', 'submitted_at', 'graded_at', 'score', 'max_score', 'score_percentage']);
+                ->get(['id', 'status', 'started_at', 'submitted_at', 'graded_at', 'score', 'max_score', 'score_percentage']);
             if ($attempts->isEmpty()) {
                 return;
             }
@@ -252,7 +253,10 @@ class CourseProgressRecorder
             $graded = $attempts->where('status', 'graded');
             $best = $graded->sortByDesc(fn (object $attempt): float => (float) $attempt->score_percentage)->first();
             $threshold = (float) ($activity->completion_threshold ?? 100);
-            $passed = $best ? (float) $best->score_percentage >= $threshold : null;
+            // A Bài thi tổ hợp with a stage at or below its failing mark does not pass (ADR-0036 Amendment 1.20, D5.13.5).
+            $eliminated = AssessmentCompositeAttemptService::eliminatedIds($customerId, $graded->pluck('id'));
+            $passed = $best ? $graded->contains(fn (object $attempt): bool => (float) $attempt->score_percentage >= $threshold
+                && ! isset($eliminated[(int) $attempt->id])) : null;
             $complete = $row->status === 'completed' || match ($activity->completion_rule) {
                 'submit' => $graded->isNotEmpty(),
                 'pass' => (bool) $passed,

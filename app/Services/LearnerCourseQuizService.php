@@ -113,12 +113,15 @@ class LearnerCourseQuizService
             ->where('user_id', $studentId)->where('enrollment_id', $enrollmentId)->whereIn('version_activity_id', $quizActivities->pluck('id'))
             ->orderBy('attempt_no')->get()->groupBy('version_activity_id');
 
-        return $quizActivities->mapWithKeys(function (object $activity) use ($snapshots, $versions, $attempts, $stageCounts): array {
+        $eliminated = AssessmentCompositeAttemptService::eliminatedIds($customerId, $attempts->flatten(1)->pluck('id'));
+
+        return $quizActivities->mapWithKeys(function (object $activity) use ($snapshots, $versions, $attempts, $stageCounts, $eliminated): array {
             $version = $versions->get($snapshots->get($activity->id));
             $mine = $attempts->get($activity->id, collect())->values();
             $finished = $mine->where('status', '!=', 'in_progress')->values()
-                ->each(function (object $attempt) use ($version, $activity): void {
+                ->each(function (object $attempt) use ($version, $activity, $eliminated): void {
                     $attempt->visible = $version ? $this->learner->visibility($attempt, $version) : ['score' => false];
+                    $attempt->eliminated = isset($eliminated[(int) $attempt->id]);
                     // Đạt / Chưa đạt against the Activity's threshold (ADR-0032 Amendment 1.1).
                     $attempt->verdict = CourseQuizVerdict::of($activity, $attempt, $attempt->visible);
                 });

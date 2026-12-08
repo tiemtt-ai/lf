@@ -34,7 +34,15 @@
         </div>
     @endif
 
-    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_quizzes')" :text="__('lf.LF_assessment_quizzes_help')" />
+    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_quizzes')" :text="__('lf.LF_assessment_quizzes_help')">
+        <x-slot:after>
+            <button type="button" class="ui-question-sample__link cursor-interaction" aria-haspopup="dialog" x-data
+                    x-on:click="document.getElementById('assessment-quiz-uses').showModal()">
+                <x-backend-icon name="eye" class="ui-icon" />{{ __('lf.LF_assessment_uses_button') }}
+            </button>
+        </x-slot:after>
+    </x-ui-list-head>
+    @include('assessments.quizzes.uses-dialog')
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters">

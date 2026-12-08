@@ -121,6 +121,36 @@ CHECK chk_asm_qvs_interview_shape (stage_mode = 'timed' OR (choose_count IS NULL
 * `duration_minutes` của phiên bản tổ hợp (`core_assessment_quiz_versions`) chỉ
   cộng các chặng `timed` và giờ nghỉ giữa chúng.
 
+## Amendment 2026-12-08 (ADR-0036 Amendment 1.20, D5.11–D5.13, Approved — Owner 2026-12-08) — cách tính điểm chặng, điểm liệt
+
+Đã làm 2026-12-08: migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4.
+
+| Field | Type | Meaning |
+|---|---|---|
+| score_method | VARCHAR(20) NOT NULL DEFAULT 'raw' | Cách tính điểm chặng: `raw` điểm gốc, `proportional` quy đổi tỉ lệ (`converted_points`), `table` theo bảng (`score_table`). |
+| score_table | JSON NULL | Bảng quy đổi, chỉ khi `table`: `[{"from":0,"score":0},{"from":30,"score":7},{"from":39,"score":9}]`. |
+| eliminatory_score | DECIMAL(10,2) NULL | Điểm liệt: điểm chặng ≤ giá trị này là liệt; NULL = không có. |
+
+```sql
+CHECK chk_asm_qvs_score_method (score_method IN ('raw','proportional','table'));
+CHECK chk_asm_qvs_method_points ((score_method = 'proportional') = (converted_points IS NOT NULL));
+CHECK chk_asm_qvs_method_table ((score_method = 'table') = (score_table IS NOT NULL));
+CHECK chk_asm_qvs_elective_method (choose_count IS NULL OR score_method <> 'raw');
+CHECK chk_asm_qvs_eliminatory (eliminatory_score IS NULL OR eliminatory_score >= 0);
+```
+
+* Đặt sau cột `converted_points`. Dòng có sẵn: có `converted_points` thì `proportional`, còn lại `raw`.
+  `chk_asm_qvs_elective_method` thay `chk_asm_qvs_elective_points`.
+* `score_table` (kiểm ở ứng dụng, cột JSON tự có `json_valid`): 2–201 dòng; dòng đầu `from = 0`;
+  `from` tăng dần; `score` không giảm, ≥ 0, tối đa hai chữ số thập phân. Tra: dòng có `from` lớn nhất
+  ≤ điểm gốc.
+* `eliminatory_score` < điểm tối đa của chặng (kiểm ở ứng dụng).
+* Xuất bản chép từ chặng nháp. Chặng `table`: các đề thành phần (phiên bản hiện hành) phải cùng
+  `total_points`, và `from` của dòng cuối ≤ điểm tối đa gốc (chặng Tự chọn: K × `total_points`).
+* `max_points` = `converted_points` (`proportional`), `score` của dòng cuối (`table`), hoặc
+  `total_points` của đề thành phần (`raw`; thay quy tắc ở Business Rules).
+* Phiên bản có sẵn không đổi kết quả: `raw` / `proportional` tính như trước.
+
 ## Sample Data
 
 `id=4200, customer_id=1, quiz_version_id=2600, stage_no=1, title=Tư duy định lượng, duration_minutes=75, choose_count=NULL, converted_points=50.00, max_points=50.00`

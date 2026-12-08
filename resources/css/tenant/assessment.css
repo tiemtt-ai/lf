@@ -1090,6 +1090,17 @@ li.lf-exam-option {
     white-space: nowrap;
 }
 
+/* Điểm liệt of a stage (ADR-0036 Amendment 1.20, D5.13). */
+.lf-exam-stage__eliminated {
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--student-danger-soft);
+    color: var(--student-danger-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
 @media (max-width: 992px) {
     .lf-exam-take__layout {
         /* minmax: a wide control (a file input) must not push the column past a small screen. */

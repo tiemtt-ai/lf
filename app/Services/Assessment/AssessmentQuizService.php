@@ -56,7 +56,7 @@ final class AssessmentQuizService
      * @param  array{title: string, description: string|null, category_id: int|null, assessment_type: string,
      *     duration_minutes: int|null, max_attempts: int|null, listen_limit?: int|null, pass_score_percentage: string|null,
      *     show_result_mode: string, quiz_kind?: string, shuffle_questions?: bool, shuffle_options?: bool,
-     *     record_once?: bool}  $data
+     *     record_once?: bool, total_method?: string|null, total_rounding?: string|null}  $data
      * @param  list<array<string, mixed>>  $sections  a new quiz's sections, instead of the default one
      */
     public function save(int $customerId, User $user, ?int $quizId, array $data, array $sections = []): int
@@ -94,6 +94,9 @@ final class AssessmentQuizService
                 'record_once' => (int) (bool) ($data['record_once'] ?? false),
                 'pass_score_percentage' => $data['pass_score_percentage'],
                 'show_result_mode' => $data['show_result_mode'],
+                // Cách tính tổng, Làm tròn tổng of a Bài thi tổ hợp (ADR-0036 Amendment 1.20, D5.12); none on a single quiz.
+                'total_method' => $kind === 'composite' ? ($data['total_method'] ?? $existing->total_method ?? 'sum') : null,
+                'total_rounding' => $kind === 'composite' ? (array_key_exists('total_method', $data) ? ($data['total_rounding'] ?? null) : ($existing->total_rounding ?? null)) : null,
                 'updated_by' => $user->id,
                 'updated_at' => $now,
                 // Settings are part of the draft: a published quiz now has changes to publish again.
@@ -103,7 +106,7 @@ final class AssessmentQuizService
             if ($existing !== null) {
                 // Saving without changing what a version freezes (the category is not frozen) leaves nothing to publish.
                 $frozen = ['title', 'description', 'assessment_type', 'duration_minutes', 'max_attempts', 'listen_limit', 'shuffle_questions',
-                    'shuffle_options', 'record_once', 'pass_score_percentage', 'show_result_mode'];
+                    'shuffle_options', 'record_once', 'pass_score_percentage', 'show_result_mode', 'total_method', 'total_rounding'];
                 $same = fn (string $field): bool => is_numeric($existing->{$field}) && is_numeric($values[$field])
                     ? (float) $existing->{$field} === (float) $values[$field]
                     : (string) $existing->{$field} === (string) $values[$field];

@@ -17,6 +17,8 @@
     // In a course the Activity's threshold decides (ADR-0032 Amendment 1.1, 1.3); a standalone exam keeps its own.
     $verdict = $course !== null ? ($course['verdict'] ?? null)
         : ($attempt->passed !== null ? ['passed' => (bool) $attempt->passed, 'threshold' => $version->pass_score_percentage] : null);
+    // Điểm liệt (ADR-0036 Amendment 1.20, D5.13): the stages that fail the exam, named beside Chưa đạt.
+    $eliminatedStages = $stages->filter(fn ($stage) => (int) $stage->is_eliminated === 1)->pluck('stage_no')->implode(', ');
 @endphp
     <a class="lf-exam-back" href="{{ $course['back'] ?? route('student.assessments.mine') }}">← {{ $course['back_label'] ?? __('lf.LF_assessment_learner_tab_mine') }}</a>
 
@@ -50,7 +52,12 @@
                     {{ $trim($attempt->score_percentage) }}%
                     @if ($verdict !== null)
                         · <strong @class(['is-pass' => $verdict['passed'], 'is-fail' => ! $verdict['passed']]) data-exam-verdict="{{ $verdict['passed'] ? 'passed' : 'failed' }}">{{ $verdict['passed'] ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}</strong>
-                        ({{ __('lf.LF_assessment_result_pass_mark', ['mark' => $trim($verdict['threshold'])]) }})
+                        @if ($verdict['threshold'] !== null)
+                            ({{ __('lf.LF_assessment_result_pass_mark', ['mark' => $trim($verdict['threshold'])]) }})
+                        @endif
+                        @if (! $verdict['passed'] && $eliminatedStages !== '')
+                            · <span data-exam-eliminated>{{ __('lf.LF_assessment_composite_result_eliminated', ['stages' => $eliminatedStages]) }}</span>
+                        @endif
                     @endif
                 </p>
             @else
@@ -101,7 +108,9 @@
                     <div class="lf-exam-stage__head">
                         <h3 id="exam-stage-{{ $stage->id }}" class="lf-exam-card__title">{{ __('lf.LF_assessment_composite_stage_number', ['number' => $stage->stage_no]) }}: {{ $stage->version->title }}</h3>
                         @if ($visible['score'] && $stage->score !== null)
-                            <strong class="lf-exam-stage__score">{{ $trim($stage->score) }} / {{ $trim($stage->max_score) }}</strong>
+                            <strong class="lf-exam-stage__score">{{ $trim($stage->score) }} / {{ $trim($stage->max_score) }}
+                                @if ((int) $stage->is_eliminated === 1)<span class="lf-exam-stage__eliminated is-fail" data-stage-eliminated>{{ __('lf.LF_assessment_composite_stage_eliminated') }}</span>@endif
+                            </strong>
                         @endif
                     </div>
                     @if ($isInterview && $interview)
