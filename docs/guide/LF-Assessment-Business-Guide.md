@@ -155,7 +155,7 @@ một vế "Dùng cho …".
 |---|---|---|
 | Kiểm tra 15 phút, 1 tiết, giữa kỳ, cuối kỳ | Một Đề thi, giao cho lớp có giờ mở – đóng | Ghép tự động theo kỹ năng × độ khó khi soạn |
 | Thi thử tốt nghiệp THPT (từ 2025) | Mỗi môn một Đề thi ba phần (trắc nghiệm, Đúng / Sai, trả lời ngắn); hoặc cả kỳ là một Bài thi tổ hợp: Toán, Văn là chặng cố định, môn chọn là chặng Tự chọn; mỗi chặng quy đổi về thang 10, điểm liệt 1 | Chặng "chọn 2 trong N" dùng chung một khoảng giờ; muốn mỗi môn chọn có giờ riêng thì làm hai chặng "chọn 1" với hai bộ đề nhân bản, hệ thống không chặn chọn trùng môn. Cả kỳ làm liền trong một buổi |
-| Đánh giá năng lực / tư duy | Bài thi tổ hợp, mỗi phần một chặng có giờ riêng, phần tự chọn là chặng Tự chọn, điểm quy đổi theo thang của kỳ thi; đề một buổi không chia giờ thì dùng một Đề thi nhiều phần | Quy đổi tỉ lệ; thang không tuyến tính thì dùng bảng quy đổi |
+| Đánh giá năng lực / tư duy (HSA) | Bài thi tổ hợp, mỗi phần một chặng có giờ riêng, phần tự chọn là chặng Tự chọn, điểm quy đổi theo thang của kỳ thi; đề một buổi không chia giờ thì dùng một Đề thi nhiều phần | Quy đổi tỉ lệ; thang không tuyến tính thì dùng bảng quy đổi |
 | Thi thử vào lớp 10 | Mỗi môn một Đề thi | Chưa gom các môn thi ở nhiều ngày thành một kỳ thi |
 | Thi thử IELTS, VSTEP, Cambridge | Bài thi tổ hợp: Nghe → Đọc → Viết làm liền, Nói là chặng hẹn giờ có giám khảo; Nghe, Đọc theo bảng quy đổi ra band, tổng là trung bình làm tròn 0,5 | Người soạn tự dán bảng quy đổi; chưa xếp bậc (A1–C2) |
 | Thi thử TOEIC Nghe – Đọc | Bài thi tổ hợp hai chặng, mỗi chặng theo bảng quy đổi (5–495), tổng là phép cộng | Người soạn tự dán bảng quy đổi |
