@@ -299,6 +299,12 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   viên xem. Đề chỉ có câu tự chấm được chấm ngay khi nộp. Nhãn có tooltip giải
   thích cả bốn tuỳ chọn, kèm lưu ý nhiều lượt (trừ Luyện tập) và giữ đáp án đến
   giờ đóng (D4.8) khi là Đề thi (rà Kiểm tra 2026-12-09).
+* Bố cục form đề (rà Kiểm tra 2026-12-09): Tên đề (hai cột) và Danh mục; Giới
+  thiệu; Loại, Hiện kết quả, Điểm đạt; Thời gian, Số lượt làm, Số lần nghe; các
+  nút bật tắt. Ghi chú Luyện tập (nút Kiểm tra luôn hiện đáp án) mở đầu tooltip
+  Hiện kết quả thay cho dòng dưới ô. Form sửa đề đã xuất bản nhắc "Thay đổi chỉ
+  áp dụng cho học viên sau khi xuất bản lại" trong khung nền nhẹ (`ui-note-card`)
+  đầu nội dung popup, như mô tả của Bài thi tổ hợp khi tạo.
 * Form đề (rà UI 2026-12-03, 2026-12-07) không có tiêu đề nhóm, chỉ nhãn từng
   mục; mô tả dưới Loại chỉ nói điều không đổi được: Bài tập nộp sau hạn vẫn được (ghi nộp
   muộn), Đề thi bắt buộc có giờ, đóng đúng giờ, mở đăng ký được; cả hai tính vào
@@ -643,6 +649,10 @@ Answer Files (ghi âm)
   Làm tròn tổng 0,25 / 0,5 / 1 (điểm giữa làm tròn lên) hoặc không làm tròn. Điểm
   tối đa = tổng hoặc trung bình điểm tối đa các chặng; tab Thông tin hiện điểm đạt
   quy ra điểm ("≈ 6,5 / 9 điểm").
+* Form tạo / sửa Bài thi tổ hợp (rà Kiểm tra 2026-12-09): mô tả ngắn trong khung
+  nền nhẹ (`ui-note-card`) đầu nội dung popup, chỉ khi tạo; Tên đề, Giới thiệu,
+  rồi hai hàng ba ô: Danh mục, Số lượt làm, Hiện kết quả; Điểm đạt, Cách tính
+  tổng, Làm tròn tổng.
 * **Giờ nghỉ** (ADR-0036 Amendment 1.5, D5.9, đợt 3D-1): mỗi chặng có "Nghỉ sau
   chặng" 0–60 phút (0 là không nghỉ); chặng cuối không có giờ nghỉ (màn soạn
   không hiện, xuất bản chép 0). Thời gian của bài thi = tổng giờ chặng + tổng

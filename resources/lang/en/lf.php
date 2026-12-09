@@ -4851,7 +4851,7 @@ return [
     'LF_assessment_assignment_tab_assignments' => 'Assignments',
     'LF_assessment_composite' => 'Composite exam',
     'LF_assessment_composite_create' => 'Create composite exam',
-    'LF_assessment_composite_create_help' => 'An exam of several stages, each with its own time and one or more published quizzes. For multi-part exams taken in one go: multi-subject graduation mocks, aptitude and thinking tests (HSA, TSA), 4-skill language mocks. Add stages on the exam page after creating it.',
+    'LF_assessment_composite_create_help' => 'Several stages taken in one go, each with its own time and one or more published quizzes. For multi-subject graduation mocks, HSA, TSA, 4-skill mocks. Add stages after creating it.',
     'LF_assessment_composite_score_method' => 'Scoring',
     'LF_assessment_composite_score_method_raw' => 'Raw points',
     'LF_assessment_composite_score_method_proportional' => 'Proportional',

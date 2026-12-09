@@ -354,15 +354,17 @@ class AssessmentModesFrameworksTest extends TestCase
         }
 
         // Rà UI 2026-12-03: Luyện tập says its Kiểm tra shows the answer whatever Hiện kết quả is, and no longer
-        // promises unlimited retries (Số lượt làm still limits them); the note is hidden for the other modes.
+        // promises unlimited retries (Số lượt làm still limits them). Rà Kiểm tra 2026-12-09: the note opens the ⓘ of
+        // Hiện kết quả for Luyện tập only, instead of a line under the field.
         $this->adminJson(self::ADMIN.'/quizzes', $this->quizPayload(['assessment_type' => 'practice', 'duration_minutes' => null, 'max_attempts' => '2']))->assertCreated();
         $practice = (int) DB::table('core_assessment_quizzes')->max('id');
         $note = __('lf.LF_assessment_quiz_result_practice_note');
+        $opens = '>'.e($note."\n\n• ".__('lf.LF_assessment_quiz_result_immediately'));
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$practice.'/edit', self::AJAX)->assertOk()
-            ->assertSee('<p class="ui-caption" x-show="mode === \'practice\'" >'.$note, false)
-            ->assertDontSee('làm lại không giới hạn');
+            ->assertDontSee('làm lại không giới hạn')->assertDontSee('<p class="ui-caption" x-show="mode === \'practice\'"', false)
+            ->assertSee($opens, false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/edit', self::AJAX)->assertOk()
-            ->assertSee('x-show="mode === \'practice\'"  x-cloak >'.$note, false);
+            ->assertDontSee('>'.e($note), false)->assertSee('>'.e('• '.__('lf.LF_assessment_quiz_result_immediately')), false);
     }
 
     public function test_form_errors_name_the_fields_and_the_quota_waits_for_its_count(): void

@@ -4851,7 +4851,7 @@ return [
     'LF_assessment_assignment_tab_assignments' => 'Lượt giao',
     'LF_assessment_composite' => 'Bài thi tổ hợp',
     'LF_assessment_composite_create' => 'Tạo bài thi tổ hợp',
-    'LF_assessment_composite_create_help' => 'Bài thi gồm nhiều chặng, mỗi chặng có giờ riêng và một hoặc nhiều đề đã xuất bản. Dùng cho kỳ thi nhiều phần làm liền: thi thử THPT nhiều môn, đánh giá năng lực, tư duy (HSA, TSA), thi thử 4 kỹ năng ngoại ngữ. Thêm chặng ở trang bài thi sau khi tạo.',
+    'LF_assessment_composite_create_help' => 'Gồm nhiều chặng làm liền, mỗi chặng có giờ riêng và một hoặc nhiều đề đã xuất bản. Dùng cho thi thử THPT nhiều môn, HSA, TSA, thi thử 4 kỹ năng. Thêm chặng sau khi tạo.',
     'LF_assessment_composite_score_method' => 'Cách tính điểm',
     'LF_assessment_composite_score_method_raw' => 'Điểm gốc',
     'LF_assessment_composite_score_method_proportional' => 'Quy đổi tỉ lệ',
