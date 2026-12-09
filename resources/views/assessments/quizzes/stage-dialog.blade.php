@@ -49,6 +49,9 @@
                                 :expr="'type === \'interview\' ? '.\Illuminate\Support\Js::from($interviewHelp).' : '.\Illuminate\Support\Js::from($durationHelp)" /></label>
                 <input id="assessment-composite-stage-duration" type="number" name="duration_minutes" min="1" max="{{ $composites::MAX_STAGE_MINUTES }}"
                        x-bind:max="type === 'interview' ? {{ $composites::MAX_INTERVIEW_MINUTES }} : {{ $composites::MAX_STAGE_MINUTES }}"
+                       {{-- Switched to Nói hẹn giờ with the box empty: the default length of a session, as a new interview stage opens
+                            with (rà Kiểm tra 2026-12-09). Only a change of type runs it, so a box the user cleared stays empty. --}}
+                       x-effect="if (type === 'interview' && $el.value === '') $el.value = {{ $composites::DEFAULT_INTERVIEW_MINUTES }}"
                        step="1" inputmode="numeric" required value="{{ $stage?->duration_minutes ?? ($type === 'interview' ? $composites::DEFAULT_INTERVIEW_MINUTES : '') }}">
             </div>
             <div class="ui-field">

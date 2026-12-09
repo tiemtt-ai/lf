@@ -5626,6 +5626,7 @@ return [
     'LF_assessment_correction_kind' => 'Cách sửa',
     'LF_assessment_correction_kind_answer_key' => 'Đổi đáp án đúng',
     'LF_assessment_correction_kind_full_credit' => 'Cho điểm tất cả',
+    'LF_assessment_correction_answer_key_help' => 'Chọn lại đáp án đúng; mọi bài đã nộp được chấm lại theo đáp án mới.',
     'LF_assessment_correction_full_credit_help' => 'Mọi bài làm phiên bản này được trọn điểm câu này, kể cả bài bỏ trống.',
     'LF_assessment_correction_full_credit_only' => 'Dạng câu này chỉ sửa được bằng “Cho điểm tất cả”.',
     'LF_assessment_correction_reason' => 'Lý do',

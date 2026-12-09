@@ -335,6 +335,8 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   cả Thêm vào và Thay thế; Ca phỏng vấn tách 1 chỗ / Nhiều chỗ thành mục, tooltip Đến
   giờ và Link phòng họp tách hai ý; tooltip Nguồn (chọn câu vào đề) và Chỉ tiêu (sửa
   phần) tách hai ý.
+* Popup Sửa đáp án ở trang Kết quả (rà Kiểm tra 2026-12-09): tooltip Cách sửa nêu mọi
+  cách sửa được của câu (Đổi đáp án đúng, Cho điểm tất cả), tên in đậm, luôn hiện.
 * Tab Thông tin của đề (rà Kiểm tra 2026-12-09) xếp ba cột, hai hàng đầu chung cho
   đề thường và Bài thi tổ hợp: Loại, Danh mục, Thời gian; Số lượt làm, Hiện kết
   quả, Điểm đạt. Đề thường thêm Trộn thứ tự, Số lần nghe (khi đề có âm thanh), Chỉ
@@ -659,6 +661,8 @@ Answer Files (ghi âm)
   thứ tự bằng nút lên / xuống. Mỗi chặng có tên, thời gian (phút) và cách chọn đề:
   **Cố định** (đúng một đề) hoặc **Tự chọn** (2–10 đề, học viên chọn K, 1 ≤ K <
   số đề; phải quy đổi). Lỗi của form chặng gọi ô bằng nhãn form (rà UI 2026-12-03).
+  Đổi sang **Nói hẹn giờ** khi ô thời lượng đang trống thì ô tự điền 15 phút (mặc
+  định của chặng Nói); ô đã có số thì giữ (rà Kiểm tra 2026-12-09).
   Tab Chặng (rà UI 2026-12-07):
   dưới mô tả có tổng số chặng, thời gian (kèm giờ nghỉ) và tổng điểm; mỗi thông số
   của chặng (giờ, nghỉ, cách chọn đề, quy đổi) và điểm, trạng thái của đề có

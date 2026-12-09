@@ -25,8 +25,13 @@
             </div>
 
             <fieldset class="ui-field ui-field--full" data-ui-error-for="correction_type">
+                {{-- Every way this question can be fixed, names bold, as the other forms list their choices (rà Kiểm tra 2026-12-09). --}}
+                @php
+                    $kindHelp = collect($keyView ? ['answer_key', 'full_credit'] : ['full_credit'])
+                        ->map(fn ($kind) => '• '.__('lf.LF_assessment_correction_kind_'.$kind)."\t".__('lf.LF_assessment_correction_'.$kind.'_help'))->implode("\n");
+                @endphp
                 <legend class="ui-field__label ui-field__label--tip"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_correction_kind') }}</span>
-                    <x-info-tip :text="__('lf.LF_assessment_correction_full_credit_help')" x-show="kind === 'full_credit'" :x-cloak="(bool) $keyView" /></legend>
+                    <x-info-tip class="lf-info-tip--wide" :text="$kindHelp" /></legend>
                 <div class="ui-radio-group__options">
                     @if ($keyView)
                         <label class="ui-check"><input type="radio" name="correction_type" value="answer_key" x-model="kind"> {{ __('lf.LF_assessment_correction_kind_answer_key') }}</label>

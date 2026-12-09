@@ -5626,6 +5626,7 @@ return [
     'LF_assessment_correction_kind' => 'How to correct',
     'LF_assessment_correction_kind_answer_key' => 'Change the right answer',
     'LF_assessment_correction_kind_full_credit' => 'Give everyone the points',
+    'LF_assessment_correction_answer_key_help' => 'Choose the right answer again; every submitted attempt is graded again by it.',
     'LF_assessment_correction_full_credit_help' => 'Every attempt of this version gets the full points of this question, blank answers too.',
     'LF_assessment_correction_full_credit_only' => 'This question type can only be corrected with “Give everyone the points”.',
     'LF_assessment_correction_reason' => 'Reason',
