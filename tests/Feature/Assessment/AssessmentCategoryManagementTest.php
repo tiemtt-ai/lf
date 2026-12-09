@@ -212,9 +212,9 @@ class AssessmentCategoryManagementTest extends TestCase
         $this->actingAs($this->admin)->get(self::BASE.'/'.$root.'/edit', self::AJAX)->assertOk()
             ->assertSeeText(__('lf.LF_assessment_category_usage', ['items' => trans_choice('lf.LF_assessment_category_usage_questions', 2, ['count' => 2])
                 .' · '.trans_choice('lf.LF_assessment_category_usage_children', 1, ['count' => 1])]))
-            ->assertSeeText(__('lf.LF_assessment_category_status_help'));
+            ->assertSeeText(__('lf.LF_assessment_category_status_archived_help'));
         $this->actingAs($this->admin)->get(self::BASE.'/'.$this->category('Trống').'/edit', self::AJAX)->assertOk()
-            ->assertDontSeeText(__('lf.LF_assessment_category_usage', ['items' => '']));
+            ->assertDontSee('ui-note-card', false);
     }
 
     public function test_toggle_status_switches_between_active_and_archived(): void

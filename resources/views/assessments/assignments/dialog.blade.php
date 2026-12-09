@@ -53,13 +53,16 @@
     <header class="ui-modal__header">
         <div>
             <h3 id="assessment-assignment-dialog-title">{{ $editing ? __('lf.LF_assessment_assignment_edit') : __('lf.LF_assessment_assignment_create') }}</h3>
-            <p class="ui-caption">{{ $editing ? __('lf.LF_assessment_assignment_edit_help') : __('lf.LF_assessment_assignment_create_help') }}</p>
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
     </header>
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
+            {{-- The popup's note on a light card at the top of the body, as the quiz form says its notes (rà Kiểm tra 2026-12-09). --}}
+            <div class="ui-note-card ui-field--full">
+                <p class="ui-note-card__text">{{ $editing ? __('lf.LF_assessment_assignment_edit_help') : __('lf.LF_assessment_assignment_create_help') }}</p>
+            </div>
             @unless ($editing)
                 <div class="ui-field ui-field--full" data-ui-error-for="quiz_id">
                     <label class="ui-field__label" for="assessment-assignment-quiz"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_registration_quiz') }}</label>
@@ -79,7 +82,13 @@
                 </div>
 
                 <fieldset class="ui-field ui-field--full" data-ui-error-for="target_type">
-                    <legend class="ui-field__label"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_assignment_target') }}</legend>
+                    {{-- Both choices in the tip, names bold (rà Kiểm tra 2026-12-09); who in the class gets it is said here, not on Lớp. --}}
+                    @php
+                        $targetHelp = '• '.__('lf.LF_assessment_assignment_target_cohort')."\t".__('lf.LF_assessment_assignment_cohort_help')
+                            ."\n• ".__('lf.LF_assessment_assignment_target_pick')."\t".__('lf.LF_assessment_assignment_target_pick_help');
+                    @endphp
+                    <legend class="ui-field__label ui-field__label--tip"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_assignment_target') }}</span>
+                        <x-info-tip class="lf-info-tip--wide" :text="$targetHelp" /></legend>
                     <div class="ui-radio-group__options">
                         <label class="ui-check"><input type="radio" name="target_type" value="cohort" x-model="target"> {{ __('lf.LF_assessment_assignment_target_cohort') }}</label>
                         <label class="ui-check"><input type="radio" name="target_type" value="students" x-model="target" @change="repeat = false"> {{ __('lf.LF_assessment_assignment_target_pick') }}</label>
@@ -87,8 +96,7 @@
                 </fieldset>
 
                 <div class="ui-field ui-field--full" data-ui-error-for="cohort_id" x-show="target === 'cohort'">
-                    <label class="ui-field__label ui-field__label--tip" for="assessment-assignment-cohort"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_assignment_cohort') }}</span>
-                        @if ($cohorts->isNotEmpty())<x-info-tip :text="__('lf.LF_assessment_assignment_cohort_help')" />@endif</label>
+                    <label class="ui-field__label" for="assessment-assignment-cohort"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_assignment_cohort') }}</label>
                     <select id="assessment-assignment-cohort" name="cohort_id" data-ui-kit-select {!! $selectLabels !!} :disabled="target !== 'cohort'">
                         <option value="">{{ __('lf.LF_assessment_assignment_choose_cohort') }}</option>
                         @foreach ($cohorts as $cohort)
@@ -130,7 +138,8 @@
                 <div class="ui-field" data-ui-error-for="due_days" x-show="repeat && type !== 'practice'" x-cloak>
                     <span class="ui-field__label ui-field__label--tip" id="assessment-assignment-due-after"><span class="ui-field__required" aria-hidden="true" x-show="type === 'exam'" x-cloak>*</span><span
                           x-text="type === 'exam' ? @js(__('lf.LF_assessment_series_closes_after')) : @js(__('lf.LF_assessment_series_due_after_label'))">{{ __('lf.LF_assessment_series_due_after_label') }}</span>
-                        <x-info-tip :text="__('lf.LF_assessment_series_due_help')" x-show="type !== 'exam'" /></span>
+                        <x-info-tip :text="__(($types[$quizValue] ?? null) === 'exam' ? 'lf.LF_assessment_assignment_closes_at_help' : 'lf.LF_assessment_series_due_help')"
+                                    :expr="'type === \'exam\' ? '.\Illuminate\Support\Js::from(__('lf.LF_assessment_assignment_closes_at_help')).' : '.\Illuminate\Support\Js::from(__('lf.LF_assessment_series_due_help'))" /></span>
                     {{-- Each box carries its unit (rà UI 2026-12-03). --}}
                     <div class="ui-asm-due-after" role="group" aria-labelledby="assessment-assignment-due-after">
                         <span class="ui-asm-due-after__part">

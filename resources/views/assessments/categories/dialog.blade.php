@@ -18,15 +18,19 @@
             <h3 id="assessment-category-dialog-title">
                 {{ $isEdit ? __('lf.LF_assessment_category_edit') : __('lf.LF_assessment_category_create') }}
             </h3>
-            @if ($usageText !== '')
-                <p class="ui-caption">{{ __('lf.LF_assessment_category_usage', ['items' => $usageText]) }}</p>
-            @endif
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
     </header>
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
+        {{-- What uses the category, on a light card at the top of the body, as the other forms say their notes (rà Kiểm tra
+             2026-12-09). --}}
+        @if ($usageText !== '')
+            <div class="ui-note-card ui-field--full">
+                <p class="ui-note-card__text">{{ __('lf.LF_assessment_category_usage', ['items' => $usageText]) }}</p>
+            </div>
+        @endif
         <div class="ui-field ui-field--full">
             <label class="ui-field__label" for="assessment-category-form-name"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_name') }}</label>
             <input id="assessment-category-form-name" type="text" name="name" value="{{ $category?->name }}"
@@ -46,7 +50,12 @@
         <div class="ui-field">
             <label class="ui-field__label ui-field__label--tip" for="assessment-category-form-status">
                 <span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</span>
-                <x-info-tip align="end" :text="__('lf.LF_assessment_category_status_help')" />
+                {{-- Every status, its name bold, as the rubric form's Trạng thái (rà Kiểm tra 2026-12-09). --}}
+                @php
+                    $statusHelp = collect(\App\Services\Assessment\AssessmentCategoryService::STATUSES)
+                        ->map(fn ($status) => '• '.__('lf.LF_assessment_category_status_label_'.$status)."\t".__('lf.LF_assessment_category_status_'.$status.'_help'))->implode("\n");
+                @endphp
+                <x-info-tip align="end" class="lf-info-tip--wide" :text="$statusHelp" />
             </label>
             <select id="assessment-category-form-status" name="status" data-ui-kit-select required
                     data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"

@@ -321,6 +321,20 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   khung nền nhẹ đầu nội dung popup thay cho dòng dưới tiêu đề; tooltip Trạng thái nêu
   Nháp (đề có ngữ liệu Nháp không xuất bản được), Sẵn sàng, Đã lưu trữ (không thêm
   câu hỏi mới); tooltip Lời thoại tách hai ý.
+* Form tiêu chí chấm theo cùng quy tắc (rà Kiểm tra 2026-12-09): "Đang dùng ở n câu
+  hỏi…" nằm trong khung nền nhẹ đầu nội dung popup thay cho dòng cảnh báo dưới tiêu
+  đề; Trạng thái có tooltip nêu Đang dùng, Đã lưu trữ (không gắn vào câu mới, câu đã
+  gắn vẫn giữ); tooltip Danh mục và Tiêu chí tách hai ý.
+* Form giao bài theo cùng quy tắc (rà Kiểm tra 2026-12-09): ghi chú phiên bản đề (giao
+  mới) hoặc phần đổi được (sửa) nằm trong khung nền nhẹ đầu nội dung popup; Giao cho có
+  tooltip nêu Một lớp (ai trong lớp nhận bài, lặp lại hằng tuần được) và Chọn học viên;
+  ô hạn sau giờ mở của lịch lặp có tooltip cho mọi loại đề (Đề thi nói giờ đóng); tooltip
+  Hạn nộp, Giờ đóng tách hai ý; Ngày kết thúc nói rõ tối đa một năm sau ngày bắt đầu.
+* Các popup nhỏ theo cùng quy tắc (rà Kiểm tra 2026-12-09): Danh mục đưa "Đang dùng: …"
+  vào khung nền nhẹ và tooltip Trạng thái nêu Đang dùng, Đã lưu trữ; Phân công chấm nêu
+  cả Thêm vào và Thay thế; Ca phỏng vấn tách 1 chỗ / Nhiều chỗ thành mục, tooltip Đến
+  giờ và Link phòng họp tách hai ý; tooltip Nguồn (chọn câu vào đề) và Chỉ tiêu (sửa
+  phần) tách hai ý.
 * Tab Thông tin của đề (rà Kiểm tra 2026-12-09) xếp ba cột, hai hàng đầu chung cho
   đề thường và Bài thi tổ hợp: Loại, Danh mục, Thời gian; Số lượt làm, Hiện kết
   quả, Điểm đạt. Đề thường thêm Trộn thứ tự, Số lần nghe (khi đề có âm thanh), Chỉ

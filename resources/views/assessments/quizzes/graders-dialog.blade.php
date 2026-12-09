@@ -63,8 +63,12 @@
             </div>
             <div class="ui-field ui-field--full">
                 <span class="ui-field__label ui-field__label--tip"><span id="assessment-quiz-graders-mode">{{ __('lf.LF_assessment_grader_mode') }}</span>
-                    <x-info-tip :text="__('lf.LF_assessment_grader_mode_'.$mode.'_help')"
-                                :expr="'mode === \'add\' ? '.\Illuminate\Support\Js::from(__('lf.LF_assessment_grader_mode_add_help')).' : '.\Illuminate\Support\Js::from(__('lf.LF_assessment_grader_mode_replace_help'))" /></span>
+                    {{-- Both choices, names bold, as Cách chọn đề of a stage (rà Kiểm tra 2026-12-09). --}}
+                    @php
+                        $modeHelp = collect(['add', 'replace'])
+                            ->map(fn ($option) => '• '.__('lf.LF_assessment_grader_mode_'.$option)."\t".__('lf.LF_assessment_grader_mode_'.$option.'_help'))->implode("\n");
+                    @endphp
+                    <x-info-tip class="lf-info-tip--wide" :text="$modeHelp" /></span>
                 <div class="ui-chip-list" role="radiogroup" aria-labelledby="assessment-quiz-graders-mode">
                     @foreach (['add', 'replace'] as $option)
                         <label class="ui-chip cursor-interaction">

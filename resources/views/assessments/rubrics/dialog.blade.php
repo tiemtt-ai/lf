@@ -22,15 +22,19 @@
             <h3 id="assessment-rubric-dialog-title">
                 {{ $isEdit ? __('lf.LF_assessment_rubric_edit') : __('lf.LF_assessment_rubric_create') }}
             </h3>
-            @if ($questionCount > 0)
-                <p class="ui-caption ui-caption--warning">{{ trans_choice('lf.LF_assessment_rubric_in_use', $questionCount, ['count' => $questionCount]) }}</p>
-            @endif
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
     </header>
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
+            {{-- Where the rubric is used, on a light card at the top of the body, as the quiz form says its notes (rà Kiểm tra
+                 2026-12-09). --}}
+            @if ($questionCount > 0)
+                <div class="ui-note-card ui-field--full">
+                    <p class="ui-note-card__text">{{ trans_choice('lf.LF_assessment_rubric_in_use', $questionCount, ['count' => $questionCount]) }}</p>
+                </div>
+            @endif
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label" for="assessment-rubric-form-title"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_rubric_title') }}</label>
                 <input id="assessment-rubric-form-title" type="text" name="title" value="{{ $rubric?->title }}" required maxlength="255"
@@ -59,7 +63,13 @@
                 </select>
             </div>
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-rubric-form-status"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</label>
+                {{-- Every status, its name bold, as the question form's Trạng thái (rà Kiểm tra 2026-12-09). --}}
+                @php
+                    $statusHelp = collect(\App\Services\Assessment\AssessmentRubricService::STATUSES)
+                        ->map(fn ($status) => '• '.__('lf.LF_assessment_rubric_status_label_'.$status)."\t".__('lf.LF_assessment_rubric_status_'.$status.'_help'))->implode("\n");
+                @endphp
+                <label class="ui-field__label ui-field__label--tip" for="assessment-rubric-form-status"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</span>
+                    <x-info-tip class="lf-info-tip--wide" :text="$statusHelp" /></label>
                 <select id="assessment-rubric-form-status" name="status" data-ui-kit-select required {!! $selectLabels !!}>
                     @foreach (\App\Services\Assessment\AssessmentRubricService::STATUSES as $statusOption)
                         <option value="{{ $statusOption }}" @selected($selectedStatus === $statusOption)>{{ __('lf.LF_assessment_rubric_status_label_'.$statusOption) }}</option>
