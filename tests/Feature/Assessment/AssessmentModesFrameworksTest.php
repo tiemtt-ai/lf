@@ -185,7 +185,8 @@ class AssessmentModesFrameworksTest extends TestCase
         $this->assertNull($transcript());
 
         $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$id.'/edit', self::AJAX)->assertOk()
-            ->assertSeeText(__('lf.LF_assessment_question_status_help'))->assertSee(e(__('lf.LF_assessment_question_points_help')), false);
+            ->assertSee('<strong>'.e(__('lf.LF_assessment_question_status_published')).'</strong>: '.e(__('lf.LF_assessment_question_status_published_help')), false)
+            ->assertSee(e(__('lf.LF_assessment_question_points_help')), false);
     }
 
     public function test_essay_length_and_recording_limit_reach_the_paper_and_the_grader(): void
@@ -332,7 +333,7 @@ class AssessmentModesFrameworksTest extends TestCase
                 ->assertSee('id="assessment-question-form-cognitive"', false)->assertSee('data-markup-tool="formula"', false)
                 ->assertSee('id="prompt_audio_file"', false)
                 ->assertDontSee('profile.', false)->assertDontSee('moreTools', false)->assertDontSee('x-bind:disabled="! offered', false)
-                ->assertSee('>'.e(__('lf.LF_assessment_markup_help')).'</span>', false);
+                ->assertSee('<span class="lf-info-tip__para">'.e(strtok(__('lf.LF_assessment_markup_help'), "\n")).'</span>', false);
             $this->assertDoesNotMatchRegularExpression('/<div class="ui-field"[^>]*\shidden[\s>]/', $form->getContent());
         }
         // The extra options (graded by hand only) are open from the start: they hold Tự luận's and Nói's main settings (rà
@@ -359,12 +360,15 @@ class AssessmentModesFrameworksTest extends TestCase
         $this->adminJson(self::ADMIN.'/quizzes', $this->quizPayload(['assessment_type' => 'practice', 'duration_minutes' => null, 'max_attempts' => '2']))->assertCreated();
         $practice = (int) DB::table('core_assessment_quizzes')->max('id');
         $note = __('lf.LF_assessment_quiz_result_practice_note');
-        $opens = '>'.e($note."\n\n• ".__('lf.LF_assessment_quiz_result_immediately'));
+        // Rà Kiểm tra 2026-12-09: each line of the tip is a paragraph, an option an item with its name bold.
+        $opens = 'x-effect="paint(';
+        $first = '<span class="lf-info-tip__para">'.e($note).'</span><span class="lf-info-tip__para lf-info-tip__para--item"><strong>'.e(__('lf.LF_assessment_quiz_result_immediately')).'</strong>';
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$practice.'/edit', self::AJAX)->assertOk()
             ->assertDontSee('làm lại không giới hạn')->assertDontSee('<p class="ui-caption" x-show="mode === \'practice\'"', false)
-            ->assertSee($opens, false);
+            ->assertSee($opens, false)->assertSee('>'.$first, false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/edit', self::AJAX)->assertOk()
-            ->assertDontSee('>'.e($note), false)->assertSee('>'.e('• '.__('lf.LF_assessment_quiz_result_immediately')), false);
+            ->assertDontSee('>'.e($note), false)
+            ->assertSee('><span class="lf-info-tip__para lf-info-tip__para--item"><strong>'.e(__('lf.LF_assessment_quiz_result_immediately')).'</strong>', false);
     }
 
     public function test_form_errors_name_the_fields_and_the_quota_waits_for_its_count(): void

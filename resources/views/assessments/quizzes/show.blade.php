@@ -162,6 +162,9 @@
                 </button>
             </div>
         </div>
+        {{-- Three columns (rà Kiểm tra 2026-12-09), the first two rows as on a Bài thi tổ hợp: Loại, Danh mục, Thời gian;
+             Số lượt làm, Hiện kết quả, Điểm đạt. Then Trộn thứ tự, and Số lần nghe and Chỉ ghi âm một lần only when the
+             quiz has audio or a Nói question; Giới thiệu across. --}}
         <dl class="ui-summary ui-quiz-summary">
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_quiz_type') }}</dt>
@@ -180,6 +183,14 @@
                 <dd>{{ $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $quiz->max_attempts, ['count' => $quiz->max_attempts]) }}</dd>
             </div>
             <div class="ui-summary__item">
+                <dt>{{ __('lf.LF_assessment_quiz_show_result') }}</dt>
+                <dd>{{ __('lf.LF_assessment_quiz_result_'.$quiz->show_result_mode) }}</dd>
+            </div>
+            <div class="ui-summary__item">
+                <dt>{{ __('lf.LF_assessment_quiz_pass_score') }}</dt>
+                <dd>{{ $quiz->pass_score_percentage !== null ? $trim($quiz->pass_score_percentage).'%' : __('lf.LF_assessment_quiz_no_pass_score') }}</dd>
+            </div>
+            <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_quiz_shuffle') }}</dt>
                 <dd>{{ __('lf.LF_assessment_quiz_shuffle_'.match (true) {
                     $quiz->shuffle_questions && $quiz->shuffle_options => 'both',
@@ -188,26 +199,18 @@
                     default => 'none',
                 }) }}</dd>
             </div>
-            @if ($items->flatten(1)->contains('question_type', 'speaking'))
-                <div class="ui-summary__item">
-                    <dt>{{ __('lf.LF_assessment_quiz_record_once') }}</dt>
-                    <dd>{{ __($quiz->record_once ? 'lf.LF_assessment_quiz_record_once_on' : 'lf.LF_assessment_quiz_record_once_off') }}</dd>
-                </div>
-            @endif
             @if ($hasAudio)
                 <div class="ui-summary__item">
                     <dt>{{ __('lf.LF_assessment_quiz_listen_limit') }}</dt>
                     <dd>{{ $quiz->listen_limit === null ? __('lf.LF_assessment_quiz_unlimited_listens') : trans_choice('lf.LF_assessment_quiz_listens_count', (int) $quiz->listen_limit, ['count' => $quiz->listen_limit]) }}</dd>
                 </div>
             @endif
-            <div class="ui-summary__item">
-                <dt>{{ __('lf.LF_assessment_quiz_pass_score') }}</dt>
-                <dd>{{ $quiz->pass_score_percentage !== null ? $trim($quiz->pass_score_percentage).'%' : __('lf.LF_assessment_quiz_no_pass_score') }}</dd>
-            </div>
-            <div class="ui-summary__item">
-                <dt>{{ __('lf.LF_assessment_quiz_show_result') }}</dt>
-                <dd>{{ __('lf.LF_assessment_quiz_result_'.$quiz->show_result_mode) }}</dd>
-            </div>
+            @if ($items->flatten(1)->contains('question_type', 'speaking'))
+                <div class="ui-summary__item">
+                    <dt>{{ __('lf.LF_assessment_quiz_record_once') }}</dt>
+                    <dd>{{ __($quiz->record_once ? 'lf.LF_assessment_quiz_record_once_on' : 'lf.LF_assessment_quiz_record_once_off') }}</dd>
+                </div>
+            @endif
             @if (filled($quiz->description))
                 <div class="ui-summary__item ui-summary__item--wide">
                     <dt>{{ __('lf.LF_assessment_quiz_description') }}</dt>
@@ -280,7 +283,9 @@
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="questions" role="region" aria-label="{{ __('lf.LF_assessment_quiz_questions') }}" tabindex="0">
-            <table aria-labelledby="assessment-quiz-questions-title">
+            {{-- Điểm is centred like STT, Trạng thái and Thao tác; the actions sit on a grid of four (lên, xuống, sửa, xoá phần),
+                 so a question's buttons line up under its part's (rà Kiểm tra 2026-12-09). --}}
+            <table class="ui-quiz-questions" aria-labelledby="assessment-quiz-questions-title">
                 <colgroup>
                     <col class="ui-col-check">
                     <col class="mk-col-sequence">
@@ -323,6 +328,7 @@
                                     @endif
                                 </th>
                                 <td class="ux-action-cell">
+                                    <span class="ui-quiz-actions">
                                     <span class="ui-passage-move">
                                         @foreach (['up' => ! $loop->first, 'down' => ! $loop->last] as $direction => $enabled)
                                             <form method="POST" action="{{ route($routePrefix.'.sections.move', [$quiz->id, $section->id]) }}"
@@ -353,6 +359,7 @@
                                             data-tooltip="{{ $sectionItems->isNotEmpty() ? __('lf.LF_assessment_quiz_section_error_not_empty') : __('lf.LF_assessment_quiz_section_delete') }}">
                                         <x-backend-icon name="trash-2" class="ui-icon" />
                                     </button>
+                                    </span>
                                 </td>
                             </tr>
                         @endif
@@ -387,6 +394,7 @@
                                     @endif
                                 </td>
                                 <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
+                                    <span class="ui-quiz-actions">
                                     <span class="ui-passage-move">
                                         @foreach (['up' => ! $loop->first, 'down' => ! $loop->last] as $direction => $enabled)
                                             <form method="POST" action="{{ route($routePrefix.'.questions.move', [$quiz->id, $item->id]) }}"
@@ -407,6 +415,7 @@
                                             data-tooltip="{{ __('lf.LF_assessment_quiz_item_edit') }}">
                                         <x-backend-icon name="square-pen" class="ui-icon" />
                                     </button>
+                                    </span>
                                 </td>
                             </tr>
                         @empty
@@ -527,7 +536,8 @@
             </p>
         @endif
         <div class="mk-table-scroll" role="region" aria-label="{{ __('lf.LF_assessment_quiz_versions') }}" tabindex="0">
-            <table aria-labelledby="assessment-quiz-versions-title">
+            {{-- Phiên bản reads left; the date, the publisher and the numbers are centred in even columns (rà Kiểm tra 2026-12-09). --}}
+            <table class="ui-quiz-versions" aria-labelledby="assessment-quiz-versions-title">
                 <thead>
                     <tr>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_quiz_version') }}</th>

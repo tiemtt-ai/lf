@@ -23,8 +23,21 @@
     $scoringHints = collect(\App\Services\Assessment\QuestionTypes\Scoring::METHODS)->mapWithKeys(fn (string $method) => [$method => collect($types::scoringMethods())
         ->map(fn ($methods, string $type) => __(\Illuminate\Support\Facades\Lang::has('lf.LF_assessment_question_scoring_hint_'.$method.'_'.$type)
             ? 'lf.LF_assessment_question_scoring_hint_'.$method.'_'.$type : 'lf.LF_assessment_question_scoring_hint_'.$method))]);
-    // ⓘ of Dạng câu (rà Kiểm tra 2026-12-05): what the learner does in the chosen type, with a short example.
+    // ⓘ of Dạng câu (rà Kiểm tra 2026-12-05): what the learner does in each type, with a short example; every type, its
+    // name bold, so they can be compared, as the quiz form's tips do (rà Kiểm tra 2026-12-09).
     $typeHelps = collect($types::keys())->mapWithKeys(fn (string $type) => [$type => __('lf.LF_assessment_question_type_help_'.$type)]);
+    $typeHelp = $typeHelps->map(fn (string $help, string $type) => '• '.__('lf.LF_assessment_question_type_'.$type)."\t".$help)->implode("\n");
+    $statusHelp = collect($service::STATUSES)->map(fn (string $status) => '• '.__('lf.LF_assessment_question_status_'.$status)."\t".__('lf.LF_assessment_question_status_'.$status.'_help'))->implode("\n");
+    // ⓘ of Cách tính điểm: the choices the type offers, each with its example (rà Kiểm tra 2026-12-09).
+    $scoringLabels = collect(\App\Services\Assessment\QuestionTypes\Scoring::METHODS)->mapWithKeys(fn (string $method) => [$method => __('lf.LF_assessment_question_scoring_'.$method)]);
+    $scoringNow = $types::scoringMethods()[$selectedType] ?? ['all_or_nothing'];
+    if ($selectedType === 'true_false') {
+        $scoringNow = $trueFalseStatements->count() <= 1 ? ['all_or_nothing'] : ($trueFalseStatements->count() === 4 ? $scoringNow : array_values(array_diff($scoringNow, ['thpt_true_false'])));
+    }
+    // In the order of the radios below (Scoring::METHODS), whatever order the type lists them in.
+    $scoringNow = array_values(array_intersect(\App\Services\Assessment\QuestionTypes\Scoring::METHODS, $scoringNow));
+    $scoringText = collect($scoringNow)->map(fn (string $method) => '• '.$scoringLabels[$method]."\t".($scoringHints[$method][$selectedType] ?? ''))->implode("\n");
+    $scoringExpr = \Illuminate\Support\Js::from(\App\Services\Assessment\QuestionTypes\Scoring::METHODS).'.filter(m => scoringChoices.includes(m)).map(m => \'• \' + '.\Illuminate\Support\Js::from($scoringLabels).'[m] + \'\\t\' + scoringHint(m)).join(\'\\n\')';
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_selection')).'"';
 @endphp
 <form class="ui-modal__form ui-question-form" method="POST" enctype="multipart/form-data" novalidate data-modal-columns="3"
@@ -201,7 +214,7 @@
                     {{-- Xem mẫu sits beside the label of the field it follows, as a text link (Owner 2026-12-05): the bar below
                          keeps Hủy / Xác nhận only. --}}
                     <div class="ui-question-type-field__head">
-                        <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-type"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_type') }}</span> <x-info-tip :text="$typeHelps[$selectedType] ?? ''" :expr="'('.\Illuminate\Support\Js::from($typeHelps).')[type] ?? \'\''" /></label>
+                        <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-type"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_type') }}</span> <x-info-tip class="lf-info-tip--wide" :text="$typeHelp" /></label>
                         <button type="button" class="ui-question-sample__link cursor-interaction" aria-haspopup="dialog" x-on:click="$refs.sample.showModal()">
                             <x-backend-icon name="eye" class="ui-icon" />{{ __('lf.LF_assessment_question_sample_button') }}
                         </button>
@@ -238,7 +251,7 @@
                     @endif
                 @else
                 <div class="ui-field">
-                    <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-status"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_status_help')" /></label>
+                    <label class="ui-field__label ui-field__label--tip" for="assessment-question-form-status"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</span> <x-info-tip class="lf-info-tip--wide" :text="$statusHelp" /></label>
                     <select id="assessment-question-form-status" name="status" data-ui-kit-select required {!! $selectLabels !!}>
                         @foreach ($service::STATUSES as $statusOption)
                             <option value="{{ $statusOption }}" @selected($selectedStatus === $statusOption)>{{ __('lf.LF_assessment_question_status_'.$statusOption) }}</option>
@@ -284,16 +297,16 @@
                     </select>
                 </div>
                 {{-- Cách tính điểm (rà UI 2026-12-03): only for types that offer a choice; any other type is all or nothing. A new
-                     question picks none: saving asks for one (scoring_asked tells the server the form showed it). Each choice
-                     explains itself in a tooltip beside it. --}}
+                     question picks none: saving asks for one (scoring_asked tells the server the form showed it). The ⓘ of the
+                     legend explains every choice the type offers (rà Kiểm tra 2026-12-09). --}}
                 <fieldset class="ui-field ui-question-scoring" data-ui-error-for="scoring_method" x-show="scoringChoices.length > 1" x-cloak
                           data-ui-required-group="scoring_method" data-ui-required-message="{{ __('lf.LF_assessment_question_scoring_required') }}">
-                    <legend class="ui-field__label"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_scoring') }}</legend>
+                    <legend class="ui-field__label ui-field__label--tip"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_scoring') }}</span>
+                        <x-info-tip class="lf-info-tip--wide" :text="$scoringText" :expr="$scoringExpr" /></legend>
                     <input type="hidden" name="scoring_asked" value="1" :disabled="scoringChoices.length <= 1">
                     <div class="ui-radio-group__options">
                         @foreach (\App\Services\Assessment\QuestionTypes\Scoring::METHODS as $method)
-                            <label class="ui-check ui-question-scoring__option" x-show="scoringChoices.includes(@js($method))"
-                                   :data-tooltip="scoringHint(@js($method))">
+                            <label class="ui-check ui-question-scoring__option" x-show="scoringChoices.includes(@js($method))">
                                 <input type="radio" name="scoring_method" value="{{ $method }}" :checked="scoringValue === @js($method)"
                                        x-on:change="scoring = @js($method)" :disabled="scoringChoices.length <= 1 || ! scoringChoices.includes(@js($method))"
                                        :aria-description="scoringHint(@js($method))">
@@ -491,7 +504,7 @@
             <div class="ui-field ui-field--full" :data-ui-error-for="type === 'short_answer' ? 'options' : null" x-show="type === 'short_answer'">
                 {{-- Kiểu chữ or kiểu số (D8.2): numbers are compared as numbers, within the tolerance. Its own label and ⓘ, above
                      the answers, so it does not read as an answer (rà Kiểm tra 2026-12-05). --}}
-                <span class="ui-field__label ui-field__label--tip"><span>{{ __('lf.LF_assessment_question_answer_kind') }}</span> <x-info-tip :text="__('lf.LF_assessment_question_answer_kind_help')" /></span>
+                <span class="ui-field__label ui-field__label--tip"><span>{{ __('lf.LF_assessment_question_answer_kind') }}</span> <x-info-tip class="lf-info-tip--wide" :text="collect(['text', 'number'])->map(fn ($kind) => '• '.__('lf.LF_assessment_question_answer_kind_'.$kind).chr(9).__('lf.LF_assessment_question_answer_kind_'.$kind.'_help'))->implode(chr(10))" /></span>
                 <span class="ui-radio-group__options" role="radiogroup" aria-label="{{ __('lf.LF_assessment_question_answer_kind') }}">
                     <label class="ui-check"><input type="radio" name="answer_kind" value="text" x-model="answerKind" :disabled="type !== 'short_answer'"> {{ __('lf.LF_assessment_question_answer_kind_text') }}</label>
                     <label class="ui-check"><input type="radio" name="answer_kind" value="number" x-model="answerKind" :disabled="type !== 'short_answer'"> {{ __('lf.LF_assessment_question_answer_kind_number') }}</label>

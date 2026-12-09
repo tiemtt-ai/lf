@@ -305,6 +305,27 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   Hiện kết quả thay cho dòng dưới ô. Form sửa đề đã xuất bản nhắc "Thay đổi chỉ
   áp dụng cho học viên sau khi xuất bản lại" trong khung nền nhẹ (`ui-note-card`)
   đầu nội dung popup, như mô tả của Bài thi tổ hợp khi tạo.
+* Tooltip form đề đồng bộ (rà Kiểm tra 2026-12-09): ô chọn (Loại, Hiện kết quả,
+  Cách tính tổng; ở form chặng là Cách chọn đề, Cách tính điểm) liệt kê mọi lựa chọn,
+  tên in đậm; ô số nêu giới hạn, nghĩa của ô trống và tác động (Thời gian: hết giờ
+  bài tự nộp, Đề thi bắt buộc có; Số lượt làm: điểm chính thức là lượt cao nhất; Số
+  lần nghe: có giới hạn thì không tua; Điểm đạt: để trống là không xét đạt). Mỗi ý
+  một đoạn, cách nhau 6px.
+* Tooltip form câu hỏi theo cùng quy tắc (rà Kiểm tra 2026-12-09): Dạng câu liệt kê
+  cả chín dạng kèm ví dụ; Trạng thái nêu Nháp, Sẵn sàng, Đã lưu trữ; Cách tính điểm
+  có ⓘ ở nhãn, nêu các cách dạng câu đang chọn cho (theo thứ tự nút chọn, kèm ví
+  dụ) thay cho tooltip riêng trên từng nút; Kiểu đáp án tách Chữ / Số. Thời gian ghi
+  âm, Thời gian chuẩn bị nêu giới hạn và nghĩa của ô trống; Giới hạn độ dài và Các
+  cặp tách ý thành đoạn; tooltip thanh định dạng in đậm tên công cụ.
+* Form ngữ liệu theo cùng quy tắc (rà Kiểm tra 2026-12-09): mô tả ngữ liệu nằm trong
+  khung nền nhẹ đầu nội dung popup thay cho dòng dưới tiêu đề; tooltip Trạng thái nêu
+  Nháp (đề có ngữ liệu Nháp không xuất bản được), Sẵn sàng, Đã lưu trữ (không thêm
+  câu hỏi mới); tooltip Lời thoại tách hai ý.
+* Tab Thông tin của đề (rà Kiểm tra 2026-12-09) xếp ba cột, hai hàng đầu chung cho
+  đề thường và Bài thi tổ hợp: Loại, Danh mục, Thời gian; Số lượt làm, Hiện kết
+  quả, Điểm đạt. Đề thường thêm Trộn thứ tự, Số lần nghe (khi đề có âm thanh), Chỉ
+  ghi âm một lần (khi có câu Nói); Bài thi tổ hợp thêm Cách tính tổng, Làm tròn
+  tổng (tách hai mục như form). Giới thiệu nằm cả hàng ở cuối.
 * Form đề (rà UI 2026-12-03, 2026-12-07) không có tiêu đề nhóm, chỉ nhãn từng
   mục; mô tả dưới Loại chỉ nói điều không đổi được: Bài tập nộp sau hạn vẫn được (ghi nộp
   muộn), Đề thi bắt buộc có giờ, đóng đúng giờ, mở đăng ký được; cả hai tính vào
@@ -650,9 +671,22 @@ Answer Files (ghi âm)
   tối đa = tổng hoặc trung bình điểm tối đa các chặng; tab Thông tin hiện điểm đạt
   quy ra điểm ("≈ 6,5 / 9 điểm").
 * Form tạo / sửa Bài thi tổ hợp (rà Kiểm tra 2026-12-09): mô tả ngắn trong khung
-  nền nhẹ (`ui-note-card`) đầu nội dung popup, chỉ khi tạo; Tên đề, Giới thiệu,
-  rồi hai hàng ba ô: Danh mục, Số lượt làm, Hiện kết quả; Điểm đạt, Cách tính
-  tổng, Làm tròn tổng.
+  nền nhẹ (`ui-note-card`) đầu nội dung popup, chỉ khi tạo. Bố cục như form đề
+  thường: Tên đề (hai cột) và Danh mục; Giới thiệu; Số lượt làm, Hiện kết quả,
+  Điểm đạt; Cách tính tổng, Làm tròn tổng (Owner chọn giống form đề thường dù
+  hàng cuối còn một chỗ trống).
+* Tab Chặng (rà Kiểm tra 2026-12-09): mô tả đầu khung một dòng (làm lần lượt, giờ
+  riêng, tối đa 10 chặng); quy tắc nộp sớm và giờ thừa nằm trong tooltip của ô tổng
+  phút. Các cột STT, Điểm, Trạng thái, Thao tác căn giữa; nút thao tác xếp trên lưới
+  năm ô, nút xoá đề ở ô cuối nên nằm thẳng dưới nút xoá chặng.
+* Form Thêm/Sửa chặng: hàng 1 Tên chặng, Thời gian; hàng 2 Cách chọn đề, Cách tính
+  điểm (tooltip mỗi nhóm liệt kê mọi lựa chọn; chặng Tự chọn thêm lý do không dùng
+  Điểm gốc ở đầu tooltip); hàng 3 các ô số đang dùng (Số đề chọn, Điểm quy đổi, Điểm
+  liệt, Nghỉ sau chặng hoặc Hạn thi Nói) chia đều một hàng; Bảng quy đổi cuối form.
+* Tab Câu hỏi: cột Điểm căn giữa như STT, Trạng thái, Thao tác; nút thao tác xếp
+  trên lưới bốn ô (lên, xuống, sửa, xoá phần), nên nút của câu thẳng dưới nút của phần.
+* Tab Xuất bản (đề thường và bài thi tổ hợp): cột Phiên bản căn trái; Xuất bản lúc,
+  Người xuất bản, Số câu, Tổng điểm căn giữa và rộng bằng nhau.
 * **Giờ nghỉ** (ADR-0036 Amendment 1.5, D5.9, đợt 3D-1): mỗi chặng có "Nghỉ sau
   chặng" 0–60 phút (0 là không nghỉ); chặng cuối không có giờ nghỉ (màn soạn
   không hiện, xuất bản chép 0). Thời gian của bài thi = tổng giờ chặng + tổng

@@ -153,6 +153,9 @@
                 </button>
             </div>
         </div>
+        {{-- Three columns (rà Kiểm tra 2026-12-09), the first two rows as on an Đề / Bài tập: Loại, Danh mục, Thời gian;
+             Số lượt làm, Hiện kết quả, Điểm đạt. Then Cách tính tổng and Làm tròn tổng, as in the form; Giới thiệu
+             across. --}}
         <dl class="ui-summary ui-quiz-summary">
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_quiz_type') }}</dt>
@@ -171,6 +174,10 @@
                 <dd>{{ $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $quiz->max_attempts, ['count' => $quiz->max_attempts]) }}</dd>
             </div>
             <div class="ui-summary__item">
+                <dt>{{ __('lf.LF_assessment_quiz_show_result') }}</dt>
+                <dd>{{ __('lf.LF_assessment_quiz_result_'.$quiz->show_result_mode) }}</dd>
+            </div>
+            <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_quiz_pass_score') }}</dt>
                 <dd>
                     {{ $quiz->pass_score_percentage !== null ? $trim($quiz->pass_score_percentage).'%' : __('lf.LF_assessment_quiz_no_pass_score') }}
@@ -182,11 +189,11 @@
             </div>
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_composite_total_method') }}</dt>
-                <dd>{{ __('lf.LF_assessment_composite_total_method_'.($quiz->total_method ?? 'sum')) }}@if ($quiz->total_rounding !== null) · {{ __('lf.LF_assessment_composite_total_rounding_step', ['step' => $scoring::show((float) $quiz->total_rounding)]) }}@endif</dd>
+                <dd>{{ __('lf.LF_assessment_composite_total_method_'.($quiz->total_method ?? 'sum')) }}</dd>
             </div>
             <div class="ui-summary__item">
-                <dt>{{ __('lf.LF_assessment_quiz_show_result') }}</dt>
-                <dd>{{ __('lf.LF_assessment_quiz_result_'.$quiz->show_result_mode) }}</dd>
+                <dt>{{ __('lf.LF_assessment_composite_total_rounding') }}</dt>
+                <dd>{{ $quiz->total_rounding !== null ? __('lf.LF_assessment_composite_total_rounding_step', ['step' => $scoring::show((float) $quiz->total_rounding)]) : __('lf.LF_assessment_composite_total_rounding_none') }}</dd>
             </div>
             @if (filled($quiz->description))
                 <div class="ui-summary__item ui-summary__item--wide">
@@ -231,7 +238,9 @@
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="stages" role="region" aria-label="{{ __('lf.LF_assessment_composite_tab_stages') }}" tabindex="0">
-            <table aria-labelledby="assessment-composite-stages-title">
+            {{-- Số thứ tự, Điểm, Trạng thái and Thao tác are centred (rà Kiểm tra 2026-12-09). The actions sit on a grid of
+                 five, the trash of a quiz in the last place, so it is right under the stage's. --}}
+            <table class="ui-composite-stages" aria-labelledby="assessment-composite-stages-title">
                 <colgroup>
                     <col class="mk-col-sequence">
                     <col>
@@ -315,6 +324,7 @@
                                 @endif
                             </td>
                             <td class="ux-action-cell">
+                                <span class="ui-composite-actions">
                                 <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open
                                         data-url="{{ route($routePrefix.'.stages.quizzes.pick', [$quiz->id, $stage->id]) }}" aria-haspopup="dialog"
                                         @disabled($full)
@@ -350,6 +360,7 @@
                                         data-tooltip="{{ __('lf.LF_assessment_composite_stage_delete') }}">
                                     <x-backend-icon name="trash-2" class="ui-icon" />
                                 </button>
+                                </span>
                             </td>
                         </tr>
                         @forelse ($stage->items as $item)
@@ -378,7 +389,8 @@
                                     @endif
                                 </td>
                                 <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
-                                    <button type="button" class="ux-row-edit cursor-interaction" data-ui-row-delete
+                                    <span class="ui-composite-actions">
+                                    <button type="button" class="ux-row-edit ui-composite-actions__last cursor-interaction" data-ui-row-delete
                                             data-url="{{ route($routePrefix.'.stage-items.destroy', [$quiz->id, $item->id]) }}"
                                             data-confirm-title="{{ __('lf.LF_assessment_composite_quiz_remove') }}"
                                             data-confirm-message="{{ __('lf.LF_assessment_composite_quiz_remove_confirm', ['title' => $item->title]) }}"
@@ -387,6 +399,7 @@
                                             data-tooltip="{{ __('lf.LF_assessment_composite_quiz_remove') }}">
                                         <x-backend-icon name="trash-2" class="ui-icon" />
                                     </button>
+                                    </span>
                                 </td>
                             </tr>
                         @empty
@@ -454,7 +467,8 @@
             </div>
         @endif
         <div class="mk-table-scroll" role="region" aria-label="{{ __('lf.LF_assessment_quiz_versions') }}" tabindex="0">
-            <table aria-labelledby="assessment-quiz-versions-title">
+            {{-- Phiên bản reads left; the date, the publisher and the numbers are centred in even columns (rà Kiểm tra 2026-12-09). --}}
+            <table class="ui-quiz-versions" aria-labelledby="assessment-quiz-versions-title">
                 <thead>
                     <tr>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_quiz_version') }}</th>

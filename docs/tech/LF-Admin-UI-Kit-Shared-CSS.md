@@ -996,7 +996,10 @@ text) and the `*` mark, so a label with an info tip reads "Vui lòng nhập th�
 The info tip bubble (`<x-info-tip>`) sits below its button, or above when there is no room below. With room on
 neither side (a low window), it takes the roomier side, caps its height to the popup and scrolls inside, so it is
 never cut off. `.lf-info-tip--wide` (440px) is for a tip that explains every choice of a field, such as Hiện kết quả
-of the quiz form, so it stays short (rà Kiểm tra 2026-12-09).
+of the quiz form, so it stays short (rà Kiểm tra 2026-12-09). Each line of the tip's text is a paragraph
+(`.lf-info-tip__para`, 6px apart), from `text` on the server and from `expr` in the browser alike. A line opening with
+`• ` is an item with a hanging bullet; a tab in it ends the item's name, shown bold ("• Cố định\tChặng có…"). Tips that
+list every choice build their text this way: Hiện kết quả, Cách chọn đề, Cách tính điểm (rà Kiểm tra 2026-12-09).
 
 Business rule kept: one intro video, an uploaded file **or** an embedded link. The hidden `intro_video_source` follows the last
 action (`embed` when a link is set, `upload` when a file is chosen or a saved upload remains, else empty); entering a link empties

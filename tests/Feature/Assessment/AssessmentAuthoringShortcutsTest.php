@@ -82,8 +82,10 @@ class AssessmentAuthoringShortcutsTest extends TestCase
         }
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create', self::AJAX)->assertOk()
             ->assertSee('Dùng cho bài về nhà, bài sau buổi học.', false);
+        // Rà Kiểm tra 2026-12-09: the note of a new Bài thi tổ hợp is short and sits on a light card above the fields.
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create?kind=composite', self::AJAX)->assertOk()
-            ->assertSeeText('thi thử THPT nhiều môn, đánh giá năng lực');
+            ->assertSee('<p class="ui-note-card__text">'.e(__('lf.LF_assessment_composite_create_help')), false)
+            ->assertSeeText('thi thử THPT nhiều môn, HSA, TSA');
     }
 
     public function test_the_student_page_is_called_bai_kiem_tra_cua_toi(): void

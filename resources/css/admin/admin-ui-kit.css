@@ -1857,6 +1857,9 @@
 .lf-admin-ui .ui-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; margin: 0; padding: 20px; }
 .lf-admin-ui .ui-summary__item { min-width: 0; }
 .lf-admin-ui .ui-summary__item--wide { grid-column: 1 / -1; }
+/* Thông tin of a quiz: three columns, rows in the order of its form (rà Kiểm tra 2026-12-09); two, then one on a narrow screen. */
+.lf-admin-ui .ui-quiz-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .lf-admin-ui .ui-quiz-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .lf-admin-ui .ui-summary dt { margin: 0 0 4px; font-size: 12.5px; line-height: 18px; font-weight: 500; letter-spacing: .01em; color: var(--ui-muted); } /* small muted label hugging its value so each pair reads as one unit */
 .lf-admin-ui .ui-summary dd { margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--ui-text); overflow-wrap: anywhere; }
 /* Summary grouped in titled sections (Owner demo lf-template-information.html): 22px padding, hairline between groups. */
@@ -2989,6 +2992,9 @@
 .lf-admin-ui .ui-version__eyebrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; color: var(--ui-muted); font-size: 12.5px; font-weight: 500; letter-spacing: .02em; text-transform: uppercase; }
 .lf-admin-ui .ui-version__identity h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
 .lf-admin-ui .ui-version__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* The count beside a quiz's state chips sits on their middle line (rà Kiểm tra 2026-12-09). */
+.lf-admin-ui .ui-quiz-identity .ui-version__chips { align-items: center; }
+.lf-admin-ui .ui-quiz-identity .ui-version__chips > .ui-caption { margin: 0; }
 .lf-admin-ui .ui-version__facts { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 16px; }
 .lf-admin-ui .ui-version__facts > .ui-summary__item + .ui-summary__item { padding-left: 28px; border-left: 1px solid var(--ui-color-eceef3); }
 .lf-admin-ui.ui-version .ui-version__note { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 20px; border-top: 1px solid var(--ui-color-eceef3); background: var(--ui-background); color: var(--ui-muted); font-size: 13px; }
@@ -4048,6 +4054,19 @@
 .lf-admin-ui .ui-composite-stagebar > div:first-child { flex: 1 1 auto; min-width: 0; }
 .lf-admin-ui .ui-composite-stagebar > .mk-table-top__actions { flex-shrink: 0; white-space: nowrap; }
 @media (max-width: 640px) { .lf-admin-ui .ui-composite-stagebar { flex-wrap: wrap; } }
+/* Form Thêm/Sửa chặng (rà Kiểm tra 2026-12-09): the numbers the choices ask for share one full row, two to four even columns. */
+.lf-admin-ui .ui-stage-numbers { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px 22px; align-items: end; }
+/* Tab Xuất bản (rà Kiểm tra 2026-12-09): Phiên bản left, the other columns centred and as wide as each other. */
+@media (min-width: 641px) {
+    .lf-admin-ui .ui-quiz-versions :is(th, td):not(:first-child) { width: 18%; text-align: center; white-space: nowrap; }
+}
+/* Tab Chặng and tab Câu hỏi (rà Kiểm tra 2026-12-09): Điểm centred like Số thứ tự, Trạng thái and Thao tác; the actions on a
+   grid (five for a stage, four for a part), so a row's buttons line up under its group's. */
+.lf-admin-ui :is(.ui-composite-stages, .ui-quiz-questions) :is(th, td).mk-count-cell { text-align: center; }
+.lf-admin-ui :is(.ui-composite-actions, .ui-quiz-actions) { display: inline-grid; grid-template-columns: repeat(5, 30px); column-gap: 4px; align-items: center; justify-items: center; vertical-align: middle; }
+.lf-admin-ui .ui-quiz-actions { grid-template-columns: repeat(4, 30px); }
+.lf-admin-ui :is(.ui-composite-actions, .ui-quiz-actions) > .ui-passage-move, .lf-admin-ui :is(.ui-composite-actions, .ui-quiz-actions) > .ui-passage-move > form { display: contents; }
+.lf-admin-ui .ui-composite-actions__last { grid-column: 5; }
 .lf-admin-ui .ui-composite-totals { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
 .lf-admin-ui .ui-composite-totals > span { padding: 2px 10px; border-radius: 999px; background: var(--ui-color-eef0f5); color: var(--ui-text); font-size: 13px; line-height: 20px; }
 /* Chỉ tiêu of a template section (ADR-0036 D11.2): green-free hint, amber while the section differs from it. */

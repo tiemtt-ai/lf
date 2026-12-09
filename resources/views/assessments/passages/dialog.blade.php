@@ -29,13 +29,16 @@
             <h3 id="assessment-passage-dialog-title">
                 {{ $isEdit ? __('lf.LF_assessment_passage_edit') : __('lf.LF_assessment_passage_create') }}
             </h3>
-            <p class="ui-caption">{{ __('lf.LF_assessment_passages_tip') }}</p>
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
     </header>
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
+            {{-- What a passage is, on a light card at the top of the body, as the quiz form says its notes (rà Kiểm tra 2026-12-09). --}}
+            <div class="ui-note-card ui-field--full">
+                <p class="ui-note-card__text">{{ __('lf.LF_assessment_passages_tip') }}</p>
+            </div>
             {{-- Row one: Tiêu đề and Trạng thái; row two: Danh mục, Kỹ năng, Độ khó (rà UI 2026-12-03). A new passage starts
                  Sẵn sàng as a new question does; one saved unfinished is chosen Nháp (rà Kiểm tra 2026-12-05). --}}
             <div class="ui-field ui-field--span-2">
@@ -45,7 +48,12 @@
             </div>
             <div class="ui-field">
                 <label class="ui-field__label ui-field__label--tip" for="assessment-passage-form-status"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_category_status') }}</span>
-                    <x-info-tip :text="__('lf.LF_assessment_passage_status_help')" /></label>
+                    {{-- Every status, its name bold, as the question form's Trạng thái (rà Kiểm tra 2026-12-09). --}}
+                    @php
+                        $statusHelp = collect(\App\Services\Assessment\AssessmentPassageService::STATUSES)
+                            ->map(fn ($status) => '• '.__('lf.LF_assessment_question_status_'.$status)."\t".__('lf.LF_assessment_passage_status_'.$status.'_help'))->implode("\n");
+                    @endphp
+                    <x-info-tip class="lf-info-tip--wide" :text="$statusHelp" /></label>
                 <select id="assessment-passage-form-status" name="status" data-ui-kit-select required {!! $selectLabels !!}>
                     @foreach (\App\Services\Assessment\AssessmentPassageService::STATUSES as $statusOption)
                         <option value="{{ $statusOption }}" @selected(($passage?->status ?? 'published') === $statusOption)>{{ __('lf.LF_assessment_question_status_'.$statusOption) }}</option>

@@ -6439,6 +6439,13 @@
     left: auto;
 }
 
+/* A tip's lines are paragraphs 6px apart; an item hangs its bullet, its name bold (rà Kiểm tra 2026-12-09). */
+.lf-info-tip__para { display: block; }
+.lf-info-tip__para + .lf-info-tip__para { margin-top: 6px; }
+.lf-info-tip__para--item { position: relative; padding-left: 12px; }
+.lf-info-tip__para--item::before { content: "•"; position: absolute; left: 0; }
+.lf-info-tip__para strong { font-weight: 600; }
+
 .lf-info-tip:hover .lf-info-tip__bubble,
 .lf-info-tip:focus-within .lf-info-tip__bubble,
 .lf-info-tip.is-open .lf-info-tip__bubble {

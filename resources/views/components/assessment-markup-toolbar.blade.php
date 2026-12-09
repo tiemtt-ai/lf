@@ -60,7 +60,8 @@
         </button>
     </div>
     @unless ($compact)
-        <p class="ui-caption ui-markup-toolbar__help-text">{{ __('lf.LF_assessment_markup_help') }}</p>
+        {{-- A tab ends a tool's name in the tip (bold there); here it reads "Công thức: …" (rà Kiểm tra 2026-12-09). --}}
+        <p class="ui-caption ui-markup-toolbar__help-text">{{ str_replace("\t", ': ', __('lf.LF_assessment_markup_help')) }}</p>
     @endunless
     <div class="ui-markup-toolbar__preview-box ui-passage-content" data-markup-preview hidden aria-live="polite"></div>
     {{-- The icons of the Ảnh popup's Tải lên | Thư viện, the same pair as the form's file slots. --}}

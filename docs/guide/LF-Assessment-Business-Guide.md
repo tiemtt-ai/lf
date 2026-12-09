@@ -413,9 +413,9 @@ Nội dung có định dạng:
 
 Form xếp các ô thành hàng ba cột, không để trống: Tên đề và Danh mục; Giới
 thiệu; Loại, Hiện kết quả, Điểm đạt (chọn Loại sẽ điền sẵn các ô còn lại); Thời
-gian, Số lượt, Số lần nghe; rồi các nút trộn và ghi âm một lần. Bài thi tổ hợp:
-Tên đề; Giới thiệu; Danh mục, Số lượt, Hiện kết quả; Điểm đạt, Cách tính tổng,
-Làm tròn tổng.
+gian, Số lượt, Số lần nghe; rồi các nút trộn và ghi âm một lần. Bài thi tổ hợp
+mở đầu giống vậy (Tên đề và Danh mục; Giới thiệu), rồi Số lượt, Hiện kết quả,
+Điểm đạt; Cách tính tổng, Làm tròn tổng.
 
 * Tên, mô tả, danh mục, chế độ.
 * **Thời gian** (phút) và **Số lượt** (để trống là không giới hạn).
