@@ -285,23 +285,28 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
 
 | Chế độ | Thời gian | Số lượt | Hiện kết quả | Số lần nghe | Khoá |
 |---|---|---|---|---|---|
-| Bài tập (`exercise`) | Không giới hạn | 3 | Sau khi chấm: chỉ điểm (rà UI 2026-12-03) | Không giới hạn | |
-| Đề thi (`exam`) | 60 phút | 1 | Sau khi chấm | 2 | Bắt buộc có thời gian (lưu và xuất bản) |
+| Bài tập (`exercise`) | Không giới hạn | 3 | Khi chấm xong cả bài: chỉ điểm (rà UI 2026-12-03) | Không giới hạn | |
+| Đề thi (`exam`) | 60 phút | 1 | Khi chấm xong cả bài | 2 | Bắt buộc có thời gian (lưu và xuất bản) |
 | Luyện tập (`practice`) | Không giới hạn | Không giới hạn | Ngay | Không giới hạn | Không tính vào Kết quả học tập; không chọn được làm Quiz của khoá học |
 
 * `max_attempts` để trống là không giới hạn lượt (mọi chế độ).
-* **Hiện kết quả** (`show_result_mode`): "Sau khi chấm: điểm và đáp án" hiện
-  điểm, đáp án, nhận xét khi lượt làm ở trạng thái `graded`; "Sau khi chấm: chỉ
-  điểm" (`score_only`) hiện điểm và nhận xét, không hiện đáp án; đề chỉ có câu
-  tự chấm được chấm ngay khi nộp.
+* **Hiện kết quả** (`show_result_mode`): "Ngay khi nộp: điểm và đáp án"
+  (`immediately`) hiện đáp án ngay, điểm từng câu có khi câu đó được chấm (tổng
+  điểm tạm tính đến khi chấm xong); "Khi chấm xong cả bài: điểm và đáp án"
+  (`after_grading`) hiện điểm, đáp án, nhận xét khi lượt làm ở trạng thái
+  `graded`; "Khi chấm xong cả bài: chỉ điểm" (`score_only`) hiện điểm và nhận
+  xét, không hiện đáp án; "Không cho học viên xem" (`hidden`) vẫn chấm, chỉ giáo
+  viên xem. Đề chỉ có câu tự chấm được chấm ngay khi nộp. Nhãn có tooltip giải
+  thích cả bốn tuỳ chọn, kèm lưu ý nhiều lượt (trừ Luyện tập) và giữ đáp án đến
+  giờ đóng (D4.8) khi là Đề thi (rà Kiểm tra 2026-12-09).
 * Form đề (rà UI 2026-12-03, 2026-12-07) không có tiêu đề nhóm, chỉ nhãn từng
   mục; mô tả dưới Loại chỉ nói điều không đổi được: Bài tập nộp sau hạn vẫn được (ghi nộp
   muộn), Đề thi bắt buộc có giờ, đóng đúng giờ, mở đăng ký được; cả hai tính vào
   Kết quả học tập. Không nhắc cài đặt mặc định vì người soạn sửa được.
-* Bài tập mặc định "Sau khi chấm: chỉ điểm" (rà UI 2026-12-03): điểm chính thức
+* Bài tập mặc định "Khi chấm xong cả bài: chỉ điểm" (rà UI 2026-12-03): điểm chính thức
   là lượt cao nhất, nên đáp án hiện ngay khi nộp mà còn lượt làm thì lượt sau
-  chép được. Form cảnh báo dưới Hiện kết quả khi chọn "Ngay khi nộp: điểm và đáp
-  án" với Số lượt khác 1 (để trống là không giới hạn), trừ Luyện tập. Chỉ đổi giá
+  chép được. Tooltip của Hiện kết quả nêu lưu ý này (trừ Luyện tập); từ rà Kiểm
+  tra 2026-12-09 không còn dòng cảnh báo đỏ dưới ô chọn. Chỉ đổi giá
   trị điền sẵn của form; đề đã có giữ cài đặt của nó.
 * **Giờ công bố đáp án** (ADR-0036 Amendment 1.7, D4.8): Đề thi được giao qua
   Lượt giao có Giờ đóng (gồm Bài thi tổ hợp và lượt làm con) giữ đáp án, giải
@@ -1118,7 +1123,7 @@ có.
 * **Xuất bản khoá** (ADR-0032 D1) chốt phiên bản hiện hành của đề vào Version
   Activity. Xuất bản bị chặn khi đề không dùng được (nháp, lưu trữ, chưa có phiên
   bản, Luyện tập), khi hoạt động Quiz là bài học thử, hoặc khi quy tắc hoàn
-  thành là "đạt" mà đề đặt cách hiện kết quả "Không hiện"
+  thành là "đạt" mà đề đặt cách hiện kết quả "Không cho học viên xem"
   (`CourseTemplatePublishGraphValidator`). Đề xuất bản lại không đổi khoá đã
   xuất bản.
 * **Nguồn quyền là Enrollment** (ADR-0032 D2): lượt làm trong khoá có

@@ -16,10 +16,6 @@
 @endphp
 <form class="ui-modal__form" method="POST" novalidate data-modal-columns="3"
       x-data="{ mode: @js($mode), defaults: @js($defaults), editing: @js($isEdit),
-                result: @js($values['show_result_mode']), attempts: @js((string) ($values['max_attempts'] ?? '')),
-                // Answers shown on submit while another attempt is left: the best attempt counts, so it could copy them
-                // (rà UI 2026-12-03). Luyện tập does not count.
-                get answersLeak() { return this.mode !== 'practice' && this.result === 'immediately' && this.attempts.trim() !== '1'; },
                 apply(mode) {
                     this.mode = mode;
                     // Only an exam needs a time: its error for a missing time goes when the mode changes (rà UI 2026-12-03).
@@ -113,8 +109,7 @@
                 <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-form-attempts"><span>{{ __('lf.LF_assessment_quiz_max_attempts') }}</span>
                     <x-info-tip :text="__('lf.LF_assessment_quiz_max_attempts_help')" /></label>
                 <input id="assessment-quiz-form-attempts" type="number" name="max_attempts" min="1" max="100" step="1" inputmode="numeric"
-                       value="{{ $values['max_attempts'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_attempts') }}"
-                       x-on:input="attempts = $event.target.value" x-on:change="attempts = $event.target.value">
+                       value="{{ $values['max_attempts'] }}" placeholder="{{ __('lf.LF_assessment_quiz_unlimited_attempts') }}">
             </div>
             @unless ($composite)
             {{-- Số lần nghe sits by the other limits; Chỉ ghi âm một lần follows the shuffles: both are about the audio of the quiz. --}}
@@ -167,16 +162,30 @@
             <div class="ui-modal__row-break" aria-hidden="true"></div>
             @endif
             <div class="ui-field">
-                <label class="ui-field__label" for="assessment-quiz-form-result"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_show_result') }}</label>
-                <select id="assessment-quiz-form-result" name="show_result_mode" data-ui-kit-select required {!! $selectLabels !!}
-                        x-on:change="result = $event.target.value">
+                @php
+                    // Every choice with what it shows and when, so they can be compared before choosing (rà Kiểm tra
+                    // 2026-12-09); an exam adds that an assignment with a closing time holds the answers (D4.8).
+                    $resultHelp = collect(\App\Services\Assessment\AssessmentQuizService::RESULT_MODES)
+                        ->map(fn ($resultMode) => '• '.__('lf.LF_assessment_quiz_result_'.$resultMode).': '.__('lf.LF_assessment_quiz_result_'.$resultMode.'_help'))
+                        ->implode("\n\n");
+                    // Answers shown on submit while another attempt is left: the best attempt counts, so it could copy
+                    // them (rà UI 2026-12-03). Said in the tip, not under the field (rà Kiểm tra 2026-12-09); Luyện tập
+                    // does not count.
+                    $resultLeak = "\n\n".__('lf.LF_assessment_quiz_result_answers_warning');
+                    $resultHold = "\n\n".__('lf.LF_assessment_quiz_result_exam_hold_help');
+                    $resultExpr = \Illuminate\Support\Js::from($resultHelp)
+                        .' + (mode !== \'practice\' ? '.\Illuminate\Support\Js::from($resultLeak).' : \'\')'
+                        .' + (mode === \'exam\' ? '.\Illuminate\Support\Js::from($resultHold).' : \'\')';
+                    $resultText = $resultHelp.($mode !== 'practice' ? $resultLeak : '').($mode === 'exam' ? $resultHold : '');
+                @endphp
+                <label class="ui-field__label ui-field__label--tip" for="assessment-quiz-form-result"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_quiz_show_result') }}</span> <x-info-tip class="lf-info-tip--lines lf-info-tip--wide" :text="$resultText" :expr="$resultExpr" /></label>
+                <select id="assessment-quiz-form-result" name="show_result_mode" data-ui-kit-select required {!! $selectLabels !!}>
                     @foreach (\App\Services\Assessment\AssessmentQuizService::RESULT_MODES as $resultMode)
                         <option value="{{ $resultMode }}" @selected($values['show_result_mode'] === $resultMode)>{{ __('lf.LF_assessment_quiz_result_'.$resultMode) }}</option>
                     @endforeach
                 </select>
                 {{-- Kiểm tra of a practice question always shows its answer (ADR-0036 D10.5): the mode only rules the result page. --}}
                 <p class="ui-caption" x-show="mode === 'practice'" @if ($mode !== 'practice') x-cloak @endif>{{ __('lf.LF_assessment_quiz_result_practice_note') }}</p>
-                <p class="ui-caption ui-caption--warning" x-show="answersLeak" @unless ($mode !== 'practice' && $values['show_result_mode'] === 'immediately' && (string) $values['max_attempts'] !== '1') x-cloak @endunless>{{ __('lf.LF_assessment_quiz_result_answers_warning') }}</p>
             </div>
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-form-pass">{{ __('lf.LF_assessment_quiz_pass_score') }}</label>

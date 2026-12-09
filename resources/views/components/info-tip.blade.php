@@ -4,7 +4,8 @@
      `align` is the side the bubble prefers. When shown, the bubble is placed against the window (position: fixed),
      so a popup's scrolling body neither cuts it off nor grows a scrollbar for it; it moves to the side or above
      when there is no room, keeping inside the popup (Owner 2026-12-03). `suffix` is an Alpine expression that makes the
-     bubble's id unique when the tip sits in an x-for row (rà Kiểm tra 2026-12-05). --}}
+     bubble's id unique when the tip sits in an x-for row (rà Kiểm tra 2026-12-05). With room on neither side, the
+     bubble takes the roomier one and scrolls inside, so a low window never cuts it off (rà Kiểm tra 2026-12-09). --}}
 @props(['text', 'label' => null, 'align' => 'start', 'expr' => null, 'suffix' => null])
 @php($tipId = 'lf-info-tip-'.\Illuminate\Support\Str::random(8))
 <span {{ $attributes->merge(['class' => 'lf-info-tip lf-info-tip--'.$align]) }}
@@ -12,7 +13,7 @@
           const bubble = this.$refs.bubble;
           if (getComputedStyle(bubble).display === 'none') return;
           const button = this.$refs.button.getBoundingClientRect(), gap = 8, edge = 8;
-          Object.assign(bubble.style, { position: 'fixed', top: '0px', left: '0px', right: 'auto', bottom: 'auto' });
+          Object.assign(bubble.style, { position: 'fixed', top: '0px', left: '0px', right: 'auto', bottom: 'auto', maxHeight: '', overflowY: '' });
           const box = bubble.getBoundingClientRect();
           {{-- A transformed popup makes itself the box of a fixed element: box.left/top is then its corner, not 0. --}}
           const originX = box.left, originY = box.top;
@@ -20,7 +21,16 @@
           let left = @js($align) === 'end' ? button.right - box.width : button.left;
           left = Math.max(frame.left + edge, Math.min(left, frame.right - box.width - edge));
           let top = button.bottom + gap;
-          if (top + box.height > frame.bottom - edge && button.top - gap - box.height >= frame.top + edge) top = button.top - gap - box.height;
+          const below = frame.bottom - edge - top, above = button.top - gap - (frame.top + edge);
+          if (box.height > below) {
+              if (box.height <= above) top = button.top - gap - box.height;
+              else {
+                  {{-- Room on neither side (a low window): the roomier side, scrolling inside (rà Kiểm tra 2026-12-09). --}}
+                  const room = Math.max(above, below);
+                  Object.assign(bubble.style, { maxHeight: room + 'px', overflowY: 'auto' });
+                  if (above > below) top = frame.top + edge;
+              }
+          }
           Object.assign(bubble.style, { top: (top - originY) + 'px', left: (left - originX) + 'px' });
       } }"
       :class="{ 'is-open': open }"

@@ -993,6 +993,11 @@ the caption of the answers of the Kiểm tra question form, 2026-12-03). A holde
 The inline "required" message names the field by its label text without the ⓘ help (`.lf-info-tip`: its "i" button and bubble
 text) and the `*` mark, so a label with an info tip reads "Vui lòng nhập thời gian làm bài (phút)." (2026-12-03).
 
+The info tip bubble (`<x-info-tip>`) sits below its button, or above when there is no room below. With room on
+neither side (a low window), it takes the roomier side, caps its height to the popup and scrolls inside, so it is
+never cut off. `.lf-info-tip--wide` (440px) is for a tip that explains every choice of a field, such as Hiện kết quả
+of the quiz form, so it stays short (rà Kiểm tra 2026-12-09).
+
 Business rule kept: one intro video, an uploaded file **or** an embedded link. The hidden `intro_video_source` follows the last
 action (`embed` when a link is set, `upload` when a file is chosen or a saved upload remains, else empty); entering a link empties
 the video tile (a saved file is marked for removal, a chosen one discarded via `ui-media-clear`) and choosing a file empties the

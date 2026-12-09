@@ -401,7 +401,7 @@ Nội dung có định dạng:
 |---|---|---|---|
 | Thời gian | Không giới hạn | 60 phút, bắt buộc có | Không giới hạn |
 | Số lượt | 3 | 1 | Không giới hạn |
-| Hiện kết quả | Sau khi chấm: chỉ điểm | Sau khi chấm | Ngay khi nộp |
+| Hiện kết quả | Khi chấm xong cả bài: chỉ điểm | Khi chấm xong cả bài | Ngay khi nộp |
 | Số lần nghe | Không giới hạn | 2 | Không giới hạn |
 | Trộn câu, trộn lựa chọn | Tắt | Bật | Tắt |
 | Chỉ ghi âm một lần | Tắt | Bật | Tắt |
@@ -418,12 +418,22 @@ bài** (thời gian, số lượt, số lần nghe, trộn, ghi âm một lần)
 * Tên, mô tả, danh mục, chế độ.
 * **Thời gian** (phút) và **Số lượt** (để trống là không giới hạn).
 * **Điểm đạt** (phần trăm). Để trống thì đề không xét Đạt / Chưa đạt.
-* **Hiện kết quả**: Ngay khi nộp: điểm và đáp án · Sau khi chấm: điểm và đáp
-  án · Sau khi chấm: chỉ điểm · Không hiện.
-  Câu tự chấm được chấm ngay khi nộp, nên "Sau khi chấm: chỉ điểm" vẫn cho thấy
-  điểm ngay. Chọn "Ngay khi nộp: điểm và đáp án" mà cho làm nhiều lượt thì học
+* **Hiện kết quả** (nút ⓘ cạnh nhãn giải thích cả bốn tuỳ chọn):
+  * Ngay khi nộp: điểm và đáp án: học viên thấy đáp án ngay; câu nào đã chấm
+    thì có điểm ngay, câu chờ giáo viên chấm có điểm khi giáo viên chấm xong câu
+    đó.
+  * Khi chấm xong cả bài: điểm và đáp án: học viên chưa thấy gì cho đến khi mọi
+    câu đã chấm, rồi thấy tất cả một lần.
+  * Khi chấm xong cả bài: chỉ điểm: như trên nhưng không hiện đáp án và lời
+    giải; vẫn hiện nhận xét.
+  * Không cho học viên xem: học viên không thấy điểm, đáp án và nhận xét, kể cả
+    câu máy chấm; bài vẫn được chấm, giáo viên xem được.
+
+  Câu tự chấm được chấm ngay khi nộp, nên đề chỉ có câu tự chấm thì hai tuỳ chọn
+  "Khi chấm xong cả bài" vẫn cho thấy kết quả ngay. Đề thi giao có giờ đóng giữ
+  đáp án và nhận xét đến khi lượt giao đóng. Chọn "Ngay khi nộp: điểm và đáp án" mà cho làm nhiều lượt thì học
   viên thấy đáp án từ lượt đầu và lượt sau dễ đạt điểm tối đa (lượt cao nhất là
-  điểm chính thức); form hiện cảnh báo khi đó.
+  điểm chính thức); lưu ý này nằm trong nút ⓘ, không hiện dòng đỏ dưới ô chọn.
 * **Số lần nghe** (1–10) áp cho mọi âm thanh đề bài. Khi có giới hạn, học viên
   không tua được.
 * **Trộn thứ tự câu** (trong từng phần; câu cùng ngữ liệu vẫn đi liền) và

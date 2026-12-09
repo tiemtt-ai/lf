@@ -3089,6 +3089,8 @@
 
 /* An info tip whose text is one explanation per line. */
 .lf-admin-ui .lf-info-tip--lines .lf-info-tip__bubble { white-space: pre-line; }
+/* A tip that explains every choice of a field: wider, so it stays short enough for a low window (rà Kiểm tra 2026-12-09). */
+.lf-admin-ui .lf-info-tip--wide .lf-info-tip__bubble { max-width: min(440px, 80vw); }
 
 /* A locked course type: the pill and a one-line reason on the same row. */
 .lf-admin-ui .ui-course-type-locked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: var(--ui-control-height); }
