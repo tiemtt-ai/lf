@@ -4397,7 +4397,13 @@
 .lf-admin-ui .ui-composite-table-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .lf-admin-ui .ui-composite-table-head .ui-field__label { margin: 0; }
 .lf-admin-ui .ui-composite-table-head .ui-composite-table-copy, .lf-admin-ui .ui-composite-table-head .ui-select { max-width: 320px; }
-.lf-admin-ui .ui-composite-table-input { font-family: var(--ui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); tab-size: 12; }
+/* Bảng quy đổi as rows (rà Kiểm tra 2026-12-09): row number, two boxes and a delete button; long tables scroll inside. */
+.lf-admin-ui .ui-score-table { border: 1px solid var(--ui-color-e6e8ee); border-radius: 8px; overflow: hidden; }
+.lf-admin-ui .ui-score-table__head, .lf-admin-ui .ui-score-table__row { display: grid; grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 8px; align-items: center; padding: 0 10px; }
+.lf-admin-ui .ui-score-table__head { padding-top: 8px; padding-bottom: 8px; background: var(--ui-color-f7f8fa, #f7f8fa); color: var(--ui-muted); font-size: 13px; font-weight: 600; }
+.lf-admin-ui .ui-score-table__body { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; padding: 8px 0; }
+.lf-admin-ui .ui-score-table__no { color: var(--ui-muted); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+.lf-admin-ui .ui-score-table__row input { min-width: 0; }
 .lf-admin-ui .ui-modal.ui-question-sample { --modal-width: 1180px; }
 .lf-admin-ui .ui-question-sample__frame { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); min-height: 0; }
 .lf-admin-ui .ui-question-sample__body { display: grid; gap: 10px; align-content: start; }

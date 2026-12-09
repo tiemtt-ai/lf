@@ -10,7 +10,6 @@
     $scoring = \App\Services\Assessment\CompositeScoring::class;
     // Cách tính điểm (ADR-0036 Amendment 1.20, D5.11): raw, proportional or a table; an elective stage cannot be raw.
     $method = $stage->score_method ?? ($points !== '' ? 'proportional' : ($type === 'elective' ? 'proportional' : 'raw'));
-    $tableText = $isEdit && $stage->score_table !== null ? $scoring::text($stage->score_table) : '';
     $eliminatory = $isEdit && $stage->eliminatory_score !== null ? $scoring::show((float) $stage->eliminatory_score) : '';
     $copies = $tables->map(fn ($row) => ['label' => $row->quiz_title.' · '.$row->title, 'text' => $scoring::text($row->score_table)])->values();
 @endphp
@@ -123,13 +122,52 @@
                            step="1" inputmode="numeric" value="{{ $isEdit ? (int) $stage->break_minutes : 0 }}" x-bind:disabled="type === 'interview'">
                 </div>
             </div>
-            <div class="ui-field ui-field--full" x-show="method === 'table'" @if ($method !== 'table') x-cloak @endif>
+            {{-- Bảng quy đổi as rows of two boxes (rà Kiểm tra 2026-12-09), not one text box: each row "từ điểm gốc" and
+                 "điểm chặng". Pasting two columns from Excel into any box fills the rows from there. The rows travel as the
+                 text the server already reads (one row a line, a tab between), in a hidden input; fully blank rows are left out. --}}
+            @php
+                $tableRows = $isEdit && $stage->score_table !== null
+                    ? collect($scoring::decode($stage->score_table))->map(fn ($row) => ['from' => $scoring::show($row['from']), 'score' => $scoring::show($row['score'])])->all()
+                    : [['from' => '0', 'score' => ''], ['from' => '', 'score' => '']];
+            @endphp
+            <div class="ui-field ui-field--full" data-ui-error-for="score_table" x-show="method === 'table'" @if ($method !== 'table') x-cloak @endif
+                 x-data="{
+                     rows: @js($tableRows),
+                     max: {{ $scoring::MAX_TABLE_ROWS }},
+                     min: {{ $scoring::MIN_TABLE_ROWS }},
+                     split(line) { return line.trim().split(/\s*[\t;]\s*|\s+/); },
+                     fromText(text) {
+                         const rows = String(text).split(/\r?\n/).filter(line => line.trim() !== '').slice(0, this.max)
+                             .map(line => { const [from = '', score = ''] = this.split(line); return { from, score }; });
+                         while (rows.length < this.min) rows.push({ from: '', score: '' });
+                         return rows;
+                     },
+                     get text() {
+                         return this.rows.filter(row => String(row.from).trim() !== '' || String(row.score).trim() !== '')
+                             .map(row => String(row.from).trim() + '\t' + String(row.score).trim()).join('\n');
+                     },
+                     add() { this.rows.push({ from: '', score: '' }); this.$nextTick(() => [...this.$el.querySelectorAll('[data-table-row] input')].at(-2)?.focus()); },
+                     paste(event, index, key) {
+                         const text = event.clipboardData?.getData('text') ?? '';
+                         if (! /[\t;\n]|\S\s+\S/.test(text.trim())) return;
+                         event.preventDefault();
+                         const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+                         lines.forEach((line, k) => {
+                             const at = index + k;
+                             if (at >= this.max) return;
+                             while (this.rows.length <= at) this.rows.push({ from: '', score: '' });
+                             const parts = this.split(line);
+                             if (parts.length >= 2 && key === 'from') { this.rows[at].from = parts[0]; this.rows[at].score = parts[1]; }
+                             else { this.rows[at][key] = parts[0]; }
+                         });
+                     },
+                 }">
                 <div class="ui-composite-table-head">
-                    <label class="ui-field__label ui-field__label--tip" for="assessment-composite-stage-table"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_composite_score_table') }}</span>
-                        <x-info-tip :text="__('lf.LF_assessment_composite_score_table_help', ['max' => $scoring::MAX_TABLE_ROWS])" /></label>
+                    <span class="ui-field__label ui-field__label--tip" id="assessment-composite-stage-table"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_composite_score_table') }}</span>
+                        <x-info-tip :text="__('lf.LF_assessment_composite_score_table_help', ['max' => $scoring::MAX_TABLE_ROWS])" /></span>
                     @if ($copies->isNotEmpty())
                         <select class="ui-composite-table-copy" aria-label="{{ __('lf.LF_assessment_composite_score_table_copy') }}" data-ui-kit-select
-                                x-on:change="if ($event.target.value !== '') { $refs.table.value = copies[$event.target.value].text; $refs.table.dispatchEvent(new Event('input', { bubbles: true })); }">
+                                x-on:change="if ($event.target.value !== '') rows = fromText(copies[$event.target.value].text)">
                             <option value="">{{ __('lf.LF_assessment_composite_score_table_copy') }}</option>
                             @foreach ($copies as $i => $copy)
                                 <option value="{{ $i }}">{{ $copy['label'] }}</option>
@@ -137,8 +175,38 @@
                         </select>
                     @endif
                 </div>
-                <textarea id="assessment-composite-stage-table" name="score_table" rows="8" x-ref="table" class="ui-composite-table-input" spellcheck="false"
-                          placeholder="{{ __('lf.LF_assessment_composite_score_table_placeholder') }}" x-bind:disabled="method !== 'table'">{{ $tableText }}</textarea>
+                <input type="hidden" name="score_table" :value="text" x-bind:disabled="method !== 'table'">
+                <div class="ui-score-table" role="group" aria-labelledby="assessment-composite-stage-table">
+                    <div class="ui-score-table__head" aria-hidden="true">
+                        <span>#</span>
+                        <span>{{ __('lf.LF_assessment_composite_score_table_from') }}</span>
+                        <span>{{ __('lf.LF_assessment_composite_score_table_score') }}</span>
+                        <span></span>
+                    </div>
+                    <div class="ui-score-table__body">
+                        <template x-for="(row, index) in rows" :key="index">
+                            <div class="ui-score-table__row" data-table-row>
+                                <span class="ui-score-table__no" x-text="index + 1"></span>
+                                <input type="text" inputmode="decimal" x-model="row.from" data-ui-error-focus x-on:paste="paste($event, index, 'from')"
+                                       :placeholder="index === 0 ? '0' : ''"
+                                       :aria-label="@js(__('lf.LF_assessment_composite_score_table_from')) + ' ' + (index + 1)">
+                                <input type="text" inputmode="decimal" x-model="row.score" data-ui-error-focus x-on:paste="paste($event, index, 'score')"
+                                       :aria-label="@js(__('lf.LF_assessment_composite_score_table_score')) + ' ' + (index + 1)">
+                                <button type="button" class="ux-row-delete cursor-interaction" x-on:click="rows.splice(index, 1)" :disabled="rows.length <= min"
+                                        :aria-label="@js(__('lf.LF_assessment_composite_score_table_remove')) + ' ' + (index + 1)">
+                                    <x-backend-icon name="trash" class="ui-icon" />
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+                <div class="ui-rubric-items__foot">
+                    <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="add()" :disabled="rows.length >= max">
+                        <x-backend-icon name="plus" class="ui-icon" />
+                        {{ __('lf.LF_assessment_composite_score_table_add') }}
+                        <span class="ui-question-parts__count" x-text="rows.length + '/' + max"></span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>

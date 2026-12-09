@@ -183,11 +183,14 @@
     <section class="mk-section ui-result-questions" aria-labelledby="assessment-result-answers-title">
         <div class="ui-summary-head">
             <div>
-                <h2 id="assessment-result-answers-title">{{ __('lf.LF_assessment_result_answers') }}</h2>
-                {{-- The colour key only means something when a question shows choices to colour. --}}
-                @if ($questions->contains(fn ($question) => (json_decode((string) $question->options_snapshot, true) ?: []) !== []))
-                    <p class="ui-caption">{{ __('lf.LF_assessment_result_answers_help') }}</p>
-                @endif
+                {{-- The colour key, in a tip by the heading as the other pages explain a section (rà Kiểm tra 2026-12-09); only
+                     when a question shows choices to colour. --}}
+                <h2 id="assessment-result-answers-title" class="ui-passage-section-title ui-field__label--tip">
+                    <span>{{ __('lf.LF_assessment_result_answers') }}</span>
+                    @if ($questions->contains(fn ($question) => (json_decode((string) $question->options_snapshot, true) ?: []) !== []))
+                        <x-info-tip :text="__('lf.LF_assessment_result_answers_help')" />
+                    @endif
+                </h2>
             </div>
         </div>
 
@@ -403,7 +406,9 @@
                         @csrf
                         @if (is_array($rubric))
                         <fieldset class="ui-field ui-result-rubric">
-                            <legend class="ui-field__label">{{ __('lf.LF_assessment_result_rubric', ['title' => $rubric['title']]) }}</legend>
+                            {{-- How the criteria make the question's score, in the legend's tip (rà Kiểm tra 2026-12-09). --}}
+                            <legend class="ui-field__label ui-field__label--tip"><span>{{ __('lf.LF_assessment_result_rubric', ['title' => $rubric['title']]) }}</span>
+                                <x-info-tip :text="__('lf.LF_assessment_result_rubric_help', ['total' => $trim($rubric['total_points']), 'points' => $trim($question->points)])" /></legend>
                             @foreach ($rubric['items'] as $item)
                                 <div class="ui-result-rubric__row">
                                     <label for="grade-criterion-{{ $answer->id }}-{{ $item['key'] }}">
@@ -427,11 +432,10 @@
                             </p>
                         </fieldset>
                         @else
-                        @if ($overridable)
-                            <p class="ui-caption ui-field--full">{{ __('lf.LF_assessment_result_override_help') }}</p>
-                        @endif
+                        {{-- When to change a score the system gave, in the label's tip (rà Kiểm tra 2026-12-09). --}}
                         <div class="ui-field">
-                            <label class="ui-field__label" for="grade-score-{{ $answer->id }}"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_result_score_label', ['max' => $trim($question->points)]) }}</label>
+                            <label @class(['ui-field__label', 'ui-field__label--tip' => $overridable]) for="grade-score-{{ $answer->id }}"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_result_score_label', ['max' => $trim($question->points)]) }}</span>
+                                @if ($overridable)<x-info-tip :text="__('lf.LF_assessment_result_override_help')" />@endif</label>
                             <input id="grade-score-{{ $answer->id }}" type="number" name="score" min="0" max="{{ $trim($question->points) }}" step="0.01" inputmode="decimal" required
                                    value="{{ $answer->score !== null ? $trim($answer->score) : '' }}">
                         </div>

@@ -6,13 +6,16 @@
     <header class="ui-modal__header">
         <div>
             <h3 id="assessment-assignment-students-title">{{ __('lf.LF_assessment_assignment_add_students') }}</h3>
-            <p class="ui-caption">{{ __('lf.LF_assessment_assignment_add_students_help') }}</p>
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
     </header>
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
+            {{-- The popup's note on a light card at the top of the body, as the other forms say their notes (rà Kiểm tra 2026-12-09). --}}
+            <div class="ui-note-card ui-field--full">
+                <p class="ui-note-card__text">{{ __('lf.LF_assessment_assignment_add_students_help') }}</p>
+            </div>
             <div class="ui-field ui-field--full" data-ui-error-for="student_ids">
                 <span class="ui-field__label" id="assessment-assignment-add-students">
                     <span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_registration_students') }}

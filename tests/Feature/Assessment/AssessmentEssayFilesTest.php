@@ -145,7 +145,7 @@ class AssessmentEssayFilesTest extends TestCase
         $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$attempt)->assertOk()
             ->assertSeeText(__('lf.LF_assessment_result_files'))->assertSeeText('bai.pdf')->assertSeeText('trang-2.png')
             // Essays only: no choices to colour, so no colour key.
-            ->assertDontSeeText(__('lf.LF_assessment_result_answers_help'));
+            ->assertDontSee('<strong>Xanh</strong>', false);
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
             ->assertSeeText('bai.pdf')->assertSeeText('trang-2.png')->assertDontSeeText('trang-1.jpg')
             ->assertDontSeeText(__('lf.LF_assessment_learner_review_help'));

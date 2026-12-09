@@ -98,7 +98,13 @@
                     <tr>
                         <th scope="col" class="mk-sequence">{{ __('lf.table_no') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_interview_student') }}</th>
-                        <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_category_status') }}</th>
+                        {{-- Each state of a candidate in the header's tip, names bold (rà Kiểm tra 2026-12-09). --}}
+                        @php
+                            $stateHelp = collect(['booked', 'running', 'done', 'absent'])
+                                ->map(fn ($state) => '• '.__('lf.LF_assessment_interview_state_'.$state)."\t".__('lf.LF_assessment_interview_state_'.$state.'_help'))->implode("\n");
+                        @endphp
+                        <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_category_status') }}
+                            <x-info-tip class="lf-info-tip--wide" align="end" :text="$stateHelp" /></th>
                         <th scope="col" class="ux-action-cell">{{ __('lf.table_actions') }}</th>
                     </tr>
                 </thead>

@@ -337,6 +337,28 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   phần) tách hai ý.
 * Popup Sửa đáp án ở trang Kết quả (rà Kiểm tra 2026-12-09): tooltip Cách sửa nêu mọi
   cách sửa được của câu (Đổi đáp án đúng, Cho điểm tất cả), tên in đậm, luôn hiện.
+* Trang Thống kê (rà Kiểm tra 2026-12-09): chú thích dài dưới tiêu đề mỗi phần chuyển
+  vào tooltip cạnh tiêu đề. Câu hỏi: Dễ, Vừa, Khó (tên in đậm), số bài tối thiểu để xếp
+  mức, cách tính câu tự luận và nói. Từng chặng: điểm tính vào tổng, Bỏ chặng, Số bài
+  liệt, đề của chặng tự chọn. Phân bố điểm giữ một câu. Dòng "tính trên n học viên đã
+  chấm xong" vẫn hiện dưới tiêu đề vì là số liệu, không phải giải thích.
+* Trang chấm bài (rà Kiểm tra 2026-12-09): chú giải màu (Xanh, Đỏ) thành tooltip cạnh
+  tiêu đề Bài làm; nhóm "Chấm theo «bộ tiêu chí»" có tooltip cách tính điểm câu từ tổng
+  điểm tiêu chí; khi sửa điểm câu chấm tự động, lời dặn thành tooltip cạnh ô Điểm.
+* Trang Giao bài (rà Kiểm tra 2026-12-09): giải thích phần Lặp lại hằng tuần thành
+  tooltip cạnh tiêu đề; popup Thêm học viên, Cộng giờ, Cho làm lại đưa lời dặn vào khung
+  nền nhẹ đầu nội dung popup thay cho dòng dưới tiêu đề; tooltip Hạn làm lại tách hai ý.
+* Trang Đăng ký (tab Học viên của Giao bài, rà Kiểm tra 2026-12-09): tiêu đề cột Nguồn
+  có tooltip nêu Tự đăng ký, Được giao (ghi danh cũ, không tạo mới), Lượt giao; cột
+  Trạng thái nêu Đang hiệu lực, Hết lượt, Đã hủy (không bắt đầu lượt mới, bài đã nộp
+  vẫn giữ). Tên in đậm như tooltip liệt kê lựa chọn ở các form.
+* Thi Nói hẹn giờ (rà Kiểm tra 2026-12-09): tab Ca hỏi thi của bài thi tổ hợp đưa giải
+  thích ca vào tooltip cạnh tiêu đề (tách hai ý: ca cho chặng nào; thí sinh đặt chậm
+  nhất 2 giờ trước giờ ca), cột Trạng thái có tooltip Đang mở, Đã huỷ; popup Thêm/Sửa
+  ca đưa lời dặn vào khung nền nhẹ; trang Lịch hỏi thi có tooltip cột Trạng thái (Chờ
+  hỏi, Đang hỏi, Hoàn tất, Vắng), mỗi trạng thái gọi đúng tên nút (Bắt đầu hỏi, Hoàn
+  tất) và Vắng chỉ chỗ mở lại (nút Hẹn lại ở kết quả bài thi); trang hỏi thi có tooltip
+  cách tính điểm câu từ tiêu chí như trang chấm bài, lời báo chưa đến giờ ghi cả ngày ca.
 * Tab Thông tin của đề (rà Kiểm tra 2026-12-09) xếp ba cột, hai hàng đầu chung cho
   đề thường và Bài thi tổ hợp: Loại, Danh mục, Thời gian; Số lượt làm, Hiện kết
   quả, Điểm đạt. Đề thường thêm Trộn thứ tự, Số lần nghe (khi đề có âm thanh), Chỉ
@@ -701,6 +723,10 @@ Answer Files (ghi âm)
   điểm (tooltip mỗi nhóm liệt kê mọi lựa chọn; chặng Tự chọn thêm lý do không dùng
   Điểm gốc ở đầu tooltip); hàng 3 các ô số đang dùng (Số đề chọn, Điểm quy đổi, Điểm
   liệt, Nghỉ sau chặng hoặc Hạn thi Nói) chia đều một hàng; Bảng quy đổi cuối form.
+  Bảng quy đổi nhập từng dòng (rà Kiểm tra 2026-12-09): cột #, Từ điểm gốc, Điểm
+  chặng, nút xoá; nút Thêm dòng kèm số dòng/201; form mới có sẵn hai dòng, dòng đầu 0.
+  Dán hai cột từ Excel vào một ô thì điền các dòng từ ô đó trở xuống; dán một cột thì
+  điền cột đó. Gửi lên vẫn là văn bản cũ (mỗi dòng một mức, Tab ở giữa), bỏ dòng trống.
 * Tab Câu hỏi: cột Điểm căn giữa như STT, Trạng thái, Thao tác; nút thao tác xếp
   trên lưới bốn ô (lên, xuống, sửa, xoá phần), nên nút của câu thẳng dưới nút của phần.
 * Tab Xuất bản (đề thường và bài thi tổ hợp): cột Phiên bản căn trái; Xuất bản lúc,

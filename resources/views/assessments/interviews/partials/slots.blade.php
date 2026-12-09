@@ -9,8 +9,11 @@
          @if ($activeTab !== 'interviews') hidden @endif>
     <div class="mk-tablebar">
         <div>
-            <h2 id="assessment-interview-slots-title" class="ui-passage-section-title">{{ __('lf.LF_assessment_interview_tab_slots') }}</h2>
-            <p class="ui-caption">{{ __('lf.LF_assessment_interview_slots_help', ['stage' => $interviewStage->title, 'minutes' => $interviewStage->duration_minutes, 'hours' => \App\Services\Assessment\AssessmentInterviewService::CUTOFF_HOURS]) }}</p>
+            {{-- What the slots are for, in a tip by the heading as the other pages explain a section (rà Kiểm tra 2026-12-09). --}}
+            <h2 id="assessment-interview-slots-title" class="ui-passage-section-title ui-field__label--tip">
+                <span>{{ __('lf.LF_assessment_interview_tab_slots') }}</span>
+                <x-info-tip :text="__('lf.LF_assessment_interview_slots_help', ['stage' => $interviewStage->title, 'minutes' => $interviewStage->duration_minutes, 'hours' => \App\Services\Assessment\AssessmentInterviewService::CUTOFF_HOURS])" />
+            </h2>
         </div>
         <div class="mk-table-top__actions">
             <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($scheduleRoute, ['view' => 'upcoming', 'quiz_id' => $quiz->id]) }}">
@@ -53,7 +56,13 @@
                     <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_interview_examiner') }}</th>
                     <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_interview_place') }}</th>
                     <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_interview_students') }}</th>
-                    <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_category_status') }}</th>
+                    {{-- Each slot status in the header's tip, names bold (rà Kiểm tra 2026-12-09). --}}
+                    @php
+                        $slotStatusHelp = collect(['open', 'cancelled'])->map(fn ($status) => '• '.__('lf.LF_assessment_interview_slot_status_'.$status)."\t"
+                            .__('lf.LF_assessment_interview_slot_status_'.$status.'_help', ['hours' => \App\Services\Assessment\AssessmentInterviewService::CUTOFF_HOURS]))->implode("\n");
+                    @endphp
+                    <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_category_status') }}
+                        <x-info-tip class="lf-info-tip--wide" align="end" :text="$slotStatusHelp" /></th>
                     <th scope="col" class="ux-action-cell">{{ __('lf.table_actions') }}</th>
                 </tr>
             </thead>

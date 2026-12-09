@@ -94,8 +94,11 @@
         <section class="mk-section" aria-labelledby="assessment-statistics-questions-title">
             <div class="ui-summary-head">
                 <div>
-                    <h2 id="assessment-statistics-questions-title">{{ __('lf.LF_assessment_statistics_questions') }}</h2>
-                    <p class="ui-caption">{{ __('lf.LF_assessment_statistics_questions_help', ['easy' => (int) \App\Services\Assessment\AssessmentStatisticsService::EASY_AT, 'hard' => (int) \App\Services\Assessment\AssessmentStatisticsService::HARD_AT, 'min' => \App\Services\Assessment\AssessmentStatisticsService::MIN_FOR_LEVEL]) }}</p>
+                    {{-- What the columns mean, in a tip by the heading as the other pages explain a section (rà Kiểm tra 2026-12-09). --}}
+                    <h2 id="assessment-statistics-questions-title" class="ui-passage-section-title ui-field__label--tip">
+                        <span>{{ __('lf.LF_assessment_statistics_questions') }}</span>
+                        <x-info-tip class="lf-info-tip--wide" :text="__('lf.LF_assessment_statistics_questions_help', ['easy' => (int) \App\Services\Assessment\AssessmentStatisticsService::EASY_AT, 'hard' => (int) \App\Services\Assessment\AssessmentStatisticsService::HARD_AT, 'min' => \App\Services\Assessment\AssessmentStatisticsService::MIN_FOR_LEVEL])" />
+                    </h2>
                     {{-- The rows read fully graded students only: say so while some wait, or "3 đã nộp" above and "2" per question look wrong. A live region, so it follows the quiz picked. --}}
                     <p class="ui-caption ui-asm-stats-counted" data-ui-live-region="questions-counted">@if ($summary['pending'] > 0){{ __('lf.LF_assessment_statistics_questions_counted', ['graded' => $summary['graded'], 'pending' => $summary['pending']]) }}@endif</p>
                 </div>

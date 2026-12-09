@@ -79,7 +79,7 @@
 
     @if ($waiting)
         <section class="mk-section ui-interview-note" role="status">
-            <p class="ui-caption">{{ $started ? __('lf.LF_assessment_interview_ready_help') : __('lf.LF_assessment_interview_not_yet', ['time' => $hour($booking->starts_at)]) }}</p>
+            <p class="ui-caption">{{ $started ? __('lf.LF_assessment_interview_ready_help') : __('lf.LF_assessment_interview_not_yet', ['time' => $hour($booking->starts_at).' '.$day($booking->starts_at)]) }}</p>
         </section>
     @elseif (! $running)
         <section class="mk-section ui-interview-note" role="status">
@@ -123,7 +123,9 @@
                     <div @class(['ui-result-grade', 'ui-result-grade--rubric' => is_array($rubric)])>
                         @if (is_array($rubric))
                             <fieldset class="ui-field ui-result-rubric">
-                                <legend class="ui-field__label">{{ __('lf.LF_assessment_result_rubric', ['title' => $rubric['title']]) }}</legend>
+                                {{-- How the criteria make the question's score, as on the grading page (rà Kiểm tra 2026-12-09). --}}
+                                <legend class="ui-field__label ui-field__label--tip"><span>{{ __('lf.LF_assessment_result_rubric', ['title' => $rubric['title']]) }}</span>
+                                    <x-info-tip :text="__('lf.LF_assessment_result_rubric_help', ['total' => $trim($rubric['total_points']), 'points' => $trim($question->points)])" /></legend>
                                 @foreach ($rubric['items'] as $item)
                                     <div class="ui-result-rubric__row">
                                         <label for="interview-criterion-{{ $question->id }}-{{ $item['key'] }}">

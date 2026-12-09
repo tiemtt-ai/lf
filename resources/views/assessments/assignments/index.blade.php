@@ -203,8 +203,11 @@
         @endphp
         <section class="mk-section" aria-labelledby="assessment-series-title">
             <div class="ui-asm-series-head">
-                <h2 id="assessment-series-title" class="ui-passage-section-title">{{ __('lf.LF_assessment_series_section') }}</h2>
-                <p class="ui-caption">{{ __('lf.LF_assessment_series_section_help') }}</p>
+                {{-- What a weekly series does, in a tip by the heading as the other pages explain a section (rà Kiểm tra 2026-12-09). --}}
+                <h2 id="assessment-series-title" class="ui-passage-section-title ui-field__label--tip">
+                    <span>{{ __('lf.LF_assessment_series_section') }}</span>
+                    <x-info-tip :text="__('lf.LF_assessment_series_section_help')" />
+                </h2>
             </div>
             <div class="mk-table-scroll" role="region" aria-labelledby="assessment-series-title" tabindex="0">
                 <table class="ui-asm-table ui-asm-table--wide" aria-labelledby="assessment-series-title">

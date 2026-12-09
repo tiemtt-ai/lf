@@ -128,10 +128,20 @@
                         <th scope="col" class="mk-sequence">{{ __('lf.table_no') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_registration_student') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_registration_quiz') }}</th>
-                        <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_registration_source') }}</th>
+                        {{-- Each source and status said in the header's tip, names bold, as the forms list their choices (rà Kiểm tra
+                             2026-12-09). --}}
+                        @php
+                            $sourceHelp = collect(\App\Services\Assessment\AssessmentRegistrationService::SOURCES)
+                                ->map(fn ($source) => '• '.__('lf.LF_assessment_registration_source_'.$source)."\t".__('lf.LF_assessment_registration_source_'.$source.'_help'))->implode("\n");
+                            $statusHelp = collect(\App\Services\Assessment\AssessmentRegistrationService::STATUSES)
+                                ->map(fn ($status) => '• '.__('lf.LF_assessment_registration_status_'.$status)."\t".__('lf.LF_assessment_registration_status_'.$status.'_help'))->implode("\n");
+                        @endphp
+                        <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_registration_source') }}
+                            <x-info-tip class="lf-info-tip--wide" :text="$sourceHelp" /></th>
                         <th scope="col" class="mk-count-cell">{{ __('lf.LF_assessment_registration_attempts') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_registration_registered_at') }}</th>
-                        <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_category_status') }}</th>
+                        <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_category_status') }}
+                            <x-info-tip class="lf-info-tip--wide" align="end" :text="$statusHelp" /></th>
                     </tr>
                 </thead>
                 <tbody>

@@ -609,7 +609,8 @@ class AssessmentCompositeExamTest extends TestCase
 
         // The edit form gives the table back; another stage offers it to copy; the Info tab gives the pass mark in points.
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam.'/stages/'.$elective.'/edit', self::AJAX)->assertOk()
-            ->assertSee("0\t0\n1\t5\n3\t9", false)->assertSee('value="table"', false);
+            ->assertSee((string) \Illuminate\Support\Js::from([['from' => '0', 'score' => '0'], ['from' => '1', 'score' => '5'], ['from' => '3', 'score' => '9']]), false)
+            ->assertSee('value="table"', false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$exam.'/stages/create', self::AJAX)->assertOk()
             ->assertSeeText(__('lf.LF_assessment_composite_score_table_copy'))->assertSee('· Tự chọn', false);
         // A teacher is offered only the tables of the exams they may edit.

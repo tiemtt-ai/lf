@@ -117,7 +117,7 @@ class AssessmentResultGradingTest extends TestCase
             // An ungraded answer reads "— / max", and a right choice the student picked carries both labels apart.
             ->assertSeeText(__('lf.LF_assessment_result_grading_pending').' · — /')
             ->assertSeeText(__('lf.LF_assessment_result_chosen').' · '.__('lf.LF_assessment_result_correct_answer'))
-            ->assertSeeText('Bài viết của em')->assertSeeText('Chọn đáp án đúng')->assertSeeText(__('lf.LF_assessment_result_answers_help'))
+            ->assertSeeText('Bài viết của em')->assertSeeText('Chọn đáp án đúng')->assertSee('<strong>Xanh</strong>', false)
             ->assertSeeText(__('lf.LF_assessment_result_accepted', ['answers' => 'Seoul / 서울']))
             ->assertSee('results/'.$attempt->id.'/answers/'.$answer($q['essay'])->id.'/grade', false);
 

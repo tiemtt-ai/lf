@@ -7,8 +7,11 @@
 <section class="mk-section" aria-labelledby="assessment-statistics-distribution-title">
     <div class="ui-summary-head">
         <div>
-            <h2 id="assessment-statistics-distribution-title">{{ __('lf.LF_assessment_statistics_distribution') }}</h2>
-            <p class="ui-caption">{{ __('lf.LF_assessment_statistics_distribution_help') }}</p>
+            {{-- Each section says what it counts in a tip by its heading, as the other pages do (rà Kiểm tra 2026-12-09). --}}
+            <h2 id="assessment-statistics-distribution-title" class="ui-passage-section-title ui-field__label--tip">
+                <span>{{ __('lf.LF_assessment_statistics_distribution') }}</span>
+                <x-info-tip :text="__('lf.LF_assessment_statistics_distribution_help')" />
+            </h2>
         </div>
     </div>
     <div class="mk-table-scroll" data-ui-live-region="distribution" role="region" aria-label="{{ __('lf.LF_assessment_statistics_distribution') }}" tabindex="0">
@@ -46,8 +49,17 @@
 <section class="mk-section" aria-labelledby="assessment-statistics-stages-title">
     <div class="ui-summary-head">
         <div>
-            <h2 id="assessment-statistics-stages-title">{{ __('lf.LF_assessment_statistics_stages') }}</h2>
-            <p class="ui-caption">{{ __('lf.LF_assessment_statistics_stages_help') }}</p>
+            @php
+                $stagesHelp = __('lf.LF_assessment_statistics_stages_help')
+                    ."\n• ".__('lf.LF_assessment_statistics_skipped')."\t".__('lf.LF_assessment_statistics_skipped_help')
+                    // Always listed: picking another exam swaps the table only, not this heading.
+                    ."\n• ".__('lf.LF_assessment_statistics_eliminated')."\t".__('lf.LF_assessment_statistics_eliminated_help')
+                    ."\n".__('lf.LF_assessment_statistics_choices_help');
+            @endphp
+            <h2 id="assessment-statistics-stages-title" class="ui-passage-section-title ui-field__label--tip">
+                <span>{{ __('lf.LF_assessment_statistics_stages') }}</span>
+                <x-info-tip class="lf-info-tip--wide" :text="$stagesHelp" />
+            </h2>
         </div>
     </div>
     <div class="mk-table-scroll" data-ui-live-region="stages" role="region" aria-label="{{ __('lf.LF_assessment_statistics_stages') }}" tabindex="0">

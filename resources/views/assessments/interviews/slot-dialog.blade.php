@@ -16,13 +16,16 @@
     <header class="ui-modal__header">
         <div>
             <h3 id="assessment-interview-slot-dialog-title">{{ $editing ? __('lf.LF_assessment_interview_slot_edit') : __('lf.LF_assessment_interview_slot_create') }}</h3>
-            <p class="ui-caption">{{ $editing ? ($booked > 0 ? trans_choice('lf.LF_assessment_interview_slot_edit_booked', $booked, ['count' => $booked]) : __('lf.LF_assessment_interview_slot_edit_help')) : __('lf.LF_assessment_interview_slot_create_help') }}</p>
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
     </header>
     <div class="ui-modal__body">
         <div class="ui-modal__grid">
+            {{-- The popup's note on a light card at the top of the body, as the other forms say their notes (rà Kiểm tra 2026-12-09). --}}
+            <div class="ui-note-card ui-field--full">
+                <p class="ui-note-card__text">{{ $editing ? ($booked > 0 ? trans_choice('lf.LF_assessment_interview_slot_edit_booked', $booked, ['count' => $booked]) : __('lf.LF_assessment_interview_slot_edit_help')) : __('lf.LF_assessment_interview_slot_create_help') }}</p>
+            </div>
             <div class="ui-field" data-ui-error-for="date">
                 <label class="ui-field__label" for="assessment-interview-slot-date"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_interview_slot_date') }}</label>
                 @if ($editing && $booked > 0)
