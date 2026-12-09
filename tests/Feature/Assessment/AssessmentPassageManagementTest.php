@@ -104,9 +104,9 @@ class AssessmentPassageManagementTest extends TestCase
         $this->actingAs($this->admin)->get(self::ADMIN)->assertOk()
             ->assertSeeText(__('lf.LF_assessment_question_skill_listening'))
             ->assertDontSee('<p class="ui-caption">'.__('lf.LF_assessment_question_not_set'), false);
-        // The page explains a passage in a tooltip; no sample sketch.
+        // Under Ngân hàng câu hỏi (Amendment 1.21) the description says what a passage is; no sample sketch.
         $this->actingAs($this->admin)->get(self::ADMIN)->assertOk()
-            ->assertSee('data-tooltip="'.e(__('lf.LF_assessment_passages_tip')).'"', false)
+            ->assertSeeText(__('lf.LF_assessment_passages_help'))->assertDontSee('ui-page-head__tip', false)
             ->assertDontSee('ui-passage-demo', false);
         $this->actingAs($this->admin)->get(self::ADMIN.'?status=draft')->assertOk()
             ->assertSeeText('Bài đọc số một')->assertDontSeeText('Bài nghe số hai');

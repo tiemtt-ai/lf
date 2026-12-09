@@ -34,8 +34,9 @@
         </div>
     @endif
 
-    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_passages')" :text="__('lf.LF_assessment_passages_help')"
-                    :tip="__('lf.LF_assessment_passages_tip')" />
+    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_bank')" :text="__('lf.LF_assessment_passages_help')" />
+
+    @include('assessments.partials.bank-tabs', ['activeTab' => 'passages'])
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters">

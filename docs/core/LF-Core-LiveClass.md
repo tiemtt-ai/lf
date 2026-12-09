@@ -1051,7 +1051,8 @@ Không thêm bảng, cột hay migration. Mọi phần dưới đây chỉ chạ
 
 Owner duyệt đề xuất nghiệp vụ ngày 2026-11-17. Nguồn chi tiết: ADR-0002 § Attendance
 Policy And Recording Amendment. Đã triển khai ngày 2026-11-17: bộ quy tắc điểm danh, màn
-quản lý `/admin/attendance-policies` (mục "Quy tắc điểm danh" trong nhóm menu "Lớp học"), ô
+quản lý `/admin/attendance-policies` (từ 2026-12-09 là tab "Quy tắc điểm danh" cạnh "Danh sách
+lớp học" của mục menu "Lớp học", không còn menu con; trước là mục trong nhóm "Lớp học"), ô
 chọn bộ quy tắc ở popup sửa lớp, mã QR đọc mốc từ bộ của lớp, nút Điểm danh, vào phòng
 họp, mở bảng, điểm danh tay của giáo viên (`/teacher/cohorts/{cohort}/attendance`, mở từ
 "Lớp của tôi"), lịch sử sửa và tự ghi vắng (`liveclass:mark-absent`, mỗi phút). Tất cả vẫn

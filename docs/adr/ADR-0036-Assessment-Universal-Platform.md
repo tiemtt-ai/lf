@@ -1,12 +1,12 @@
 # ADR-0036 — Assessment Universal Platform
 
-Version: 1.20
+Version: 1.21
 
 Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-08
+Last Updated: 2026-12-09
 
 Proposal Date: 2026-11-27
 
@@ -1090,6 +1090,7 @@ Không có công tắc, không lưu cài đặt:
    thi. Với giáo viên giữ điều kiện hiện có (soạn đề, hoặc là giám khảo của một
    ca) cộng điều kiện trên. Route không đổi: mở thẳng địa chỉ vẫn vào được theo
    quyền như trước.
+   > Sửa bởi Amendment 1.21 (2026-12-09): Lịch hỏi thi là tab của Kết quả & Chấm bài.
 
 ## D12.3 — Chữ phía học viên và chữ "cấp"
 
@@ -1630,6 +1631,39 @@ Owner: "Duyệt" — duyệt toàn văn, tài liệu database và năm điểm:
 3. Điểm liệt theo nghĩa "≤" như THPT; chặng bỏ là liệt.
 4. Liệt thì không đạt cả trong khoá học (ADR-0032).
 5. Xếp loại / bậc để sau.
+
+---
+
+# Amendment 1.21 — Menu Kiểm tra theo luồng việc (Approved 2026-12-09)
+
+> Đã làm 2026-12-09 (không đổi route, quyền, schema; test `AssessmentNavigationTest`, `AssessmentAuthoringShortcutsTest`).
+
+Menu Kiểm tra có 8 mục ngang hàng, trong đó Ngữ liệu, Tiêu chí chấm, Lịch hỏi
+thi và Danh mục là phần phụ trợ của một bước khác. Owner hỏi ngày 2026-12-09 có
+nên chỉ để mục chính theo luồng quan trọng và gom phần phụ; Owner chọn phương án
+5 mục ("Làm theo 5 mục"), sau khi chỉ ra Danh mục dùng cho cả đề nên không gom
+vào Ngân hàng câu hỏi. Thêm D12.6; sửa D12.2 mục 2.
+
+## D12.6 — Năm mục theo luồng soạn → ghép đề → giao → chấm
+
+1. Thứ tự menu (quản trị): **Ngân hàng câu hỏi**, Đề / Bài tập, Giao bài, Kết quả
+   & Chấm bài, **Danh mục** cuối cùng. Giáo viên như trên, không có Danh mục.
+2. **Ngân hàng câu hỏi** mở Câu hỏi; ba trang Câu hỏi | Ngữ liệu | Tiêu chí chấm
+   là tab của mục này, cùng kiểu tab trang như Giao bài. Tiêu đề trang là tên mục,
+   dòng mô tả là của từng tab.
+3. **Lịch hỏi thi** là tab của Kết quả & Chấm bài (Tất cả bài làm | Chờ chấm |
+   Lịch hỏi thi | Thống kê). Hôm nay | Sắp tới | Đã qua chưa ghi thành nút chọn
+   trong tab. Giám khảo không có quyền xem kết quả thấy mục Kết quả & Chấm bài mở
+   thẳng tab này, chỉ một tab.
+4. **Danh mục** đứng riêng vì dùng chung cho câu hỏi, ngữ liệu, tiêu chí chấm, đề
+   và phạm vi chấm; ở cuối vì là việc thiết lập.
+5. Route, quyền và điều kiện hiện Lịch hỏi thi (D12.2) giữ nguyên; trang của
+   tab đánh dấu mục menu chứa nó và breadcrumb mang tên mục đó.
+
+## D12.2 (sửa mục 2)
+
+Điều kiện hiện "Lịch hỏi thi" áp cho **tab** trong Kết quả & Chấm bài, không còn
+là mục menu (D12.6).
 
 ---
 

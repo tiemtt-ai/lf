@@ -77,9 +77,10 @@ class BackendLayoutNavigationTest extends TestCase
             ->assertSee('class="backend-sidebar-icon admin-icon"', false)
             ->assertSee('data-sidebar-icon="home"', false)
             ->assertSee('data-sidebar-icon="users"', false)
-            ->assertSee('data-sidebar-icon="book-marked"', false)
+            // Đầu ra & năng lực is a child of Khóa học since 2026-12-09: only Templates use it.
+            ->assertDontSee('data-sidebar-icon="book-marked"', false)
             ->assertDontSee('data-sidebar-icon="shopping-bag"', false)
-            ->assertSee('href="https://tenant-a.localhost/admin/learning-frameworks"', false)
+            ->assertSee('<a class="admin-nav__child" href="https://tenant-a.localhost/admin/learning-frameworks"', false)
             ->assertSeeText(__('lf.LF_learning_frameworks'))
             ->assertDontSee('x-on:click="handleSidebarNavigation($event)"', false);
 
@@ -105,19 +106,18 @@ class BackendLayoutNavigationTest extends TestCase
 
         $adminHtml = $this->actingAs($admin)->get('https://tenant-a.localhost/admin/course-products')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/<button[^>]+aria-label="'.preg_quote($group, '/').'"[^>]+data-active-parent="true"/', $adminHtml);
-        foreach (['course-categories', 'course-templates', 'course-products', 'media'] as $page) {
-            $this->assertMatchesRegularExpression('/class="admin-nav__child" href="[^"]+\/admin\/'.$page.'"/', $adminHtml);
-        }
+        // The work first (Template → Sản phẩm, Media), what is set up once last (Owner 2026-12-09).
+        preg_match_all('/class="admin-nav__child" href="[^"]+\/admin\/([a-z-]+)"/', $adminHtml, $children);
+        $this->assertSame(['course-templates', 'course-products', 'media', 'course-categories', 'learning-frameworks'], array_slice($children[1], 0, 5));
         $this->assertMatchesRegularExpression('/class="admin-nav__child" href="[^"]+\/admin\/course-products"[^>]*aria-current="page"/', $adminHtml);
-        // Enrolment, classes and learning outcomes stay first-level, after the group.
+        // Enrolment and classes stay first-level, after the group.
         $this->assertLessThan(strpos($adminHtml, '/admin/course-enrollments'), strpos($adminHtml, '/admin/media'));
         $this->assertMatchesRegularExpression('/class="admin-nav__item" href="[^"]+\/admin\/course-enrollments"/', $adminHtml);
 
         $teacherHtml = $this->actingAs($teacher)->get('https://tenant-a.localhost/teacher/media')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/<button[^>]+aria-label="'.preg_quote($group, '/').'"[^>]+data-active-parent="true"/', $teacherHtml);
-        foreach (['course-categories', 'course-templates', 'media'] as $page) {
-            $this->assertMatchesRegularExpression('/class="admin-nav__child" href="[^"]+\/teacher\/'.$page.'"/', $teacherHtml);
-        }
+        preg_match_all('/class="admin-nav__child" href="[^"]+\/teacher\/([a-z-]+)"/', $teacherHtml, $children);
+        $this->assertSame(['course-templates', 'media', 'course-categories'], array_slice($children[1], 0, 3));
         $this->assertDoesNotMatchRegularExpression('/admin-nav__child" href="[^"]+\/teacher\/course-products/', $teacherHtml);
     }
 

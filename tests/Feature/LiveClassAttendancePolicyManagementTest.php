@@ -50,31 +50,31 @@ class LiveClassAttendancePolicyManagementTest extends TestCase
         ]);
     }
 
-    public function test_the_admin_menu_groups_the_class_list_and_the_policies_once_attendance_is_on(): void
+    public function test_lop_hoc_is_one_menu_entry_with_the_policies_as_a_tab_once_attendance_is_on(): void
     {
         $customerId = $this->tenant();
         $admin = $this->user($customerId, 'customer_admin');
         $cohorts = 'https://tenant-a.localhost/admin/course-cohorts';
-        $current = fn (string $html, string $url): bool => (bool) preg_match(
-            '/<a class="admin-nav__child" href="'.preg_quote($url, '/').'"\s+aria-current="page"/', $html);
+        $entry = fn (string $html): bool => (bool) preg_match(
+            '/<a class="admin-nav__item" href="'.preg_quote($cohorts, '/').'"[^>]*aria-current="page"/', $html);
 
         // Off (the default): one plain "Lớp học" entry, no policies link in the menu or on the class list.
         $page = $this->actingAs($admin)->get($cohorts)->assertOk();
         $page->assertSee('class="admin-nav__item" href="'.$cohorts.'"', false)
             ->assertDontSee('href="'.self::URL.'"', false);
 
+        // On: still one entry (Owner 2026-12-09); Danh sách lớp học | Quy tắc điểm danh are tabs of both pages, and the
+        // entry is current on each.
         config(['liveclass.attendance_enabled' => true]);
         $list = $this->actingAs($admin)->get($cohorts)->assertOk()
-            ->assertSeeText(__('lf.LF_navigation_menu_admin_cohort_list'))
-            ->assertSeeText(__('lf.LF_navigation_menu_admin_attendance_policies'))->getContent();
-        $this->assertTrue($current($list, $cohorts));
-        $this->assertFalse($current($list, self::URL));
-        // The policies page marks its own entry, not the class list.
-        $policies = $this->actingAs($admin)->get(self::URL)->assertOk()->getContent();
-        $this->assertTrue($current($policies, self::URL));
-        $this->assertFalse($current($policies, $cohorts));
-        // The class list no longer carries a second way in.
+            ->assertSeeInOrder([__('lf.LF_navigation_menu_admin_cohort_list'), __('lf.LF_navigation_menu_admin_attendance_policies')])
+            ->getContent();
+        $this->assertTrue($entry($list));
+        $this->assertStringNotContainsString('admin-nav__child" href="'.self::URL.'"', $list);
         $this->assertSame(1, substr_count($list, 'href="'.self::URL.'"'));
+        $policies = $this->actingAs($admin)->get(self::URL)->assertOk()
+            ->assertSee('<a href="'.self::URL.'" class="course-template-tab cursor-interaction is-active"', false)->getContent();
+        $this->assertTrue($entry($policies));
     }
 
     public function test_a_policy_is_created_within_the_documented_limits(): void

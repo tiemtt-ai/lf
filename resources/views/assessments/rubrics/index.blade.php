@@ -32,7 +32,9 @@
         </div>
     @endif
 
-    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_rubrics')" :text="__('lf.LF_assessment_rubrics_help')" />
+    <x-ui-list-head :title="__('lf.LF_navigation_menu_assessment_bank')" :text="__('lf.LF_assessment_rubrics_help')" />
+
+    @include('assessments.partials.bank-tabs', ['activeTab' => 'rubrics'])
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters ui-rubric-filterbar">

@@ -4366,6 +4366,9 @@
 .lf-admin-ui .ui-framework-setup__name { display: block; font-weight: 600; color: var(--ui-text); }
 
 /* Buổi hỏi thi Nói (ADR-0038 D4.2): the state note and the scoring form below the student's header. */
+/* Lịch hỏi thi as a tab of Kết quả & Chấm bài (ADR-0036 Amendment 1.21): Hôm nay | Sắp tới | Đã qua chưa ghi as chips. */
+.lf-admin-ui .ui-interview-views { padding: 16px 20px 0; }
+.lf-admin-ui a.ui-chip.is-active .ui-tab-count { background: var(--ui-white); color: var(--ui-primary); }
 .lf-admin-ui .mk-section.ui-interview-note { margin-top: 18px; padding: 18px 22px; }
 .lf-admin-ui .mk-section.ui-interview-paper { margin-top: 18px; padding-bottom: 18px; }
 .lf-admin-ui .ui-interview-paper > .mk-tablebar, .lf-admin-ui .ui-interview-paper > .mk-table-top__actions { padding-inline: 22px; }

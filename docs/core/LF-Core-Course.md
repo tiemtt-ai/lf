@@ -318,6 +318,14 @@ Database:
 core_course_categories
 ```
 
+## Menu quản trị (Owner 2026-12-09)
+
+Nhóm **Khóa học** trên left menu xếp việc làm trước, thiết lập sau: Template khóa
+học, Sản phẩm khóa học, Thư viện Media, Danh mục khóa học, **Đầu ra & năng lực**
+(`/admin/learning-frameworks`; trước là mục cấp một, chỉ Template dùng nên vào
+nhóm này). Giáo viên: Template khóa học, Thư viện Media, Danh mục khóa học. Ghi
+danh khóa học và Lớp học là mục cấp một sau nhóm. Route và quyền không đổi.
+
 ## Course Template Lifecycle And Product Eligibility
 
 This section is the canonical source of truth for the relationship between a

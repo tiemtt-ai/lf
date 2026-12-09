@@ -44,7 +44,7 @@ class AssessmentAuthoringShortcutsTest extends TestCase
         $this->teacher = $this->createUser('teacher');
     }
 
-    public function test_composite_has_its_button_beside_tao_de_and_the_interview_menu_waits_for_use(): void
+    public function test_composite_has_its_button_beside_tao_de_and_the_interview_tab_waits_for_use(): void
     {
         // No Mẫu đề (ADR-0036 Amendment 1.16 D13.2): Tạo bài thi tổ hợp sits beside Tạo đề again.
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes')->assertOk()
@@ -52,10 +52,11 @@ class AssessmentAuthoringShortcutsTest extends TestCase
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create?kind=composite', self::AJAX)->assertOk()
             ->assertSee('name="quiz_kind" value="composite"', false);
 
-        $menu = fn () => $this->actingAs($this->admin)->get('https://tenant-a.localhost/admin')->assertOk()->getContent();
+        // Lịch hỏi thi, a tab of Kết quả & Chấm bài (Amendment 1.21), waits until the centre uses chặng Nói hẹn giờ.
+        $menu = fn () => $this->actingAs($this->admin)->get(self::ADMIN.'/results')->assertOk()->getContent();
         $this->assertStringNotContainsString('/admin/assessments/interviews"', $menu());
 
-        // A composite with a chặng Nói hẹn giờ, even a draft, brings Lịch hỏi thi into the menu.
+        // A composite with a chặng Nói hẹn giờ, even a draft, brings the tab.
         $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', ['quiz_kind' => 'composite', 'title' => 'Thi Nói', 'assessment_type' => 'exam',
             'max_attempts' => '1', 'show_result_mode' => 'after_grading'], self::AJAX)->assertCreated();
         $composite = (int) DB::table('core_assessment_quizzes')->max('id');

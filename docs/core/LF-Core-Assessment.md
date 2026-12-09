@@ -800,11 +800,14 @@ Answer Files (ghi âm)
 * Quản trị và giáo viên tạo bài thi đặt hộ, đổi, huỷ lịch ở trang kết quả bài thi
   (Kết quả & Chấm bài), kể cả sau mốc 2 giờ; quản trị **Hẹn lại** chặng đã đóng vì
   vắng hoặc quá hạn (hạn mới = lúc hẹn lại + số ngày hạn).
-* Menu **Lịch hỏi thi** (`/{admin|teacher}/assessments/interviews`): tab Hôm nay |
-  Sắp tới | Đã qua chưa ghi; quản trị lọc theo bài thi, giám khảo, ngày. Menu chỉ
-  hiện khi trung tâm đã có bài thi tổ hợp có chặng Nói hẹn giờ (nháp hoặc đã xuất
-  bản) hoặc đã có ca (ADR-0036 Amendment 1.11, D12.2); giáo viên thấy menu khi
-  thêm điều kiện soạn đề được hoặc là giám khảo của một ca. Địa chỉ vẫn mở được. Từ giờ ca, giám khảo mở
+* **Lịch hỏi thi** (`/{admin|teacher}/assessments/interviews`) là tab của Kết quả &
+  Chấm bài (ADR-0036 Amendment 1.21; trước là mục menu riêng), chia Hôm nay |
+  Sắp tới | Đã qua chưa ghi bằng nút chọn; quản trị lọc theo bài thi, giám khảo,
+  ngày. Tab chỉ hiện khi trung tâm đã có bài thi tổ hợp có chặng Nói hẹn giờ (nháp
+  hoặc đã xuất bản) hoặc đã có ca (Amendment 1.11, D12.2); giáo viên thấy tab khi
+  thêm điều kiện soạn đề được hoặc là giám khảo của một ca. Giám khảo không có
+  quyền xem kết quả thấy mục Kết quả & Chấm bài mở thẳng tab này, chỉ một tab. Địa
+  chỉ vẫn mở được. Từ giờ ca, giám khảo mở
   thí sinh: **Bắt đầu hỏi** tạo lượt làm con của đề Nói (học viên không làm được
   đề này, cũng không nộp được nó hay kết thúc chặng: `submitChild()` từ chối và
   "Nộp chặng" chỉ tính chặng làm liền, 2026-11-30), nhập điểm từng câu hoặc theo tiêu chí chấm, nhận xét, **Hoàn tất** thì
@@ -1072,11 +1075,14 @@ câu có rubric: điểm câu = tổng điểm tiêu chí ÷ tổng rubric × đ
 | Khách | Xem danh sách đề *Mở đăng ký* (chỉ thông tin giới thiệu) |
 
 Khu quản trị: mục **Kiểm tra** trên left menu ở `/admin/assessments` và
-`/teacher/assessments`, gồm Danh mục,
-Câu hỏi, Ngữ liệu, Tiêu chí chấm, Đề / Bài tập, Giao bài (tab Lượt giao | Ghi
-danh), Kết quả & Chấm bài, Lịch hỏi thi (khi đã dùng chặng Nói hẹn giờ). Học
-viên dùng mục **Assessments** trên website tenant; không có portal học viên
-riêng.
+`/teacher/assessments`, xếp theo luồng việc (ADR-0036 Amendment 1.21, 2026-12-09):
+**Ngân hàng câu hỏi** (tab Câu hỏi | Ngữ liệu | Tiêu chí chấm), Đề / Bài tập,
+Giao bài (tab Lượt giao | Ghi danh), Kết quả & Chấm bài (tab Tất cả bài làm |
+Chờ chấm | Lịch hỏi thi khi đã dùng chặng Nói hẹn giờ | Thống kê), cuối cùng
+**Danh mục** (chỉ quản trị; dùng chung cho câu hỏi, ngữ liệu, tiêu chí chấm, đề
+và phạm vi chấm). Địa chỉ từng trang giữ nguyên; trang con đánh dấu mục menu chứa
+nó. Học viên dùng mục **Assessments** trên website tenant; không có portal học
+viên riêng.
 
 "Bài kiểm tra của tôi" (trước 2026-12-02 là "Đề thi của tôi"; ADR-0036 Amendment
 1.11, D12.3) là **tab** trong trang Assessments (`/assessments/my`), không
@@ -1327,6 +1333,7 @@ Cập nhật 2026-11-30.
 | Sửa sau rà soát 2026-12-02 (12 lỗi): mỗi ô Điền chỗ trống một lần trong đề bài (câu cũ có ô lặp vẫn vẽ ô đầu, chỗ sau thành (n) ____); Nối cặp có vế phải trùng chữ chọn được cho cả hai; Kiểm tra (Luyện tập) giữ câu văn của Điền chỗ trống; hết giờ hoặc bấm Nộp: dừng ghi âm, chờ tệp đang gửi tối đa 15 giây; Quiz trong khoá: bài đang làm luôn làm tiếp được dù truy cập vừa đóng (ghi danh khoá huỷ thì không); Đề thi đang mở đăng ký không Sửa lượt giao sang hạn còn hiệu lực, không Cho làm lại, và hạn riêng còn chạy tính là đang giao (D4.10); sửa đáp án: dưới Cho điểm tất cả đáp án là lần Đổi đáp án đúng gần nhất, kết thúc được mà không thêm đáp án (D9.6); ca hỏi thi: đếm chỗ và giờ trùng của giám khảo đọc có khoá, ca đã Hoàn tất / Vắng giữ giờ, ca đang hỏi giữ giám khảo; lượt giao đã huỷ (ghi danh đã hết lượt) không Hẹn lại, close-overdue đóng nốt; xuất bản lại bỏ chặng Nói thì vẫn mở ca cho thí sinh phiên bản cũ đang chờ (`AssessmentInterviewService::interviewStage()`) | Đã làm 2026-12-02 (không đổi schema; test `AssessmentPartialScoringTest`, `AssessmentModesFrameworksTest`, `CourseQuizActivityTest`, `AssessmentStudentActionsTest`, `AssessmentKeyCorrectionTest`, `AssessmentInterviewStageTest`; đã thử trên trình duyệt 2026-12-02, ghi âm lúc hết giờ thử bằng micro giả). Cùng lượt thử: nút Sửa đáp án ở trang Bài làm và Thống kê trước đó không mở hộp (thiếu khung hộp thoại) và lưu xong trang không hiện điểm mới; đã sửa, lưu xong trang tải lại kèm thông báo |
 | Năm việc sau rà toàn module lần hai (ADR-0036 Amendment 1.17): người giao đề chung thấy và huỷ ghi danh của lượt giao mình ở tab Ghi danh; mở đăng ký xét phiên bản đã chốt lúc giao; điểm chặng của bài thi tổ hợp hiện khi đáp án còn bị giữ (chỉ đổi tài liệu); chấm câu gõ coi chữ / số toàn chiều rộng và hai cách đặt dấu oa, oe, uy là một | Đã làm 2026-12-04 (không đổi schema; test `AssessmentRegistrationManagementTest`, `AssessmentStudentActionsTest`, `AssessmentLearnerTest`) |
 | Đợt 3F (ADR-0036 Amendment 1.20, D5.11–D5.13): bảng quy đổi điểm chặng, cách tính tổng (cộng / trung bình, làm tròn), điểm liệt | Đã làm 2026-12-08 (`score_method`, `score_table`, `eliminatory_score` ở `core_assessment_quiz_stages`, `core_assessment_quiz_version_stages`; `total_method`, `total_rounding` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `is_eliminated` ở `core_assessment_attempt_stages`; migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4; test `CompositeScoringTest`, `AssessmentCompositeExamTest`) |
+| Menu Kiểm tra theo luồng việc (ADR-0036 Amendment 1.21, D12.6): 5 mục; Ngân hàng câu hỏi gồm tab Câu hỏi, Ngữ liệu, Tiêu chí chấm; Lịch hỏi thi thành tab của Kết quả & Chấm bài; Danh mục cuối menu | Đã làm 2026-12-09 (không đổi route, quyền, schema; test `AssessmentNavigationTest`, `AssessmentAuthoringShortcutsTest`) |
 | Mọi mục "Không có" ở Phạm vi giai đoạn 1 | Chưa làm |
 
 Kiểm chứng: [LF-Assessment-Learner-Regression-Audit](../quality/LF-Assessment-Learner-Regression-Audit.md).

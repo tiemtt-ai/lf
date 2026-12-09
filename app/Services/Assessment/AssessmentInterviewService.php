@@ -109,6 +109,21 @@ final class AssessmentInterviewService
             || DB::table(self::SLOTS_TABLE)->where('customer_id', $customerId)->exists();
     }
 
+    /**
+     * Whether Lịch hỏi thi shows for the user (D12.2): the centre uses chặng Nói hẹn giờ, and an admin, a teacher who
+     * authors, or the examiner of a ca. Since Amendment 1.21 it is a tab of Kết quả & Chấm bài, not a menu item.
+     */
+    public static function shownTo(?User $user): bool
+    {
+        if ($user === null || ! self::inUse((int) $user->customer_id)) {
+            return false;
+        }
+
+        return $user->role === 'customer_admin'
+            || app(\App\Services\TeacherPermissions::class)->may($user, 'assessment.authoring')
+            || self::isExaminer((int) $user->customer_id, (int) $user->id);
+    }
+
     /** Teachers and admins of the tenant who may be examiners (D2.2). */
     public function examiners(int $customerId): Collection
     {

@@ -25,7 +25,10 @@
         <div class="admin-alert admin-alert-danger" role="alert">{{ $errors->first('policy') }}</div>
     @endif
 
-    <x-ui-list-head :title="__('lf.LF_attendance_policy_title')" :text="__('lf.LF_attendance_policy_description')" />
+    {{-- A tab of Lớp học (Owner 2026-12-09): the menu item's name as title, this tab's description under it. --}}
+    <x-ui-list-head :title="__('lf.LF_navigation_menu_admin_course_cohorts')" :text="__('lf.LF_attendance_policy_description')" />
+
+    @include('course-cohorts.partials.tabs', ['activeTab' => 'policies'])
 
     <section class="mk-section" aria-labelledby="attendance-policies-title">
         <div class="ui-summary-head">

@@ -30,7 +30,10 @@
         <div class="admin-alert admin-alert-danger" role="alert">{{ $errors->first('lifecycle') }}</div>
     @endif
 
-    <x-ui-list-head :title="__('lf.LF_course_cohort_index_heading')" :text="__('lf.LF_course_cohort_index_description')" />
+    @php $cohortTabs = config('liveclass.attendance_enabled') && auth()->user()?->role === 'customer_admin'; @endphp
+    <x-ui-list-head :title="$cohortTabs ? __('lf.LF_navigation_menu_admin_course_cohorts') : __('lf.LF_course_cohort_index_heading')" :text="__('lf.LF_course_cohort_index_description')" />
+
+    @include('course-cohorts.partials.tabs', ['activeTab' => 'cohorts'])
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters ui-enroll-filterbar">

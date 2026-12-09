@@ -58,17 +58,17 @@
         $teacherPermissions = app(\App\Services\TeacherPermissions::class);
         $mayAuthor = $isTeacher && $teacherPermissions->may($portalUser, 'assessment.authoring');
         $mayResults = $isTeacher && $teacherPermissions->may($portalUser, 'assessment.authoring', 'assessment.grading');
-        // Lịch hỏi thi (ADR-0038 D4.1): the examiner of a ca reaches it whatever their permission group. It is in the menu
-        // once the centre uses chặng Nói hẹn giờ (ADR-0036 Amendment 1.11, D12.2); the route stays open as before.
-        $interviewsInUse = $portalUser !== null && \App\Services\Assessment\AssessmentInterviewService::inUse((int) $portalUser->customer_id);
-        $mayInterviews = $isTeacher && $interviewsInUse && ($mayAuthor || \App\Services\Assessment\AssessmentInterviewService::isExaminer((int) $portalUser->customer_id, (int) $portalUser->id));
+        // Lịch hỏi thi (ADR-0038 D4.1, ADR-0036 D12.2) is a tab of Kết quả & Chấm bài (Amendment 1.21): an examiner without
+        // the results permission still reaches it, the menu item then opening that tab.
+        $mayInterviews = $isTeacher && \App\Services\Assessment\AssessmentInterviewService::shownTo($portalUser);
         $portalMenu = $isTeacher
             ? [
                 ['label' => __('lf.LF_navigation_menu_teacher_dashboard'), 'route' => 'teacher.dashboard', 'active' => 'teacher.dashboard', 'visible' => true, 'icon' => 'home'],
+                // The work first, the setting up last (Owner 2026-12-09), as the admin's group.
                 ['label' => __('lf.LF_navigation_group_course_content'), 'route' => null, 'active' => null, 'visible' => true, 'icon' => 'book-open', 'children' => [
-                    ['label' => __('lf.LF_navigation_menu_common_product_categories'), 'route' => 'teacher.course-categories.index', 'active' => 'teacher.course-categories.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_common_course_templates'), 'route' => 'teacher.course-templates.index', 'active' => 'teacher.course-templates.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_admin_media'), 'route' => 'teacher.media.index', 'active' => 'teacher.media.*', 'visible' => true],
+                    ['label' => __('lf.LF_navigation_menu_common_product_categories'), 'route' => 'teacher.course-categories.index', 'active' => 'teacher.course-categories.*', 'visible' => true],
                 ]],
                 // One "Lớp học" group for the teacher's classes and their live Sessions (Owner 2026-11-17).
                 ['label' => __('lf.LF_navigation_group_teacher_classes'), 'route' => null, 'active' => null, 'visible' => true, 'icon' => 'users', 'children' => [
@@ -76,40 +76,35 @@
                     ['label' => __('lf.LF_navigation_menu_teacher_live_sessions'), 'route' => 'teacher.live-sessions.index', 'active' => 'teacher.live-sessions.*', 'visible' => true],
                 ]],
                 ['label' => __('lf.LF_navigation_group_assessment'), 'route' => null, 'active' => null, 'visible' => $mayResults || $mayInterviews, 'icon' => 'file-check', 'children' => [
-                    ['label' => __('lf.LF_navigation_menu_assessment_questions'), 'route' => 'teacher.assessments.questions.index', 'active' => 'teacher.assessments.questions.*', 'visible' => $mayAuthor],
-                    ['label' => __('lf.LF_navigation_menu_assessment_passages'), 'route' => 'teacher.assessments.passages.index', 'active' => 'teacher.assessments.passages.*', 'visible' => $mayAuthor],
-                    ['label' => __('lf.LF_navigation_menu_assessment_rubrics'), 'route' => 'teacher.assessments.rubrics.index', 'active' => 'teacher.assessments.rubrics.*', 'visible' => $mayAuthor],
+                    ['label' => __('lf.LF_navigation_menu_assessment_bank'), 'route' => 'teacher.assessments.questions.index', 'active' => ['teacher.assessments.questions.*', 'teacher.assessments.passages.*', 'teacher.assessments.rubrics.*'], 'visible' => $mayAuthor],
                     ['label' => __('lf.LF_navigation_menu_assessment_quizzes'), 'route' => 'teacher.assessments.quizzes.index', 'active' => 'teacher.assessments.quizzes.*', 'visible' => $mayAuthor],
                     ['label' => __('lf.LF_navigation_menu_assessment_registrations'), 'route' => 'teacher.assessments.assignments.index', 'active' => ['teacher.assessments.assignments.*', 'teacher.assessments.registrations.*'], 'visible' => $mayAuthor],
-                    ['label' => __('lf.LF_navigation_menu_assessment_results'), 'route' => 'teacher.assessments.results.index', 'active' => 'teacher.assessments.results.*', 'visible' => $mayResults],
-                    ['label' => __('lf.LF_navigation_menu_assessment_interviews'), 'route' => 'teacher.assessments.interviews.index', 'active' => 'teacher.assessments.interviews.*', 'visible' => $mayInterviews],
+                    ['label' => __('lf.LF_navigation_menu_assessment_results'), 'route' => $mayResults ? 'teacher.assessments.results.index' : 'teacher.assessments.interviews.index', 'active' => ['teacher.assessments.results.*', 'teacher.assessments.interviews.*'], 'visible' => $mayResults || $mayInterviews],
                 ]],
             ]
             : [
                 ['label' => __('lf.LF_navigation_menu_admin_dashboard'), 'route' => 'admin.dashboard', 'active' => 'admin.dashboard', 'visible' => true, 'icon' => 'home'],
+                // Khóa học in the order of the work, Template → Sản phẩm, with Media; then what is set up once: the
+                // categories and the learning outcomes, which only Templates use (Owner 2026-12-09).
                 ['label' => __('lf.LF_navigation_group_course_content'), 'route' => null, 'active' => null, 'visible' => true, 'icon' => 'book-open', 'children' => [
-                    ['label' => __('lf.LF_navigation_menu_common_product_categories'), 'route' => 'admin.course-categories.index', 'active' => 'admin.course-categories.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_common_course_templates'), 'route' => 'admin.course-templates.index', 'active' => 'admin.course-templates.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_admin_course_products'), 'route' => 'admin.course-products.index', 'active' => 'admin.course-products.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_admin_media'), 'route' => 'admin.media.index', 'active' => 'admin.media.*', 'visible' => true],
+                    ['label' => __('lf.LF_navigation_menu_common_product_categories'), 'route' => 'admin.course-categories.index', 'active' => 'admin.course-categories.*', 'visible' => true],
+                    ['label' => __('lf.LF_learning_frameworks'), 'route' => 'admin.learning-frameworks.index', 'active' => 'admin.learning-frameworks.*', 'visible' => true],
                 ]],
                 ['label' => __('lf.LF_navigation_menu_admin_course_enrollments'), 'route' => 'admin.course-enrollments.index', 'active' => 'admin.course-enrollments.*', 'visible' => true, 'icon' => 'user-plus'],
-                // With attendance switched on, "Lớp học" is a group: the class list and the attendance policies. Off, the
-                // policies have no effect, so it stays the single entry it was (config/liveclass.php).
-                ['label' => __('lf.LF_navigation_menu_admin_course_cohorts'), 'route' => $attendanceMenu ? null : 'admin.course-cohorts.index', 'active' => $attendanceMenu ? null : 'admin.course-cohorts.*', 'visible' => true, 'icon' => 'users', 'children' => $attendanceMenu ? [
-                    ['label' => __('lf.LF_navigation_menu_admin_cohort_list'), 'route' => 'admin.course-cohorts.index', 'active' => 'admin.course-cohorts.*', 'visible' => true],
-                    ['label' => __('lf.LF_navigation_menu_admin_attendance_policies'), 'route' => 'admin.attendance-policies.index', 'active' => 'admin.attendance-policies.*', 'visible' => true],
-                ] : []],
-                ['label' => __('lf.LF_learning_frameworks'), 'route' => 'admin.learning-frameworks.index', 'active' => 'admin.learning-frameworks.*', 'visible' => true, 'icon' => 'book-marked'],
+                // One "Lớp học" entry; with attendance switched on, Quy tắc điểm danh is a tab of the class list, not a menu
+                // item (Owner 2026-12-09). Off, the policies have no effect and the tab is not there (config/liveclass.php).
+                ['label' => __('lf.LF_navigation_menu_admin_course_cohorts'), 'route' => 'admin.course-cohorts.index', 'active' => $attendanceMenu ? ['admin.course-cohorts.*', 'admin.attendance-policies.*'] : 'admin.course-cohorts.*', 'visible' => true, 'icon' => 'users'],
+                // Kiểm tra in the order of the work, soạn → ghép đề → giao → chấm, and Danh mục, shared by all of them, last
+                // (ADR-0036 Amendment 1.21). Ngữ liệu, Tiêu chí chấm and Lịch hỏi thi are tabs of their item.
                 ['label' => __('lf.LF_navigation_group_assessment'), 'route' => null, 'active' => null, 'visible' => true, 'icon' => 'file-check', 'children' => [
-                    ['label' => __('lf.LF_navigation_menu_assessment_categories'), 'route' => 'admin.assessments.categories.index', 'active' => 'admin.assessments.categories.*', 'visible' => true],
-                    ['label' => __('lf.LF_navigation_menu_assessment_questions'), 'route' => 'admin.assessments.questions.index', 'active' => 'admin.assessments.questions.*', 'visible' => true],
-                    ['label' => __('lf.LF_navigation_menu_assessment_passages'), 'route' => 'admin.assessments.passages.index', 'active' => 'admin.assessments.passages.*', 'visible' => true],
-                    ['label' => __('lf.LF_navigation_menu_assessment_rubrics'), 'route' => 'admin.assessments.rubrics.index', 'active' => 'admin.assessments.rubrics.*', 'visible' => true],
+                    ['label' => __('lf.LF_navigation_menu_assessment_bank'), 'route' => 'admin.assessments.questions.index', 'active' => ['admin.assessments.questions.*', 'admin.assessments.passages.*', 'admin.assessments.rubrics.*'], 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_assessment_quizzes'), 'route' => 'admin.assessments.quizzes.index', 'active' => 'admin.assessments.quizzes.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_assessment_registrations'), 'route' => 'admin.assessments.assignments.index', 'active' => ['admin.assessments.assignments.*', 'admin.assessments.registrations.*'], 'visible' => true],
-                    ['label' => __('lf.LF_navigation_menu_assessment_results'), 'route' => 'admin.assessments.results.index', 'active' => 'admin.assessments.results.*', 'visible' => true],
-                    ['label' => __('lf.LF_navigation_menu_assessment_interviews'), 'route' => 'admin.assessments.interviews.index', 'active' => 'admin.assessments.interviews.*', 'visible' => $interviewsInUse],
+                    ['label' => __('lf.LF_navigation_menu_assessment_results'), 'route' => 'admin.assessments.results.index', 'active' => ['admin.assessments.results.*', 'admin.assessments.interviews.*'], 'visible' => true],
+                    ['label' => __('lf.LF_navigation_menu_assessment_categories'), 'route' => 'admin.assessments.categories.index', 'active' => 'admin.assessments.categories.*', 'visible' => true],
                 ]],
                 // Running the centre sits in one group after the teaching modules; the account dropdown keeps only what
                 // belongs to the signed-in person (Owner 2026-11-17).
