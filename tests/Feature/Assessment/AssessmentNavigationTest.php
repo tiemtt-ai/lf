@@ -89,7 +89,7 @@ class AssessmentNavigationTest extends TestCase
 
                 $this->assertMatchesRegularExpression('/<button[^>]+aria-label="'.$group.'"[^>]+data-active-parent="true"/', $html);
                 $this->assertMatchesRegularExpression(
-                '/class="admin-nav__child" href="[^"]+\/'.$area.'\/assessments\/'.(self::MENU_PATHS[$item] ?? $item).'"[^>]*aria-current="page"/',
+                    '/class="admin-nav__child" href="[^"]+\/'.$area.'\/assessments\/'.(self::MENU_PATHS[$item] ?? $item).'"[^>]*aria-current="page"/',
                     $html,
                 );
             }

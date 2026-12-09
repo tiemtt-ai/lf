@@ -33,6 +33,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class AssessmentResultController extends Controller
 {
+    /** What the Trạng thái column shows, and the status filter's values: Đang làm, Chờ thi Nói, Chờ chấm, Đã chấm, Chấm tự động. */
+    public const STATES = ['in_progress', 'interview', 'pending', 'completed', 'not_required'];
+
     public function __construct(
         private readonly Grading $grading,
         private readonly Attempts $attempts,
@@ -94,12 +97,18 @@ final class AssessmentResultController extends Controller
             $attempts->values()->map(fn (object $attempt, int $index) => [
                 $index + 1, $attempt->student_name, $attempt->student_email, $attempt->quiz_title, $attempt->version_no,
                 $attempt->attempt_no, XlsxDownload::dateTime($attempt->started_at), XlsxDownload::dateTime($attempt->submitted_at),
-                XlsxDownload::number($attempt->score), XlsxDownload::number($attempt->max_score),
-                $attempt->score_percentage === null ? '' : XlsxDownload::number($attempt->score_percentage).'%',
+                // A Bài thi tổ hợp not graded yet has no score, as on screen (rà Kết quả 2026-12-09): blank, not its running total.
+                ...($attempt->quiz_kind === 'composite' && $attempt->grading_status === 'pending'
+                    ? ['', XlsxDownload::number($attempt->max_score), '']
+                    : [XlsxDownload::number($attempt->score), XlsxDownload::number($attempt->max_score),
+                        $attempt->score_percentage === null ? '' : XlsxDownload::number($attempt->score_percentage).'%']),
                 $attempt->passed === null ? '' : __($attempt->passed ? 'lf.LF_assessment_result_passed' : 'lf.LF_assessment_result_failed'),
-                $attempt->status === 'in_progress'
-                    ? __('lf.LF_assessment_result_status_in_progress')
-                    : __('lf.LF_assessment_result_grading_'.$attempt->grading_status),
+                // The word of the Trạng thái column, Chờ thi Nói included.
+                __('lf.LF_assessment_result_state_'.match (true) {
+                    $attempt->status === 'in_progress' => 'in_progress',
+                    (int) $attempt->interview_waiting > 0 => 'interview',
+                    default => $attempt->grading_status,
+                }),
                 $official->has((int) $attempt->id) ? __('lf.LF_export_counts_yes') : '',
             ]),
             __('lf.LF_export_file_results'),
@@ -134,14 +143,15 @@ final class AssessmentResultController extends Controller
             'keyword' => trim($validated['keyword'] ?? ''),
             'quiz_id' => isset($validated['quiz_id']) ? (int) $validated['quiz_id'] : null,
             // Chờ chấm holds submitted attempts only (an attempt turns pending on submit), so it has no status filter (rà Kết quả 2026-12-06).
-            'status' => $tab !== 'pending' && in_array($validated['status'] ?? null, ['in_progress', 'submitted', 'graded'], true) ? $validated['status'] : null,
+            // The filter's values are the states the Trạng thái column shows (rà Kết quả 2026-12-09).
+            'status' => $tab !== 'pending' && in_array($validated['status'] ?? null, self::STATES, true) ? $validated['status'] : null,
             'tab' => $tab,
             'grader' => $grader,
         ];
     }
 
-    /** Chờ chấm count on the tab: for a teacher, what is theirs to grade (held by them or by nobody). */
-    private function pendingCount(int $customerId, User $user): int
+    /** Chờ chấm count on the tab: for a teacher, what is theirs to grade (held by them or by nobody). Lịch hỏi thi shows it too. */
+    public function pendingCount(int $customerId, User $user): int
     {
         return $this->withHolder($this->notComposite($this->grading->scoped($customerId, $user)->where('a.grading_status', 'pending')))
             ->when($user->role !== 'customer_admin', fn ($query) => $this->graderFilter($query, $user, 'mine_unassigned'))
@@ -200,12 +210,36 @@ final class AssessmentResultController extends Controller
                 ->where('s.name', 'like', '%'.$filters['keyword'].'%')
                 ->orWhere('s.email', 'like', '%'.$filters['keyword'].'%')))
             ->when($filters['quiz_id'], fn ($query, $id) => $query->where('a.quiz_id', $id))
-            ->when($filters['status'], fn ($query, $status) => $query->where('a.status', $status))
+            ->when($filters['status'], fn ($query, $status) => match ($status) {
+                'in_progress' => $query->where('a.status', 'in_progress'),
+                'interview' => $query->whereExists(fn ($exists) => $this->waitingInterview($exists)),
+                'pending' => $query->where('a.status', '!=', 'in_progress')->where('a.grading_status', 'pending')
+                    ->whereNotExists(fn ($exists) => $this->waitingInterview($exists)),
+                default => $query->where('a.status', '!=', 'in_progress')->where('a.grading_status', $status),
+            })
             ->select('a.*', 'z.title as quiz_title', 'z.created_by as quiz_created_by', 's.name as student_name', 's.email as student_email',
                 'v.version_no', 'v.pass_score_percentage', 'v.assessment_type', 'qa.due_at as assignment_due_at', 'reg.personal_due_at', DB::raw('COALESCE(cp.title, ccp.title) as course_title'), 'ca.enrollment_id as composite_enrollment_id', 'cv.title as composite_title', 'ast.stage_no as composite_stage_no', 'z.quiz_kind', 'ga.assigned_to_user_id as holder_id', 'ga.status as holder_status', 'gu.name as holder_name')
-            ->orderByRaw("CASE WHEN a.grading_status = 'pending' THEN 0 ELSE 1 END")
-            ->orderByDesc('a.submitted_at')
-            ->orderByDesc('a.id');
+            // Chờ chấm, a work list, as each attempt was handed in, the first first; Tất cả, the register, the newest first
+            // (rà Kết quả 2026-12-09).
+            ->addSelect(['interview_waiting' => fn ($exists) => $this->waitingInterview($exists->selectRaw('count(*)'))])
+            // A Bài thi tổ hợp in Tất cả says how many of its stages' quizzes wait in Chờ chấm (rà Kết quả 2026-12-09).
+            ->addSelect(['stage_pending' => fn ($count) => $count->selectRaw('count(*)')->from(Attempts::TABLE.' as pa')
+                ->join(Composites::STAGES_TABLE.' as pst', fn ($join) => $join->on('pst.id', '=', 'pa.attempt_stage_id')->on('pst.customer_id', '=', 'pa.customer_id'))
+                ->whereColumn('pst.attempt_id', 'a.id')->whereColumn('pa.customer_id', 'a.customer_id')
+                ->where('pa.grading_status', 'pending')->where('pa.status', '!=', 'in_progress')])
+            ->when($filters['tab'] === 'pending',
+                fn ($query) => $query->orderBy('a.submitted_at')->orderBy('a.id'),
+                fn ($query) => $query->orderByRaw('a.submitted_at is null')->orderByDesc('a.submitted_at')->orderByDesc('a.id'));
+    }
+
+    /**
+     * Chờ thi Nói (ADR-0038 D7): a Bài thi tổ hợp whose timed stages are done and whose chặng Nói hẹn giờ is not, as the
+     * student's page says. For a whereExists / select sub on `a`.
+     */
+    private function waitingInterview($query)
+    {
+        return $query->from(Composites::STAGES_TABLE.' as wst')->whereColumn('wst.attempt_id', 'a.id')->whereColumn('wst.customer_id', 'a.customer_id')
+            ->whereNotNull('wst.interview_due_at')->where('wst.status', '!=', 'submitted')->where('a.status', '!=', 'in_progress');
     }
 
     /** Thống kê of one quiz: totals and per-question correct rates of the attempts this user may see. */

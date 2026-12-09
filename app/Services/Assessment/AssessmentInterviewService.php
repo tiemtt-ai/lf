@@ -5,6 +5,7 @@ namespace App\Services\Assessment;
 use App\Models\User;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Services\Notifications\NotificationService;
+use App\Services\TeacherPermissions;
 use App\Support\Notifications\NotificationTypes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -120,7 +121,7 @@ final class AssessmentInterviewService
         }
 
         return $user->role === 'customer_admin'
-            || app(\App\Services\TeacherPermissions::class)->may($user, 'assessment.authoring')
+            || app(TeacherPermissions::class)->may($user, 'assessment.authoring')
             || self::isExaminer((int) $user->customer_id, (int) $user->id);
     }
 

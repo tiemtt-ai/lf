@@ -153,9 +153,11 @@
                                 </td>
                                 <td class="ux-action-cell">
                                     @if (in_array((int) $child->id, $reachable, true))
+                                        {{-- Chấm on a quiz waiting for grading, as in the list (rà Kết quả 2026-12-09). --}}
+                                        @php $gradeChild = $child->status !== 'in_progress' && $child->grading_status === 'pending'; @endphp
                                         <a class="ux-row-edit cursor-interaction" href="{{ route($routePrefix.'.show', $child->id) }}"
-                                           aria-label="{{ __('lf.LF_assessment_result_view') }}" data-tooltip="{{ __('lf.LF_assessment_result_view') }}">
-                                            <x-backend-icon name="eye" class="ui-icon" />
+                                           aria-label="{{ __($gradeChild ? 'lf.LF_assessment_result_grade' : 'lf.LF_assessment_result_view') }}" data-tooltip="{{ __($gradeChild ? 'lf.LF_assessment_result_grade' : 'lf.LF_assessment_result_view') }}">
+                                            <x-backend-icon :name="$gradeChild ? 'square-pen' : 'eye'" class="ui-icon" />
                                         </a>
                                     @endif
                                 </td>

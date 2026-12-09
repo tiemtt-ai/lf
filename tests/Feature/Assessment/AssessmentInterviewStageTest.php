@@ -7,6 +7,7 @@ use App\Services\Assessment\AssessmentAttemptService;
 use App\Services\Assessment\AssessmentCompositeAttemptService;
 use App\Services\Assessment\AssessmentStatisticsService;
 use App\Support\Notifications\NotificationTypes;
+use App\Support\SimpleXlsx;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -172,6 +173,45 @@ class AssessmentInterviewStageTest extends TestCase
         // Thống kê: the interview counts as a stage taken, with its score (D7).
         $stats = app(AssessmentStatisticsService::class)->forComposite($this->customerId, $this->admin, $exam)['stages'][1];
         $this->assertSame([0, 1.5], [$stats['skipped'], $stats['highest']]);
+    }
+
+    public function test_the_results_list_shows_an_exam_waiting_for_its_interview_as_such(): void
+    {
+        // Rà Kết quả 2026-12-09: the row says Chờ thi Nói as the student's page does, no "0 / 100" before the stages are
+        // scored, and each stage's quiz has its own grader; the status filter uses the column's words.
+        [$exam] = $this->examWithInterview();
+        $attempt = $this->start($exam);
+        $timed = DB::table('core_assessment_attempt_stages')->where('attempt_id', $attempt)->whereNull('interview_due_at')->first();
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/stages/'.$timed->id.'/submit')->assertRedirect();
+        $badge = '">'.__('lf.LF_assessment_result_state_interview').'</span>';
+
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results')->assertOk()
+            ->assertSee($badge, false)->assertSeeText(__('lf.LF_assessment_grader_by_stage'))
+            ->assertDontSee('<strong class="ui-result-score">0 / ', false)
+            ->assertSee('<option value="interview"', false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results?status=interview')->assertOk()->assertSee($badge, false);
+        // Its stage quiz with a question to grade waits in Chờ chấm, one row; the composite row says so and links there.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results')->assertOk()->assertDontSee('data-result-stage-pending', false);
+        DB::table('core_assessment_attempts')->where('attempt_stage_id', $timed->id)->update(['grading_status' => 'pending']);
+        $child = DB::table('core_assessment_attempts')->where('attempt_stage_id', $timed->id)->value('id');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_result_stage_pending', ['count' => 1]))
+            ->assertSee('href="'.self::ADMIN.'/results/'.$attempt.'#assessment-composite-result-stages"', false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results?tab=pending')->assertOk()->assertDontSee('data-result-stage-pending', false);
+        // Lịch hỏi thi, a tab of the same page, counts Chờ chấm alike.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/interviews')->assertOk()->assertSee('<span class="ui-tab-count">1</span>', false);
+        // The exam's page offers Chấm on that quiz.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$attempt)->assertOk()->assertSee('id="assessment-composite-result-stages"', false)
+            ->assertSee('href="'.self::ADMIN.'/results/'.$child.'"', false)->assertSee('aria-label="'.e(__('lf.LF_assessment_result_grade')).'"', false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/results?status=pending')->assertOk()->assertDontSee($badge, false);
+
+        // The Excel file says the same: no score, no percentage, the total out of which, Chờ thi Nói.
+        $path = tempnam(sys_get_temp_dir(), 'exp');
+        file_put_contents($path, $this->actingAs($this->admin)->get(self::ADMIN.'/results/export')->assertOk()->getContent());
+        $row = SimpleXlsx::read($path)[1];
+        unlink($path);
+        $this->assertSame(['', '', __('lf.LF_assessment_result_state_interview')], [$row[8], $row[10], $row[12]]);
+        $this->assertNotSame('', $row[9]);
     }
 
     public function test_cancelled_and_changed_ca_absent_timeout_and_reopen(): void

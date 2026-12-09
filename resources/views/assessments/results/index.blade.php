@@ -21,8 +21,9 @@
            'mine' => __('lf.LF_assessment_grader_filter_mine'), 'unassigned' => __('lf.LF_assessment_grader_filter_unassigned')];
     $columns = 8;
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_filters')).'"';
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
-    $gradingClass = ['pending' => 'ui-status--inactive', 'completed' => 'ui-status--active', 'not_required' => 'ui-status--active'];
+    // Decimal comma in Vietnamese, as on the student's pages (rà Kết quả 2026-12-09).
+    $trim = \App\Support\ScoreNumber::format(...);
+    $interviewsShown = \App\Services\Assessment\AssessmentInterviewService::shownTo(auth()->user());
 @endphp
 <div id="assessment-result-list" class="lf-admin-ui lf-admin-ui--list" data-assessment-section="results" data-ui-dialog-form-scope data-ui-row-actions
      data-csrf="{{ csrf_token() }}"
@@ -73,8 +74,10 @@
                     <label class="ui-field__label ui-sr-only" for="assessment-result-status">{{ __('lf.LF_assessment_category_status') }}</label>
                     <select id="assessment-result-status" name="status" data-ui-kit-select {!! $selectLabels !!}>
                         <option value="">{{ __('lf.LF_assessment_category_all_statuses') }}</option>
-                        @foreach (['in_progress', 'submitted', 'graded'] as $statusOption)
-                            <option value="{{ $statusOption }}" @selected($filters['status'] === $statusOption)>{{ __('lf.LF_assessment_result_status_'.$statusOption) }}</option>
+                        {{-- The states the Trạng thái column shows; Chờ thi Nói once the centre uses chặng Nói hẹn giờ. --}}
+                        @foreach (\App\Http\Controllers\Assessment\AssessmentResultController::STATES as $statusOption)
+                            @continue($statusOption === 'interview' && ! $interviewsShown)
+                            <option value="{{ $statusOption }}" @selected($filters['status'] === $statusOption)>{{ __('lf.LF_assessment_result_state_'.$statusOption) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -127,8 +130,15 @@
                         @php
                             $held = $attempt->holder_id !== null && $attempt->holder_status === 'active';
                             $mine = $held && (int) $attempt->holder_id === (int) auth()->id();
-                            // A Bài thi tổ hợp is graded through the quizzes of its stages (ADR-0036 D5).
+                            // A Bài thi tổ hợp is graded through the quizzes of its stages (ADR-0036 D5). Until it is graded its
+                            // total is not a score yet: "—", not "0 / 100" (rà Kết quả 2026-12-09).
                             $isComposite = $attempt->quiz_kind === 'composite';
+                            $state = match (true) {
+                                $attempt->status === 'in_progress' => 'in_progress',
+                                (int) ($attempt->interview_waiting ?? 0) > 0 => 'interview',
+                                default => $attempt->grading_status,
+                            };
+                            $showScore = $attempt->score !== null && ! ($isComposite && $attempt->grading_status === 'pending');
                         @endphp
                         <tr>
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $attempts->firstItem() + $loop->index }}</td>
@@ -156,13 +166,15 @@
                                 @endif
                             </td>
                             <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_result_score') }}">
-                                @if ($attempt->score !== null)
+                                @if ($showScore)
+                                    {{-- Always two lines: the score, then "15,79% · Tạm tính" or the verdict (rà Kết quả 2026-12-09). --}}
                                     <strong class="ui-result-score">{{ $trim($attempt->score) }} / {{ $trim($attempt->max_score) }}</strong>
                                     <span class="ui-result-score-meta">
                                         <span class="ui-caption">{{ $trim($attempt->score_percentage) }}%</span>
                                         @if ($attempt->passed !== null)
                                             <span @class(['ui-status', 'ui-result-verdict', 'ui-status--active' => $attempt->passed, 'ui-status--danger' => ! $attempt->passed])>{{ $attempt->passed ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}</span>
                                         @elseif ($attempt->grading_status === 'pending')
+                                            <span class="ui-caption" aria-hidden="true">·</span>
                                             <span class="ui-caption ui-result-provisional ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_result_score_provisional') }}" aria-description="{{ __('lf.LF_assessment_result_score_provisional') }}">{{ __('lf.LF_assessment_result_provisional_short') }}</span>
                                         @endif
                                     </span>
@@ -171,10 +183,12 @@
                                 @endif
                             </td>
                             <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_category_status') }}">
-                                @if ($attempt->status === 'in_progress')
-                                    <span class="ui-status ui-status--draft">{{ __('lf.LF_assessment_result_status_in_progress') }}</span>
-                                @else
-                                    <span class="ui-status {{ $gradingClass[$attempt->grading_status] ?? '' }}">{{ __('lf.LF_assessment_result_grading_'.$attempt->grading_status) }}</span>
+                                <span @class(['ui-status', 'ui-status--draft' => $state === 'in_progress', 'ui-status--inactive' => in_array($state, ['interview', 'pending'], true),
+                                              'ui-status--active' => in_array($state, ['completed', 'not_required'], true)])>{{ __('lf.LF_assessment_result_state_'.$state) }}</span>
+                                @if ($isComposite && $filters['tab'] !== 'pending' && (int) ($attempt->stage_pending ?? 0) > 0)
+                                    {{-- Its stages' quizzes are graded one by one (Chờ chấm lists them): the link opens the exam's stages. --}}
+                                    <a class="ui-caption ui-result-stage-pending" data-result-stage-pending
+                                       href="{{ route($routePrefix.'.show', $attempt->id) }}#assessment-composite-result-stages">{{ __('lf.LF_assessment_result_stage_pending', ['count' => (int) $attempt->stage_pending]) }}</a>
                                 @endif
                             </td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_grader_column') }}">
@@ -185,6 +199,9 @@
                                     @endif
                                 @elseif (! $isComposite && $attempt->status !== 'in_progress' && $attempt->grading_status === 'pending')
                                     <span class="ui-caption">{{ __('lf.LF_assessment_grader_unassigned') }}</span>
+                                @elseif ($isComposite && $attempt->status !== 'in_progress' && $attempt->grading_status === 'pending')
+                                    {{-- Each quiz of each stage has its own grader, in Chờ chấm. --}}
+                                    <span class="ui-caption">{{ __('lf.LF_assessment_grader_by_stage') }}</span>
                                 @else
                                     <span class="ui-caption">—</span>
                                 @endif

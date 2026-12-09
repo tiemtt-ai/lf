@@ -120,6 +120,9 @@ final class AssessmentInterviewController extends Controller
             'slots' => $this->interviews->schedule($customerId, $user, $filters),
             'filters' => $filters,
             'unrecorded' => $this->interviews->unrecordedCount($customerId, $user),
+            // The Chờ chấm tab of the page tabs counts as it does on Kết quả (rà Kết quả 2026-12-09).
+            'pendingCount' => app(TeacherPermissions::class)->may($user, 'assessment.authoring', 'assessment.grading')
+                ? app(AssessmentResultController::class)->pendingCount($customerId, $user) : 0,
             'quizzes' => $this->interviews->scheduleQuizzes($customerId, $user),
             'examiners' => $user->role === 'customer_admin' ? $this->interviews->examiners($customerId) : collect(),
             'routePrefix' => $this->routePrefix($request),

@@ -4117,10 +4117,15 @@
 .lf-admin-ui .ui-result-table .ui-asm-col-date { width: 132px; }
 .lf-admin-ui .ui-result-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lf-admin-ui .ui-result-score { display: block; font-weight: 600; }
-.lf-admin-ui .ui-result-score-meta { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; margin-top: 4px; }
+/* Two lines whatever the width: the score, then "15,79% · Tạm tính" or the verdict (rà Kết quả 2026-12-09). */
+.lf-admin-ui .ui-result-score-meta { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; white-space: nowrap; }
 .lf-admin-ui .ui-result-score-meta .ui-caption { margin: 0; }
+/* Phone cards align left: the second line under the score, not centred. */
+@media (max-width: 640px) { .lf-admin-ui .ui-result-score-meta { justify-content: flex-start; } }
 .lf-admin-ui .ui-result-verdict { min-height: 0; padding: 1px 8px; font-size: 12px; }
 .lf-admin-ui .ui-result-provisional { font-style: italic; }
+.lf-admin-ui .ui-result-stage-pending { display: block; margin-top: 4px; color: var(--ui-primary); white-space: nowrap; }
+.lf-admin-ui .ui-result-stage-pending:hover { text-decoration: underline; }
 /* Phân công chấm (ADR-0027): who holds an attempt, the Giao chấm dialog badges, Giáo viên chấm of a category. */
 .lf-admin-ui .ui-result-col-grader { width: 108px; }
 .lf-admin-ui .ui-result-grader.is-mine { font-weight: 600; color: var(--ui-primary); }

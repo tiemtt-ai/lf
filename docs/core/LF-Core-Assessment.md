@@ -765,7 +765,13 @@ Answer Files (ghi âm)
   `graded` khi mọi lượt làm con đã chấm. Chấm lại lượt làm con tính lại bài thi.
 * Kết quả & Chấm bài: tab Tất cả liệt kê bài thi, không liệt kê lượt làm con; Chờ
   chấm liệt kê lượt làm con (kèm "Trong bài thi tổ hợp … · Chặng n"), không liệt
-  kê bài thi. Thống kê của đề thành phần không tính lượt làm con. Thống kê của
+  kê bài thi. Rà Kết quả 2026-12-09: dòng bài thi chưa chấm xong ghi Điểm "—" (không
+  ghi tổng tạm tính "0 / 100"), Người chấm "Theo từng chặng", Trạng thái **Chờ thi
+  Nói** khi các chặng làm liền đã xong mà chặng Nói hẹn giờ chưa xong (như trang học
+  viên), còn lại Chờ chấm / Đã chấm. Đề thành phần chờ chấm chỉ có trong tab Chờ chấm
+  (mỗi đề một dòng), nên số dòng tab Chờ chấm có thể nhiều hơn lọc "Chờ chấm" ở tab
+  Tất cả; dòng bài thi ở tab Tất cả ghi thêm "N đề chờ chấm", link tới phần Chặng của
+  trang bài thi, nơi đề chờ chấm có nút Chấm. Thống kê của đề thành phần không tính lượt làm con. Thống kê của
   bài thi tổ hợp (D5.10, đợt 3D-1) thay bảng từng câu bằng **Phân bố điểm** (10
   khoảng 10%) và **Từng chặng** (điểm tối đa, trung bình, thấp nhất – cao nhất
   theo điểm tính vào tổng, số bài bỏ chặng, số bài liệt; chặng tự chọn kèm số người chọn và
@@ -1054,7 +1060,14 @@ Tổng điểm, đạt / không đạt
   được hệ thống trả bài trước khi người khác xem danh sách, mở bài, nhận chấm
   hay lưu điểm, nên không chặn giáo viên khác (2026-11-27).
 * Danh sách bài làm có cột Người chấm và bộ lọc theo người chấm; giáo viên ở tab
-  Chờ chấm mặc định thấy "Của tôi và chưa ai nhận". Danh sách đề có cột Người
+  Chờ chấm mặc định thấy "Của tôi và chưa ai nhận". Hai tab khác việc (rà Kết quả
+  2026-12-09): **Tất cả bài làm** là sổ kết quả, mới nộp trước (bài đang làm cuối);
+  **Chờ chấm** là danh sách việc, nộp trước chấm trước. Bộ lọc Trạng thái của tab
+  Tất cả dùng đúng chữ của cột: Đang làm, Chờ thi Nói (khi đã dùng chặng Nói hẹn
+  giờ), Chờ chấm, Đã chấm, Chấm tự động; file Excel ghi cùng chữ và để trống Điểm,
+  % của bài thi tổ hợp chưa chấm xong (vẫn ghi Điểm tối đa). Ô Điểm luôn hai
+  dòng: điểm, rồi "15,79% · Tạm tính" hoặc Đạt / Chưa đạt; số thập phân dấu phẩy
+  như trang học viên. Danh sách đề có cột Người
   chấm (số giáo viên, "Chưa có"; nhãn cảnh báo chỉ ở đề đã xuất bản, đề nháp ghi
   chữ thường; bài thi tổ hợp ghi "—" vì chấm ở đề thành phần — rà lại 2026-12-07). Popup Giao chấm xếp giáo viên đang giữ ít bài
   lên trước và ghi số đề đã chọn mỗi người đang chấm.
