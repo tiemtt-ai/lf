@@ -107,6 +107,8 @@ final class AssessmentQuestionImportService
             ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
             ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
             ->when($filters['cognitive_level'] ?? null, fn ($query, $level) => $query->where('q.cognitive_level', $level))
+            // Xuất only what the user may change (ADR-0040 D3.3), of the Nguồn the list shows.
+            ->tap(fn ($query) => $this->questions->whereSource($query, $customerId, $filters['source'] ?? null, $user))
             // Đang soạn cho (ADR-0036 D6.1): the file holds what the list shows.
             ->orderBy('q.id')
             ->limit(5000)

@@ -5,7 +5,7 @@
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 380,
+  "document_count": 383,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -2003,6 +2003,52 @@
         "database/assessment/core_assessment_quizzes.md",
         "database/assessment/core_assessment_quiz_versions.md",
         "database/assessment/core_assessment_quiz_version_questions.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "adr/ADR-0040-Assessment-Shared-Bank.md",
+      "title": "ADR-0040 — Ngân hàng chung của trung tâm",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question-bank",
+        "permissions"
+      ],
+      "keywords": {
+        "vi": [
+          "ngân hàng chung",
+          "dùng chung",
+          "câu hỏi",
+          "ngữ liệu",
+          "nhân bản đề chung"
+        ],
+        "en": [
+          "shared question bank",
+          "sharing",
+          "teacher scope"
+        ]
+      },
+      "identifiers": [
+        "ADR-0040",
+        "is_shared",
+        "AssessmentQuestionService",
+        "AssessmentPassageService"
+      ],
+      "related_documents": [
+        "adr/ADR-0021-Media-Sharing-Within-Tenant.md",
+        "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "quality/LF-Assessment-Shared-Bank-Proposal.md",
+        "database/assessment/core_assessment_questions.md",
+        "database/assessment/core_assessment_passages.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"
@@ -12237,6 +12283,50 @@
       "routing_source": "LF-INDEX.md"
     },
     {
+      "path": "quality/LF-Assessment-Full-Excel-Import-Proposal.md",
+      "title": "LF Assessment Full Excel Import Proposal",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Draft",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question-bank",
+        "import"
+      ],
+      "keywords": {
+        "vi": [
+          "nhập excel",
+          "nối cặp",
+          "sắp xếp",
+          "ngữ liệu",
+          "ảnh",
+          "âm thanh"
+        ],
+        "en": [
+          "excel import",
+          "matching",
+          "ordering",
+          "passage import",
+          "media zip"
+        ]
+      },
+      "identifiers": [
+        "AssessmentQuestionImportService",
+        "SimpleXlsx"
+      ],
+      "related_documents": [
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "core/LF-Core-Assessment.md",
+        "guide/LF-Assessment-Business-Guide.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
       "path": "quality/LF-Assessment-Grade-Scale-Proposal.md",
       "title": "LF Assessment Grade Scale Proposal",
       "area": "quality",
@@ -12507,6 +12597,50 @@
         "adr/ADR-0025-Assessment-Simple-Administration.md",
         "core/LF-Core-Assessment.md",
         "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "quality/LF-Assessment-Shared-Bank-Proposal.md",
+      "title": "LF Assessment Shared Bank Proposal",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Approved",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question-bank",
+        "permissions"
+      ],
+      "keywords": {
+        "vi": [
+          "ngân hàng chung",
+          "dùng chung",
+          "câu hỏi",
+          "giáo viên",
+          "nhân bản đề chung"
+        ],
+        "en": [
+          "shared question bank",
+          "sharing",
+          "teacher scope",
+          "question bank"
+        ]
+      },
+      "identifiers": [
+        "AssessmentQuestionService",
+        "AssessmentPassageService",
+        "AssessmentQuizService"
+      ],
+      "related_documents": [
+        "adr/ADR-0021-Media-Sharing-Within-Tenant.md",
+        "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "core/LF-Core-Assessment.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

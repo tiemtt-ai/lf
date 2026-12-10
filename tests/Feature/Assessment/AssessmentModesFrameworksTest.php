@@ -287,8 +287,8 @@ class AssessmentModesFrameworksTest extends TestCase
         $bare = (int) DB::table('core_assessment_quizzes')->max('id');
         $this->assertSame([1, 0], [DB::table('core_assessment_quiz_sections')->where('quiz_id', $bare)->count(), DB::table('core_assessment_quiz_questions')->where('quiz_id', $bare)->count()]);
 
-        // A teacher cannot reach another author's quiz.
-        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/quizzes/'.$quiz.'/duplicate', ['content' => 'structure'], self::AJAX)->assertNotFound();
+        // A teacher cannot reach another author's draft (a published admin quiz is a đề chung, ADR-0040 D5.2).
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/quizzes/'.$bare.'/duplicate', ['content' => 'structure'], self::AJAX)->assertNotFound();
     }
 
     public function test_every_form_shows_every_option_whatever_the_category(): void

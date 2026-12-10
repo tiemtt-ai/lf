@@ -1,12 +1,12 @@
 # Table: core_assessment_passages
 
-Version: 1.1
+Version: 1.2
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-01
+Last Updated: 2026-12-10
 
 Document Path: database/assessment/core_assessment_passages.md
 
@@ -127,6 +127,29 @@ Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) D10.2 (đ�
   không bị tách tự động.
 * Đổi `transcript` là thay đổi bản nháp như đổi `content` (cờ "có thay đổi chưa
   xuất bản").
+
+## Amendment 2026-12-10 (ADR-0040 D6, Approved — Owner 2026-12-10) — Dùng chung
+
+Theo [ADR-0040](../../adr/ADR-0040-Assessment-Shared-Bank.md): câu lẻ dùng chung
+cho mọi giáo viên của trung tâm.
+
+| Field | Type | Meaning |
+|---|---|---|
+| is_shared | BOOLEAN NOT NULL DEFAULT false | Ngữ liệu và mọi câu con dùng chung với giáo viên của trung tâm. |
+| shared_by | BIGINT UNSIGNED NULL | Người bật Dùng chung; NULL khi không dùng chung. |
+| shared_at | TIMESTAMP NULL | Lúc bật Dùng chung; NULL khi không dùng chung. |
+
+```sql
+CONSTRAINT chk_asm_passage_shared_stamp CHECK ((is_shared = true) = (shared_at IS NOT NULL) AND (shared_at IS NULL) = (shared_by IS NULL));
+INDEX idx_asm_passages_shared (customer_id, is_shared, status);
+FOREIGN KEY (shared_by) REFERENCES users(id);
+```
+
+* Giáo viên được **dùng** ngữ liệu của mình và ngữ liệu `is_shared = true`; chỉ
+  **sửa** ngữ liệu của mình, không thêm câu con vào ngữ liệu của người khác
+  (ADR-0040 D3).
+* Tắt Dùng chung đặt cả ba cột về false / NULL; câu đã nằm trong đề giữ nguyên.
+* Dữ liệu có sẵn: false.
 
 ## Sample Data
 

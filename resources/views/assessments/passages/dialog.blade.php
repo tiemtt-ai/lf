@@ -139,6 +139,20 @@
                           :disabled="! hasAudio"
                           placeholder="{{ __('lf.LF_assessment_question_transcript_placeholder') }}">{{ $transcriptText }}</textarea>
             </div>
+            {{-- Dùng chung (ADR-0040 D1, D7): its questions follow it. --}}
+            <div class="ui-field ui-field--full">
+                <input type="hidden" name="is_shared" value="0">
+                <label class="ui-switch-row" for="assessment-passage-form-shared">
+                    <span class="ui-switch-row__text">
+                        <b>{{ __('lf.LF_assessment_share_switch') }}</b>
+                        <small>{{ __('lf.LF_assessment_share_switch_help_passage') }}</small>
+                    </span>
+                    <span class="ui-switch">
+                        <input id="assessment-passage-form-shared" type="checkbox" role="switch" name="is_shared" value="1" @checked($passage?->is_shared)>
+                        <span></span>
+                    </span>
+                </label>
+            </div>
         </div>
     </div>
     <x-media-library-picker />

@@ -12,7 +12,8 @@
  *  - `[data-ui-bulk-open]` (data-url-base): a dialog opener for the checked rows (e.g. "Giao chấm"); kept disabled until
  *    something is checked, its `data-url` is the base plus the checked values (`data-ui-bulk-name`, default `ids[]`) and
  *    its `[data-ui-bulk-open-count]` child shows the number like the delete button; a checked item with
- *    `data-ui-bulk-no-open` (e.g. a quiz with nothing to grade by hand) is left out of it;
+ *    `data-ui-bulk-no-open` (e.g. a quiz with nothing to grade by hand) is left out of it; with `data-ui-bulk-open-any` it
+ *    also opens with nothing checked (Dùng chung of every row of the filters);
  *  - `[data-ui-confirm-post]`: a plain POST (e.g. a clean-up that is not tied to a row). Such a button may live outside
  *    the scope (the page heading): `data-ui-row-actions-for="<scope id>"` hands it to that scope.
  * Success: a toast and `ui-dialog-form-saved` so the list refetches (or, when the server answers `redirect`, a reload
@@ -129,7 +130,8 @@ export function initUiKitRowActions(scope, deps = {}) {
         }
         const values = items.filter(box => box.checked && !box.hasAttribute('data-ui-bulk-no-open')).map(box => box.value);
         for (const button of scope.querySelectorAll('[data-ui-bulk-open]')) {
-            button.disabled = values.length === 0;
+            // `data-ui-bulk-open-any`: opens with nothing checked too (e.g. Dùng chung theo bộ lọc).
+            button.disabled = values.length === 0 && !button.hasAttribute('data-ui-bulk-open-any');
             const base = attr(button, 'data-url-base');
             const name = encodeURIComponent(attr(button, 'data-ui-bulk-name') || 'ids[]');
             const query = values.map(value => `${name}=${encodeURIComponent(value)}`).join('&');

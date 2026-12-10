@@ -247,6 +247,32 @@ final class AssessmentQuizService
         });
     }
 
+    /** How many questions of the quiz a copy by `$user` would leave out (the Nhân bản popup says it beforehand). */
+    public function duplicateSkipped(int $customerId, User $user, int $quizId): int
+    {
+        $items = DB::table(self::QUESTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)->pluck('question_id')->map(fn ($id) => (int) $id);
+
+        return $items->count() - $items->intersect($this->copyableQuestionIds($customerId, $user, $quizId))->count();
+    }
+
+    /**
+     * Questions of the quiz that a copy keeps: ones the user may use (ADR-0040 D3), not archived, not in an archived
+     * passage.
+     *
+     * @return list<int>
+     */
+    private function copyableQuestionIds(int $customerId, User $user, int $quizId): array
+    {
+        return app(AssessmentQuestionService::class)->usable($customerId, $user, 'q')
+            ->leftJoin(AssessmentPassageService::TABLE.' as p', function ($join): void {
+                $join->on('p.id', '=', 'q.passage_id')->on('p.customer_id', '=', 'q.customer_id');
+            })
+            ->whereIn('q.id', DB::table(self::QUESTIONS_TABLE)->select('question_id')->where('customer_id', $customerId)->where('quiz_id', $quizId))
+            ->where('q.status', '<>', 'archived')
+            ->where(fn ($query) => $query->whereNull('q.passage_id')->orWhere('p.status', '<>', 'archived'))
+            ->pluck('q.id')->map(fn ($id) => (int) $id)->all();
+    }
+
     /**
      * Nhân bản đề (ADR-0036 D11.4): a new draft of the user, "Bản sao của …", with the source's settings, sections and
      * quotas; with its questions too when asked (the same bank questions, not copies). A question that is archived, or
@@ -258,7 +284,8 @@ final class AssessmentQuizService
     public function duplicate(int $customerId, User $user, int $quizId, bool $withQuestions): array
     {
         return DB::transaction(function () use ($customerId, $user, $quizId, $withQuestions): array {
-            $source = $this->find($customerId, $user, $quizId);
+            // Nhân bản đề chung (ADR-0040 D5.2): a teacher copies an admin's published quiz too.
+            $source = $this->findAssignable($customerId, $user, $quizId);
             // Not for a composite in this batch (ADR-0036 D5).
             abort_if($source->quiz_kind === 'composite', 404);
             $now = now();
@@ -310,16 +337,9 @@ final class AssessmentQuizService
 
             $skipped = 0;
             if ($withQuestions) {
-                $usable = app(AssessmentQuestionService::class)->scoped($customerId, $user, 'q')
-                    ->leftJoin(AssessmentPassageService::TABLE.' as p', function ($join): void {
-                        $join->on('p.id', '=', 'q.passage_id')->on('p.customer_id', '=', 'q.customer_id');
-                    })
-                    ->where('q.status', '<>', 'archived')
-                    ->where(fn ($query) => $query->whereNull('q.passage_id')->orWhere('p.status', '<>', 'archived'))
-                    ->select('q.id');
                 $items = DB::table(self::QUESTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
                     ->orderBy('quiz_section_id')->orderBy('sort_order')->get();
-                $kept = $items->whereIn('question_id', $usable->pluck('q.id')->map(fn ($id) => (int) $id)->all());
+                $kept = $items->whereIn('question_id', $this->copyableQuestionIds($customerId, $user, $quizId));
                 $skipped = $items->count() - $kept->count();
                 // Sort orders are renumbered per section, so a left-out question leaves no gap.
                 $kept->groupBy('quiz_section_id')->each(function ($rows, $sectionId) use ($customerId, $id, $sectionIds, $now): void {

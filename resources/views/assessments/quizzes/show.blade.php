@@ -421,7 +421,7 @@
                                 </td>
                                 <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $position }}</td>
                                 <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_question_prompt') }}">
-                                    <span class="mk-name-line"><span class="mk-name-text ui-passage-prompt">{{ $item->prompt }}</span></span>
+                                    <span class="mk-name-line"><span class="mk-name-text ui-passage-prompt">{{ $item->prompt }}</span>@if ($item->shared ?? false)<span class="ui-shared-badge" data-tooltip="{{ __('lf.LF_assessment_share_in_quiz_tip') }}">{{ __('lf.LF_assessment_share_badge') }}</span>@endif</span>
                                     <p class="ui-caption">
                                         {{ __('lf.LF_assessment_question_type_'.$item->question_type) }}
                                         @if ($item->passage_title) · {{ __('lf.LF_assessment_question_in_passage', ['title' => $item->passage_title]) }} @endif

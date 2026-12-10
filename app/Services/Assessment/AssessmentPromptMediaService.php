@@ -288,7 +288,7 @@ final class AssessmentPromptMediaService
             ->keyBy(fn (object $row) => $slots->get($row->media_role.':'.$row->sort_order));
     }
 
-    private static function usageTypeOf(string $mediaRole): string
+    public static function usageTypeOf(string $mediaRole): string
     {
         return match ($mediaRole) {
             'prompt_image' => 'image',

@@ -1,6 +1,6 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.12
+Version: 1.13
 
 Document Status: Draft
 
@@ -186,7 +186,7 @@ một vế "Dùng cho …".
 | Vai trò | Làm được |
 |---|---|
 | Quản trị trung tâm | Quản lý Danh mục. Xem, sửa mọi câu hỏi, ngữ liệu, tiêu chí chấm, đề, ghi danh, lượt giao, kết quả của trung tâm. Giao mọi đề cho mọi lớp đang hoạt động và mọi học viên. Chấm mọi bài. |
-| Giáo viên | Xem, sửa câu hỏi, ngữ liệu, tiêu chí chấm, đề do mình tạo; dùng thêm tiêu chí chấm của quản trị. Giao đề mình tạo và **đề chung** đã xuất bản của quản trị cho lớp mình dạy (giáo viên chính hoặc giáo viên, không gồm trợ giảng) và học viên của các lớp đó. Thấy và chấm bài của đề mình tạo, đề mình được giao chấm, bài mình đang giữ, và bài của lượt giao cho lớp mình dạy. Làm giám khảo ca hỏi thi được phân. |
+| Giáo viên | Xem, sửa câu hỏi, ngữ liệu, tiêu chí chấm, đề do mình tạo; dùng thêm tiêu chí chấm của quản trị và câu hỏi, ngữ liệu **Dùng chung** của trung tâm (mục 6.6). Giao đề mình tạo và **đề chung** đã xuất bản của quản trị cho lớp mình dạy (giáo viên chính hoặc giáo viên, không gồm trợ giảng) và học viên của các lớp đó. Thấy và chấm bài của đề mình tạo, đề mình được giao chấm, bài mình đang giữ, và bài của lượt giao cho lớp mình dạy. Làm giám khảo ca hỏi thi được phân. |
 | Học viên | Xem đề đang mở đăng ký, tự đăng ký, nhận bài được giao, làm bài, đặt lịch thi Nói, xem kết quả của mình. |
 | Khách | Xem danh sách đề đang mở đăng ký (chỉ thông tin giới thiệu). |
 
@@ -206,10 +206,11 @@ Phạm vi của giáo viên tính theo người tạo đề, cộng thêm theo l
   chấm được. Học viên đã rời lớp vẫn tính theo lượt giao. Thôi dạy lớp thì mất
   phần xem theo lớp.
 * Người tạo lượt giao thấy lượt giao đó và các bài làm của nó.
-* **Đề chung** là đề do quản trị tạo. Giáo viên chỉ giao và Xem thử được đề
-  chung; không sửa, xuất bản, lưu trữ, mở đăng ký, nhân bản hay sửa đáp án. Đề
-  chung không vào danh sách Đề / Bài tập của giáo viên mà hiện ở nhóm "Đề chung"
-  trong ô chọn đề của hộp Giao bài.
+* **Đề chung** là đề đã xuất bản do quản trị tạo. Giáo viên giao, Xem thử và
+  **Nhân bản** được đề chung; không sửa, xuất bản, lưu trữ, mở đăng ký hay sửa
+  đáp án. Đề chung hiện ở danh sách Đề / Bài tập của giáo viên khi lọc Nguồn
+  **Đề chung** (chỉ có Xem thử và Nhân bản; Bài thi tổ hợp không vào đây), và ở nhóm "Đề chung" trong ô chọn đề
+  của hộp Giao bài.
 * Đề do giáo viên khác tạo vẫn không dùng được.
 
 ---
@@ -391,6 +392,34 @@ Nội dung có định dạng:
   quá 6 lựa chọn (A–F) hoặc có ảnh trong lựa chọn bị bỏ qua; số câu bỏ qua
   xem ở ⓘ cạnh nút Xuất Excel.
 
+## 6.6 Ngân hàng chung của trung tâm
+
+Một trung tâm dựng một ngân hàng câu cho nhiều giáo viên mà không phải chép tay.
+
+* Câu hỏi lẻ và ngữ liệu có công tắc **Dùng chung với giáo viên** ở cuối form,
+  mặc định tắt. Câu con của ngữ liệu theo ngữ liệu. Dùng chung là cho mọi giáo
+  viên của trung tâm; không chọn từng người.
+* Quản trị bật / tắt mọi câu, ngữ liệu; giáo viên bật / tắt của mình. Bật hàng
+  loạt: nút **Dùng chung** ở danh sách Câu hỏi, Ngữ liệu, áp cho các dòng đã chọn
+  hoặc mọi dòng theo bộ lọc hiện tại; hộp xác nhận nói số dòng.
+* Danh sách có ô lọc **Nguồn** (Mọi nguồn / Của tôi / Dùng chung), cột Người tạo
+  và nhãn Dùng chung.
+* Giáo viên với câu dùng chung của người khác: xem (form khoá, chỉ đọc), thêm vào
+  đề (hộp Thêm câu hỏi có nhãn và lọc Của ai), Ghép tự động, Bốc câu mỗi lượt, **Nhân bản** thành câu của mình rồi sửa bản
+  đó. Không sửa, xoá, đổi trạng thái, đổi Dùng chung; Xuất Excel chỉ lấy câu của
+  mình; không thêm câu con vào ngữ liệu của người khác.
+* Người tạo sửa câu dùng chung: bản nháp mọi đề đang có câu đổi theo, kể cả đề
+  của giáo viên khác; đề đã xuất bản giữ bản cũ. Trang đề gắn nhãn Dùng chung cho
+  câu đó.
+* Tắt Dùng chung: câu đã nằm trong đề của giáo viên vẫn ở đó và vẫn xuất bản
+  được; giáo viên không thêm mới; đề Bốc câu không bốc câu đó từ lần xuất bản sau.
+  Thông báo nói số đề của người khác còn giữ câu.
+* Nhân bản câu: câu mới của người bấm, cùng nội dung, đáp án, media, danh mục;
+  giữ trạng thái (Lưu trữ thành Nháp); không dùng chung. Chỉ câu lẻ.
+* Nhân bản đề chung: câu giáo viên không dùng được (không dùng chung, lưu trữ) bị
+  bỏ; hộp Nhân bản báo trước số câu bị bỏ.
+* Để riêng câu đề thi thật: câu dùng chung, giáo viên nào cũng xem được đáp án.
+
 ---
 
 # 7. Đề / Bài tập
@@ -519,7 +548,8 @@ Câu cố định:
 * **Thêm phần**, sửa, xoá, đổi thứ tự phần.
 * **Thêm câu hỏi**: chọn câu lẻ hoặc cả ngữ liệu từ ngân hàng (chỉ nội dung Sẵn
   sàng, trong phạm vi người soạn, chưa có trong đề). Có ô lọc tìm thêm khi danh
-  sách dài.
+  sách dài. Câu, ngữ liệu dùng chung có nhãn **Dùng chung**; lọc **Của ai**
+  (Tất cả / Của tôi / Dùng chung) để chỉ xem câu của mình hoặc câu chung.
 * **Tạo câu mới** (trên trang đề và trong hộp Thêm câu hỏi): mở form câu hỏi
   với ô chọn phần thay cho ô trạng thái, danh mục mặc định là danh mục của đề.
   Lưu thì câu luôn **Sẵn sàng**, vào ngân hàng và được thêm vào phần đã chọn;
@@ -1003,7 +1033,9 @@ Các giới hạn chính:
 * Bốc câu mỗi lượt cho Đề thi, chặng của Bài thi tổ hợp, câu Tự luận, Nói và
   câu của ngữ liệu; bốc theo dạng câu hay Mức độ nhận thức.
 * Gói đề, bán đề, thanh toán.
-* Chia sẻ câu hỏi và đề giữa các giáo viên.
+* Chia sẻ cho từng giáo viên hay tổ bộ môn; nhiều giáo viên cùng soạn một đề;
+  giáo viên dùng chung đề của mình; nhân bản ngữ liệu; chuyển quyền sở hữu khi
+  giáo viên nghỉ.
 * Thang xếp loại hay bảng quy đổi có sẵn (IELTS, TOEIC, VSTEP): người soạn tự
   nhập hoặc chép từ đề khác. Xếp lớp tự động theo nhãn; xếp loại nhiều điều kiện
   (ví dụ "Giỏi khi không môn nào dưới 6,5").

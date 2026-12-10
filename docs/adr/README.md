@@ -87,6 +87,7 @@ Số ADR không được tái sử dụng hoặc đổi để lấp khoảng tr�
 | [ADR-0037](ADR-0037-Notifications.md) | Thông báo trong web (chuông ở site học viên, hộp thư `notification_inbox`) và nhắc Lượt giao: bài đã mở, trước hạn 24 giờ, giáo viên bấm "Nhắc" (đợt 3C-2 của ADR-0036) | Approved |
 | [ADR-0038](ADR-0038-Assessment-Speaking-Interview-Stage.md) | Chặng Nói theo lịch hẹn của Bài thi tổ hợp: giám khảo hỏi trực tiếp, mở ca cho thí sinh tự đặt, ngoài đồng hồ, vắng hẹn và hẹn lại (đợt 3D-3 của ADR-0036) | Approved |
 | [ADR-0039](ADR-0039-Assessment-Draw-Rules.md) | Bốc câu mỗi lượt cho Luyện tập và Bài tập: bảng luật "lấy bao nhiêu câu, từ đâu", kho câu chụp khi xuất bản, mỗi lượt một bộ câu, ưu tiên câu chưa gặp | Approved |
+| [ADR-0040](ADR-0040-Assessment-Shared-Bank.md) | Ngân hàng chung của trung tâm: công tắc Dùng chung trên câu hỏi, ngữ liệu; giáo viên dùng để ra đề, không sửa; nhân bản câu và đề chung | Approved |
 
 ---
 

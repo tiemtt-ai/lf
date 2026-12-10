@@ -41,6 +41,7 @@ final class AssessmentQuizController extends Controller
             'assessment_type' => ['nullable', 'string'],
             'status' => ['nullable', 'string'],
             'question_type' => ['nullable', 'string'],
+            'source' => ['nullable', 'string'],
         ]);
         $questionType = $validated['question_type'] ?? null;
         $filters = [
@@ -51,11 +52,16 @@ final class AssessmentQuizController extends Controller
             'status' => in_array($validated['status'] ?? null, Quizzes::STATUSES, true) ? $validated['status'] : null,
             // A question type in the draft, or "manual": something to grade by hand (draft or a published version).
             'question_type' => $questionType === 'manual' || QuestionTypes::exists($questionType) ? $questionType : null,
+            // Đề chung (ADR-0040 D5.2): a teacher lists the admins' published quizzes, to try or copy them.
+            'source' => $user->role !== 'customer_admin' && ($validated['source'] ?? null) === 'common' ? 'common' : null,
         ];
         $count = fn (string $table) => fn ($query) => $query->from($table)->selectRaw('count(*)')
             ->whereColumn($table.'.quiz_id', 'z.id')->where($table.'.customer_id', $customerId);
 
-        $quizzes = $this->quizzes->scoped($customerId, $user, 'z')
+        $quizzes = ($filters['source'] === 'common'
+            // A Bài thi tổ hợp is neither tried nor copied here, so it is not listed (it is still given from Giao bài).
+            ? $this->quizzes->assignable($customerId, $user, 'z')->where('z.created_by', '<>', $user->id)->where('z.quiz_kind', 'single')
+            : $this->quizzes->scoped($customerId, $user, 'z'))
             ->leftJoin(AssessmentCategoryService::TABLE.' as cat', function ($join): void {
                 $join->on('cat.id', '=', 'z.category_id')->on('cat.customer_id', '=', 'z.customer_id');
             })
@@ -89,7 +95,8 @@ final class AssessmentQuizController extends Controller
             'filters' => $filters,
             'categories' => $this->categories->options($customerId),
             'routePrefix' => $this->routePrefix($request),
-            'showAuthor' => $user->role === 'customer_admin',
+            'showAuthor' => $user->role === 'customer_admin' || $filters['source'] === 'common',
+            'isTeacher' => $user->role !== 'customer_admin',
         ]);
     }
 
@@ -135,11 +142,13 @@ final class AssessmentQuizController extends Controller
     {
         abort_unless($request->ajax(), 404);
 
-        $quiz = $this->quizzes->find($this->customerId(), $request->user(), $id);
+        // Nhân bản đề chung (ADR-0040 D5.2): a teacher's copy leaves out what they may not use; the popup says how many.
+        $quiz = $this->quizzes->findAssignable($this->customerId(), $request->user(), $id);
         abort_if($quiz->quiz_kind === 'composite', 404);
 
         return view('assessments.quizzes.duplicate-dialog', [
             'quiz' => $quiz,
+            'skipped' => $this->quizzes->duplicateSkipped($this->customerId(), $request->user(), $id),
             'routePrefix' => $this->routePrefix($request),
         ]);
     }

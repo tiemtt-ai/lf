@@ -66,6 +66,8 @@ final class AssessmentQuizDraftService
             ->get([
                 'qq.*', 'q.question_type', 'q.scoring_method', 'q.status as question_status', 'q.passage_id', 'c.prompt', 'c.content_format',
                 'p.title as passage_title', 'p.status as passage_status',
+                // Dùng chung (ADR-0040 D4.1): the page marks a shared question; its author may still change it.
+                DB::raw('CASE WHEN q.is_shared = 1 OR p.is_shared = 1 THEN 1 ELSE 0 END as shared'),
             ]));
     }
 
@@ -201,7 +203,7 @@ final class AssessmentQuizDraftService
             }
             $this->section($customerId, $quizId, $sectionId);
 
-            $passageRows = $passageIds === [] ? collect() : $this->passages->scoped($customerId, $user)->whereIn('id', $passageIds)->get(['id', 'status']);
+            $passageRows = $passageIds === [] ? collect() : $this->passages->usable($customerId, $user)->whereIn('id', $passageIds)->get(['id', 'status']);
             abort_if($passageRows->count() !== count($passageIds), 404);
             // As in the picker: only a published passage, whatever the request carries.
             if ($passageRows->contains(fn (object $passage) => $passage->status !== 'published')) {
@@ -210,7 +212,7 @@ final class AssessmentQuizDraftService
             $passages = $passageRows->pluck('id');
             // A section of a template gives its points to what is added (ADR-0036 D11); the author may change them.
             $quotaPoints = $ownPoints ? null : $this->section($customerId, $quizId, $sectionId)->quota_points;
-            $picked = $questionIds === [] ? collect() : $this->questions->scoped($customerId, $user, 'q')->whereIn('q.id', $questionIds)
+            $picked = $questionIds === [] ? collect() : $this->questions->usable($customerId, $user, 'q')->whereIn('q.id', $questionIds)
                 ->get(['q.id', 'q.status', 'q.default_points'])
                 // In the order given (the picker list, or the Ghép tự động preview).
                 ->sortBy(fn (object $question) => array_search((int) $question->id, $questionIds, true))->values();
@@ -314,11 +316,11 @@ final class AssessmentQuizDraftService
     }
 
     /** Published questions this user may add (not yet in the quiz), newest first; `$search` matches prompt or category. */
-    public function availableQuestions(int $customerId, User $user, int $quizId, string $locale, int $limit = 500, string $search = ''): Collection
+    public function availableQuestions(int $customerId, User $user, int $quizId, string $locale, int $limit = 500, string $search = '', ?string $source = null): Collection
     {
         $like = '%'.addcslashes($search, '%_\\').'%';
 
-        return AssessmentMarkup::plainPrompts($this->questions->scoped($customerId, $user, 'q')
+        return AssessmentMarkup::plainPrompts($this->questions->usable($customerId, $user, 'q')
             ->leftJoin('core_assessment_question_contents as c', function ($join) use ($locale): void {
                 $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')->where('c.locale', '=', $locale);
             })
@@ -329,9 +331,11 @@ final class AssessmentQuizDraftService
             ->whereNull('q.passage_id')
             ->whereNotIn('q.id', $this->chosenQuestionIds($customerId, $quizId))
             ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match->where('c.prompt', 'like', $like)->orWhere('cat.name', 'like', $like)))
+            // Của tôi / Dùng chung (ADR-0040): the popup filters the rows it has and asks for more of one source.
+            ->tap(fn ($query) => $this->questions->whereSource($query, $customerId, $source, $user))
             ->orderByDesc('q.created_at')->orderByDesc('q.id')
             ->limit($limit)
-            ->get(['q.id', 'q.question_type', 'q.default_points', 'c.prompt', 'c.content_format', 'cat.name as category_name']));
+            ->get(['q.id', 'q.question_type', 'q.default_points', 'q.created_by', 'q.is_shared', 'c.prompt', 'c.content_format', 'cat.name as category_name']));
     }
 
     /**
@@ -376,7 +380,7 @@ final class AssessmentQuizDraftService
                 if ($wanted <= 0) {
                     continue;
                 }
-                $query = $this->questions->scoped($customerId, $user, 'q')
+                $query = $this->questions->usable($customerId, $user, 'q')
                     ->where('q.status', 'published')
                     ->whereNull('q.passage_id')
                     ->when($questionType !== null, fn ($query) => $query->where('q.question_type', $questionType))
@@ -414,7 +418,7 @@ final class AssessmentQuizDraftService
     }
 
     /** Published passages this user may add that still have a ready child outside the quiz; `$search` matches title or category. */
-    public function availablePassages(int $customerId, User $user, int $quizId, int $limit = 300, string $search = ''): Collection
+    public function availablePassages(int $customerId, User $user, int $quizId, int $limit = 300, string $search = '', ?string $source = null): Collection
     {
         $chosen = $this->chosenQuestionIds($customerId, $quizId);
         $like = '%'.addcslashes($search, '%_\\').'%';
@@ -423,14 +427,16 @@ final class AssessmentQuizDraftService
             ->where('child.status', 'published')->whereNotIn('child.id', $chosen);
 
         // Passages with nothing left to add are left out before the limit, so they never take the places of others.
-        return $this->passages->scoped($customerId, $user, 'p')
+        return $this->passages->usable($customerId, $user, 'p')
             ->leftJoin(AssessmentCategoryService::TABLE.' as cat', function ($join): void {
                 $join->on('cat.id', '=', 'p.category_id')->on('cat.customer_id', '=', 'p.customer_id');
             })
             ->where('p.status', 'published')
             ->whereExists(fn ($query) => $readyChildren($query)->selectRaw('1'))
             ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match->where('p.title', 'like', $like)->orWhere('cat.name', 'like', $like)))
-            ->select('p.id', 'p.title', 'p.skill_type', 'cat.name as category_name')
+            ->when($source === 'mine', fn ($query) => $query->where('p.created_by', $user->id))
+            ->when($source === 'shared', fn ($query) => $query->where('p.is_shared', true))
+            ->select('p.id', 'p.title', 'p.skill_type', 'p.created_by', 'p.is_shared', 'cat.name as category_name')
             ->selectSub(fn ($query) => $readyChildren($query)->selectRaw('count(*)'), 'ready_count')
             ->orderByDesc('p.created_at')->orderByDesc('p.id')
             ->limit($limit)

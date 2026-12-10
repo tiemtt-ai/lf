@@ -186,8 +186,7 @@ class AssessmentQuestionManagementTest extends TestCase
         $theirs = $this->storedQuestion($other, ['prompt' => 'Câu của người khác']);
 
         $this->actingAs($this->teacher)->get(self::TEACHER)->assertOk()
-            ->assertSeeText('Câu của tôi')->assertDontSeeText('Câu của người khác')
-            ->assertDontSeeText(__('lf.LF_assessment_question_author'));
+            ->assertSeeText('Câu của tôi')->assertDontSeeText('Câu của người khác');
         $this->actingAs($this->teacher)->get(self::TEACHER.'/'.$theirs.'/edit', self::AJAX)->assertNotFound();
         $this->actingAs($this->teacher)->putJson(self::TEACHER.'/'.$theirs, $this->payload(), self::AJAX)->assertNotFound();
         $this->actingAs($this->teacher)->deleteJson(self::TEACHER, ['ids' => [$theirs]], self::AJAX)->assertNotFound();

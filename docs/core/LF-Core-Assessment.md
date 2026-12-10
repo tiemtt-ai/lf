@@ -1,6 +1,6 @@
 # LF-Core-Assessment.md
 
-Version: 1.21
+Version: 1.22
 
 Document Status: Approved
 
@@ -56,7 +56,7 @@ Có:
     thuộc người nhập. Chỉ văn bản thuần, không nhập ngữ liệu và media. Đọc file
     bằng `App\Support\SimpleXlsx` (ZipArchive + XMLReader), không thêm thư viện.
   * Xuất Excel trên trang Câu hỏi: các câu đang thấy theo bộ lọc hiện tại
-    (cùng phạm vi danh sách: admin cả tenant, giáo viên câu của mình), đúng các
+    (admin cả tenant, giáo viên chỉ câu của mình kể cả khi danh sách có câu dùng chung, ADR-0040), đúng các
     cột của file mẫu nên nhập lại được; tối đa 5.000 câu. Bỏ qua câu chỉ soạn
     được bằng form: Nối cặp, Sắp xếp, Trắc nghiệm quá 6 lựa chọn (A–F) hoặc có
     ảnh trong lựa chọn (2026-12-05); số câu bỏ qua nằm trong ⓘ cạnh nút Xuất Excel
@@ -698,6 +698,41 @@ Answer Files (ghi âm)
   (`AssessmentQuizPublishService::assertModeKept()`; đóng đăng ký / dừng chuỗi
   trước; sửa 2026-12-02, Owner chốt).
 
+## Ngân hàng chung ([ADR-0040](../adr/ADR-0040-Assessment-Shared-Bank.md))
+
+* Câu hỏi lẻ và ngữ liệu có công tắc **Dùng chung với giáo viên** (`is_shared`,
+  mặc định tắt; `shared_by`, `shared_at` ghi người bật và lúc bật, xoá khi tắt).
+  Câu con của ngữ liệu theo ngữ liệu, không có cờ riêng (CHECK
+  `chk_asm_question_shared_lone`). Phạm vi duy nhất: mọi giáo viên cùng tenant.
+* Bật / tắt: quản trị với mọi câu, ngữ liệu; người tạo với của mình. Trên form, và
+  hàng loạt ở danh sách Câu hỏi, Ngữ liệu (nút **Dùng chung**: các dòng đã chọn,
+  hoặc mọi dòng theo bộ lọc mà người đó sửa được; hộp nói số dòng). Route
+  `questions.share.*`, `passages.share.*`.
+* Hai phạm vi trong code: `scoped()` là phạm vi **sửa** (giữ nghĩa cũ);
+  `usable()` của `AssessmentQuestionService`, `AssessmentPassageService` là phạm vi
+  **dùng** = sửa ∪ nội dung dùng chung (câu con theo ngữ liệu dùng được). Dùng
+  `usable()`: danh sách Câu hỏi, Ngữ liệu (lọc **Nguồn**: Mọi nguồn / Của tôi /
+  Dùng chung; cột Người tạo; nhãn Dùng chung), xem chỉ đọc (form câu hỏi khoá,
+  trang ngữ liệu không nút sửa), thêm vào đề (popup Thêm câu hỏi có nhãn Dùng
+  chung và lọc **Của ai**: Tất cả / Của tôi / Dùng chung; danh sách bị cắt thì
+  lọc hỏi thêm máy chủ `questions.pick?source=`), Ghép tự động, Bốc câu mỗi lượt,
+  nhân bản câu và đề. Giữ `scoped()`: sửa, xoá, đổi trạng thái, đổi Dùng chung,
+  Xuất Excel, thêm câu con, nút Sửa câu hỏi trong trang đề.
+* Sửa câu dùng chung: bản nháp mọi đề đang dùng đổi theo, đề đã xuất bản giữ bản
+  cũ; trang đề gắn nhãn Dùng chung cho câu đó. Tắt Dùng chung: câu đã nằm trong
+  đề vẫn ở đó và vẫn xuất bản được; giáo viên không thêm mới, Bốc câu không bốc
+  từ lần xuất bản sau; thông báo nói số đề của người khác còn giữ
+  (`AssessmentSharing::othersHolding()`). Xoá giữ quy tắc cũ.
+* **Nhân bản câu** (câu lẻ dùng được, `questions.copy`): câu mới của người bấm,
+  cùng nội dung, đáp án, media (ghi nơi dùng media cho câu mới), danh mục, thuộc
+  tính; giữ trạng thái (Lưu trữ thành Nháp); không Dùng chung.
+* **Nhân bản đề chung**: giáo viên nhân bản đề đã xuất bản của quản trị
+  (`AssessmentQuizService::assignable()`); câu không dùng được (không dùng chung,
+  lưu trữ) bị bỏ, hộp Nhân bản báo trước số câu. Danh sách Đề / Bài tập của giáo
+  viên có lọc Nguồn **Đề chung** (đề đơn; Bài thi tổ hợp vẫn giao từ Giao bài), dòng
+  chỉ có Xem thử và Nhân bản.
+* Kết quả, Thống kê, chấm bài không đổi: vẫn theo đề.
+
 ## Bài thi tổ hợp (ADR-0036 D5, đợt 5)
 
 * Là một đề `quiz_kind = composite`, luôn ở chế độ Đề thi; tạo bằng nút **Tạo bài
@@ -1142,7 +1177,7 @@ câu có rubric: điểm câu = tổng điểm tiêu chí ÷ tổng rubric × đ
 | Vai trò | Quyền |
 |---|---|
 | `customer_admin` | Quản lý danh mục; xem, sửa mọi câu hỏi, ngữ liệu, tiêu chí chấm, đề, ghi danh, kết quả của tenant; chấm mọi bài |
-| `teacher` | Xem, sửa câu hỏi, ngữ liệu, tiêu chí chấm, đề do mình tạo (không đổi người tạo); dùng thêm tiêu chí chấm do admin tạo; chọn danh mục; giao đề của mình và đề chung của admin cho lớp mình dạy và học viên của lớp đó (Lượt giao, Amendment 1.12); chấm bài thuộc đề mình tạo hoặc ghi danh mình cấp, bài của đề mình được giao chấm, bài mình giữ; giao chấm đề mình tạo; nhận chấm; là giám khảo của ca hỏi thi được phân (hỏi, chấm, ghi vắng). Soạn và giao cần quyền `assessment.authoring`, chấm cần `assessment.grading` (ADR-0033); giáo viên chỉ có quyền soạn mở bài làm của đề mình thì chỉ xem. Từ Amendment 1.12 (2026-12-02): giáo viên của lớp thấy và chấm bài của lượt giao cho lớp mình, người giao thấy bài của lượt giao mình tạo, dù đề do ai tạo |
+| `teacher` | Xem, sửa câu hỏi, ngữ liệu, tiêu chí chấm, đề do mình tạo (không đổi người tạo); xem, dùng ra đề và nhân bản câu hỏi, ngữ liệu Dùng chung của trung tâm, nhân bản đề chung (ADR-0040); dùng thêm tiêu chí chấm do admin tạo; chọn danh mục; giao đề của mình và đề chung của admin cho lớp mình dạy và học viên của lớp đó (Lượt giao, Amendment 1.12); chấm bài thuộc đề mình tạo hoặc ghi danh mình cấp, bài của đề mình được giao chấm, bài mình giữ; giao chấm đề mình tạo; nhận chấm; là giám khảo của ca hỏi thi được phân (hỏi, chấm, ghi vắng). Soạn và giao cần quyền `assessment.authoring`, chấm cần `assessment.grading` (ADR-0033); giáo viên chỉ có quyền soạn mở bài làm của đề mình thì chỉ xem. Từ Amendment 1.12 (2026-12-02): giáo viên của lớp thấy và chấm bài của lượt giao cho lớp mình, người giao thấy bài của lượt giao mình tạo, dù đề do ai tạo |
 | `student` | Xem danh sách đề *Mở đăng ký*, tự đăng ký; nhận bài được giao (Lượt giao) và Quiz trong khoá học; làm bài, đặt lịch chặng Nói hẹn giờ, xem "Đề thi của tôi" và kết quả của chính mình |
 | Khách | Xem danh sách đề *Mở đăng ký* (chỉ thông tin giới thiệu) |
 
@@ -1407,6 +1442,7 @@ Cập nhật 2026-11-30.
 | Đợt 3F (ADR-0036 Amendment 1.20, D5.11–D5.13): bảng quy đổi điểm chặng, cách tính tổng (cộng / trung bình, làm tròn), điểm liệt | Đã làm 2026-12-08 (`score_method`, `score_table`, `eliminatory_score` ở `core_assessment_quiz_stages`, `core_assessment_quiz_version_stages`; `total_method`, `total_rounding` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `is_eliminated` ở `core_assessment_attempt_stages`; migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4; test `CompositeScoringTest`, `AssessmentCompositeExamTest`) |
 | Menu Kiểm tra theo luồng việc (ADR-0036 Amendment 1.21, D12.6): 5 mục; Ngân hàng câu hỏi gồm tab Câu hỏi, Ngữ liệu, Tiêu chí chấm; Lịch hỏi thi thành tab của Kết quả & Chấm bài; Danh mục cuối menu | Đã làm 2026-12-09 (không đổi route, quyền, schema; test `AssessmentNavigationTest`, `AssessmentAuthoringShortcutsTest`) |
 | Xếp loại (ADR-0036 Amendment 1.22, D9.8): thang "Từ điểm → Xếp loại" cho đề và Bài thi tổ hợp, chụp vào phiên bản; nhãn của lượt đã chấm ở Kết quả, Thống kê (Phân bố xếp loại), Excel, lượt giao và trang học viên | Đã làm 2026-12-10 (`grade_scale` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `grade_label` ở `core_assessment_attempts`; migration `2026_12_10_000100_add_assessment_grade_scale`, kiểm trên MariaDB 11.4; `GradeScale`; test `AssessmentGradeScaleTest`, `AssessmentCompositeExamTest`) |
+| Ngân hàng chung (ADR-0040): câu hỏi lẻ, ngữ liệu Dùng chung với giáo viên; phạm vi dùng `usable()` tách phạm vi sửa `scoped()`; bật/tắt hàng loạt theo dòng chọn hoặc bộ lọc; nhân bản câu; nhân bản đề chung | Đã làm 2026-12-10 (`is_shared`, `shared_by`, `shared_at` ở `core_assessment_questions`, `core_assessment_passages`; migration `2026_12_10_000300_add_assessment_shared_bank`, kiểm trên MariaDB 11.4; test `AssessmentSharedBankTest`) |
 | Bốc câu mỗi lượt (ADR-0039): Luyện tập, Bài tập lấy câu theo luật Danh mục · Độ khó · Kỹ năng · Số câu · Điểm/câu; kho chụp khi xuất bản, mỗi lượt một bộ ưu tiên câu chưa gặp; Thống kê theo dòng luật | Đã làm 2026-12-10 (`draw_rules` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `draw_line` ở `core_assessment_quiz_version_questions`; migration `2026_12_10_000200_add_assessment_draw_rules`, kiểm trên MariaDB 11.4; test `AssessmentDrawRulesTest`) |
 | Mọi mục "Không có" ở Phạm vi giai đoạn 1 | Chưa làm |
 

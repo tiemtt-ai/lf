@@ -12,6 +12,7 @@ use App\Services\Assessment\AssessmentQuestionService as Questions;
 use App\Services\Assessment\AssessmentQuizDraftService;
 use App\Services\Assessment\AssessmentQuizService;
 use App\Services\Assessment\AssessmentRubricService;
+use App\Services\Assessment\AssessmentSharing;
 use App\Services\Assessment\QuestionTypes\FillBlank;
 use App\Services\Assessment\QuestionTypes\ListChoiceType;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
@@ -21,6 +22,8 @@ use App\Services\MediaService;
 use App\Services\MediaThumbnailPresenter;
 use App\Support\TenantContext;
 use App\Support\UploadLimit;
+use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,24 +57,12 @@ final class AssessmentQuestionController extends Controller
     {
         $customerId = $this->customerId();
         $user = $request->user();
-        $validated = $request->validate([
-            'keyword' => ['nullable', 'string', 'max:255'],
-            'category_id' => ['nullable', 'integer'],
-            'question_type' => ['nullable', 'string'],
-            'cognitive_level' => ['nullable', 'string'],
-            'status' => ['nullable', 'string'],
-        ]);
-        $filters = [
-            'keyword' => trim($validated['keyword'] ?? ''),
-            'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
-            'question_type' => QuestionTypes::exists($validated['question_type'] ?? null) ? $validated['question_type'] : null,
-            'cognitive_level' => in_array($validated['cognitive_level'] ?? null, Questions::COGNITIVE_LEVELS, true) ? $validated['cognitive_level'] : null,
-            'status' => in_array($validated['status'] ?? null, Questions::STATUSES, true) ? $validated['status'] : null,
-        ];
+        $filters = $this->filters($request);
         $count = fn (string $table) => fn ($query) => $query->from($table)->selectRaw('count(*)')
             ->whereColumn($table.'.question_id', 'q.id')->where($table.'.customer_id', $customerId);
 
-        $questions = $this->questions->scoped($customerId, $user, 'q')
+        // Ngân hàng chung (ADR-0040 D3): the list shows what the user may use; each row says whether they may change it.
+        $questions = $this->filtered($this->questions->usable($customerId, $user, 'q'), $filters, $user)
             ->leftJoin('core_assessment_question_contents as c', function ($join) {
                 $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')
                     ->where('c.locale', '=', $this->questions->locale());
@@ -83,12 +74,8 @@ final class AssessmentQuestionController extends Controller
             ->leftJoin(AssessmentPassageService::TABLE.' as psg', function ($join): void {
                 $join->on('psg.id', '=', 'q.passage_id')->on('psg.customer_id', '=', 'q.customer_id');
             })
-            ->when($filters['keyword'] !== '', fn ($query) => $query->where('c.prompt', 'like', '%'.$filters['keyword'].'%'))
-            ->when($filters['category_id'], fn ($query, $id) => $query->where('q.category_id', $id))
-            ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
-            ->when($filters['cognitive_level'], fn ($query, $level) => $query->where('q.cognitive_level', $level))
-            ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
-            ->select('q.*', 'c.prompt', 'c.content_format', 'cat.name as category_name', 'author.name as author_name', 'psg.title as passage_title')
+            ->select('q.*', 'c.prompt', 'c.content_format', 'cat.name as category_name', 'author.name as author_name', 'psg.title as passage_title',
+                'psg.created_by as passage_created_by', 'psg.is_shared as passage_shared')
             ->selectSub($count('core_assessment_quiz_version_questions'), 'version_count')
             ->selectSub($count('core_assessment_quiz_questions'), 'quiz_count')
             ->selectSub($count(AssessmentPromptMediaService::TABLE), 'media_count')
@@ -97,17 +84,12 @@ final class AssessmentQuestionController extends Controller
             ->paginate(10)
             ->withQueryString();
         AssessmentMarkup::plainPrompts($questions->getCollection());
+        $questions->getCollection()->each(function (object $question) use ($user): void {
+            $question->can_edit = Questions::editableBy($question, $user);
+            $question->shared = (bool) $question->is_shared || (bool) $question->passage_shared;
+        });
         // Xuất Excel leaves out what only the form can write; the list says how many of the filtered ones.
-        $exportSkipped = $this->questions->scoped($customerId, $user, 'q')
-            ->leftJoin('core_assessment_question_contents as c', function ($join) {
-                $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')
-                    ->where('c.locale', '=', $this->questions->locale());
-            })
-            ->when($filters['keyword'] !== '', fn ($query) => $query->where('c.prompt', 'like', '%'.$filters['keyword'].'%'))
-            ->when($filters['category_id'], fn ($query, $id) => $query->where('q.category_id', $id))
-            ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
-            ->when($filters['cognitive_level'], fn ($query, $level) => $query->where('q.cognitive_level', $level))
-            ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
+        $exportSkipped = $this->filtered($this->questions->scoped($customerId, $user, 'q'), $filters, $user)
             ->where(fn ($query) => $query->whereIn('q.question_type', QuestionTypes::formOnly())
                 // Trắc nghiệm past A–F or with a choice picture (ListChoiceType::exportCells, rà Kiểm tra 2026-12-05).
                 ->orWhere(fn ($choice) => $choice->whereIn('q.question_type', ['single_choice', 'multiple_choice'])
@@ -123,8 +105,113 @@ final class AssessmentQuestionController extends Controller
             'filters' => $filters,
             'categories' => $this->categories->options($customerId),
             'routePrefix' => $this->routePrefix($request),
-            'showAuthor' => $user->role === 'customer_admin',
+            'isAdmin' => $user->role === 'customer_admin',
         ]);
+    }
+
+    /** @return array{keyword: string, category_id: int|null, question_type: string|null, cognitive_level: string|null, status: string|null, source: string|null} */
+    private function filters(Request $request): array
+    {
+        $validated = $request->validate([
+            'keyword' => ['nullable', 'string', 'max:255'],
+            'category_id' => ['nullable', 'integer'],
+            'question_type' => ['nullable', 'string'],
+            'cognitive_level' => ['nullable', 'string'],
+            'status' => ['nullable', 'string'],
+            'source' => ['nullable', 'string'],
+        ]);
+
+        return [
+            'keyword' => trim($validated['keyword'] ?? ''),
+            'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
+            'question_type' => QuestionTypes::exists($validated['question_type'] ?? null) ? $validated['question_type'] : null,
+            'cognitive_level' => in_array($validated['cognitive_level'] ?? null, Questions::COGNITIVE_LEVELS, true) ? $validated['cognitive_level'] : null,
+            'status' => in_array($validated['status'] ?? null, Questions::STATUSES, true) ? $validated['status'] : null,
+            'source' => in_array($validated['source'] ?? null, Questions::SOURCES, true) ? $validated['source'] : null,
+        ];
+    }
+
+    /** The list's filters on questions aliased `q` (the list, its export count and Dùng chung theo bộ lọc). */
+    private function filtered(Builder $query, array $filters, User $user): Builder
+    {
+        $customerId = $this->customerId();
+        $locale = $this->questions->locale();
+
+        return $this->questions->whereSource($query, $customerId, $filters['source'], $user)
+            ->when($filters['keyword'] !== '', fn ($query) => $query->whereExists(fn ($content) => $content->selectRaw('1')
+                ->from('core_assessment_question_contents as kc')->whereColumn('kc.question_id', 'q.id')->where('kc.customer_id', $customerId)
+                ->where('kc.locale', $locale)->where('kc.prompt', 'like', '%'.$filters['keyword'].'%')))
+            ->when($filters['category_id'], fn ($query, $id) => $query->where('q.category_id', $id))
+            ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
+            ->when($filters['cognitive_level'], fn ($query, $level) => $query->where('q.cognitive_level', $level))
+            ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status));
+    }
+
+    /**
+     * Dùng chung hàng loạt (ADR-0040 D2.3): the rows checked, or every row of the list's filters, that the user may
+     * change. Child questions follow their passage and are left out.
+     */
+    public function shareDialog(Request $request): View
+    {
+        abort_unless($request->ajax(), 404);
+        $filters = $this->filters($request);
+        $ids = $this->shareable($request, $filters, 'selected', $this->ids($request->query('ids', [])))->pluck('q.id')->map(fn ($id) => (int) $id)->all();
+
+        return view('assessments.partials.share-dialog', [
+            'kind' => 'question',
+            'action' => route($this->routePrefix($request).'.share.store'),
+            'ids' => $ids,
+            'filters' => array_filter($filters, fn ($value) => $value !== null && $value !== ''),
+            'filterCount' => $this->shareable($request, $filters, 'filter', [])->count(),
+        ]);
+    }
+
+    public function share(Request $request): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'scope' => ['required', Rule::in(['selected', 'filter'])],
+            'shared' => ['required', 'boolean'],
+            'ids' => ['nullable', 'array', 'max:100'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+        $shared = (bool) $validated['shared'];
+        $rows = $this->shareable($request, $this->filters($request), $validated['scope'], $this->ids($validated['ids'] ?? []));
+        $result = AssessmentSharing::set($rows, Questions::TABLE, $this->customerId(), $shared, $request->user(), false);
+
+        return $this->shareResponse($request, $result, $shared, 'question');
+    }
+
+    private function shareable(Request $request, array $filters, string $scope, array $ids): Builder
+    {
+        $query = $this->questions->scoped($this->customerId(), $request->user(), 'q')->whereNull('q.passage_id');
+
+        return $scope === 'filter' ? $this->filtered($query, $filters, $request->user()) : $query->whereIn('q.id', $ids);
+    }
+
+    /** @return list<int> */
+    private function ids(mixed $ids): array
+    {
+        return collect(is_array($ids) ? $ids : [])->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->unique()->take(100)->values()->all();
+    }
+
+    /** @param  array{changed: int, others: int}  $result */
+    private function shareResponse(Request $request, array $result, bool $shared, string $kind): JsonResponse|RedirectResponse
+    {
+        $message = trans_choice('lf.LF_assessment_share_done_'.($shared ? 'on' : 'off').'_'.$kind, $result['changed'], ['count' => $result['changed']]);
+        if ($result['others'] > 0) {
+            $message .= ' '.trans_choice('lf.LF_assessment_share_still_used', $result['others'], ['count' => $result['others']]);
+        }
+
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
+    }
+
+    /** Nhân bản câu (ADR-0040 D5.1): a copy of a lone question the user may use, theirs to change. */
+    public function copy(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $this->questions->copy($this->customerId(), $request->user(), $id);
+        $message = __('lf.LF_assessment_question_copied');
+
+        return $request->expectsJson() ? response()->json(['message' => $message], 201) : back()->with('success', $message);
     }
 
     public function create(Request $request): View
@@ -189,11 +276,17 @@ final class AssessmentQuestionController extends Controller
     public function edit(Request $request, int $id): View
     {
         abort_unless($request->ajax(), 404);
-        ['question' => $question, 'content' => $content, 'options' => $options] = $this->questions->load($this->customerId(), $request->user(), $id);
+        ['question' => $question, 'content' => $content, 'options' => $options] = $this->questions->load($this->customerId(), $request->user(), $id, usable: true);
 
         $passage = $question->passage_id
             ? DB::table(AssessmentPassageService::TABLE)->where('customer_id', $this->customerId())->where('id', $question->passage_id)->first()
             : null;
+        // Dùng chung của người khác (ADR-0040 D3.2): shown read-only, with Nhân bản for a lone question.
+        $question->passage_created_by = $passage?->created_by;
+        if (! Questions::editableBy($question, $request->user())) {
+            return $this->dialog($request, $question, $content, $options, $passage, readOnlyBy: (string) DB::table('users')
+                ->where('id', $passage?->created_by ?? $question->created_by)->value('name'));
+        }
 
         // The quizzes whose draft holds it: editing changes them; their published versions keep theirs (rà UI 2026-12-03).
         $usedIn = DB::table('core_assessment_quiz_questions')->where('customer_id', $this->customerId())
@@ -341,7 +434,7 @@ final class AssessmentQuestionController extends Controller
             : redirect()->route($this->routePrefix($request).'.index')->with('success', $message);
     }
 
-    private function dialog(Request $request, ?object $question, ?object $content, Collection $options, ?object $passage = null, ?object $target = null, int $usedIn = 0): View
+    private function dialog(Request $request, ?object $question, ?object $content, Collection $options, ?object $passage = null, ?object $target = null, int $usedIn = 0, ?string $readOnlyBy = null): View
     {
         // The editor saves markup: plain text opens with its signs escaped, so it still reads the same (D7.7).
         if ($content && ($content->content_format ?? AssessmentMarkup::PLAIN) !== AssessmentMarkup::MARKUP) {
@@ -385,6 +478,7 @@ final class AssessmentQuestionController extends Controller
             'passage' => $passage,
             'target' => $target,
             'usedIn' => $usedIn,
+            'readOnlyBy' => $readOnlyBy,
             'routePrefix' => $this->routePrefix($request),
         ]);
     }
@@ -443,6 +537,7 @@ final class AssessmentQuestionController extends Controller
             'rubric_id' => ['nullable', 'integer', 'min:1'],
             'allow_file_answer' => ['nullable', 'boolean'],
             'keep_option_order' => ['nullable', 'boolean'],
+            'is_shared' => ['nullable', 'boolean'],
             // ADR-0036 D10: the transcript of the audio prompt, an essay's length and a recording's time.
             'transcript' => ['nullable', 'string', 'max:50000'],
             'answer_length_unit' => ['nullable', 'string', Rule::in(AnswerLength::UNITS)],
@@ -537,6 +632,8 @@ final class AssessmentQuestionController extends Controller
             'rubric_id' => isset($validated['rubric_id']) ? (int) $validated['rubric_id'] : null,
             'allow_file_answer' => (bool) ($validated['allow_file_answer'] ?? false),
             'keep_option_order' => (bool) ($validated['keep_option_order'] ?? false),
+            // Dùng chung (ADR-0040 D2): only a form that shows the switch sends it.
+            ...($request->has('is_shared') ? ['is_shared' => $request->boolean('is_shared')] : []),
             // Lời thoại belongs to the audio (ADR-0036 D10.2): a question left without one keeps none (rà UI 2026-12-03).
             'transcript' => $this->keepsAudio($request, $questionId) ? $nullable($validated['transcript'] ?? null) : null,
             'answer_length' => $this->answerLength($validated, $type),

@@ -78,6 +78,7 @@ final class AssessmentQuestionImportController extends Controller
             'question_type' => ['nullable', 'string'],
             'cognitive_level' => ['nullable', 'string'],
             'status' => ['nullable', 'string'],
+            'source' => ['nullable', 'string'],
         ]);
         $rows = $this->import->exportRows($this->customerId(), $request->user(), [
             'keyword' => trim($validated['keyword'] ?? ''),
@@ -85,6 +86,7 @@ final class AssessmentQuestionImportController extends Controller
             'question_type' => QuestionTypes::exists($validated['question_type'] ?? null) ? $validated['question_type'] : null,
             'status' => in_array($validated['status'] ?? null, AssessmentQuestionService::STATUSES, true) ? $validated['status'] : null,
             'cognitive_level' => in_array($validated['cognitive_level'] ?? null, AssessmentQuestionService::COGNITIVE_LEVELS, true) ? $validated['cognitive_level'] : null,
+            'source' => in_array($validated['source'] ?? null, AssessmentQuestionService::SOURCES, true) ? $validated['source'] : null,
         ]);
 
         return $this->xlsx($rows, __('lf.LF_assessment_question_export_file').'-'.now()->format('Ymd-His'));

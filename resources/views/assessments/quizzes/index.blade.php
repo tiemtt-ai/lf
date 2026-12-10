@@ -12,7 +12,8 @@
 
 @section('content')
 @php
-    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['assessment_type'] || $filters['status'] || $filters['question_type'];
+    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['assessment_type'] || $filters['status'] || $filters['question_type'] || $filters['source'];
+    $common = $filters['source'] === 'common';
     $statusClass = ['draft' => 'ui-status--draft', 'published' => 'ui-status--active', 'archived' => 'ui-status--archived'];
     $columns = $showAuthor ? 9 : 8;
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_filters')).'"';
@@ -57,6 +58,17 @@
                         </button>
                     </div>
                 </div>
+
+                {{-- Nguồn (ADR-0040 D5.2): a teacher's own quizzes, or Đề chung (the admins' published ones) to try or copy. --}}
+                @if ($isTeacher)
+                    <div class="ui-field mk-search">
+                        <label class="ui-field__label ui-sr-only" for="assessment-quiz-source">{{ __('lf.LF_assessment_share_source') }}</label>
+                        <select id="assessment-quiz-source" name="source" data-ui-kit-select {!! $selectLabels !!}>
+                            <option value="">{{ __('lf.LF_assessment_quiz_source_mine') }}</option>
+                            <option value="common" @selected($common)>{{ __('lf.LF_assessment_quiz_source_common') }}</option>
+                        </select>
+                    </div>
+                @endif
 
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-quiz-category">{{ __('lf.LF_assessment_question_category') }}</label>
@@ -177,6 +189,11 @@
                         @endphp
                         <tr>
                             <td class="ui-check-cell" data-label="{{ __('lf.LF_assessment_quiz_select') }}">
+                                @if ($common)
+                                    <span class="ui-bulk-lock" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_quiz_common_tip') }}" data-tooltip-align="start">
+                                        <input type="checkbox" class="ui-bulk-box" disabled aria-label="{{ __('lf.LF_assessment_quiz_common_tip') }}">
+                                    </span>
+                                @else
                                 {{-- A published quiz is chosen for Giao chấm only: it cannot be deleted (the delete button stays off). --}}
                                 @if ($deleteBlocker)
                                     <span class="ui-bulk-lock ui-bulk-hint" data-tooltip="{{ $deleteBlocker }} · {{ __('lf.LF_assessment_quiz_select_graders_only') }}" data-tooltip-align="start">
@@ -187,10 +204,11 @@
                                     <input type="checkbox" class="ui-bulk-box" data-ui-bulk-item @unless ($needsGrading) data-ui-bulk-no-open @endunless value="{{ $quiz->id }}"
                                            aria-label="{{ __('lf.LF_assessment_quiz_select') }}: {{ $quiz->title }}">
                                 @endif
+                                @endif
                             </td>
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $quizzes->firstItem() + $loop->index }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_quiz_title') }}">
-                                <span class="mk-name-line"><a class="mk-name-text" href="{{ route($routePrefix.'.show', $quiz->id) }}" title="{{ $quiz->title }}">{{ $quiz->title }}</a></span>
+                                <span class="mk-name-line">@if ($common)<span class="mk-name-text" title="{{ $quiz->title }}">{{ $quiz->title }}</span><span class="ui-shared-badge">{{ __('lf.LF_assessment_quiz_source_common') }}</span>@else<a class="mk-name-text" href="{{ route($routePrefix.'.show', $quiz->id) }}" title="{{ $quiz->title }}">{{ $quiz->title }}</a>@endif</span>
                                 @php
                                     // Each part keeps to one line; the caption breaks only after a "·" (rà lại 2026-12-07).
                                     $metaParts = array_values(array_filter([
@@ -230,6 +248,13 @@
                                 <span class="ui-status {{ $statusClass[$quiz->status] ?? '' }}">{{ __('lf.LF_assessment_quiz_status_'.$quiz->status) }}</span>
                             </td>
                             <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
+                                {{-- Đề chung (ADR-0040 D5.2): only Xem thử and Nhân bản. --}}
+                                @if ($common)
+                                <a class="ux-row-edit cursor-interaction" href="{{ route($routePrefix.'.preview', $quiz->id) }}" target="_blank" rel="noopener"
+                                   aria-label="{{ __('lf.LF_assessment_preview') }}: {{ $quiz->title }}" data-tooltip="{{ __('lf.LF_assessment_preview') }}">
+                                    <x-backend-icon name="eye" class="ui-icon" />
+                                </a>
+                                @else
                                 <a class="ux-row-edit cursor-interaction" href="{{ route($routePrefix.'.show', $quiz->id) }}"
                                    aria-label="{{ __('lf.LF_assessment_quiz_manage') }}: {{ $quiz->title }}" data-tooltip="{{ __('lf.LF_assessment_quiz_manage') }}">
                                     <x-backend-icon name="sliders" class="ui-icon" />
@@ -240,6 +265,7 @@
                                         data-tooltip="{{ __('lf.LF_assessment_quiz_edit') }}">
                                     <x-backend-icon name="square-pen" class="ui-icon" />
                                 </button>
+                                @endif
                                 @if ($quiz->quiz_kind !== 'composite')
                                 <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open
                                         data-url="{{ route($routePrefix.'.duplicate.create', $quiz->id) }}" aria-haspopup="dialog"

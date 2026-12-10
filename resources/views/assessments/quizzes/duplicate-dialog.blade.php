@@ -18,6 +18,10 @@
                     <span>
                         <span class="ui-framework-setup__name">{{ __('lf.LF_assessment_quiz_duplicate_with_questions') }}</span>
                         <span class="ui-caption">{{ __('lf.LF_assessment_quiz_duplicate_with_questions_help') }}</span>
+                        {{-- ADR-0040 D5.2: what the copy leaves out (archived, or not shared with the user), said beforehand. --}}
+                        @if ($skipped > 0)
+                            <span class="ui-caption ui-caption--warning">{{ trans_choice('lf.LF_assessment_quiz_duplicate_will_skip', $skipped, ['count' => $skipped]) }}</span>
+                        @endif
                     </span>
                 </label>
                 <label class="ui-framework-setup__choice cursor-interaction">

@@ -46,6 +46,10 @@ final class AssessmentPassageService
                 'updated_by' => $user->id,
                 'updated_at' => $now,
             ];
+            // Dùng chung (ADR-0040 D1): its child questions follow it. A caller without it keeps it.
+            if (array_key_exists('is_shared', $data)) {
+                $values += AssessmentSharing::values((bool) ($existing?->is_shared ?? false), (bool) $data['is_shared'], $user);
+            }
 
             if ($existing === null) {
                 return DB::table(self::TABLE)->insertGetId($values + [
@@ -61,7 +65,7 @@ final class AssessmentPassageService
         });
     }
 
-    /** Passages this user may see: all of the tenant for an admin, only their own for a teacher. */
+    /** Passages this user may change: all of the tenant for an admin, only their own for a teacher. */
     public function scoped(int $customerId, User $user, string $alias = ''): Builder
     {
         $prefix = $alias === '' ? '' : $alias.'.';
@@ -69,6 +73,28 @@ final class AssessmentPassageService
         return DB::table(self::TABLE.($alias === '' ? '' : ' as '.$alias))
             ->where($prefix.'customer_id', $customerId)
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where($prefix.'created_by', $user->id));
+    }
+
+    /**
+     * Passages this user may use (ADR-0040 D3): the ones they may change and, for a teacher, every passage shared with
+     * the teachers of the tenant. Changing stays scoped().
+     */
+    public function usable(int $customerId, User $user, string $alias = ''): Builder
+    {
+        $prefix = $alias === '' ? '' : $alias.'.';
+
+        return DB::table(self::TABLE.($alias === '' ? '' : ' as '.$alias))
+            ->where($prefix.'customer_id', $customerId)
+            ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
+                ->where($prefix.'created_by', $user->id)->orWhere($prefix.'is_shared', true)));
+    }
+
+    public function findUsable(int $customerId, User $user, int $passageId): object
+    {
+        $passage = $this->usable($customerId, $user)->where('id', $passageId)->first();
+        abort_if(! $passage, 404);
+
+        return $passage;
     }
 
     public function find(int $customerId, User $user, int $passageId, bool $lock = false): object

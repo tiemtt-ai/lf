@@ -387,7 +387,9 @@ rubric (ADR-0026); phân công chấm và nộp tệp (ADR-0027); Quiz trong kho
   [ADR-0039](ADR-0039-Assessment-Draw-Rules.md) cho Luyện tập và Bài tập.*
 * Gói đề, thanh toán, bán đề: làm sau.
 * Chia sẻ câu hỏi và đề giữa giáo viên: giai đoạn 2 theo ADR-0025. Hệ quả: giáo
-  viên chỉ giao và ghép đề mình tạo (D4.6, D5.8).
+  viên chỉ giao và ghép đề mình tạo (D4.6, D5.8). *Cập nhật 2026-12-10: câu hỏi,
+  ngữ liệu Dùng chung và nhân bản đề chung có ở
+  [ADR-0040](ADR-0040-Assessment-Shared-Bank.md).*
 * Nhập đề từ tệp Word, mọi tính năng AI.
 * Trung tâm tự tạo bộ khung và mẫu đề.
 * Khảo sát.

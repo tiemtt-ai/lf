@@ -4556,3 +4556,10 @@
 .lf-admin-ui .ui-rubric-filterbar .mk-search { flex: 1 1 150px; max-width: 190px; }
 .lf-admin-ui .ui-rubric-filterbar .mk-search:first-child { flex: 1 1 200px; max-width: 280px; }
 @media (max-width: 520px) { .lf-admin-ui .ui-rubric-filterbar .mk-search, .lf-admin-ui .ui-rubric-filterbar .mk-search:first-child { flex-basis: 100%; max-width: none; } }
+
+/* Ngân hàng chung (ADR-0040 D7): the Dùng chung badge beside a name, and a shared question opened read-only. */
+.lf-admin-ui .ui-shared-badge { display: inline-flex; align-items: center; height: 20px; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: var(--ui-color-eef0fb); color: var(--ui-color-354494); font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; vertical-align: middle; flex: none; }
+.lf-admin-ui .ui-readonly-fieldset { display: contents; min-width: 0; margin: 0; padding: 0; border: 0; }
+.lf-admin-ui .ui-framework-setup__choice .ui-caption--warning { display: block; margin-top: 4px; }
+/* Thêm câu hỏi: the search or Của ai hides every row. */
+.lf-admin-ui .ui-pick-list:not(:has(.ui-pick-empty)):not(:has(.ui-pick-row:not([style*="display: none"])))::after { content: attr(data-no-match); display: block; padding: 14px; color: var(--ui-muted); font-size: 12px; }

@@ -110,6 +110,11 @@ final class AssessmentQuestionService
                 'updated_by' => $user->id,
                 'updated_at' => $now,
             ];
+            // Dùng chung (ADR-0040 D1): a lone question only; a child follows its passage. A caller without it keeps it.
+            if (array_key_exists('is_shared', $data)) {
+                $lone = ($existing === null ? ($data['passage_id'] ?? null) : $existing->passage_id) === null;
+                $values += AssessmentSharing::values((bool) ($existing?->is_shared ?? false), $lone && (bool) $data['is_shared'], $user);
+            }
 
             if ($existing === null) {
                 // A child question joins its passage at the end; the passage row lock serialises the position.
@@ -179,6 +184,41 @@ final class AssessmentQuestionService
     }
 
     /**
+     * Nhân bản câu (ADR-0040 D5.1): a new lone question of `$user` with the content, answers, media, category and
+     * attributes of a lone question they may use. It keeps the status (Lưu trữ becomes Nháp) and is not shared.
+     */
+    public function copy(int $customerId, User $user, int $questionId): int
+    {
+        return DB::transaction(function () use ($customerId, $user, $questionId): int {
+            $source = $this->usable($customerId, $user)->where('id', $questionId)->whereNull('passage_id')->first();
+            abort_if(! $source, 404);
+            $now = now();
+            $stamps = ['created_at' => $now, 'updated_at' => $now];
+            $copyId = DB::table(self::TABLE)->insertGetId(array_merge(array_diff_key((array) $source, ['id' => true]), $stamps, [
+                'status' => $source->status === 'archived' ? 'draft' : $source->status,
+                'is_shared' => false, 'shared_by' => null, 'shared_at' => null,
+                'created_by' => $user->id, 'updated_by' => $user->id,
+            ]));
+
+            foreach (['core_assessment_question_contents', 'core_assessment_question_options', AssessmentPromptMediaService::TABLE] as $table) {
+                $rows = DB::table($table)->where('customer_id', $customerId)->where('question_id', $questionId)->orderBy('id')->get();
+                foreach ($rows as $row) {
+                    DB::table($table)->insert(array_merge(array_diff_key((array) $row, ['id' => true]), $stamps, ['question_id' => $copyId]));
+                }
+            }
+            // The copy holds its own place on each file it shows (ADR-0021): prompt media by role, choice images as image.
+            DB::table(AssessmentPromptMediaService::TABLE)->where('customer_id', $customerId)->where('question_id', $copyId)
+                ->get(['media_file_id', 'media_role'])->unique(fn (object $row) => $row->media_file_id.':'.$row->media_role)
+                ->each(fn (object $row) => $this->media->attachMediaUsage((int) $row->media_file_id, 'question', $copyId, AssessmentPromptMediaService::usageTypeOf($row->media_role)));
+            foreach ($this->optionImages($customerId, $copyId) as $mediaId) {
+                $this->media->attachMediaUsage($mediaId, 'question', $copyId, 'image');
+            }
+
+            return $copyId;
+        });
+    }
+
+    /**
      * All or nothing. Returns null when deleted, otherwise the first blocking question and why.
      *
      * @param  list<int>  $ids
@@ -224,7 +264,7 @@ final class AssessmentQuestionService
     {
         $prefix = $alias === '' ? '' : $alias.'.';
 
-        // A teacher reaches their own questions and every child question of their own passages.
+        // A teacher changes their own questions and every child question of their own passages.
         return DB::table(self::TABLE.($alias === '' ? '' : ' as '.$alias))
             ->where($prefix.'customer_id', $customerId)
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
@@ -233,10 +273,49 @@ final class AssessmentQuestionService
                     ->where('customer_id', $customerId)->where('created_by', $user->id))));
     }
 
-    /** @return array{question: object, content: object|null, options: Collection<int, object>} */
-    public function load(int $customerId, User $user, int $questionId): array
+    /**
+     * Questions this user may use (ADR-0040 D3): the ones they may change and, for a teacher, every lone question shared
+     * with the teachers of the tenant and every child of a passage they may use. Changing stays scoped().
+     */
+    public function usable(int $customerId, User $user, string $alias = ''): Builder
     {
-        $question = $this->scoped($customerId, $user)->where('id', $questionId)->first();
+        $prefix = $alias === '' ? '' : $alias.'.';
+
+        return DB::table(self::TABLE.($alias === '' ? '' : ' as '.$alias))
+            ->where($prefix.'customer_id', $customerId)
+            ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
+                ->where($prefix.'created_by', $user->id)
+                ->orWhere(fn ($lone) => $lone->whereNull($prefix.'passage_id')->where($prefix.'is_shared', true))
+                ->orWhereIn($prefix.'passage_id', $this->passages->usable($customerId, $user)->select('id'))));
+    }
+
+    /** Lọc Nguồn (ADR-0040 D3.2) of a list. */
+    public const SOURCES = ['mine', 'shared'];
+
+    /** Lọc Nguồn on questions aliased `q`: Của tôi, or Dùng chung (a shared lone question, or a child of a shared passage). */
+    public function whereSource(Builder $query, int $customerId, ?string $source, User $user): Builder
+    {
+        return match ($source) {
+            'mine' => $query->where('q.created_by', $user->id),
+            'shared' => $query->where(fn ($shared) => $shared->where('q.is_shared', true)
+                ->orWhereIn('q.passage_id', DB::table(AssessmentPassageService::TABLE)->select('id')
+                    ->where('customer_id', $customerId)->where('is_shared', true))),
+            default => $query,
+        };
+    }
+
+    /** Whether `$user` may change the question (ADR-0040 D3): scoped(), from a row with `passage_created_by`. */
+    public static function editableBy(object $question, User $user): bool
+    {
+        return $user->role === 'customer_admin' || (int) $question->created_by === (int) $user->id
+            || (int) ($question->passage_created_by ?? 0) === (int) $user->id;
+    }
+
+    /** @return array{question: object, content: object|null, options: Collection<int, object>} */
+    public function load(int $customerId, User $user, int $questionId, bool $usable = false): array
+    {
+        // Dùng chung (ADR-0040 D3.2): a question the user may only use opens read-only.
+        $question = ($usable ? $this->usable($customerId, $user) : $this->scoped($customerId, $user))->where('id', $questionId)->first();
         abort_if(! $question, 404);
 
         return [

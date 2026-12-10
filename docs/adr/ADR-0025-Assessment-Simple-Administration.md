@@ -74,6 +74,8 @@ chấm; giáo viên chấm điểm và nhận xét; màn kết quả.
 * Giao đề theo lớp: thuộc phía lớp học / khoá học, làm sau.
 * Thang xếp loại (Giỏi/Khá…): làm sau.
 * Chia sẻ câu hỏi/đề giữa giáo viên: giai đoạn 2, theo mô hình ADR-0021.
+  *Cập nhật 2026-12-10: có ở [ADR-0040](ADR-0040-Assessment-Shared-Bank.md) (câu hỏi,
+  ngữ liệu Dùng chung; nhân bản đề chung).*
 * Import/Export Excel, rubric, phân công chấm, chủ đề (tag), ngân hàng câu hỏi:
   làm sau.
 

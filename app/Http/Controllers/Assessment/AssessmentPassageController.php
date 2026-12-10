@@ -8,6 +8,9 @@ use App\Services\Assessment\AssessmentMarkup;
 use App\Services\Assessment\AssessmentPassageService as Passages;
 use App\Services\Assessment\AssessmentPromptMediaService;
 use App\Services\Assessment\AssessmentQuestionService as Questions;
+use App\Services\Assessment\AssessmentSharing;
+use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use App\Services\MediaService;
 use App\Services\MediaThumbnailPresenter;
 use App\Support\TenantContext;
@@ -39,32 +42,16 @@ final class AssessmentPassageController extends Controller
     {
         $customerId = $this->customerId();
         $user = $request->user();
-        $validated = $request->validate([
-            'keyword' => ['nullable', 'string', 'max:255'],
-            'category_id' => ['nullable', 'integer'],
-            'skill_type' => ['nullable', 'string'],
-            'status' => ['nullable', 'string'],
-        ]);
-        $filters = [
-            'keyword' => trim($validated['keyword'] ?? ''),
-            'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
-            'skill_type' => in_array($validated['skill_type'] ?? null, Questions::SKILLS, true) ? $validated['skill_type'] : null,
-            'status' => in_array($validated['status'] ?? null, Passages::STATUSES, true) ? $validated['status'] : null,
-        ];
+        $filters = $this->filters($request);
         $children = fn ($query) => $query->from(Questions::TABLE.' as child')->whereColumn('child.passage_id', 'p.id')
             ->where('child.customer_id', $customerId);
 
-        $passages = $this->passages->scoped($customerId, $user, 'p')
+        // Ngân hàng chung (ADR-0040 D3): the list shows what the user may use; each row says whether they may change it.
+        $passages = $this->filtered($this->passages->usable($customerId, $user, 'p'), $filters, $user)
             ->leftJoin(AssessmentCategoryService::TABLE.' as cat', function ($join): void {
                 $join->on('cat.id', '=', 'p.category_id')->on('cat.customer_id', '=', 'p.customer_id');
             })
             ->leftJoin('users as author', 'author.id', '=', 'p.created_by')
-            ->when($filters['keyword'] !== '', fn ($query) => $query->where(fn ($query) => $query
-                ->where('p.title', 'like', '%'.$filters['keyword'].'%')
-                ->orWhere('p.content', 'like', '%'.$filters['keyword'].'%')))
-            ->when($filters['category_id'], fn ($query, $id) => $query->where('p.category_id', $id))
-            ->when($filters['skill_type'], fn ($query, $skill) => $query->where('p.skill_type', $skill))
-            ->when($filters['status'], fn ($query, $status) => $query->where('p.status', $status))
             ->select('p.*', 'cat.name as category_name', 'author.name as author_name')
             ->selectSub(fn ($query) => $children($query)->selectRaw('count(*)'), 'question_count')
             ->selectSub(fn ($query) => $query->from(AssessmentPromptMediaService::TABLE.' as pm')->selectRaw('count(*)')
@@ -73,6 +60,9 @@ final class AssessmentPassageController extends Controller
             ->orderByDesc('p.id')
             ->paginate(10)
             ->withQueryString();
+        $passages->getCollection()->each(function (object $passage) use ($user): void {
+            $passage->can_edit = $user->role === 'customer_admin' || (int) $passage->created_by === (int) $user->id;
+        });
         // What blocks deleting each row: a quiz draft or a published version that uses one of its questions.
         $passages->getCollection()->each(function (object $passage) use ($customerId): void {
             $passage->usage = $this->passages->usageCounts($customerId, (int) $passage->id);
@@ -83,8 +73,84 @@ final class AssessmentPassageController extends Controller
             'filters' => $filters,
             'categories' => $this->categories->options($customerId),
             'routePrefix' => $this->routePrefix($request),
-            'showAuthor' => $user->role === 'customer_admin',
         ]);
+    }
+
+    /** @return array{keyword: string, category_id: int|null, skill_type: string|null, status: string|null, source: string|null} */
+    private function filters(Request $request): array
+    {
+        $validated = $request->validate([
+            'keyword' => ['nullable', 'string', 'max:255'],
+            'category_id' => ['nullable', 'integer'],
+            'skill_type' => ['nullable', 'string'],
+            'status' => ['nullable', 'string'],
+            'source' => ['nullable', 'string'],
+        ]);
+
+        return [
+            'keyword' => trim($validated['keyword'] ?? ''),
+            'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
+            'skill_type' => in_array($validated['skill_type'] ?? null, Questions::SKILLS, true) ? $validated['skill_type'] : null,
+            'status' => in_array($validated['status'] ?? null, Passages::STATUSES, true) ? $validated['status'] : null,
+            'source' => in_array($validated['source'] ?? null, Questions::SOURCES, true) ? $validated['source'] : null,
+        ];
+    }
+
+    /** The list's filters on passages aliased `p` (the list and Dùng chung theo bộ lọc). */
+    private function filtered(Builder $query, array $filters, User $user): Builder
+    {
+        return $query
+            ->when($filters['source'] === 'mine', fn ($query) => $query->where('p.created_by', $user->id))
+            ->when($filters['source'] === 'shared', fn ($query) => $query->where('p.is_shared', true))
+            ->when($filters['keyword'] !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->where('p.title', 'like', '%'.$filters['keyword'].'%')
+                ->orWhere('p.content', 'like', '%'.$filters['keyword'].'%')))
+            ->when($filters['category_id'], fn ($query, $id) => $query->where('p.category_id', $id))
+            ->when($filters['skill_type'], fn ($query, $skill) => $query->where('p.skill_type', $skill))
+            ->when($filters['status'], fn ($query, $status) => $query->where('p.status', $status));
+    }
+
+    /** Dùng chung hàng loạt (ADR-0040 D2.3): the rows checked, or every row of the filters, that the user may change. */
+    public function shareDialog(Request $request): View
+    {
+        abort_unless($request->ajax(), 404);
+        $filters = $this->filters($request);
+        $ids = collect((array) $request->query('ids', []))->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->unique()->take(100)->values()->all();
+
+        return view('assessments.partials.share-dialog', [
+            'kind' => 'passage',
+            'action' => route($this->routePrefix($request).'.share.store'),
+            'ids' => $this->shareable($request, $filters, 'selected', $ids)->pluck('p.id')->map(fn ($id) => (int) $id)->all(),
+            'filters' => array_filter($filters, fn ($value) => $value !== null && $value !== ''),
+            'filterCount' => $this->shareable($request, $filters, 'filter', [])->count(),
+        ]);
+    }
+
+    public function share(Request $request): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'scope' => ['required', Rule::in(['selected', 'filter'])],
+            'shared' => ['required', 'boolean'],
+            'ids' => ['nullable', 'array', 'max:100'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+        $shared = (bool) $validated['shared'];
+        $rows = $this->shareable($request, $this->filters($request), $validated['scope'], array_map('intval', $validated['ids'] ?? []));
+        $result = AssessmentSharing::set($rows, Passages::TABLE, $this->customerId(), $shared, $request->user(), true);
+
+        $message = trans_choice('lf.LF_assessment_share_done_'.($shared ? 'on' : 'off').'_passage', $result['changed'], ['count' => $result['changed']]);
+        if ($result['others'] > 0) {
+            $message .= ' '.trans_choice('lf.LF_assessment_share_still_used', $result['others'], ['count' => $result['others']]);
+        }
+
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
+    }
+
+    private function shareable(Request $request, array $filters, string $scope, array $ids): Builder
+    {
+        $query = $this->passages->scoped($this->customerId(), $request->user(), 'p');
+
+        return $scope === 'filter' ? $this->filtered($query, $filters, $request->user()) : $query->whereIn('p.id', $ids);
     }
 
     public function create(Request $request): View
@@ -143,7 +209,9 @@ final class AssessmentPassageController extends Controller
     public function show(Request $request, int $id): View
     {
         $customerId = $this->customerId();
-        $passage = $this->passages->find($customerId, $request->user(), $id);
+        // Dùng chung của người khác (ADR-0040 D3.2): the page is read-only, without adding, ordering or editing.
+        $passage = $this->passages->findUsable($customerId, $request->user(), $id);
+        $canEdit = $request->user()->role === 'customer_admin' || (int) $passage->created_by === (int) $request->user()->id;
 
         return view('assessments.passages.show', [
             'passage' => $passage,
@@ -153,6 +221,8 @@ final class AssessmentPassageController extends Controller
             'media' => $this->mediaSlots($passage),
             'children' => $this->passages->children($customerId, $id, $this->questions->locale()),
             'routePrefix' => $this->routePrefix($request),
+            'canEdit' => $canEdit,
+            'authorName' => $canEdit ? null : (string) DB::table('users')->where('id', $passage->created_by)->value('name'),
             'questionRoute' => str_replace('passages', 'questions', $this->routePrefix($request)),
         ]);
     }
@@ -224,6 +294,7 @@ final class AssessmentPassageController extends Controller
             'skill_type' => ['nullable', 'string', Rule::in(Questions::SKILLS)],
             'difficulty_level' => ['nullable', 'string', Rule::in(Questions::LEVELS)],
             'status' => ['required', 'string', Rule::in(Passages::STATUSES)],
+            'is_shared' => ['nullable', 'boolean'],
         ] + collect(AssessmentPromptMediaService::roles('passage'))->flatMap(fn (string $slot) => [
             $slot.'_file' => match (AssessmentPromptMediaService::fileType('passage', $slot)) {
                 'image' => ['nullable', 'file', 'image', $max],
@@ -254,6 +325,8 @@ final class AssessmentPassageController extends Controller
             'skill_type' => $validated['skill_type'] ?? null,
             'difficulty_level' => $validated['difficulty_level'] ?? null,
             'status' => $validated['status'],
+            // Dùng chung (ADR-0040 D2): only a form that shows the switch sends it.
+            ...($request->has('is_shared') ? ['is_shared' => $request->boolean('is_shared')] : []),
         ];
     }
 

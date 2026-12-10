@@ -32,7 +32,7 @@ final class AssessmentDrawService
         foreach (array_values($lines) as $i => $line) {
             $categoryIds = $line['category_id'] === null ? null
                 : [$line['category_id'], ...$this->categories->descendantIds($customerId, $line['category_id'])];
-            $ids = $this->questions->scoped($customerId, $user, 'q')
+            $ids = $this->questions->usable($customerId, $user, 'q')
                 ->where('q.status', 'published')
                 ->whereNull('q.passage_id')
                 ->whereIn('q.question_type', AssessmentDrawRules::types())

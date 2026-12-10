@@ -1,12 +1,12 @@
 # Table: core_assessment_questions
 
-Version: 2.2
+Version: 2.3
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-01
+Last Updated: 2026-12-10
 
 Document Path: database/assessment/core_assessment_questions.md
 
@@ -291,6 +291,29 @@ CHECK (prepare_seconds IS NULL OR (prepare_seconds BETWEEN 5 AND 600 AND questio
 * Đổi dạng câu khỏi `speaking` thì service đặt lại NULL.
 * Chụp vào `question_snapshot.prepare_seconds` khi xuất bản. Nhập / Xuất Excel
   đợt này không có cột này: câu nhập mới nhận NULL, câu đã có giữ giá trị.
+
+## Amendment 2026-12-10 (ADR-0040 D6, Approved — Owner 2026-12-10) — Dùng chung
+
+Theo [ADR-0040](../../adr/ADR-0040-Assessment-Shared-Bank.md): câu lẻ dùng chung
+cho mọi giáo viên của trung tâm.
+
+| Field | Type | Meaning |
+|---|---|---|
+| is_shared | BOOLEAN NOT NULL DEFAULT false | Câu lẻ dùng chung với giáo viên của trung tâm. Câu con theo ngữ liệu, luôn false. |
+| shared_by | BIGINT UNSIGNED NULL | Người bật Dùng chung; NULL khi không dùng chung. |
+| shared_at | TIMESTAMP NULL | Lúc bật Dùng chung; NULL khi không dùng chung. |
+
+```sql
+CONSTRAINT chk_asm_question_shared_lone CHECK (is_shared = false OR passage_id IS NULL);
+CONSTRAINT chk_asm_question_shared_stamp CHECK ((is_shared = true) = (shared_at IS NOT NULL) AND (shared_at IS NULL) = (shared_by IS NULL));
+INDEX idx_asm_questions_shared (customer_id, is_shared, status);
+FOREIGN KEY (shared_by) REFERENCES users(id);
+```
+
+* Giáo viên được **dùng** câu của mình, câu lẻ `is_shared = true` và câu con của
+  ngữ liệu dùng được; chỉ **sửa** câu của mình (ADR-0040 D3).
+* Tắt Dùng chung đặt cả ba cột về false / NULL; câu đã nằm trong đề giữ nguyên.
+* Dữ liệu có sẵn: false.
 
 ## Sample Data
 

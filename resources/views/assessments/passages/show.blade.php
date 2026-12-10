@@ -50,15 +50,21 @@
         <div class="ui-summary-head">
             <div>
                 <h2 id="assessment-passage-info-title">{{ __('lf.LF_assessment_passage_info') }}</h2>
+                {{-- Dùng chung của người khác (ADR-0040 D3.2): read-only; its ready questions are added from a quiz. --}}
+                @unless ($canEdit)
+                    <p class="ui-caption">{{ __('lf.LF_assessment_passage_view_shared', ['name' => $authorName]) }}</p>
+                @endunless
             </div>
-            <div class="mk-table-top__actions">
-                <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
-                        data-ui-dialog-form-for="assessment-passage-page"
-                        data-url="{{ route($routePrefix.'.edit', $passage->id) }}" aria-haspopup="dialog">
-                    <x-backend-icon name="square-pen" class="ui-icon" />
-                    {{ __('lf.LF_assessment_passage_edit') }}
-                </button>
-            </div>
+            @if ($canEdit)
+                <div class="mk-table-top__actions">
+                    <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
+                            data-ui-dialog-form-for="assessment-passage-page"
+                            data-url="{{ route($routePrefix.'.edit', $passage->id) }}" aria-haspopup="dialog">
+                        <x-backend-icon name="square-pen" class="ui-icon" />
+                        {{ __('lf.LF_assessment_passage_edit') }}
+                    </button>
+                </div>
+            @endif
         </div>
         <dl class="ui-summary">
             <div class="ui-summary__item">
@@ -72,6 +78,10 @@
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_question_skill') }}</dt>
                 <dd @class(['mk-na' => ! $passage->skill_type])>{{ $passage->skill_type ? __('lf.LF_assessment_question_skill_'.$passage->skill_type) : __('lf.LF_assessment_passage_unset') }}</dd>
+            </div>
+            <div class="ui-summary__item">
+                <dt>{{ __('lf.LF_assessment_share_badge') }}</dt>
+                <dd>{{ $passage->is_shared ? __('lf.LF_assessment_share_yes') : __('lf.LF_assessment_share_no') }}</dd>
             </div>
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_question_level') }}</dt>
@@ -143,6 +153,7 @@
                     @endif
                 </div>
             </div>
+            @if ($canEdit)
             <x-ui-list-toolbar :url="route($questionRoute.'.bulk-destroy')" name="ids[]"
                 :label="__('lf.LF_assessment_category_bulk_delete')"
                 :confirm-title="__('lf.LF_assessment_question_bulk_delete_title')"
@@ -159,6 +170,7 @@
                     @endunless
                 </x-slot:create>
             </x-ui-list-toolbar>
+            @endif
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="questions" role="region" aria-label="{{ __('lf.LF_assessment_passage_questions') }}" tabindex="0">
@@ -195,9 +207,9 @@
                         @endphp
                         <tr data-passage-question="{{ $question->id }}">
                             <td class="ui-check-cell" data-label="{{ __('lf.LF_assessment_question_select') }}">
-                                @if ($deleteBlocker)
-                                    <span class="ui-bulk-lock" tabindex="0" data-tooltip="{{ $deleteBlocker }}" data-tooltip-align="start">
-                                        <input type="checkbox" class="ui-bulk-box" disabled aria-label="{{ $deleteBlocker }}">
+                                @if ($deleteBlocker || ! $canEdit)
+                                    <span class="ui-bulk-lock" tabindex="0" data-tooltip="{{ $canEdit ? $deleteBlocker : __('lf.LF_assessment_share_not_yours') }}" data-tooltip-align="start">
+                                        <input type="checkbox" class="ui-bulk-box" disabled aria-label="{{ $canEdit ? $deleteBlocker : __('lf.LF_assessment_share_not_yours') }}">
                                     </span>
                                 @else
                                     <input type="checkbox" class="ui-bulk-box" data-ui-bulk-item value="{{ $question->id }}"
@@ -214,6 +226,8 @@
                                 <span class="ui-status {{ $statusClass[$question->status] ?? '' }}">{{ __('lf.LF_assessment_question_status_'.$question->status) }}</span>
                             </td>
                             <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
+                                @php $openLabel = $canEdit ? __('lf.LF_assessment_question_edit') : __('lf.LF_assessment_question_view'); @endphp
+                                @if ($canEdit)
                                 <span class="ui-passage-move">
                                     @foreach (['up' => ! $loop->first, 'down' => ! $loop->last] as $direction => $enabled)
                                         <form method="POST" action="{{ route($routePrefix.'.questions.move', [$passage->id, $question->id]) }}" x-on:submit.prevent="move($el)">
@@ -227,11 +241,11 @@
                                         </form>
                                     @endforeach
                                 </span>
+                                @endif
                                 <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open
                                         data-url="{{ route($questionRoute.'.edit', $question->id) }}" aria-haspopup="dialog"
-                                        aria-label="{{ __('lf.LF_assessment_question_edit') }}: {{ $label }}"
-                                        data-tooltip="{{ __('lf.LF_assessment_question_edit') }}">
-                                    <x-backend-icon name="square-pen" class="ui-icon" />
+                                        aria-label="{{ $openLabel }}: {{ $label }}" data-tooltip="{{ $openLabel }}">
+                                    <x-backend-icon :name="$canEdit ? 'square-pen' : 'eye'" class="ui-icon" />
                                 </button>
                             </td>
                         </tr>

@@ -6,24 +6,30 @@
 {{-- Picks ready questions (single ones, or whole passages) to append to one section of the quiz draft. --}}
 <form class="ui-modal__form" method="POST" novalidate data-modal-columns="3"
       action="{{ route($routePrefix.'.questions.add', $quizId) }}"
-      x-data="{ tab: 'questions', q: '', truncated: @js($truncated), searched: [], timer: null, section: @js((string) $chosenSection->id), quota: @js((object) $quotaPoints),
+      x-data="{ tab: 'questions', q: '', src: '', truncated: @js($truncated), searched: [], timer: null, section: @js((string) $chosenSection->id), quota: @js((object) $quotaPoints),
                 {{-- A question added to a section with quota points takes them (rà UI 2026-12-03). --}}
                 points(own) { const q = this.quota[this.section]; return q === null || q === undefined ? own : @js($quotaLabel).replace(':points', q); },
-                show(text) { return this.q.trim() === '' || text.includes(this.q.trim().toLowerCase()); },
+                show(row) {
+                    if (this.src !== '' && row.dataset[this.src] !== '1') return false;
+                    return this.q.trim() === '' || row.dataset.search.includes(this.q.trim().toLowerCase());
+                },
                 {{-- The list holds only the newest rows: a filter also asks the whole bank and appends what is missing. --}}
+                {{-- Của tôi / Dùng chung alone also asks: a cut list may hold none of that source. --}}
                 lookUp() {
                     const term = this.q.trim();
+                    const key = term.toLowerCase() + '|' + this.src;
                     clearTimeout(this.timer);
-                    if (! this.truncated || term.length < 2 || this.searched.includes(term.toLowerCase())) return;
-                    this.timer = setTimeout(() => this.fetchRows(term), 300);
+                    if (! this.truncated || (term.length < 2 && this.src === '') || this.searched.includes(key)) return;
+                    this.timer = setTimeout(() => this.fetchRows(term.length < 2 ? '' : term, this.src, key), 300);
                 },
-                async fetchRows(term) {
+                async fetchRows(term, src, key) {
                     const url = new URL(@js(route($routePrefix.'.questions.pick', $quizId)), window.location.href);
                     url.searchParams.set('q', term);
+                    if (src !== '') url.searchParams.set('source', src);
                     const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' } }).catch(() => null);
                     if (! response?.ok) return;
                     const rows = await response.json();
-                    this.searched.push(term.toLowerCase());
+                    this.searched.push(key);
                     this.append(this.$refs.questions, rows.questions, 'question_ids[]');
                     this.append(this.$refs.passages, rows.passages, 'passage_ids[]');
                 },
@@ -78,6 +84,19 @@
                     </label>
                 </div>
             </div>
+            {{-- Dùng chung (ADR-0040): câu của mình, or what others share; the rows say which. --}}
+            <div class="ui-field">
+                <span class="ui-field__label" id="assessment-quiz-picker-owner">{{ __('lf.LF_assessment_quiz_picker_owner') }}</span>
+                <div class="ui-chip-list" role="radiogroup" aria-labelledby="assessment-quiz-picker-owner">
+                    @foreach (['' => __('lf.LF_assessment_quiz_picker_owner_all'), 'mine' => __('lf.LF_assessment_share_source_mine'), 'shared' => __('lf.LF_assessment_share_source_shared')] as $value => $label)
+                        <label class="ui-chip cursor-interaction">
+                            <input type="radio" value="{{ $value }}" x-model="src" @change="lookUp()">
+                            <x-backend-icon name="check" class="ui-chip__check" />
+                            {{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+            </div>
             <div class="ui-field">
                 <label class="ui-field__label" for="assessment-quiz-picker-search">{{ __('lf.LF_common_button_search') }}</label>
                 <input id="assessment-quiz-picker-search" type="search" x-model="q" @input="lookUp()" placeholder="{{ __('lf.LF_assessment_quiz_picker_search') }}">
@@ -87,13 +106,13 @@
             </div>
 
             <div class="ui-field ui-field--full" data-ui-error-for="question_ids">
-                <div class="ui-pick-list" x-show="tab === 'questions'" x-ref="questions" role="group" aria-label="{{ __('lf.LF_assessment_quiz_picker_questions', ['count' => $questions->count()]) }}">
+                <div class="ui-pick-list" data-no-match="{{ __('lf.LF_assessment_quiz_picker_no_match') }}" x-show="tab === 'questions'" x-ref="questions" role="group" aria-label="{{ __('lf.LF_assessment_quiz_picker_questions', ['count' => $questions->count()]) }}">
                     @include('assessments.quizzes.picker-rows', ['kind' => 'questions', 'rows' => $questions, 'quota' => $quotaPoints[(int) $chosenSection->id] ?? null])
                     @if ($questions->isEmpty())
                         <p class="ui-caption ui-pick-empty">{{ __('lf.LF_assessment_quiz_picker_no_questions') }}</p>
                     @endif
                 </div>
-                <div class="ui-pick-list" x-show="tab === 'passages'" x-cloak x-ref="passages" role="group" aria-label="{{ __('lf.LF_assessment_quiz_picker_passages', ['count' => $passages->count()]) }}">
+                <div class="ui-pick-list" data-no-match="{{ __('lf.LF_assessment_quiz_picker_no_match') }}" x-show="tab === 'passages'" x-cloak x-ref="passages" role="group" aria-label="{{ __('lf.LF_assessment_quiz_picker_passages', ['count' => $passages->count()]) }}">
                     @include('assessments.quizzes.picker-rows', ['kind' => 'passages', 'rows' => $passages])
                     @if ($passages->isEmpty())
                         <p class="ui-caption ui-pick-empty">{{ __('lf.LF_assessment_quiz_picker_no_passages') }}</p>

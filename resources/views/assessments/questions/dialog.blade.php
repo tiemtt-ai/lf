@@ -41,7 +41,7 @@
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_selection')).'"';
 @endphp
 <form class="ui-modal__form ui-question-form" method="POST" enctype="multipart/form-data" novalidate data-modal-columns="3"
-      action="{{ $isEdit ? route($routePrefix.'.update', $question->id) : route($routePrefix.'.store') }}"
+      action="{{ $readOnlyBy !== null ? ($question->passage_id ? '' : route($routePrefix.'.copy', $question->id)) : ($isEdit ? route($routePrefix.'.update', $question->id) : route($routePrefix.'.store')) }}"
       x-data="{
           type: @js($selectedType),
           {{-- Choices keep a stable key: a picked image file stays with its row when another row is removed. --}}
@@ -180,14 +180,18 @@
           },
       }">
     @csrf
-    @if ($isEdit)
+    @if ($isEdit && $readOnlyBy === null)
         @method('PUT')
     @endif
     <header class="ui-modal__header">
         <div>
             <h3 id="assessment-question-dialog-title">
-                {{ $isEdit ? __('lf.LF_assessment_question_edit') : __('lf.LF_assessment_question_create') }}
+                {{ $readOnlyBy !== null ? __('lf.LF_assessment_question_view') : ($isEdit ? __('lf.LF_assessment_question_edit') : __('lf.LF_assessment_question_create')) }}
             </h3>
+            {{-- Dùng chung của người khác (ADR-0040 D3.2): read-only; a lone question may be copied to change it. --}}
+            @if ($readOnlyBy !== null)
+                <p class="ui-caption">{{ __($question->passage_id ? 'lf.LF_assessment_question_view_shared_child' : 'lf.LF_assessment_question_view_shared', ['name' => $readOnlyBy]) }}</p>
+            @endif
             @if ($usedIn > 0)
                 <p class="ui-caption ui-caption--warning">{{ trans_choice('lf.LF_assessment_question_used_in_quizzes', $usedIn, ['count' => $usedIn]) }}</p>
             @endif
@@ -196,6 +200,9 @@
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
     </header>
     <div class="ui-modal__body">
+        @if ($readOnlyBy !== null)
+            <fieldset class="ui-readonly-fieldset" disabled>
+        @endif
         @if ($passage)
             @unless ($isEdit)
                 <input type="hidden" name="passage_id" value="{{ $passage->id }}">
@@ -626,7 +633,27 @@
                 <textarea id="assessment-question-form-explanation" name="explanation" rows="2" maxlength="20000" data-markup-field data-markup-blocks="table"
                           placeholder="{{ __('lf.LF_assessment_question_explanation_placeholder') }}">{{ $content?->explanation }}</textarea>
             </div>
+
+            {{-- Dùng chung (ADR-0040 D1, D7): a lone question; a child follows its passage. --}}
+            @if (! $passage && $readOnlyBy === null)
+                <div class="ui-field ui-field--full">
+                    <input type="hidden" name="is_shared" value="0">
+                    <label class="ui-switch-row" for="assessment-question-form-shared">
+                        <span class="ui-switch-row__text">
+                            <b>{{ __('lf.LF_assessment_share_switch') }}</b>
+                            <small>{{ __('lf.LF_assessment_share_switch_help') }}</small>
+                        </span>
+                        <span class="ui-switch">
+                            <input id="assessment-question-form-shared" type="checkbox" role="switch" name="is_shared" value="1" @checked($question?->is_shared)>
+                            <span></span>
+                        </span>
+                    </label>
+                </div>
+            @endif
         </div>
+        @if ($readOnlyBy !== null)
+            </fieldset>
+        @endif
     </div>
     <x-media-library-picker />
     {{-- Xem mẫu (Owner 2026-12-05, opened from the link beside Dạng câu): for someone new, the form of the chosen type filled in with a basic example beside the
@@ -705,11 +732,18 @@
     <footer class="ui-modal__footer">
         <span class="ui-caption ui-field__error" role="alert" data-ui-dialog-form-feedback></span>
         <button type="button" class="ui-button cursor-interaction" data-ui-dialog-form-cancel>
-            {{ __('lf.LF_common_button_cancel') }}
+            {{ $readOnlyBy !== null ? __('lf.LF_common_button_close') : __('lf.LF_common_button_cancel') }}
         </button>
-        <button type="submit" class="ui-button ui-button--primary cursor-interaction" data-ui-dialog-form-submit>
-            <x-backend-icon name="check" class="ui-icon" />
-            {{ __('lf.LF_common_button_confirm') }}
-        </button>
+        @if ($readOnlyBy === null)
+            <button type="submit" class="ui-button ui-button--primary cursor-interaction" data-ui-dialog-form-submit>
+                <x-backend-icon name="check" class="ui-icon" />
+                {{ __('lf.LF_common_button_confirm') }}
+            </button>
+        @elseif (! $question->passage_id)
+            <button type="submit" class="ui-button ui-button--primary cursor-interaction" data-ui-dialog-form-submit>
+                <x-backend-icon name="copy" class="ui-icon" />
+                {{ __('lf.LF_assessment_question_copy') }}
+            </button>
+        @endif
     </footer>
 </form>

@@ -248,18 +248,20 @@ final class AssessmentQuizBuilderController extends Controller
         $this->single($customerId, $user, $id);
         $locale = $this->questions->locale();
 
-        // Typing in the filter of a cut list: the matching rows of the whole bank, appended to the list on screen.
-        if ($request->filled('q')) {
+        // Typing in the filter of a cut list, or choosing Của tôi / Dùng chung there: the matching rows of the whole
+        // bank, appended to the list on screen.
+        $source = in_array($request->query('source'), Questions::SOURCES, true) ? $request->query('source') : null;
+        if ($request->filled('q') || $source !== null) {
             $search = mb_substr(trim((string) $request->query('q')), 0, 100);
 
             return response()->json([
                 'questions' => view('assessments.quizzes.picker-rows', [
                     'kind' => 'questions',
-                    'rows' => $this->drafts->availableQuestions($customerId, $user, $id, $locale, self::PICKER_SEARCH_LIMIT, $search),
+                    'rows' => $this->drafts->availableQuestions($customerId, $user, $id, $locale, self::PICKER_SEARCH_LIMIT, $search, $source),
                 ])->render(),
                 'passages' => view('assessments.quizzes.picker-rows', [
                     'kind' => 'passages',
-                    'rows' => $this->drafts->availablePassages($customerId, $user, $id, self::PICKER_SEARCH_LIMIT, $search),
+                    'rows' => $this->drafts->availablePassages($customerId, $user, $id, self::PICKER_SEARCH_LIMIT, $search, $source),
                 ])->render(),
             ]);
         }

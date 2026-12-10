@@ -59,6 +59,10 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::get('/questions/export', [AssessmentQuestionImportController::class, 'export'])->name('questions.export');
         Route::get('/questions/{id}/edit', [AssessmentQuestionController::class, 'edit'])->whereNumber('id')->name('questions.edit');
         Route::put('/questions/{id}', [AssessmentQuestionController::class, 'update'])->whereNumber('id')->name('questions.update');
+        // Ngân hàng chung (ADR-0040): Dùng chung hàng loạt (D2.3) and Nhân bản câu (D5.1).
+        Route::get('/questions/share', [AssessmentQuestionController::class, 'shareDialog'])->name('questions.share.create');
+        Route::put('/questions/share', [AssessmentQuestionController::class, 'share'])->name('questions.share.store');
+        Route::post('/questions/{id}/copy', [AssessmentQuestionController::class, 'copy'])->whereNumber('id')->name('questions.copy');
         // Xem trước văn bản có đánh dấu (ADR-0036 D7) for the question and passage editors: the server renders it once.
         Route::post('/markup-preview', [AssessmentQuestionController::class, 'preview'])->name('markup-preview');
 
@@ -69,6 +73,8 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::get('/passages/{id}', [AssessmentPassageController::class, 'show'])->whereNumber('id')->name('passages.show');
         Route::get('/passages/{id}/edit', [AssessmentPassageController::class, 'edit'])->whereNumber('id')->name('passages.edit');
         Route::put('/passages/{id}', [AssessmentPassageController::class, 'update'])->whereNumber('id')->name('passages.update');
+        Route::get('/passages/share', [AssessmentPassageController::class, 'shareDialog'])->name('passages.share.create');
+        Route::put('/passages/share', [AssessmentPassageController::class, 'share'])->name('passages.share.store');
         Route::post('/passages/{id}/questions/{questionId}/move', [AssessmentPassageController::class, 'moveQuestion'])
             ->whereNumber(['id', 'questionId'])->name('passages.questions.move');
 

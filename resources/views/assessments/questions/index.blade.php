@@ -12,9 +12,9 @@
 
 @section('content')
 @php
-    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['question_type'] || $filters['cognitive_level'] || $filters['status'];
+    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['question_type'] || $filters['cognitive_level'] || $filters['status'] || $filters['source'];
     $statusClass = ['draft' => 'ui-status--draft', 'published' => 'ui-status--active', 'archived' => 'ui-status--archived'];
-    $columns = $showAuthor ? 8 : 7;
+    $columns = 8;
 @endphp
 <div id="assessment-question-list" class="lf-admin-ui lf-admin-ui--list" data-ui-dialog-form-scope data-ui-row-actions
      data-assessment-section="questions"
@@ -87,6 +87,19 @@
                     </select>
                 </div>
 
+                {{-- Nguồn (ADR-0040 D3.2): what the user made, or what is shared with the teachers of the centre. --}}
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="assessment-question-source">{{ __('lf.LF_assessment_share_source') }}</label>
+                    <select id="assessment-question-source" name="source" data-ui-kit-select
+                            data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
+                            data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_filters') }}">
+                        <option value="">{{ __('lf.LF_assessment_share_source_all') }}</option>
+                        @foreach (\App\Services\Assessment\AssessmentQuestionService::SOURCES as $sourceOption)
+                            <option value="{{ $sourceOption }}" @selected($filters['source'] === $sourceOption)>{{ __('lf.LF_assessment_share_source_'.$sourceOption) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-question-status">{{ __('lf.LF_assessment_category_status') }}</label>
                     <select id="assessment-question-status" name="status" data-ui-kit-select
@@ -112,7 +125,8 @@
                 :label="__('lf.LF_assessment_category_bulk_delete')"
                 :confirm-title="__('lf.LF_assessment_question_bulk_delete_title')"
                 :confirm-message="__('lf.LF_assessment_question_bulk_delete_confirm', ['count' => ':count'])"
-                :confirm-label="__('lf.LF_assessment_category_bulk_delete')">
+                :confirm-label="__('lf.LF_assessment_category_bulk_delete')"
+                :blocked-hint="__('lf.LF_assessment_question_bulk_delete_blocked')">
                 <x-slot:create>
                     <button type="button" class="ui-button ui-button--outline cursor-interaction"
                             data-ui-dialog-form-open data-ui-dialog-form-for="assessment-question-list"
@@ -121,6 +135,14 @@
                         {{ __('lf.LF_assessment_question_create') }}
                     </button>
                 </x-slot:create>
+                {{-- Dùng chung hàng loạt (ADR-0040 D2.3): the rows checked, or every row of the filters; the popup counts them. --}}
+                <button type="button" class="ui-button ui-button--outline cursor-interaction"
+                        data-ui-bulk-open data-ui-bulk-open-any data-url-base="{{ route($routePrefix.'.share.create', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}"
+                        data-url="{{ route($routePrefix.'.share.create', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}"
+                        data-ui-dialog-form-open data-ui-dialog-form-for="assessment-question-list" aria-haspopup="dialog">
+                    <x-backend-icon name="share-2" class="ui-icon" />
+                    {{ __('lf.LF_assessment_share_button') }}<span data-ui-bulk-open-count data-text-selected=" (:count)" aria-live="polite"></span>
+                </button>
                 <button type="button" class="ui-button ui-button--outline cursor-interaction"
                         data-ui-dialog-form-open data-ui-dialog-form-for="assessment-question-list"
                         data-url="{{ route($routePrefix.'.import.create') }}" aria-haspopup="dialog">
@@ -151,7 +173,7 @@
                     <col class="mk-col-sequence">
                     <col>
                     <col class="ui-asm-col-category">
-                    @if ($showAuthor)<col class="ui-asm-col-author">@endif
+                    <col class="ui-asm-col-author">
                     <col class="ui-asm-col-count">
                     <col class="ui-asm-col-status">
                     <col class="mk-col-action">
@@ -164,7 +186,7 @@
                         <th scope="col" class="mk-sequence">{{ __('lf.table_no') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_question_prompt') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_question_category') }}</th>
-                        @if ($showAuthor)<th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_question_author') }}</th>@endif
+                        <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_question_author') }}</th>
                         <th scope="col" class="mk-count-cell">{{ __('lf.LF_assessment_question_points') }}</th>
                         <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_category_status') }}</th>
                         <th scope="col" class="ux-action-cell">{{ __('lf.table_actions') }}</th>
@@ -182,18 +204,25 @@
                         @endphp
                         <tr>
                             <td class="ui-check-cell" data-label="{{ __('lf.LF_assessment_question_select') }}">
-                                @if ($deleteBlocker)
-                                    <span class="ui-bulk-lock" tabindex="0" data-tooltip="{{ $deleteBlocker }}" data-tooltip-align="start">
-                                        <input type="checkbox" class="ui-bulk-box" disabled aria-label="{{ $deleteBlocker }}">
+                                {{-- Another person's shared question is only used (ADR-0040 D3.3); one in a quiz is still chosen for
+                                     Dùng chung, not for Xóa; a child question follows its passage for Dùng chung. --}}
+                                @if (! $question->can_edit)
+                                    <span class="ui-bulk-lock" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_share_not_yours') }}" data-tooltip-align="start">
+                                        <input type="checkbox" class="ui-bulk-box" disabled aria-label="{{ __('lf.LF_assessment_share_not_yours') }}">
+                                    </span>
+                                @elseif ($deleteBlocker)
+                                    <span class="ui-bulk-lock ui-bulk-hint" data-tooltip="{{ $deleteBlocker }}" data-tooltip-align="start">
+                                        <input type="checkbox" class="ui-bulk-box" data-ui-bulk-item data-ui-bulk-no-delete @if ($question->passage_id) data-ui-bulk-no-open @endif value="{{ $question->id }}"
+                                               aria-label="{{ __('lf.LF_assessment_question_select') }}: {{ $label }}" aria-description="{{ $deleteBlocker }}">
                                     </span>
                                 @else
-                                    <input type="checkbox" class="ui-bulk-box" data-ui-bulk-item value="{{ $question->id }}"
+                                    <input type="checkbox" class="ui-bulk-box" data-ui-bulk-item @if ($question->passage_id) data-ui-bulk-no-open @endif value="{{ $question->id }}"
                                            aria-label="{{ __('lf.LF_assessment_question_select') }}: {{ $label }}">
                                 @endif
                             </td>
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $questions->firstItem() + $loop->index }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_question_prompt') }}">
-                                <span class="mk-name-line"><span class="mk-name-text">{{ \Illuminate\Support\Str::limit((string) $question->prompt, 140) }}</span></span>
+                                <span class="mk-name-line"><span class="mk-name-text">{{ \Illuminate\Support\Str::limit((string) $question->prompt, 140) }}</span>@if ($question->shared)<span class="ui-shared-badge">{{ __('lf.LF_assessment_share_badge') }}</span>@endif</span>
                                 <p class="ui-caption">
                                     {{ __('lf.LF_assessment_question_type_'.$question->question_type) }}
                                     @if ($question->skill_type) · {{ __('lf.LF_assessment_question_skill_'.$question->skill_type) }} @endif
@@ -205,20 +234,29 @@
                             <td @class(['mk-text-cell', 'mk-na' => ! $question->category_name]) data-label="{{ __('lf.LF_assessment_question_category') }}">
                                 {{ $question->category_name ?? __('lf.LF_assessment_question_no_category') }}
                             </td>
-                            @if ($showAuthor)
-                                <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_question_author') }}">{{ $question->author_name }}</td>
-                            @endif
+                            <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_question_author') }}">{{ $question->author_name }}</td>
                             <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_question_points') }}">{{ rtrim(rtrim(number_format((float) $question->default_points, 2, ',', '.'), '0'), ',') }}</td>
                             <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_category_status') }}">
                                 <span class="ui-status {{ $statusClass[$question->status] ?? '' }}">{{ __('lf.LF_assessment_question_status_'.$question->status) }}</span>
                             </td>
                             <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
+                                @php $openLabel = $question->can_edit ? __('lf.LF_assessment_question_edit') : __('lf.LF_assessment_question_view'); @endphp
                                 <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open
                                         data-url="{{ route($routePrefix.'.edit', $question->id) }}" aria-haspopup="dialog"
-                                        aria-label="{{ __('lf.LF_assessment_question_edit') }}: {{ $label }}"
-                                        data-tooltip="{{ __('lf.LF_assessment_question_edit') }}">
-                                    <x-backend-icon name="square-pen" class="ui-icon" />
+                                        aria-label="{{ $openLabel }}: {{ $label }}" data-tooltip="{{ $openLabel }}">
+                                    <x-backend-icon :name="$question->can_edit ? 'square-pen' : 'eye'" class="ui-icon" />
                                 </button>
+                                {{-- Nhân bản câu (ADR-0040 D5.1): a lone question becomes a question of the user. --}}
+                                @unless ($question->passage_id)
+                                    <button type="button" class="ux-row-edit cursor-interaction" data-ui-confirm-post data-confirm-tone="primary"
+                                            data-url="{{ route($routePrefix.'.copy', $question->id) }}"
+                                            data-confirm-title="{{ __('lf.LF_assessment_question_copy') }}"
+                                            data-confirm-message="{{ __('lf.LF_assessment_question_copy_confirm') }}"
+                                            data-confirm-label="{{ __('lf.LF_assessment_question_copy') }}"
+                                            aria-label="{{ __('lf.LF_assessment_question_copy') }}: {{ $label }}" data-tooltip="{{ __('lf.LF_assessment_question_copy') }}">
+                                        <x-backend-icon name="copy" class="ui-icon" />
+                                    </button>
+                                @endunless
                             </td>
                         </tr>
                     @empty
