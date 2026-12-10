@@ -14,12 +14,14 @@
 @php
     $isAdmin = auth()->user()->role === 'customer_admin';
     $defaultGrader = ! $isAdmin && $filters['tab'] === 'pending' ? 'mine_unassigned' : 'all';
-    $hasActiveFilters = $filters['keyword'] !== '' || $filters['quiz_id'] || $filters['status'] || $filters['grader'] !== $defaultGrader;
+    $hasActiveFilters = $filters['keyword'] !== '' || $filters['quiz_id'] || $filters['status'] || $filters['grade'] || $filters['grader'] !== $defaultGrader;
     $graderOptions = $isAdmin
         ? ['all' => __('lf.LF_assessment_grader_filter_all'), 'unassigned' => __('lf.LF_assessment_grader_filter_unassigned')] + $teachers->pluck('name', 'id')->all()
         : ['all' => __('lf.LF_assessment_grader_filter_all'), 'mine_unassigned' => __('lf.LF_assessment_grader_filter_mine_unassigned'),
            'mine' => __('lf.LF_assessment_grader_filter_mine'), 'unassigned' => __('lf.LF_assessment_grader_filter_unassigned')];
-    $columns = 8;
+    // Xếp loại (ADR-0036 Amendment 1.22, D9.8.10): a column once a row has a label or the chosen quiz has a scale.
+    $gradeShown = $gradeOptions !== [] || $attempts->getCollection()->contains(fn ($attempt) => $attempt->grade_label !== null);
+    $columns = $gradeShown ? 9 : 8;
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_filters')).'"';
     // Decimal comma in Vietnamese, as on the student's pages (rà Kết quả 2026-12-09).
     $trim = \App\Support\ScoreNumber::format(...);
@@ -69,6 +71,20 @@
                         @endforeach
                     </select>
                 </div>
+                {{-- Live slot: the Xếp loại filter comes with a quiz that has a grade scale (ADR-0036 Amendment 1.22). --}}
+                <span class="ui-live-slot" data-ui-live-region="grade-filter">
+                    @if ($gradeOptions !== [])
+                        <span class="ui-field mk-search">
+                            <label class="ui-field__label ui-sr-only" for="assessment-result-grade">{{ __('lf.LF_assessment_grade_label') }}</label>
+                            <select id="assessment-result-grade" name="grade" data-ui-kit-select {!! $selectLabels !!}>
+                                <option value="">{{ __('lf.LF_assessment_grade_filter_all') }}</option>
+                                @foreach ($gradeOptions as $gradeOption)
+                                    <option value="{{ $gradeOption }}" @selected($filters['grade'] === $gradeOption)>{{ $gradeOption }}</option>
+                                @endforeach
+                            </select>
+                        </span>
+                    @endif
+                </span>
                 @if ($filters['tab'] !== 'pending')
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-result-status">{{ __('lf.LF_assessment_category_status') }}</label>
@@ -109,6 +125,9 @@
                     <col>
                     <col class="ui-asm-col-date">
                     <col class="ui-asm-col-score">
+                    @if ($gradeShown)
+                        <col class="ui-result-col-grade">
+                    @endif
                     <col class="ui-result-col-status">
                     <col class="ui-result-col-grader">
                     <col class="ui-result-col-action">
@@ -120,6 +139,9 @@
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_registration_quiz') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_result_submitted_at') }}</th>
                         <th scope="col" class="mk-count-cell">{{ __('lf.LF_assessment_result_score') }}</th>
+                        @if ($gradeShown)
+                            <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_grade_label') }}</th>
+                        @endif
                         <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_category_status') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_grader_column') }}</th>
                         <th scope="col" class="ux-action-cell">{{ __('lf.table_actions') }}</th>
@@ -182,6 +204,15 @@
                                     —
                                 @endif
                             </td>
+                            @if ($gradeShown)
+                                <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_grade_label') }}">
+                                    @if ($showScore && $attempt->grade_label !== null)
+                                        <span class="ui-grade-label" data-result-grade>{{ $attempt->grade_label }}</span>
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+                            @endif
                             <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_category_status') }}">
                                 <span @class(['ui-status', 'ui-status--draft' => $state === 'in_progress', 'ui-status--inactive' => in_array($state, ['interview', 'pending'], true),
                                               'ui-status--active' => in_array($state, ['completed', 'not_required'], true)])>{{ __('lf.LF_assessment_result_state_'.$state) }}</span>

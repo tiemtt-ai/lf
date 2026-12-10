@@ -88,6 +88,10 @@
             </div>
         </section>
 
+        @if (($stats['grades'] ?? []) !== [])
+            @include('assessments.results.partials.grade-statistics')
+        @endif
+
         @if ($composite)
             @include('assessments.results.partials.composite-statistics')
         @else

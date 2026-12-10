@@ -39,10 +39,11 @@ final class AssessmentStatisticsService
             ->whereIn('a.status', ['submitted', 'graded'])
             // Not the attempts of a Bài thi tổ hợp's stages: another clock (ADR-0036 D5, Owner 2026-11-27).
             ->whereNull('a.attempt_stage_id')
-            ->get(['a.id', 'a.user_id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed', 'a.submitted_at']);
+            ->get(['a.id', 'a.user_id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed', 'a.grade_label', 'a.submitted_at']);
         $official = $this->officials($attempts);
 
-        return ['summary' => $this->summary($attempts, $official), 'questions' => $this->questions($customerId, $quizId, $official->pluck('id'))];
+        return ['summary' => $this->summary($attempts, $official), 'grades' => $this->grades($customerId, $quizId, $official),
+            'questions' => $this->questions($customerId, $quizId, $official->pluck('id'))];
     }
 
     /**
@@ -56,7 +57,7 @@ final class AssessmentStatisticsService
     {
         $attempts = $this->grading->scoped($customerId, $user)
             ->where('a.quiz_id', $quizId)->whereIn('a.status', ['submitted', 'graded'])->whereNull('a.attempt_stage_id')
-            ->get(['a.id', 'a.user_id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed', 'a.submitted_at']);
+            ->get(['a.id', 'a.user_id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed', 'a.grade_label', 'a.submitted_at']);
         $official = $this->officials($attempts);
 
         $distribution = array_fill(0, self::BANDS, 0);
@@ -64,7 +65,30 @@ final class AssessmentStatisticsService
             $distribution[min(self::BANDS - 1, (int) floor((float) $attempt->score_percentage / (100 / self::BANDS)))]++;
         }
 
-        return ['summary' => $this->summary($attempts, $official), 'distribution' => $distribution, 'stages' => $this->stages($customerId, $quizId, $official->pluck('id'))];
+        return ['summary' => $this->summary($attempts, $official), 'distribution' => $distribution, 'grades' => $this->grades($customerId, $quizId, $official),
+            'stages' => $this->stages($customerId, $quizId, $official->pluck('id'))];
+    }
+
+    /**
+     * Phân bố xếp loại (ADR-0036 Amendment 1.22, D9.8.10): how many official attempts reached each label, in the order of
+     * the newest version's scale, then labels only older versions had. Empty when no version of the quiz has a scale.
+     *
+     * @param  Collection<int, object>  $official
+     * @return list<array{label: string, count: int, share: float}>
+     */
+    private function grades(int $customerId, int $quizId, Collection $official): array
+    {
+        $labels = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
+            ->whereNotNull('grade_scale')->orderByDesc('version_no')->pluck('grade_scale')
+            ->flatMap(fn ($scale) => array_column(GradeScale::decode($scale), 'label'))->unique()->values();
+        if ($labels->isEmpty()) {
+            return [];
+        }
+        $counts = $official->whereNotNull('grade_label')->countBy('grade_label');
+        $total = $official->count();
+
+        return $labels->map(fn (string $label) => ['label' => $label, 'count' => (int) ($counts[$label] ?? 0),
+            'share' => $total > 0 ? round((int) ($counts[$label] ?? 0) / $total * 100, 1) : 0.0])->all();
     }
 
     /**

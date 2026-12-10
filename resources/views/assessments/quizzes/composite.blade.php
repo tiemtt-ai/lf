@@ -146,7 +146,7 @@
             </div>
             <div class="mk-table-top__actions">
                 <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
-                        data-ui-dialog-form-for="assessment-quiz-page"
+                        data-ui-dialog-form-for="assessment-quiz-page" data-ui-dialog-form-hash-open
                         data-url="{{ route($routePrefix.'.edit', $quiz->id) }}" aria-haspopup="dialog">
                     <x-backend-icon name="square-pen" class="ui-icon" />
                     {{ __('lf.LF_assessment_composite_edit') }}
@@ -194,6 +194,10 @@
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_composite_total_rounding') }}</dt>
                 <dd>{{ $quiz->total_rounding !== null ? __('lf.LF_assessment_composite_total_rounding_step', ['step' => $scoring::show((float) $quiz->total_rounding)]) : __('lf.LF_assessment_composite_total_rounding_none') }}</dd>
+            </div>
+            <div class="ui-summary__item">
+                <dt>{{ __('lf.LF_assessment_grade_scale') }}</dt>
+                <dd>{{ \App\Services\Assessment\GradeScale::summary($quiz->grade_scale) ?? __('lf.LF_assessment_grade_scale_none') }}</dd>
             </div>
             @if (filled($quiz->description))
                 <div class="ui-summary__item ui-summary__item--wide">

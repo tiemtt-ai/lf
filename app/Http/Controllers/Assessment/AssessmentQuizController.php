@@ -9,6 +9,7 @@ use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentQuestionService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\CompositeScoring;
+use App\Services\Assessment\GradeScale;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -260,12 +261,32 @@ final class AssessmentQuizController extends Controller
 
     private function dialog(Request $request, ?object $quiz, string $kind = 'single'): View
     {
+        $customerId = $this->customerId();
+
         return view('assessments.quizzes.dialog', [
             'quiz' => $quiz,
             'kind' => $kind,
-            'categories' => $this->categories->options($this->customerId(), $quiz?->category_id),
+            'categories' => $this->categories->options($customerId, $quiz?->category_id),
             'routePrefix' => $this->routePrefix($request),
+            // Xếp loại (ADR-0036 Amendment 1.22, D9.8): scales to copy, and the points a row's % is read against.
+            'gradeScales' => $this->quizzes->gradeScales($customerId, $request->user(), $quiz?->id),
+            'gradeMax' => $quiz === null ? null : $this->draftMax($customerId, $quiz),
         ]);
+    }
+
+    /** What the quiz's next version would be worth: its questions, or its stages added or averaged (D5.12). */
+    private function draftMax(int $customerId, object $quiz): ?float
+    {
+        if ($quiz->quiz_kind !== 'composite') {
+            $points = $this->quizzes->draftPoints($customerId, (int) $quiz->id);
+
+            return $points > 0 ? $points : null;
+        }
+        $stages = app(AssessmentCompositeService::class)->stages($customerId, (int) $quiz->id);
+        $max = CompositeScoring::totalMax($stages->map(fn (object $stage) => CompositeScoring::stageMax($stage,
+            (float) ($stage->items->first()->total_points ?? 0)))->values()->all(), $quiz->total_method);
+
+        return $max > 0 ? $max : null;
     }
 
     /** @return array<string, mixed> */
@@ -288,6 +309,8 @@ final class AssessmentQuizController extends Controller
             // Bài thi tổ hợp only (ADR-0036 Amendment 1.20, D5.12); a single quiz ignores them.
             'total_method' => ['nullable', 'string', Rule::in(CompositeScoring::TOTAL_METHODS)],
             'total_rounding' => ['nullable', Rule::in(['0.25', '0.5', '0.50', '1', '1.00'])],
+            // Xếp loại (ADR-0036 Amendment 1.22, D9.8): the rows as text, one a line; blank = no scale.
+            'grade_scale' => ['nullable', 'string', 'max:5000'],
         ], [], [
             // Errors name the fields as the form does (rà UI 2026-12-03), not by their keys.
             'title' => __('lf.LF_assessment_quiz_title'),
@@ -304,6 +327,7 @@ final class AssessmentQuizController extends Controller
             'show_result_mode' => __('lf.LF_assessment_quiz_show_result'),
             'total_method' => __('lf.LF_assessment_composite_total_method'),
             'total_rounding' => __('lf.LF_assessment_composite_total_rounding'),
+            'grade_scale' => __('lf.LF_assessment_grade_scale'),
         ]);
         $description = trim((string) ($validated['description'] ?? ''));
 
@@ -322,6 +346,7 @@ final class AssessmentQuizController extends Controller
             'show_result_mode' => $validated['show_result_mode'],
             'total_method' => $validated['total_method'] ?? null,
             'total_rounding' => isset($validated['total_rounding']) ? number_format((float) $validated['total_rounding'], 2, '.', '') : null,
+            'grade_scale' => GradeScale::encode(GradeScale::parse($validated['grade_scale'] ?? null)),
         ];
     }
 

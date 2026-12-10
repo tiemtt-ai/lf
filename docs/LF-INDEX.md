@@ -448,6 +448,7 @@ docs/quality/
 | [quality/LF-Assessment-Dynamic-Quiz-Proposal.md](quality/LF-Assessment-Dynamic-Quiz-Proposal.md) | Đề động "ghép khi soạn": tham khảo question_bank, bảng kỹ năng × độ khó; nguồn của ADR-0025 Amendment 1.2; Owner duyệt |
 | [quality/LF-Assessment-Quiz-Grader-Bulk-Proposal.md](quality/LF-Assessment-Quiz-Grader-Bulk-Proposal.md) | Giao chấm theo đề ở danh sách Đề / Bài tập, bỏ giao theo danh mục và từng bài; nguồn của ADR-0027 Amendment 1.2; Owner duyệt |
 | [quality/LF-Assessment-Exam-Integrity-Proposal.md](quality/LF-Assessment-Exam-Integrity-Proposal.md) | Đề xuất ba quy tắc cho kỳ thi thật (đáp án Đề thi hiện sau giờ đóng, tự đăng ký một lần, sửa đáp án và chấm lại); Owner duyệt 2026-11-30, nguồn của ADR-0036 Amendment 1.7 và 1.8 (đã làm) |
+| [quality/LF-Assessment-Grade-Scale-Proposal.md](quality/LF-Assessment-Grade-Scale-Proposal.md) | Đề xuất Xếp loại cho đề và Bài thi tổ hợp (Giỏi/Khá, bậc VSTEP, đầu vào); Owner duyệt 2026-12-10, nguồn của ADR-0036 Amendment 1.22 (đã làm) |
 | [quality/LF-Assessment-Rubric-Proposal.md](quality/LF-Assessment-Rubric-Proposal.md) | Đề xuất Rubric (tiêu chí chấm) cho câu tự luận / nói: bảng, chụp khi xuất bản, quy đổi điểm; Owner duyệt, nguồn của ADR-0026 |
 | [quality/LF-Assessment-Learner-Regression-Audit.md](quality/LF-Assessment-Learner-Regression-Audit.md) | Regression audit HIGH phía học viên module Kiểm tra (làm bài, ghi âm, kết quả, Media); PASS WITH DOCUMENTED RISKS |
 | [quality/LF-LiveClass-Learning-Flow-Browser-QA.md](quality/LF-LiveClass-Learning-Flow-Browser-QA.md) | Bằng chứng thử trình duyệt hai vai luồng lớp học và khóa tự học; luồng đã có thì không thử lại, trừ khi sửa phần code đã ghi |
@@ -747,6 +748,7 @@ Read:
 * adr/ADR-0038-Assessment-Speaking-Interview-Stage.md (Approved, Implemented 2026-11-28; chặng Nói theo lịch hẹn của Bài thi tổ hợp, đợt 3D-3)
 * quality/LF-Assessment-Learner-Regression-Audit.md (audit phía học viên)
 * quality/LF-Assessment-Exam-Integrity-Proposal.md (Approved 2026-11-30; nguồn của ADR-0036 Amendment 1.7, 1.8)
+* quality/LF-Assessment-Grade-Scale-Proposal.md (Approved 2026-12-10; nguồn của ADR-0036 Amendment 1.22)
 * database/assessment/README.md
 * core/LF-Core-Course.md
 * platform/LF-Track.md

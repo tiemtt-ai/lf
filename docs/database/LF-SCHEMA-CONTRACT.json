@@ -5916,6 +5916,15 @@
           "generated": null
         },
         {
+          "name": "grade_label",
+          "type": "varchar",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "paper_order",
           "type": "json",
           "nullable": true,
@@ -11949,6 +11958,15 @@
           "generated": null
         },
         {
+          "name": "grade_scale",
+          "type": "json",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "question_count",
           "type": "int",
           "nullable": false,
@@ -12234,6 +12252,15 @@
         {
           "name": "total_rounding",
           "type": "decimal",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "grade_scale",
+          "type": "json",
           "nullable": true,
           "default": "NULL",
           "unsigned": false,

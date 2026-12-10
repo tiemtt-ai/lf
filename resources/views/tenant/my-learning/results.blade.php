@@ -14,7 +14,9 @@
             : __('lf.LF_my_learning_results_minutes', ['minutes' => $minutes]);
     };
     $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
-    $score = fn (object $attempt) => $trim($attempt->score).' / '.$trim($attempt->max_score).' ('.$trim($attempt->score_percentage).'%)';
+    // Xếp loại after the score (ADR-0036 Amendment 1.22, D9.8.10): only shown attempts reach here.
+    $score = fn (object $attempt) => $trim($attempt->score).' / '.$trim($attempt->max_score).' ('.$trim($attempt->score_percentage).'%)'
+        .(($attempt->grade_label ?? null) !== null ? ' · '.$attempt->grade_label : '');
 @endphp
     <section class="student-products student-results">
         @include('tenant.my-learning.partials.hub-nav', ['tab' => $tab])

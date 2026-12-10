@@ -217,7 +217,7 @@ class AssessmentResultGradingTest extends TestCase
         $this->assertCount(2, $teacherRows);
         $this->assertSame(['1', 'Học viên Lan', $this->student->email, $myTitle, '1', '1'], array_slice($teacherRows[1], 0, 6));
         $this->assertSame([__('lf.LF_assessment_result_score'), __('lf.LF_export_col_max_score')], [$teacherRows[0][8], $teacherRows[0][9]]);
-        $this->assertSame([number_format((float) $mine->max_score, 0), __('lf.LF_assessment_result_grading_pending')], [$teacherRows[1][9], $teacherRows[1][12]]);
+        $this->assertSame([number_format((float) $mine->max_score, 0), __('lf.LF_assessment_result_grading_pending')], [$teacherRows[1][9], $teacherRows[1][13]]);
 
         $this->assertCount(3, $read($this->admin, self::ADMIN.'/results/export'));
         $this->assertCount(3, $read($this->admin, self::ADMIN.'/results/export?tab=pending'));

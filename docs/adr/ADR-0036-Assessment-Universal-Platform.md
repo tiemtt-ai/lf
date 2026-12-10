@@ -1,12 +1,12 @@
 # ADR-0036 — Assessment Universal Platform
 
-Version: 1.21
+Version: 1.22
 
 Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-09
+Last Updated: 2026-12-10
 
 Proposal Date: 2026-11-27
 
@@ -380,7 +380,8 @@ rubric (ADR-0026); phân công chấm và nộp tệp (ADR-0027); Quiz trong kho
 
 # Ngoài phạm vi
 
-* Kiểm tra đầu vào / xếp lớp và thang xếp loại: để ngỏ, làm sau.
+* Kiểm tra đầu vào / xếp lớp và thang xếp loại: để ngỏ, làm sau. *Cập nhật
+  2026-12-10: thang xếp loại có ở Amendment 1.22 (D9.8); xếp lớp vẫn để ngỏ.*
 * Bộ luyện tập theo luật (mỗi lượt một bộ câu bốc từ ngân hàng): làm sau, cần
   ADR riêng như ADR-0025 đã ghi.
 * Gói đề, thanh toán, bán đề: làm sau.
@@ -1601,7 +1602,7 @@ Mọi cài đặt mới mặc định như hiện nay; phiên bản và lượt 
 ## Ngoài phạm vi
 
 * **Xếp loại / bậc** theo tổng (VSTEP B1–C1, CEFR, Giỏi – Khá): vẫn để ngỏ như mục
-  "thang xếp loại" của Ngoài phạm vi.
+  "thang xếp loại" của Ngoài phạm vi. *Cập nhật 2026-12-10: có ở Amendment 1.22 (D9.8).*
 * Thư viện bảng quy đổi dùng chung của trung tâm; bảng dựng sẵn của kỳ thi quốc tế.
 * Thi nhiều ngày, thi thích ứng, ghép đề của giáo viên khác.
 
@@ -1664,6 +1665,81 @@ vào Ngân hàng câu hỏi. Thêm D12.6; sửa D12.2 mục 2.
 
 Điều kiện hiện "Lịch hỏi thi" áp cho **tab** trong Kết quả & Chấm bài, không còn
 là mục menu (D12.6).
+
+---
+
+# Amendment 1.22 — Xếp loại (Approved 2026-12-10)
+
+> Đã làm 2026-12-10: migration `2026_12_10_000100_add_assessment_grade_scale` (kiểm trên MariaDB 11.4, lên / xuống), `GradeScale`, test `AssessmentGradeScaleTest`, `AssessmentCompositeExamTest`; thử trên trình duyệt. Xem thang (mục 12) làm cùng ngày.
+
+Xếp loại là việc "để sau" của ADR-0025 và của Amendment 1.20 (Điểm Owner chốt
+2026-12-08, mục 5). Đề xuất:
+[LF-Assessment-Grade-Scale-Proposal](../quality/LF-Assessment-Grade-Scale-Proposal.md).
+Owner duyệt ngày 2026-12-10 ("Duyệt cả 5"). Thêm D9.8; mục "thang xếp loại" của
+Ngoài phạm vi thôi áp dụng. Có đổi schema (ba cột).
+
+## D9.8 — Xếp loại
+
+1. Đề (Bài tập, Đề thi, Luyện tập) và Bài thi tổ hợp có mục **Xếp loại** trong
+   cài đặt, dưới Điểm đạt. Để trống là không xếp loại (mặc định, như trước).
+2. **Thang xếp loại** là các dòng "Từ điểm → Xếp loại", ví dụ `0 → Kém`,
+   `3,5 → Yếu`, `5 → Trung bình`, `6,5 → Khá`, `8 → Giỏi`; hoặc VSTEP `0 → Chưa
+   xét bậc`, `4 → Bậc 3`, `6 → Bậc 4`, `8,5 → Bậc 5`.
+3. Xếp theo **điểm tổng** của lượt làm, không theo %: đề đơn là tổng điểm; Bài thi
+   tổ hợp là tổng sau Cộng / Trung bình và làm tròn (D5.12). Lượt làm nhận nhãn
+   của dòng có "Từ điểm" lớn nhất không vượt điểm tổng. Form ghi % tương ứng của
+   mỗi dòng khi biết điểm tối đa.
+4. Luật của thang: 2–20 dòng; dòng đầu từ 0; "Từ điểm" tăng dần, ≥ 0, tối đa hai
+   chữ số thập phân; nhãn 1–50 ký tự, không trùng nhau trong một thang.
+5. **Nhập thang:** gõ từng dòng, dán hai cột từ Excel, hoặc **Chép thang từ đề
+   khác** (đề cùng tenant mà người soạn mở được). Không có thư viện thang dùng
+   chung, không thang dựng sẵn.
+6. **Khi xuất bản:** "Từ điểm" của dòng cuối không vượt điểm tối đa của phiên bản;
+   sai thì chặn xuất bản, báo rõ dòng. Thang **chốt vào phiên bản**; sửa thang là
+   thay đổi chưa xuất bản, lượt làm cũ giữ nhãn theo phiên bản của nó.
+7. **Khi nào có nhãn:** chỉ khi lượt làm đã chấm xong (như Đạt). Chấm tay, chấm
+   lại, sửa đáp án (D9.6) ghi lại nhãn theo thang của phiên bản, ở cùng chỗ ghi
+   lại Đạt. Lượt làm của đề thành phần trong một chặng không có nhãn riêng; chỉ
+   lượt làm Bài thi tổ hợp có.
+8. **Liệt** (D5.13): bài thi tổ hợp có chặng liệt vẫn có nhãn theo điểm, kèm
+   "Liệt" như trước.
+9. Xếp loại **độc lập với Đạt**: không đổi cách xét Đạt, tiến độ hoạt động Quiz
+   trong khoá học (ADR-0032) hay điểm chính thức (D9.7).
+10. **Nơi hiện:** danh sách bài làm ở Kết quả & Chấm bài (cột Xếp loại khi đề đã
+    lọc có thang hoặc trang có lượt làm có nhãn; ô lọc Xếp loại khi đã lọc một
+    đề); trang bài làm; Thống kê (Phân bố xếp loại theo lượt chính thức); xuất
+    Excel kết quả; trang lượt giao; phía học viên ở trang kết quả, thẻ đề và Kết
+    quả học tập (ADR-0031), **theo cách hiện kết quả**: nhãn chỉ hiện khi điểm đã
+    hiện.
+11. Ngoài phạm vi: tự xếp lớp theo nhãn; thư viện thang; xếp loại nhiều điều kiện;
+    nhãn từng chặng; chứng chỉ ghi nhãn.
+12. **Xem thang** (Owner 2026-12-10): trang bài làm (cạnh nhãn), Thống kê (cạnh
+    Phân bố xếp loại) và trang lượt giao (mục Xếp loại) có link nhỏ **Xem thang**
+    mở popup chỉ xem: từng khoảng điểm ("Từ 5 đến dưới 8", dòng cuối "Từ 8 đến
+    10"), nhãn và % của điểm tối đa; trang bài làm tô dòng của bài đó. Popup đọc
+    thang của **phiên bản** bài đó làm (lượt giao: phiên bản được giao; Thống kê:
+    phiên bản mới nhất có thang) và ghi số phiên bản. Popup **không sửa thang**:
+    người sửa được đề (quản trị, tác giả đề) thấy nút **Sửa thang trong cài đặt
+    đề**, mở trang đề với form cài đặt ở mục Xếp loại; sửa xong cần xuất bản lại,
+    bài đã làm giữ nhãn cũ. Giáo viên chỉ chấm thì xem được, không có nút sửa.
+
+## Dữ liệu
+
+* `core_assessment_quizzes.grade_scale` JSON NULL: thang của bản đang soạn.
+* `core_assessment_quiz_versions.grade_scale` JSON NULL: chụp khi xuất bản.
+* `core_assessment_attempts.grade_label` VARCHAR(50) NULL: nhãn lúc chấm xong.
+* Dữ liệu có sẵn để NULL, không tính lại. Chi tiết ở tài liệu bảng (Amendment
+  2026-12-10). Mức rà HIGH: thêm vào snapshot phiên bản và đường tính lại điểm.
+
+## Điểm Owner chốt (2026-12-10)
+
+Owner: "Duyệt cả 5" — theo khuyến nghị của đề xuất:
+
+1. Thang gắn vào từng đề, chép được từ đề khác; không thư viện, không thang dựng sẵn.
+2. Xếp theo điểm tổng, không theo %.
+3. Bài thi tổ hợp có chặng liệt vẫn có nhãn theo điểm, kèm "Liệt".
+4. Áp dụng cho cả ba chế độ và Bài thi tổ hợp.
+5. Hiện ở các nơi của mục 10, gồm ô lọc và Phân bố xếp loại trong Thống kê.
 
 ---
 

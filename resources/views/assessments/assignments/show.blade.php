@@ -105,6 +105,17 @@
                 <dt>{{ __('lf.LF_assessment_quiz_max_attempts') }}</dt>
                 <dd>{{ $version->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $version->max_attempts, ['count' => $version->max_attempts]) }}</dd>
             </div>
+            @if ($version->grade_scale !== null)
+                {{-- Xếp loại (ADR-0036 Amendment 1.22, D9.8.12): the scale this version froze, read only. --}}
+                <div class="ui-summary__item" data-assignment-grade-scale>
+                    <dt>{{ __('lf.LF_assessment_grade_label') }}</dt>
+                    <dd>
+                        {{ trans_choice('lf.LF_assessment_grade_scale_levels', count(\App\Services\Assessment\GradeScale::decode($version->grade_scale)), ['count' => count(\App\Services\Assessment\GradeScale::decode($version->grade_scale))]) }}
+                        @include('assessments.quizzes.partials.grade-scale-view', ['gradeScale' => $version->grade_scale, 'gradeKey' => 'assignment-'.$assignment->id,
+                            'gradeVersion' => $version->version_no, 'gradeTotal' => $version->total_points, 'gradeCurrent' => null])
+                    </dd>
+                </div>
+            @endif
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_assignment_assigned_by') }}</dt>
                 <dd>{{ $assigner }} · {{ $time($assignment->created_at) }}</dd>
@@ -197,6 +208,10 @@
                             <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_assignment_score') }}">
                                 @if ($student->official)
                                     {{ $trim($student->official->score) }} / {{ $trim($student->official->max_score) }}
+                                    @if ($student->official->grade_label !== null)
+                                        {{-- Xếp loại (ADR-0036 Amendment 1.22, D9.8.10). --}}
+                                        <p class="ui-caption" data-assignment-grade>{{ $student->official->grade_label }}</p>
+                                    @endif
                                 @elseif ($student->attempts->contains('status', 'submitted'))
                                     <span class="ui-caption">{{ __('lf.LF_assessment_result_grading_pending') }}</span>
                                 @else

@@ -1,12 +1,12 @@
 # Table: core_assessment_attempts
 
-Version: 2.4
+Version: 2.5
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-02
+Last Updated: 2026-12-10
 
 Document Path: database/assessment/core_assessment_attempts.md
 
@@ -372,3 +372,18 @@ Không đổi cột, ràng buộc hay chỉ mục.
   `due_at` ở Amendment D4 phía trên đọc là thời điểm muộn hơn giữa `due_at` của lượt
   giao và `personal_due_at`: `deadline_at` của Bài tập khoá khi hết hạn và "Nộp muộn"
   theo hạn đó.
+
+## Amendment 2026-12-10 (ADR-0036 Amendment 1.22, D9.8, Approved — Owner 2026-12-10) — nhãn xếp loại
+
+| Field | Type | Meaning |
+|---|---|---|
+| grade_label | VARCHAR(50) NULL | Nhãn xếp loại của lượt làm, tra từ `grade_scale` của phiên bản theo `score`. |
+
+* Đặt sau `passed`. Lượt làm có sẵn NULL, không tính lại.
+* Ghi ở cùng chỗ ghi `passed`: có giá trị chỉ khi `status = graded`, phiên bản có `grade_scale` và
+  lượt làm không phải lượt con của một chặng (`attempt_stage_id` NULL); còn lại NULL. Nhãn là của dòng
+  có `from` lớn nhất ≤ `score` (bài thi tổ hợp: tổng đã làm tròn).
+* Chấm tay, chấm lại, sửa đáp án ghi lại nhãn cùng `score`. Không ràng buộc với `passed`: bài thi tổ
+  hợp có chặng liệt vẫn có nhãn.
+* Nhãn là chuỗi chép từ phiên bản (không khoá ngoại); đổi thang của đề không đổi nhãn lượt làm cũ.
+* Không thêm chỉ mục: lọc theo nhãn luôn đi kèm lọc một đề (chỉ mục sẵn có theo `quiz_id`).

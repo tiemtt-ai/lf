@@ -1,12 +1,12 @@
 # Table: core_assessment_quizzes
 
-Version: 2.1
+Version: 2.2
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-01
+Last Updated: 2026-12-10
 
 Document Path: database/assessment/core_assessment_quizzes.md
 
@@ -333,6 +333,20 @@ CHECK chk_asm_quiz_total_rounding (total_rounding IS NULL OR total_rounding IN (
 * Đặt sau cột `quiz_kind`. Đề `composite` có sẵn nhận `sum`; đề `single` giữ NULL. Tạo bài thi tổ hợp
   mới nhận `sum`, kiểm ở ứng dụng (`total_method` NOT NULL khi `quiz_kind = composite`).
 * `total_rounding` chỉ có ở đề `composite`.
+
+## Amendment 2026-12-10 (ADR-0036 Amendment 1.22, D9.8, Approved — Owner 2026-12-10) — thang xếp loại
+
+| Field | Type | Meaning |
+|---|---|---|
+| grade_scale | JSON NULL | Thang xếp loại của bản đang soạn: các dòng "Từ điểm → Xếp loại"; NULL = không xếp loại. |
+
+* JSON là mảng dòng tăng dần theo `from`: `[{"from":0,"label":"Kém"},{"from":3.5,"label":"Yếu"},{"from":5,"label":"Trung bình"},{"from":6.5,"label":"Khá"},{"from":8,"label":"Giỏi"}]`.
+* Kiểm ở ứng dụng (cột JSON tự có `json_valid`): 2–20 dòng; dòng đầu `from = 0`; `from` tăng dần,
+  ≥ 0, tối đa hai chữ số thập phân; `label` 1–50 ký tự sau khi bỏ khoảng trắng hai đầu, không trùng
+  nhau (không phân biệt hoa thường) trong một thang.
+* Đặt sau `total_rounding`. Áp cho mọi chế độ và cho `quiz_kind = composite`. Dữ liệu có sẵn NULL.
+* Đổi thang là thay đổi chưa xuất bản (so với `grade_scale` của phiên bản hiện hành). Nhân bản đề
+  chép cột. "Chép thang từ đề khác" chỉ đọc đề cùng `customer_id` mà người soạn mở được.
 
 ## Sample Data
 

@@ -241,6 +241,8 @@
                 </select>
             </div>
             @endif
+            {{-- Xếp loại last, for every kind (ADR-0036 Amendment 1.22, D9.8): a switch, then the rows. --}}
+            @include('assessments.quizzes.partials.grade-scale-field')
         </div>
     </div>
     <footer class="ui-modal__footer">

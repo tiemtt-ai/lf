@@ -1,12 +1,12 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.10
+Version: 1.11
 
 Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-08
+Last Updated: 2026-12-10
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -159,7 +159,7 @@ một vế "Dùng cho …".
 | Thi thử vào lớp 10 | Mỗi môn một Đề thi | Chưa gom các môn thi ở nhiều ngày thành một kỳ thi |
 | Thi thử IELTS, VSTEP, Cambridge | Bài thi tổ hợp: Nghe → Đọc → Viết làm liền, Nói là chặng hẹn giờ có giám khảo; Nghe, Đọc theo bảng quy đổi ra band, tổng là trung bình làm tròn 0,5 | Người soạn tự dán bảng quy đổi; chưa xếp bậc (A1–C2) |
 | Thi thử TOEIC Nghe – Đọc | Bài thi tổ hợp hai chặng, mỗi chặng theo bảng quy đổi (5–495), tổng là phép cộng | Người soạn tự dán bảng quy đổi |
-| Kiểm tra đầu vào | Một Đề thi, mở đăng ký hoặc giao | Không tự xếp lớp hay xếp loại theo điểm |
+| Kiểm tra đầu vào | Một Đề thi, mở đăng ký hoặc giao | Dùng Xếp loại để gắn trình độ theo điểm; xếp lớp vẫn do người làm |
 | Thi học sinh giỏi nhiều vòng trong một buổi | Bài thi tổ hợp | |
 
 **Theo cách tổ chức**
@@ -415,7 +415,8 @@ Form xếp các ô thành hàng ba cột, không để trống: Tên đề và D
 thiệu; Loại, Hiện kết quả, Điểm đạt (chọn Loại sẽ điền sẵn các ô còn lại); Thời
 gian, Số lượt, Số lần nghe; rồi các nút trộn và ghi âm một lần. Bài thi tổ hợp
 mở đầu giống vậy (Tên đề và Danh mục; Giới thiệu), rồi Số lượt, Hiện kết quả,
-Điểm đạt; Cách tính tổng, Làm tròn tổng.
+Điểm đạt; Cách tính tổng, Làm tròn tổng. Cả hai loại kết thúc bằng công tắc
+**Xếp loại**.
 
 * Tên, mô tả, danh mục, chế độ.
 * **Thời gian** (phút) và **Số lượt** (để trống là không giới hạn).
@@ -443,6 +444,17 @@ mở đầu giống vậy (Tên đề và Danh mục; Giới thiệu), rồi S�
   trống). Câu tích "Không đảo thứ tự" giữ nguyên. Mỗi lượt làm có một thứ tự riêng, chốt lúc
   bắt đầu; trang chấm và trang kết quả hiện đúng thứ tự học viên đã thấy.
 * **Chỉ ghi âm một lần** cho câu Nói.
+* **Xếp loại** (không bắt buộc, cho cả ba chế độ và Bài thi tổ hợp): bật công tắc
+  rồi nhập các dòng **Từ điểm → Xếp loại**, ví dụ 0 Kém, 5 Trung bình, 6,5 Khá,
+  8 Giỏi; hoặc bậc VSTEP 0 Chưa xét bậc, 4 Bậc 3, 6 Bậc 4, 8,5 Bậc 5. Bài đã
+  chấm xong nhận nhãn của dòng có "Từ điểm" lớn nhất không vượt **điểm tổng**
+  (bài thi tổ hợp: tổng sau khi cộng / trung bình và làm tròn). Từ 2 đến 20
+  dòng, dòng đầu từ 0, "Từ điểm" tăng dần, nhãn không trùng. Dán được hai cột từ
+  Excel, hoặc **Chép thang từ đề khác**. Cạnh mỗi dòng ghi % tương ứng với điểm
+  tối đa hiện có của đề. Xếp loại không thay Điểm đạt; bài thi có chặng liệt vẫn
+  có nhãn theo điểm. Thang chốt vào phiên bản khi xuất bản: sửa thang cần xuất
+  bản lại, bài đã chấm giữ nhãn cũ. Xuất bản bị chặn nếu dòng cuối vượt điểm tối
+  đa của đề.
 
 ## 7.3 Tạo đề
 
@@ -857,6 +869,9 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
   Cộng giờ quá mốc đó thì đáp án chờ tới hạn của bài ấy. Không áp dụng cho Bài
   tập, Luyện tập, Đề thi tự đăng ký và Quiz trong khoá học.
 * Bài thi tổ hợp hiện điểm từng chặng và tổng, kể cả khi đáp án còn bị giữ.
+* Đề có thang **Xếp loại** thì dưới điểm có dòng "Xếp loại: …"; thẻ đề ở Bài
+  kiểm tra của tôi và Kết quả học tập ghi nhãn sau điểm. Nhãn chỉ hiện khi điểm
+  được hiện.
 * **Điểm chính thức** khi làm nhiều lượt: lượt cao nhất (theo %) trong các lượt
   đã chấm xong; bằng điểm thì lượt nộp trước; chưa có lượt chấm xong thì "Chờ
   chấm". Dùng thống nhất ở Bài kiểm tra của tôi, trang lượt giao, tiến độ khoá
@@ -867,7 +882,9 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
 
 * **Tất cả bài làm**: tìm theo từ khoá, lọc theo đề, trạng thái, người chấm; nhãn
   Nộp muộn, Lượt giao đã huỷ; vẫn liệt kê mọi lượt. **Xuất Excel** theo bộ lọc,
-  có cột **Tính điểm** đánh dấu lượt chính thức. Bài thi tổ hợp hiện một dòng;
+  có cột **Tính điểm** đánh dấu lượt chính thức và cột **Xếp loại**. Có bài mang
+  nhãn thì danh sách có cột **Xếp loại**; chọn một đề có thang thì có thêm ô lọc
+  Xếp loại. Bài thi tổ hợp hiện một dòng;
   lượt làm con chỉ hiện ở tab Chờ chấm.
 * **Thống kê** theo một đề, **mỗi học viên một lượt** (lượt chính thức): số học
   viên đã nộp kèm tổng số lượt, điểm trung bình, thấp nhất – cao nhất, tỉ lệ
@@ -876,6 +893,14 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
   chưa có lượt chấm xong chỉ vào số "Chờ chấm"; khi còn người chờ chấm, bảng
   từng câu ghi "Tính trên N học viên đã chấm xong; M học viên chờ chấm chưa được
   tính". Cách tính này ghi ngay cạnh ô chọn đề.
+* Đề có thang xếp loại: Thống kê có bảng **Phân bố xếp loại** (số bài và tỉ lệ
+  mỗi nhãn, theo lượt chính thức). Trang lượt giao ghi nhãn dưới điểm chính thức;
+  trang bài làm có ô Xếp loại.
+* Link **Xem thang** (trang bài làm, Thống kê, trang lượt giao) mở bảng thang đầy
+  đủ: khoảng điểm, nhãn, % của điểm tối đa; trang bài làm tô dòng của bài đó.
+  Bảng chỉ để xem, theo thang của phiên bản bài đã làm. Muốn sửa, bấm **Sửa thang
+  trong cài đặt đề** (quản trị và người tạo đề): form cài đặt đề mở ở mục Xếp
+  loại; sửa xong xuất bản lại, bài đã làm giữ nhãn cũ.
 * Thống kê của Bài thi tổ hợp gồm phân bố điểm và số liệu từng chặng (điểm
   trung bình, số bài bỏ chặng, số người chọn từng đề ở chặng tự chọn).
 * Trang bài làm hiện câu trả lời theo thứ tự học viên đã thấy, lịch sử chấm, số
@@ -943,8 +968,9 @@ Các giới hạn chính:
   soạn).
 * Gói đề, bán đề, thanh toán.
 * Chia sẻ câu hỏi và đề giữa các giáo viên.
-* Xếp loại / bậc (A1–C2, Giỏi – Khá) cho Bài thi tổ hợp; bảng quy đổi có sẵn của
-  IELTS, TOEIC (người soạn tự dán bảng).
+* Thang xếp loại hay bảng quy đổi có sẵn (IELTS, TOEIC, VSTEP): người soạn tự
+  nhập hoặc chép từ đề khác. Xếp lớp tự động theo nhãn; xếp loại nhiều điều kiện
+  (ví dụ "Giỏi khi không môn nào dưới 6,5").
 * Kỳ thi nhiều ngày (trừ chặng Nói hẹn giờ), thi thích ứng theo kết quả phần trước.
 * Tính năng AI (tạo câu hỏi, gợi ý chấm, nhận xét).
 * Nhập đề từ Word; nhập ngữ liệu, ảnh, âm thanh, Nối cặp, Sắp xếp từ Excel.

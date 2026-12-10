@@ -754,7 +754,7 @@ final class AssessmentAttemptService
         return false;
     }
 
-    /** score, score_percentage and passed from the current answer scores. Call inside a transaction. */
+    /** score, score_percentage, passed and grade_label from the current answer scores. Call inside a transaction. */
     public function recalculate(int $customerId, int $attemptId): void
     {
         $attempt = DB::table(self::TABLE)->where('customer_id', $customerId)->where('id', $attemptId)->first();
@@ -768,6 +768,11 @@ final class AssessmentAttemptService
             'score_percentage' => number_format($percentage, 2, '.', ''),
             'passed' => $attempt->status === 'graded' && $version->pass_score_percentage !== null
                 ? $percentage >= (float) $version->pass_score_percentage
+                : null,
+            // Xếp loại (ADR-0036 Amendment 1.22, D9.8.7): once graded, by the version's scale; a stage's own attempt has
+            // none, only its Bài thi tổ hợp.
+            'grade_label' => $attempt->status === 'graded' && $attempt->attempt_stage_id === null
+                ? GradeScale::label($version->grade_scale ?? null, $score)
                 : null,
             'updated_at' => now(),
         ]);

@@ -754,7 +754,12 @@ export function initUiKitLiveFilter(form, deps = {}) {
                 navigate(url);
                 return;
             }
-            current.forEach((node, index) => node.replaceWith(win.document.importNode(next[index], true)));
+            current.forEach((node, index) => {
+                const fresh = win.document.importNode(next[index], true);
+                node.replaceWith(fresh);
+                // A filter that comes and goes with another (Xếp loại once a quiz is chosen) is a UI Kit select too.
+                fresh.querySelectorAll?.('select[data-ui-kit-select]').forEach(initUiKitSelect);
+            });
             win.history.replaceState(win.history.state, '', url);
             // A page holding per-row state (e.g. a selection) refreshes it from the new rows.
             root.dispatchEvent?.(new Event('ui-live-filter-updated'));

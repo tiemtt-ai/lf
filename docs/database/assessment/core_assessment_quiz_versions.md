@@ -1,12 +1,12 @@
 # Table: core_assessment_quiz_versions
 
-Version: 1.1
+Version: 1.2
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-01
+Last Updated: 2026-12-10
 
 Document Path: database/assessment/core_assessment_quiz_versions.md
 
@@ -225,6 +225,21 @@ CHECK chk_asm_qv_total_rounding (total_rounding IS NULL OR total_rounding IN (0.
   trung bình `max_points` các chặng (thay quy tắc của Amendment D5).
 * Lượt làm tổ hợp: `score` = tổng (hoặc trung bình, chặng bỏ tính 0) điểm chặng, làm tròn theo
   `total_rounding`; `score_percentage` tính trên `score` đã làm tròn.
+
+## Amendment 2026-12-10 (ADR-0036 Amendment 1.22, D9.8, Approved — Owner 2026-12-10) — chụp thang xếp loại
+
+| Field | Type | Meaning |
+|---|---|---|
+| grade_scale | JSON NULL | Thang xếp loại chụp từ đề khi xuất bản; bất biến như các cột khác của phiên bản. |
+
+* JSON là mảng dòng tăng dần theo `from`: `[{"from":0,"label":"Kém"},{"from":3.5,"label":"Yếu"},{"from":5,"label":"Trung bình"},{"from":6.5,"label":"Khá"},{"from":8,"label":"Giỏi"}]`.
+* Kiểm ở ứng dụng (cột JSON tự có `json_valid`): 2–20 dòng; dòng đầu `from = 0`; `from` tăng dần,
+  ≥ 0, tối đa hai chữ số thập phân; `label` 1–50 ký tự sau khi bỏ khoảng trắng hai đầu, không trùng
+  nhau (không phân biệt hoa thường) trong một thang.
+* Đặt sau `total_rounding`. Phiên bản có sẵn NULL.
+* Khi xuất bản: `from` của dòng cuối ≤ `total_points` của phiên bản, không thì chặn xuất bản.
+* Nhãn của lượt làm (`core_assessment_attempts.grade_label`) luôn tra thang của phiên bản lượt làm,
+  không đọc thang của đề.
 
 ## Sample Data
 

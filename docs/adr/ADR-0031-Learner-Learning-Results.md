@@ -1,12 +1,12 @@
 # ADR-0031 — Learner Learning Results
 
-Version: 1.2
+Version: 1.3
 
 Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-11-18
+Last Updated: 2026-12-10
 
 Proposal Date: 2026-11-11
 
@@ -122,6 +122,12 @@ Thẻ tổng hợp **Bài thi** tính điểm trung bình từ **điểm chính 
 đã chấm xong mà học viên được xem, ADR-0036 D9.7), thay cho lần nộp gần nhất. Cột "Cao nhất" của
 bảng đổi tên thành "Điểm chính thức" và chỉ lấy lượt đã chấm xong; cột "Lần gần nhất" giữ nguyên.
 Luật D3 (không lộ điểm chưa công bố) giữ nguyên.
+
+# Amendment 1.3 — 2026-12-10 (Owner, theo ADR-0036 Amendment 1.22): xếp loại
+
+Đề có thang xếp loại thì cột "Lần gần nhất" và "Điểm chính thức" của bảng Bài thi ghi thêm nhãn
+sau điểm ("6 / 10 (60%) · Trung bình"). Chỉ hiện, không đổi cách tính; luật D3 giữ nguyên: nhãn
+chỉ hiện khi điểm đã được hiện.
 
 ## Owner
 

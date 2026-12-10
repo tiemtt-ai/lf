@@ -210,7 +210,7 @@ class AssessmentInterviewStageTest extends TestCase
         file_put_contents($path, $this->actingAs($this->admin)->get(self::ADMIN.'/results/export')->assertOk()->getContent());
         $row = SimpleXlsx::read($path)[1];
         unlink($path);
-        $this->assertSame(['', '', __('lf.LF_assessment_result_state_interview')], [$row[8], $row[10], $row[12]]);
+        $this->assertSame(['', '', __('lf.LF_assessment_result_state_interview')], [$row[8], $row[10], $row[13]]);
         $this->assertNotSame('', $row[9]);
     }
 

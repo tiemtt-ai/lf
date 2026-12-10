@@ -157,6 +157,9 @@ final class AssessmentQuizPublishService
         if ($check && $quiz->pass_score_percentage !== null && $items->sum(fn (object $item) => (float) $item->points) <= 0) {
             throw ValidationException::withMessages(['publish' => __('lf.LF_assessment_quiz_publish_error_zero_points')]);
         }
+        if ($check) {
+            $this->assertGradeScale($quiz, (float) $items->sum(fn (object $item) => (float) $item->points));
+        }
 
         $passages = DB::table(AssessmentPassageService::TABLE)->where('customer_id', $customerId)->whereIn('id', $passageIds)->get()
             ->mapWithKeys(fn (object $passage) => [(string) $passage->id => [
@@ -182,6 +185,7 @@ final class AssessmentQuizPublishService
             'record_once' => (bool) $quiz->record_once,
             'pass_score_percentage' => $quiz->pass_score_percentage,
             'show_result_mode' => $quiz->show_result_mode,
+            'grade_scale' => $quiz->grade_scale,
             'total_points' => number_format($items->sum(fn (object $item) => (float) $item->points), 2, '.', ''),
             'question_count' => $items->count(),
             'sections_snapshot' => json_encode($sections->map(fn (object $section, int $i) => [
@@ -279,6 +283,7 @@ final class AssessmentQuizPublishService
         if ($quiz->pass_score_percentage !== null && $total <= 0) {
             throw ValidationException::withMessages(['publish' => __('lf.LF_assessment_quiz_publish_error_zero_points')]);
         }
+        $this->assertGradeScale($quiz, $total);
 
         $now = now();
         $versionId = DB::table(AssessmentQuizService::VERSIONS_TABLE)->insertGetId([
@@ -297,6 +302,7 @@ final class AssessmentQuizPublishService
             'total_points' => number_format($total, 2, '.', ''),
             'total_method' => $quiz->total_method ?? 'sum',
             'total_rounding' => $quiz->total_rounding,
+            'grade_scale' => $quiz->grade_scale,
             'question_count' => 0,
             'sections_snapshot' => '[]',
             'passages_snapshot' => null,
@@ -557,5 +563,19 @@ final class AssessmentQuizPublishService
     {
         return $rows->map(fn (object $row) => ['media_file_id' => (int) $row->media_file_id, 'media_role' => $row->media_role,
             'sort_order' => (int) $row->sort_order])->values()->all();
+    }
+
+    /**
+     * Xếp loại (ADR-0036 Amendment 1.22, D9.8.6): the last row of the scale must be within the version's points, or its
+     * label could never be reached.
+     */
+    private function assertGradeScale(object $quiz, float $total): void
+    {
+        $top = GradeScale::top($quiz->grade_scale ?? null);
+        if ($top !== null && $top > $total + 0.000001) {
+            $rows = GradeScale::decode($quiz->grade_scale);
+            throw ValidationException::withMessages(['publish' => __('lf.LF_assessment_grade_scale_publish_error', [
+                'label' => end($rows)['label'], 'from' => CompositeScoring::show($top), 'max' => CompositeScoring::show($total)])]);
+        }
     }
 }

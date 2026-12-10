@@ -492,7 +492,7 @@ final class AssessmentAssignmentService
                 's.id as student_id', 's.name', 's.email']);
         $attempts = DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)
             ->whereIn('quiz_registration_id', $rows->pluck('registration_id'))->orderBy('attempt_no')
-            ->get(['id', 'quiz_registration_id', 'status', 'grading_status', 'score', 'max_score', 'score_percentage', 'started_at', 'deadline_at', 'submitted_at'])
+            ->get(['id', 'quiz_registration_id', 'status', 'grading_status', 'score', 'max_score', 'score_percentage', 'grade_label', 'started_at', 'deadline_at', 'submitted_at'])
             ->groupBy('quiz_registration_id');
         $version = $this->version($customerId, $assignment);
         $type = $version->assessment_type;

@@ -155,7 +155,7 @@
                     {{ __('lf.LF_assessment_quiz_duplicate') }}
                 </button>
                 <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
-                        data-ui-dialog-form-for="assessment-quiz-page"
+                        data-ui-dialog-form-for="assessment-quiz-page" data-ui-dialog-form-hash-open
                         data-url="{{ route($routePrefix.'.edit', $quiz->id) }}" aria-haspopup="dialog">
                     <x-backend-icon name="square-pen" class="ui-icon" />
                     {{ __('lf.LF_assessment_quiz_edit') }}
@@ -189,6 +189,10 @@
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_quiz_pass_score') }}</dt>
                 <dd>{{ $quiz->pass_score_percentage !== null ? $trim($quiz->pass_score_percentage).'%' : __('lf.LF_assessment_quiz_no_pass_score') }}</dd>
+            </div>
+            <div class="ui-summary__item">
+                <dt>{{ __('lf.LF_assessment_grade_scale') }}</dt>
+                <dd>{{ \App\Services\Assessment\GradeScale::summary($quiz->grade_scale) ?? __('lf.LF_assessment_grade_scale_none') }}</dd>
             </div>
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_quiz_shuffle') }}</dt>

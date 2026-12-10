@@ -133,6 +133,17 @@
                     @endif
                 </dd>
             </div>
+            @if ($attempt->grade_label !== null)
+                {{-- Xếp loại (ADR-0036 Amendment 1.22, D9.8): the label the graded total reached. --}}
+                <div class="ui-summary__item">
+                    <dt>{{ __('lf.LF_assessment_grade_label') }}</dt>
+                    <dd>
+                        <span class="ui-grade-label" data-result-grade>{{ $attempt->grade_label }}</span>
+                        @include('assessments.quizzes.partials.grade-scale-view', ['gradeScale' => $version->grade_scale ?? null, 'gradeKey' => 'attempt-'.$attempt->id,
+                            'gradeVersion' => $version->version_no ?? null, 'gradeTotal' => $version->total_points ?? null, 'gradeCurrent' => $attempt->grade_label])
+                    </dd>
+                </div>
+            @endif
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_grader_column') }}</dt>
                 <dd>

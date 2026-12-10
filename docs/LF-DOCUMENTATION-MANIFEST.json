@@ -5,7 +5,7 @@
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 377,
+  "document_count": 378,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -12137,6 +12137,49 @@
       "identifiers": [
         "AssessmentLearnerService",
         "AssessmentGradingService"
+      ],
+      "related_documents": [
+        "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "core/LF-Core-Assessment.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "quality/LF-Assessment-Grade-Scale-Proposal.md",
+      "title": "LF Assessment Grade Scale Proposal",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Approved",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "grade-scale",
+        "grading"
+      ],
+      "keywords": {
+        "vi": [
+          "xếp loại",
+          "thang xếp loại",
+          "bậc VSTEP",
+          "học lực",
+          "kiểm tra đầu vào"
+        ],
+        "en": [
+          "grade scale",
+          "grade band",
+          "proficiency level",
+          "placement test"
+        ]
+      },
+      "identifiers": [
+        "AssessmentAttemptService",
+        "AssessmentCompositeAttemptService",
+        "CompositeScoring"
       ],
       "related_documents": [
         "adr/ADR-0025-Assessment-Simple-Administration.md",

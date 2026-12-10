@@ -56,7 +56,7 @@ final class AssessmentQuizService
      * @param  array{title: string, description: string|null, category_id: int|null, assessment_type: string,
      *     duration_minutes: int|null, max_attempts: int|null, listen_limit?: int|null, pass_score_percentage: string|null,
      *     show_result_mode: string, quiz_kind?: string, shuffle_questions?: bool, shuffle_options?: bool,
-     *     record_once?: bool, total_method?: string|null, total_rounding?: string|null}  $data
+     *     record_once?: bool, total_method?: string|null, total_rounding?: string|null, grade_scale?: string|null}  $data
      * @param  list<array<string, mixed>>  $sections  a new quiz's sections, instead of the default one
      */
     public function save(int $customerId, User $user, ?int $quizId, array $data, array $sections = []): int
@@ -97,6 +97,8 @@ final class AssessmentQuizService
                 // Cách tính tổng, Làm tròn tổng of a Bài thi tổ hợp (ADR-0036 Amendment 1.20, D5.12); none on a single quiz.
                 'total_method' => $kind === 'composite' ? ($data['total_method'] ?? $existing->total_method ?? 'sum') : null,
                 'total_rounding' => $kind === 'composite' ? (array_key_exists('total_method', $data) ? ($data['total_rounding'] ?? null) : ($existing->total_rounding ?? null)) : null,
+                // Xếp loại (ADR-0036 Amendment 1.22, D9.8), any kind; kept when the caller does not send it.
+                'grade_scale' => array_key_exists('grade_scale', $data) ? $data['grade_scale'] : ($existing->grade_scale ?? null),
                 'updated_by' => $user->id,
                 'updated_at' => $now,
                 // Settings are part of the draft: a published quiz now has changes to publish again.
@@ -110,7 +112,7 @@ final class AssessmentQuizService
                 $same = fn (string $field): bool => is_numeric($existing->{$field}) && is_numeric($values[$field])
                     ? (float) $existing->{$field} === (float) $values[$field]
                     : (string) $existing->{$field} === (string) $values[$field];
-                if (collect($frozen)->every($same)) {
+                if (collect($frozen)->every($same) && GradeScale::same($existing->grade_scale, $values['grade_scale'])) {
                     unset($values['content_updated_at']);
                 }
                 DB::table(self::TABLE)->where('customer_id', $customerId)->where('id', $quizId)->update($values);
@@ -150,6 +152,25 @@ final class AssessmentQuizService
     }
 
     /** Quizzes this user may see: all of the tenant for an admin, only their own for a teacher. */
+    /**
+     * Quizzes with a grade scale this user may copy from ("Chép thang từ đề khác", ADR-0036 Amendment 1.22, D9.8.5): the
+     * ones they can edit, newest first.
+     *
+     * @return \Illuminate\Support\Collection<int, object>
+     */
+    public function gradeScales(int $customerId, User $user, ?int $exceptQuizId): \Illuminate\Support\Collection
+    {
+        return $this->scoped($customerId, $user)->whereNotNull('grade_scale')
+            ->when($exceptQuizId !== null, fn ($query) => $query->where('id', '<>', $exceptQuizId))
+            ->orderByDesc('updated_at')->limit(50)->get(['id', 'title', 'grade_scale']);
+    }
+
+    /** The points a single quiz's draft is worth now: what its next version would total. */
+    public function draftPoints(int $customerId, int $quizId): float
+    {
+        return (float) DB::table(self::QUESTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)->sum('points');
+    }
+
     public function scoped(int $customerId, User $user, string $alias = ''): Builder
     {
         $prefix = $alias === '' ? '' : $alias.'.';
@@ -257,6 +278,7 @@ final class AssessmentQuizService
                 'record_once' => $source->record_once,
                 'pass_score_percentage' => $source->pass_score_percentage,
                 'show_result_mode' => $source->show_result_mode,
+                'grade_scale' => $source->grade_scale,
                 'registration_open' => false,
                 'status' => 'draft',
                 'content_updated_at' => $now,

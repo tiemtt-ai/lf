@@ -1,12 +1,12 @@
 # LF-Core-Assessment.md
 
-Version: 1.19
+Version: 1.20
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-12-06
+Last Updated: 2026-12-10
 
 Document Path: core/LF-Core-Assessment.md
 
@@ -162,7 +162,8 @@ Có:
   dung tiêu chí khác bản đã chụp mới tính).
 
 Không có (làm sau hoặc bỏ): đề mà mỗi lượt làm một bộ câu khác, gói đề, thanh
-toán / bán đề, chia sẻ giữa giáo viên, xếp loại, mọi tính năng AI.
+toán / bán đề, chia sẻ giữa giáo viên, xếp lớp theo kết quả, mọi tính năng AI.
+(Xếp loại có từ ADR-0036 Amendment 1.22, mục "Xếp loại" ở Grading Architecture.)
 
 Đã có sau giai đoạn 1 (các mục riêng bên dưới): giao theo lớp qua Lượt giao
 (ADR-0036 D4), gắn đề vào khoá học qua hoạt động Quiz (ADR-0032), Bài thi tổ hợp
@@ -1076,6 +1077,36 @@ Khi có AI (sau này), quy tắc của ADR-0003 áp dụng: AI chỉ là đề x
 quyết. Rubric chụp vào phiên bản đề khi xuất bản (ADR-0026 D4, sửa ADR-0003);
 câu có rubric: điểm câu = tổng điểm tiêu chí ÷ tổng rubric × điểm của câu.
 
+## Xếp loại (ADR-0036 Amendment 1.22, D9.8)
+
+* Đề (cả ba chế độ) và Bài thi tổ hợp có mục **Xếp loại** cuối form cài đặt: một
+  công tắc, bật thì hiện các dòng "Từ điểm → Xếp loại" (2–20 dòng, dòng đầu từ 0,
+  "Từ điểm" tăng dần, nhãn tối đa 50 ký tự, không trùng). Dán được hai cột từ
+  Excel; **Chép thang từ đề khác** liệt kê đề có thang mà người soạn sửa được.
+  Mỗi dòng ghi % tương ứng với điểm tối đa của bản nháp. Tab Thông tin của đề ghi
+  thang trên một dòng ("Kém từ 0 · Khá từ 6,5 · …").
+* Xếp theo **điểm tổng** (bài thi tổ hợp: tổng đã Cộng / Trung bình và làm tròn).
+  Lượt làm nhận nhãn của dòng có "Từ điểm" lớn nhất không vượt điểm tổng
+  (`GradeScale::label`).
+* Thang chụp vào phiên bản (`grade_scale`); sửa thang là thay đổi chưa xuất bản.
+  Xuất bản chặn khi "Từ điểm" của dòng cuối vượt điểm tối đa của phiên bản.
+* `core_assessment_attempts.grade_label` ghi ở cùng chỗ ghi Đạt
+  (`AssessmentAttemptService::recalculate`, `AssessmentCompositeAttemptService`):
+  chỉ khi đã chấm xong; lượt con của chặng không có nhãn; chặng liệt vẫn giữ nhãn.
+  Lượt làm cũ giữ nhãn theo phiên bản của nó.
+* Nơi hiện: cột Xếp loại ở danh sách bài làm (khi trang có nhãn hoặc đề đã lọc có
+  thang) và ô lọc Xếp loại khi đã chọn một đề; trang bài làm (quản trị, giáo viên);
+  Thống kê có bảng **Phân bố xếp loại** theo điểm chính thức; cột Xếp loại trong
+  Excel kết quả (sau cột Kết quả); trang lượt giao dưới điểm chính thức. Học viên
+  thấy nhãn dưới điểm ở trang kết quả, trên thẻ đề (từng lượt và điểm chính thức)
+  và Kết quả học tập, chỉ khi điểm được hiện theo cách hiện kết quả.
+* Xếp loại không đổi Đạt, tiến độ khoá học hay điểm chính thức.
+* **Xem thang** (D9.8.12): link cạnh nhãn ở trang bài làm, cạnh Phân bố xếp loại
+  ở Thống kê và ở mục Xếp loại của trang lượt giao; popup chỉ xem
+  (`assessments/quizzes/partials/grade-scale-view`) hiện thang của phiên bản, tô
+  dòng của bài đang xem. Nút **Sửa thang trong cài đặt đề** chỉ cho quản trị và
+  tác giả đề, dẫn tới `?tab=info#grade_scale` (form cài đặt tự mở ở mục Xếp loại).
+
 ---
 
 # Roles And Experience
@@ -1347,6 +1378,7 @@ Cập nhật 2026-11-30.
 | Năm việc sau rà toàn module lần hai (ADR-0036 Amendment 1.17): người giao đề chung thấy và huỷ ghi danh của lượt giao mình ở tab Ghi danh; mở đăng ký xét phiên bản đã chốt lúc giao; điểm chặng của bài thi tổ hợp hiện khi đáp án còn bị giữ (chỉ đổi tài liệu); chấm câu gõ coi chữ / số toàn chiều rộng và hai cách đặt dấu oa, oe, uy là một | Đã làm 2026-12-04 (không đổi schema; test `AssessmentRegistrationManagementTest`, `AssessmentStudentActionsTest`, `AssessmentLearnerTest`) |
 | Đợt 3F (ADR-0036 Amendment 1.20, D5.11–D5.13): bảng quy đổi điểm chặng, cách tính tổng (cộng / trung bình, làm tròn), điểm liệt | Đã làm 2026-12-08 (`score_method`, `score_table`, `eliminatory_score` ở `core_assessment_quiz_stages`, `core_assessment_quiz_version_stages`; `total_method`, `total_rounding` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `is_eliminated` ở `core_assessment_attempt_stages`; migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4; test `CompositeScoringTest`, `AssessmentCompositeExamTest`) |
 | Menu Kiểm tra theo luồng việc (ADR-0036 Amendment 1.21, D12.6): 5 mục; Ngân hàng câu hỏi gồm tab Câu hỏi, Ngữ liệu, Tiêu chí chấm; Lịch hỏi thi thành tab của Kết quả & Chấm bài; Danh mục cuối menu | Đã làm 2026-12-09 (không đổi route, quyền, schema; test `AssessmentNavigationTest`, `AssessmentAuthoringShortcutsTest`) |
+| Xếp loại (ADR-0036 Amendment 1.22, D9.8): thang "Từ điểm → Xếp loại" cho đề và Bài thi tổ hợp, chụp vào phiên bản; nhãn của lượt đã chấm ở Kết quả, Thống kê (Phân bố xếp loại), Excel, lượt giao và trang học viên | Đã làm 2026-12-10 (`grade_scale` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `grade_label` ở `core_assessment_attempts`; migration `2026_12_10_000100_add_assessment_grade_scale`, kiểm trên MariaDB 11.4; `GradeScale`; test `AssessmentGradeScaleTest`, `AssessmentCompositeExamTest`) |
 | Mọi mục "Không có" ở Phạm vi giai đoạn 1 | Chưa làm |
 
 Kiểm chứng: [LF-Assessment-Learner-Regression-Audit](../quality/LF-Assessment-Learner-Regression-Audit.md).

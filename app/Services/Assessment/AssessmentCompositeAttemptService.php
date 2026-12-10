@@ -547,7 +547,7 @@ final class AssessmentCompositeAttemptService
         }
 
         $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('id', $attempt->quiz_version_id)
-            ->first(['pass_score_percentage', 'total_method', 'total_rounding']);
+            ->first(['pass_score_percentage', 'total_method', 'total_rounding', 'grade_scale']);
         // Added or averaged, then rounded (D5.12); a stage not graded yet counts 0 until it is.
         $score = CompositeScoring::total($stages->map(fn (object $stage) => (float) $stage->score)->all(), $version?->total_method, $version?->total_rounding);
         $max = (float) $attempt->max_score;
@@ -570,6 +570,8 @@ final class AssessmentCompositeAttemptService
                 'passed' => $status === 'graded' && $judged
                     ? ! $stages->contains(fn (object $stage) => (int) $stage->is_eliminated === 1) && ($pass === null || $percentage >= (float) $pass)
                     : null,
+                // Xếp loại by the rounded total (ADR-0036 Amendment 1.22, D9.8.3); a failed stage keeps it (D9.8.8).
+                'grade_label' => $status === 'graded' ? GradeScale::label($version?->grade_scale, $score) : null,
             ];
         }
         DB::table(AssessmentAttemptService::TABLE)->where('id', $attemptId)->update($values);

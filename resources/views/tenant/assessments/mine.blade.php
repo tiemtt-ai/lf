@@ -72,7 +72,7 @@
                                 <li>{{ __($registration->assessment_type === 'exam' ? 'lf.LF_assessment_learner_closes_at' : 'lf.LF_assessment_learner_due_at', ['time' => $date($registration->assignment_due_at)]) }}</li>
                             @endif
                             @if ($official)
-                                <li data-official-score>{{ __('lf.LF_my_learning_exam_score') }}: <strong>{{ $trim($official->score) }} / {{ $trim($official->max_score) }}</strong></li>
+                                <li data-official-score>{{ __('lf.LF_my_learning_exam_score') }}: <strong>{{ $trim($official->score) }} / {{ $trim($official->max_score) }}</strong>@if (($official->grade_label ?? null) !== null) · <span data-official-grade>{{ $official->grade_label }}</span>@endif</li>
                             @endif
                         </ul>
 
@@ -90,6 +90,8 @@
                                             @elseif ($attempt->visible['score'])
                                                 {{ $trim($attempt->score) }} / {{ $trim($attempt->max_score) }}
                                                 @if ($attempt->passed !== null) · {{ $attempt->passed ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}
+                                                @endif
+                                                @if (($attempt->grade_label ?? null) !== null) · <span data-attempt-grade>{{ $attempt->grade_label }}</span>
                                                 @endif
                                             @else
                                                 {{ $attempt->status === 'graded' ? __('lf.LF_assessment_learner_submitted_short') : __('lf.LF_assessment_learner_waiting_grading') }}

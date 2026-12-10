@@ -524,9 +524,12 @@ class AssessmentCompositeExamTest extends TestCase
             [['title' => 'Nghe', 'duration_minutes' => '30', 'score_method' => 'table', 'score_table' => $bands], [$listening]],
             [['title' => 'Đọc', 'duration_minutes' => '60', 'score_method' => 'table', 'score_table' => $bands, 'eliminatory_score' => '4'], [$reading]],
             [['title' => 'Viết', 'duration_minutes' => '60', 'score_method' => 'raw'], [$writing]],
-        ], ['pass_score_percentage' => '60', 'total_method' => 'average', 'total_rounding' => '0.5', 'show_result_mode' => 'after_grading']);
+        ], ['pass_score_percentage' => '60', 'total_method' => 'average', 'total_rounding' => '0.5', 'show_result_mode' => 'after_grading',
+            // Xếp loại by the rounded total (ADR-0036 Amendment 1.22, D9.8), a VSTEP-like scale.
+            'grade_scale' => "0\tChưa xét bậc\n4\tBậc 3\n6\tBậc 4\n8,5\tBậc 5"]);
 
         $version = DB::table('core_assessment_quiz_versions')->where('quiz_id', $exam)->sole();
+        $this->assertSame(['Chưa xét bậc', 'Bậc 3', 'Bậc 4', 'Bậc 5'], array_column(json_decode($version->grade_scale, true), 'label'));
         $this->assertSame(['9.00', 'average', '0.50'], [number_format((float) $version->total_points, 2, '.', ''), $version->total_method,
             number_format((float) $version->total_rounding, 2, '.', '')]);
         $frozen = DB::table('core_assessment_quiz_version_stages')->where('quiz_version_id', $version->id)->orderBy('stage_no')->get();
@@ -551,23 +554,28 @@ class AssessmentCompositeExamTest extends TestCase
         $row = DB::table('core_assessment_attempts')->find($attempt);
         $this->assertSame(['graded', '5.50', '61.11', 0], [$row->status, number_format((float) $row->score, 2, '.', ''),
             number_format((float) $row->score_percentage, 2, '.', ''), (int) $row->passed]);
+        // A failed stage keeps the label of the total (D9.8.8); the stages' own attempts have none (D9.8.7).
+        $this->assertSame('Bậc 3', $row->grade_label);
+        $this->assertSame([null], DB::table('core_assessment_attempts')->whereNotNull('attempt_stage_id')->distinct()->pluck('grade_label')->all());
         $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$attempt)->assertOk()
             ->assertSeeText(__('lf.LF_assessment_composite_stage_eliminated'))
             ->assertSeeText(__('lf.LF_assessment_composite_result_eliminated', ['stages' => '2']));
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
             ->assertSee('data-exam-verdict="failed"', false)->assertSee('data-stage-eliminated', false)
             ->assertSeeText(__('lf.LF_assessment_composite_result_eliminated', ['stages' => '2']))
+            ->assertSee('data-exam-grade', false)->assertSeeText('Bậc 3')
             // The learner reads how a converted stage score came and why a stage fails (tooltips, 2026-12-08).
             ->assertSee(__('lf.LF_assessment_composite_learner_tip_table', ['score' => '3', 'max' => '4']))
             ->assertSee(__('lf.LF_assessment_composite_tip_eliminated', ['score' => '4']));
         $stats = app(AssessmentStatisticsService::class)->forComposite($this->customerId, $this->admin, $exam);
         $this->assertSame([null, 1, null], array_column($stats['stages'], 'eliminated'));
         $this->assertEquals(0.0, $stats['summary']['pass_rate']);
+        $this->assertSame([0, 1, 0, 0], array_column($stats['grades'], 'count'));
 
         // Graded again: Viết 9 → (7 + 4 + 9) ÷ 3 = 6,67 → 6,5; still failed by Đọc.
         $this->actingAs($this->admin)->post(self::ADMIN.'/results/'.$essay->id.'/answers/'.$answer.'/grade', ['score' => '9'])->assertSessionHasNoErrors();
         $row = DB::table('core_assessment_attempts')->find($attempt);
-        $this->assertSame(['6.50', 0], [number_format((float) $row->score, 2, '.', ''), (int) $row->passed]);
+        $this->assertSame(['6.50', 0, 'Bậc 4'], [number_format((float) $row->score, 2, '.', ''), (int) $row->passed, $row->grade_label]);
     }
 
     public function test_authoring_checks_the_table_the_failing_mark_and_what_publishing_needs_of_them(): void

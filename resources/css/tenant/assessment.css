@@ -832,6 +832,16 @@ li.lf-exam-option {
     color: var(--student-danger-text);
 }
 
+/* Xếp loại (ADR-0036 Amendment 1.22): a quiet line under the score, the label strong. */
+.lf-exam-score__grade {
+    margin: 6px 0 0;
+    color: var(--student-text-soft);
+}
+
+.lf-exam-score__grade strong {
+    color: var(--student-text);
+}
+
 .lf-exam-result__facts {
     margin: 22px 0 0;
 }

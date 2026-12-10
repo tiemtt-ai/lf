@@ -76,6 +76,10 @@
                         ({{ __('lf.LF_assessment_result_pass_mark', ['mark' => $trim($verdict['threshold'])]) }})
                     @endif
                 </p>
+                @if ($attempt->grade_label !== null)
+                    {{-- Xếp loại (ADR-0036 Amendment 1.22, D9.8.10): beside the score, only where the score is shown. --}}
+                    <p class="lf-exam-score__grade" data-exam-grade>{{ __('lf.LF_assessment_grade_label') }}: <strong>{{ $attempt->grade_label }}</strong></p>
+                @endif
             @else
                 <p class="lf-exam-score__hidden">
                     {{ $version->show_result_mode === 'hidden' ? __('lf.LF_assessment_learner_result_hidden') : __('lf.LF_assessment_learner_result_after_grading') }}

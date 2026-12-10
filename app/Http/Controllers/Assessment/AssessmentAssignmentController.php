@@ -122,6 +122,9 @@ final class AssessmentAssignmentController extends Controller
             // Xem thử (ADR-0036 D12.4) for whoever may give the quiz: its author, an admin, a teacher for a đề chung (D4.13).
             'previewUrl' => $this->quizzes->assignable($customerId, $request->user())->where('id', $assignment->quiz_id)->where('quiz_kind', 'single')->exists()
                 ? route($this->area($request).'.assessments.quizzes.preview', $assignment->quiz_id) : null,
+            // Xem thang (ADR-0036 Amendment 1.22, D9.8.12): the quiz's settings on its scale, for who may edit the quiz.
+            'gradeEditUrl' => $this->quizzes->scoped($customerId, $request->user())->where('id', $assignment->quiz_id)->exists()
+                ? route($this->area($request).'.assessments.quizzes.show', ['id' => $assignment->quiz_id, 'tab' => 'info']).'#grade_scale' : null,
             'routePrefix' => $this->routePrefix($request),
             'resultRoute' => $this->area($request).'.assessments.results',
         ]);

@@ -15,6 +15,7 @@ use App\Services\Assessment\AssessmentQuizPublishService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\AssessmentRegistrationService as Registrations;
 use App\Services\Assessment\AssessmentStatisticsService;
+use App\Services\Assessment\GradeScale;
 use App\Services\MediaService;
 use App\Services\TeacherPermissions;
 use App\Support\TenantContext;
@@ -60,6 +61,7 @@ final class AssessmentResultController extends Controller
             'attempts' => $attempts,
             'filters' => $filters,
             'pendingCount' => $this->pendingCount($customerId, $user),
+            'gradeOptions' => $filters['quiz_id'] !== null ? $this->gradeOptions($customerId, $filters['quiz_id']) : [],
             // Quizzes the user can reach attempts of (their own, and those they grade), for the quiz filter.
             'quizzes' => $this->grading->scoped($customerId, $user)->whereNotNull('z.current_version_id')
                 ->groupBy('z.id', 'z.title')->orderBy('z.title')->get(['z.id', 'z.title']),
@@ -92,7 +94,7 @@ final class AssessmentResultController extends Controller
                 __('lf.LF_assessment_registration_quiz'), __('lf.LF_export_col_version'), __('lf.LF_export_col_attempt_no'),
                 __('lf.LF_assessment_result_started_at'), __('lf.LF_assessment_result_submitted_at'),
                 __('lf.LF_assessment_result_score'), __('lf.LF_export_col_max_score'), __('lf.LF_export_col_score_percentage'),
-                __('lf.LF_export_col_result'), __('lf.LF_assessment_category_status'), __('lf.LF_export_col_counts'),
+                __('lf.LF_export_col_result'), __('lf.LF_assessment_grade_label'), __('lf.LF_assessment_category_status'), __('lf.LF_export_col_counts'),
             ],
             $attempts->values()->map(fn (object $attempt, int $index) => [
                 $index + 1, $attempt->student_name, $attempt->student_email, $attempt->quiz_title, $attempt->version_no,
@@ -103,6 +105,7 @@ final class AssessmentResultController extends Controller
                     : [XlsxDownload::number($attempt->score), XlsxDownload::number($attempt->max_score),
                         $attempt->score_percentage === null ? '' : XlsxDownload::number($attempt->score_percentage).'%']),
                 $attempt->passed === null ? '' : __($attempt->passed ? 'lf.LF_assessment_result_passed' : 'lf.LF_assessment_result_failed'),
+                (string) ($attempt->grade_label ?? ''),
                 // The word of the Trạng thái column, Chờ thi Nói included.
                 __('lf.LF_assessment_result_state_'.match (true) {
                     $attempt->status === 'in_progress' => 'in_progress',
@@ -120,7 +123,7 @@ final class AssessmentResultController extends Controller
      * `grader`: all, mine, unassigned, mine_unassigned, or a teacher id (admins). A teacher opening Chờ chấm starts on
      * "mine + unassigned" (ADR-0027 D4); `all` shows everything they may see.
      *
-     * @return array{keyword: string, quiz_id: ?int, status: ?string, tab: string, grader: string}
+     * @return array{keyword: string, quiz_id: ?int, status: ?string, tab: string, grader: string, grade: ?string}
      */
     private function listFilters(Request $request): array
     {
@@ -130,6 +133,7 @@ final class AssessmentResultController extends Controller
             'status' => ['nullable', 'string'],
             'tab' => ['nullable', 'string'],
             'grader' => ['nullable', 'string', 'max:20'],
+            'grade' => ['nullable', 'string', 'max:50'],
         ]);
         $tab = ($validated['tab'] ?? null) === 'pending' ? 'pending' : 'all';
         $isAdmin = $request->user()->role === 'customer_admin';
@@ -147,7 +151,23 @@ final class AssessmentResultController extends Controller
             'status' => $tab !== 'pending' && in_array($validated['status'] ?? null, self::STATES, true) ? $validated['status'] : null,
             'tab' => $tab,
             'grader' => $grader,
+            // Xếp loại (ADR-0036 Amendment 1.22, D9.8.10): only with one quiz chosen, one of its labels.
+            'grade' => isset($validated['quiz_id']) && in_array($validated['grade'] ?? null,
+                $this->gradeOptions($this->customerId(), (int) $validated['quiz_id']), true) ? $validated['grade'] : null,
         ];
+    }
+
+    /**
+     * The labels of a quiz's grade scales, the newest version's order first, then labels only older versions had: the
+     * choices of the Xếp loại filter (ADR-0036 Amendment 1.22, D9.8.10).
+     *
+     * @return list<string>
+     */
+    private function gradeOptions(int $customerId, int $quizId): array
+    {
+        return DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
+            ->whereNotNull('grade_scale')->orderByDesc('version_no')->pluck('grade_scale')
+            ->flatMap(fn ($scale) => array_column(GradeScale::decode($scale), 'label'))->unique()->values()->all();
     }
 
     /** Chờ chấm count on the tab: for a teacher, what is theirs to grade (held by them or by nobody). Lịch hỏi thi shows it too. */
@@ -210,6 +230,7 @@ final class AssessmentResultController extends Controller
                 ->where('s.name', 'like', '%'.$filters['keyword'].'%')
                 ->orWhere('s.email', 'like', '%'.$filters['keyword'].'%')))
             ->when($filters['quiz_id'], fn ($query, $id) => $query->where('a.quiz_id', $id))
+            ->when($filters['grade'] ?? null, fn ($query, $grade) => $query->where('a.grade_label', $grade))
             ->when($filters['status'], fn ($query, $status) => match ($status) {
                 'in_progress' => $query->where('a.status', 'in_progress'),
                 'interview' => $query->whereExists(fn ($exists) => $this->waitingInterview($exists)),
@@ -271,6 +292,10 @@ final class AssessmentResultController extends Controller
             // Sửa đáp án (ADR-0036 Amendment 1.8, D9.6.1): an admin, or the quiz's author.
             'mayCorrect' => $quizId > 0 && ($user->role === 'customer_admin'
                 || (int) DB::table(Quizzes::TABLE)->where('customer_id', $customerId)->where('id', $quizId)->value('created_by') === (int) $user->id),
+            // Xem thang (ADR-0036 Amendment 1.22, D9.8.12): the newest version's scale, the one Phân bố xếp loại lists first.
+            'gradeScale' => $quizId > 0 ? DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
+                ->whereNotNull('grade_scale')->orderByDesc('version_no')->first(['version_no', 'grade_scale', 'total_points']) : null,
+            'gradeEditUrl' => $quizId > 0 ? $this->gradeEditUrl($request, $quizId, DB::table(Quizzes::TABLE)->where('customer_id', $customerId)->where('id', $quizId)->value('created_by')) : null,
             'routePrefix' => $this->routePrefix($request),
         ]);
     }
@@ -293,6 +318,7 @@ final class AssessmentResultController extends Controller
                 // Chặng Nói hẹn giờ (ADR-0038 D3.6, D5.3): admins and the exam's author book, cancel and reopen for the student.
                 'interview' => app(AssessmentInterviewService::class)->forAttempt($customerId, $attempt, true),
                 'managesInterview' => $user->role === 'customer_admin' || (int) $attempt->quiz_created_by === (int) $user->id,
+                'gradeEditUrl' => $this->gradeEditUrl($request, (int) $attempt->quiz_id, $attempt->quiz_created_by),
                 'routePrefix' => $this->routePrefix($request),
             ]);
         }
@@ -354,6 +380,7 @@ final class AssessmentResultController extends Controller
                 || $this->graders->managesQuiz($user, (object) ['created_by' => $attempt->quiz_created_by])),
             // Bài tiếp theo chờ chấm (rà UI 2026-12-03): once this one needs nothing, the next of the user's Chờ chấm.
             'nextPending' => $mayGrade && $attempt->grading_status !== 'pending' ? $this->nextPending($customerId, $user, $id) : null,
+            'gradeEditUrl' => $this->gradeEditUrl($request, (int) $attempt->quiz_id, $attempt->quiz_created_by),
             'routePrefix' => $this->routePrefix($request),
         ]);
     }
@@ -438,6 +465,20 @@ final class AssessmentResultController extends Controller
     {
         return app(AssessmentQuizPublishService::class)->readyMediaIds($this->customerId(), $version)
             ->mapWithKeys(fn (int $id) => [$id => $this->media->generateSignedUrl($id)])->all();
+    }
+
+    /**
+     * Xem thang (ADR-0036 Amendment 1.22, D9.8.12): the quiz's settings opened on its scale, for who may edit the quiz
+     * (an admin, or its author, as AssessmentQuizService::scoped); null for anyone else.
+     */
+    private function gradeEditUrl(Request $request, int $quizId, mixed $createdBy): ?string
+    {
+        $user = $request->user();
+        if ($user->role !== 'customer_admin' && (int) $createdBy !== (int) $user->id) {
+            return null;
+        }
+
+        return route(str_replace('results', 'quizzes', $this->routePrefix($request)).'.show', ['id' => $quizId, 'tab' => 'info']).'#grade_scale';
     }
 
     private function routePrefix(Request $request): string
