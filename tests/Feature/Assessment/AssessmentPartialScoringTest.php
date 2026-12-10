@@ -144,8 +144,10 @@ class AssessmentPartialScoringTest extends TestCase
         $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$match->id.'/edit', self::AJAX)->assertOk()->assertSee('NaCl', false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/questions?cognitive_level=comprehension')->assertOk()
             ->assertSeeText('Xét các phát biểu')->assertDontSeeText('Thủ đô');
+        // Nối cặp and Sắp xếp go to Excel too (ADR-0036 Amendment 1.23, D7.12), except a pair whose left item holds `=`.
+        $this->question(['question_type' => 'matching', 'prompt' => 'Phương trình', 'pairs' => [['left' => 'x = 1', 'right' => 'một'], ['left' => 'y', 'right' => 'hai']]]);
         $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()->assertSeeText('Thủ đô (1) ____, con (2) ____')
-            ->assertSeeText(__('lf.LF_assessment_question_export_skipped', ['count' => 4]));
+            ->assertSeeText(__('lf.LF_assessment_question_export_skipped', ['count' => 1]));
     }
 
     public function test_versions_freeze_the_new_shapes_without_giving_the_answer_away(): void
@@ -434,18 +436,28 @@ class AssessmentPartialScoringTest extends TestCase
         $this->assertSame('thpt_true_false', DB::table('core_assessment_questions')->where('id', '>', $questions->last()->id)->value('scoring_method'));
         DB::table('core_assessment_questions')->where('id', '>', $questions->last()->id)->delete();
 
-        // Nối cặp is written only in the form; a scoring method the type does not have is refused.
-        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/import', ['file' => $this->xlsx([$header, ['Nối cặp', 'x', '', '', '', '', '', '', '', '1']]), 'status' => 'draft'], self::AJAX)
+        // Nối cặp needs `left = right` lines (Amendment 1.23, D7.12); a scoring method the type does not have is refused.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/import', ['file' => $this->xlsx([$header, ['Nối cặp', 'x', '', '', '', '', '', '', "a = b\nc", '1']]), 'status' => 'draft'], self::AJAX)
             ->assertUnprocessable()->assertJsonFragment(['file' => [__('lf.LF_assessment_question_import_error_row', ['row' => 2,
-                'message' => __('lf.LF_assessment_question_import_error_form_only', ['type' => 'Nối cặp'])])]]);
+                'message' => __('lf.LF_assessment_question_import_error_answer_matching', ['value' => 'c'])])]]);
         $this->actingAs($this->admin)->post(self::ADMIN.'/questions/import', ['file' => $this->xlsx([$header, ['Trắc nghiệm một đáp án', 'x', 'A', 'B', '', '', '', '', 'A', '1', '', '', '', '', '', '', 'Chia đều']]), 'status' => 'draft'], self::AJAX)
             ->assertUnprocessable();
 
-        // Export writes them back the same way and leaves out the form-only types.
+        // Export writes them back the same way, Sắp xếp and Nối cặp one item per line.
         $this->question(['question_type' => 'ordering', 'prompt' => 'Xếp', 'order_items' => ['một', 'hai']]);
+        $this->question(['question_type' => 'matching', 'prompt' => 'Nối', 'pairs' => [['left' => 'H2O', 'right' => 'nước'], ['left' => 'NaCl', 'right' => 'muối']], 'distractors' => ['đường']]);
         $exported = $this->export();
-        $this->assertCount(4, $exported);
-        $this->assertSame(array_slice($rows, 1), array_map(fn ($row) => array_replace($row, [9 => '1']), array_slice($exported, 1)));
+        $this->assertCount(6, $exported);
+        $this->assertSame(array_map(fn ($row) => array_pad($row, 21, ''), array_slice($rows, 1)), array_map(fn ($row) => array_replace($row, [9 => '1']), array_slice($exported, 1, 3)));
+        $this->assertSame(['Sắp xếp', "một\nhai"], [$exported[4][0], $exported[4][8]]);
+        $this->assertSame(['Nối cặp', "H2O = nước\nNaCl = muối\n= đường"], [$exported[5][0], $exported[5][8]]);
+
+        // They import back as they were.
+        DB::table('core_assessment_questions')->delete();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/questions/import', ['file' => $this->xlsx($exported), 'status' => 'published'], self::AJAX)->assertCreated();
+        $back = DB::table('core_assessment_questions')->whereIn('question_type', ['ordering', 'matching'])->orderBy('id')->pluck('id');
+        $this->assertSame([['order_item', 'một', 0], ['order_item', 'hai', 0]], $this->rows($back[0]));
+        $this->assertSame([['match_left', 'H2O', 0], ['match_right', 'nước', 0], ['match_left', 'NaCl', 0], ['match_right', 'muối', 0], ['match_right', 'đường', 0]], $this->rows($back[1]));
     }
 
     public function test_a_draft_select_blank_with_no_choice_marked_comes_back_from_excel_as_a_select_blank(): void

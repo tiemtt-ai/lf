@@ -2,7 +2,7 @@
 
 Version: 1.0
 
-Document Status: Draft
+Document Status: Approved
 
 Implementation Status: Not Applicable
 
@@ -23,6 +23,9 @@ ngày 2026-12-10, sau Ngân hàng chung). Việc này sửa hai quyết định 
 [ADR-0036](../adr/ADR-0036-Assessment-Universal-Platform.md): D8.7 ("Nối cặp và
 Sắp xếp chỉ soạn bằng form") và D7.7 ("Excel chỉ mang chữ thường": phần ngữ
 liệu và tệp). **Không đổi database.**
+
+Owner duyệt cả bốn điểm ngày 2026-12-10 ("Duyệt 4 điểm nhập Excel"); quyết định
+ghi ở ADR-0036 Amendment 1.23 (D7.12).
 
 ---
 

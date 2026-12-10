@@ -453,7 +453,7 @@ docs/quality/
 | [quality/LF-Assessment-Grade-Scale-Proposal.md](quality/LF-Assessment-Grade-Scale-Proposal.md) | Đề xuất Xếp loại cho đề và Bài thi tổ hợp (Giỏi/Khá, bậc VSTEP, đầu vào); Owner duyệt 2026-12-10, nguồn của ADR-0036 Amendment 1.22 (đã làm) |
 | [quality/LF-Assessment-Draw-Rules-Proposal.md](quality/LF-Assessment-Draw-Rules-Proposal.md) | Đề xuất Bốc câu mỗi lượt cho Luyện tập và Bài tập (mỗi lượt một bộ câu theo luật); Owner duyệt 2026-12-10, nguồn của ADR-0039 |
 | [quality/LF-Assessment-Shared-Bank-Proposal.md](quality/LF-Assessment-Shared-Bank-Proposal.md) | Đề xuất Ngân hàng chung của trung tâm: giáo viên dùng câu hỏi, ngữ liệu được đánh dấu Dùng chung; Owner duyệt 2026-12-10, nguồn của ADR-0040 |
-| [quality/LF-Assessment-Full-Excel-Import-Proposal.md](quality/LF-Assessment-Full-Excel-Import-Proposal.md) | Đề xuất Nhập Excel đủ dạng câu: Nối cặp, Sắp xếp, ngữ liệu, ảnh và âm thanh qua .zip; Draft chờ Owner duyệt |
+| [quality/LF-Assessment-Full-Excel-Import-Proposal.md](quality/LF-Assessment-Full-Excel-Import-Proposal.md) | Đề xuất Nhập Excel đủ dạng câu: Nối cặp, Sắp xếp, ngữ liệu, ảnh và âm thanh qua .zip; Owner duyệt 2026-12-10, nguồn của ADR-0036 Amendment 1.23 |
 | [quality/LF-Assessment-Rubric-Proposal.md](quality/LF-Assessment-Rubric-Proposal.md) | Đề xuất Rubric (tiêu chí chấm) cho câu tự luận / nói: bảng, chụp khi xuất bản, quy đổi điểm; Owner duyệt, nguồn của ADR-0026 |
 | [quality/LF-Assessment-Learner-Regression-Audit.md](quality/LF-Assessment-Learner-Regression-Audit.md) | Regression audit HIGH phía học viên module Kiểm tra (làm bài, ghi âm, kết quả, Media); PASS WITH DOCUMENTED RISKS |
 | [quality/LF-LiveClass-Learning-Flow-Browser-QA.md](quality/LF-LiveClass-Learning-Flow-Browser-QA.md) | Bằng chứng thử trình duyệt hai vai luồng lớp học và khóa tự học; luồng đã có thì không thử lại, trừ khi sửa phần code đã ghi |
@@ -758,7 +758,7 @@ Read:
 * quality/LF-Assessment-Grade-Scale-Proposal.md (Approved 2026-12-10; nguồn của ADR-0036 Amendment 1.22)
 * quality/LF-Assessment-Draw-Rules-Proposal.md (Approved 2026-12-10; nguồn của ADR-0039)
 * quality/LF-Assessment-Shared-Bank-Proposal.md (Approved 2026-12-10; nguồn của ADR-0040)
-* quality/LF-Assessment-Full-Excel-Import-Proposal.md (Draft 2026-12-10; chờ Owner duyệt)
+* quality/LF-Assessment-Full-Excel-Import-Proposal.md (Approved 2026-12-10; nguồn của ADR-0036 Amendment 1.23)
 * database/assessment/README.md
 * core/LF-Core-Course.md
 * platform/LF-Track.md

@@ -2,12 +2,13 @@
 
 namespace App\Services\Assessment\QuestionTypes;
 
+use Closure;
 use Illuminate\Support\Collection;
 
 /**
  * Sắp xếp (ADR-0036 D8.4): 2–10 `order_item` rows whose `sort_order` is the right order. The version shuffles them
  * once (until the shown order differs from the right one) and keys them by the shown order. A part is a position.
- * Written only in the form.
+ * In Excel the answer cell holds the items one per line, in the right order (Amendment 1.23, D7.12).
  */
 final class Ordering extends StructuredType
 {
@@ -90,9 +91,9 @@ final class Ordering extends StructuredType
      * Whether the item the learner put at a position is the one that belongs there. Items with the same text are one
      * item to the learner ("the / cat / saw / the / dog"), so either of them is right at the other's position.
      *
-     * @return \Closure(?int, int): bool
+     * @return Closure(?int, int): bool
      */
-    private static function sameItem(object $versionQuestion): \Closure
+    private static function sameItem(object $versionQuestion): Closure
     {
         $texts = collect(self::decode($versionQuestion->options_snapshot))->mapWithKeys(fn (array $item) => [(int) $item['key'] => (string) $item['text']]);
 
@@ -117,14 +118,19 @@ final class Ordering extends StructuredType
         ], $order, array_keys($order));
     }
 
-    public function inExcel(): bool
-    {
-        return false;
-    }
-
     public function exportCells(Collection $options, object $question): ?array
     {
-        return null;
+        return ['choices' => [], 'answer' => $options->pluck('option_text')->map(fn ($text) => (string) $text)->implode("\n")];
+    }
+
+    public function importFields(array $item, Closure $fail): array
+    {
+        $items = array_values(array_filter(array_map('trim', preg_split('/\R/u', $item['answer']) ?: []), fn (string $text) => $text !== ''));
+        if (collect($items)->contains(fn (string $text) => mb_strlen($text) > 2000)) {
+            $fail('too_long');
+        }
+
+        return ['order_items' => $items];
     }
 
     public function takeView(?object $versionQuestion = null): string

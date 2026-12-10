@@ -21,10 +21,10 @@
             </div>
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label ui-field__label--tip" for="assessment-question-import-file"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_question_import_file') }}</span>
-                    <x-info-tip :text="__('lf.LF_assessment_question_import_file_hint')" /></label>
+                    <x-info-tip :text="__('lf.LF_assessment_question_import_file_hint', ['max' => $maxZipMb])" /></label>
                 <label class="ui-upload cursor-interaction" x-data="{ name: '' }">
                     <input id="assessment-question-import-file" type="file" name="file" required
-                           accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                           accept=".xlsx,.csv,.zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/zip"
                            x-on:change="name = $event.target.files[0]?.name ?? ''">
                     <x-backend-icon name="upload" class="ui-icon" />
                     <span x-show="! name">{{ __('lf.LF_assessment_question_import_file_pick') }}</span>

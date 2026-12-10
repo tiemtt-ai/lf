@@ -214,7 +214,7 @@ abstract class QuestionType
         return null;
     }
 
-    /** Whether the type is written in Excel files too; Nối cặp and Sắp xếp are written only in the form. */
+    /** Whether the type is written in Excel files too; every type is since Amendment 1.23 (D7.12). */
     public function inExcel(): bool
     {
         return true;

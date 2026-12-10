@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\Assessment\AnswerLength;
 use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentMarkup;
@@ -15,6 +16,7 @@ use App\Services\Assessment\AssessmentRubricService;
 use App\Services\Assessment\AssessmentSharing;
 use App\Services\Assessment\QuestionTypes\FillBlank;
 use App\Services\Assessment\QuestionTypes\ListChoiceType;
+use App\Services\Assessment\QuestionTypes\QuestionType;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Services\Assessment\QuestionTypes\Scoring;
 use App\Services\Assessment\QuestionTypes\ShortAnswer;
@@ -22,7 +24,6 @@ use App\Services\MediaService;
 use App\Services\MediaThumbnailPresenter;
 use App\Support\TenantContext;
 use App\Support\UploadLimit;
-use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -96,7 +97,12 @@ final class AssessmentQuestionController extends Controller
                     ->whereExists(fn ($own) => $own->selectRaw('1')->from('core_assessment_question_options as o')
                         ->whereColumn('o.question_id', 'q.id')->whereColumn('o.customer_id', 'q.customer_id')
                         ->groupBy('o.question_id')
-                        ->havingRaw('COUNT(*) > ? OR COUNT(o.media_file_id) > 0', [count(\App\Services\Assessment\QuestionTypes\QuestionType::OPTION_LETTERS)]))))
+                        ->havingRaw('COUNT(*) > ? OR COUNT(o.media_file_id) > 0', [count(QuestionType::OPTION_LETTERS)])))
+                // Nối cặp with `=` in a left-hand item would not read back from a cell (Matching::exportCells, D7.12).
+                ->orWhere(fn ($matching) => $matching->where('q.question_type', 'matching')
+                    ->whereExists(fn ($own) => $own->selectRaw('1')->from('core_assessment_question_options as o')
+                        ->whereColumn('o.question_id', 'q.id')->whereColumn('o.customer_id', 'q.customer_id')
+                        ->where('o.option_role', 'match_left')->where('o.option_text', 'like', '%=%'))))
             ->count();
 
         return view('assessments.questions.index', [

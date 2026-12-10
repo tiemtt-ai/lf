@@ -35,6 +35,16 @@ class MediaService
         return $this->uploadMedia($file, $attributes, $uploadedBy);
     }
 
+    /**
+     * The size and content checks upload() makes, without storing anything: a caller that saves its own rows first
+     * (Nhập Excel kèm .zip, ADR-0036 Amendment 1.23) refuses a bad file before saving them.
+     */
+    public function assertAcceptable(UploadedFile $file, string $fileType): void
+    {
+        Validator::make(['file' => $file], ['file' => ['required', 'file', 'max:'.UploadLimit::effectiveKilobytesForFile($file)]])->validate();
+        $this->validateFileContent($fileType, (string) $file->getMimeType(), $this->normalizedExtension($file));
+    }
+
     public function uploadMedia(
         UploadedFile $file,
         array $attributes,

@@ -167,7 +167,7 @@ class AssessmentQuestionImportTest extends TestCase
         $this->actingAs($this->teacher)
             ->post(self::TEACHER.'/import', ['file' => $file, 'status' => 'published'], self::AJAX)
             ->assertCreated()
-            ->assertJson(['message' => 'Đã nhập 9 câu hỏi.']);
+            ->assertJson(['message' => 'Đã nhập 13 câu hỏi. Thêm 1 ngữ liệu.']);
     }
 
     public function test_export_follows_scope_and_filters_and_imports_back(): void
@@ -179,13 +179,14 @@ class AssessmentQuestionImportTest extends TestCase
 
         $teacherRows = $this->exportAs($this->teacher, self::TEACHER.'/export');
         $this->assertSame(__('lf.LF_assessment_question_import_col_type'), $teacherRows[0][0]);
-        $this->assertCount(10, $teacherRows);
+        // The template's 13 questions, and its Ngữ liệu row before its two questions (ADR-0036 Amendment 1.23, D7.12).
+        $this->assertCount(15, $teacherRows);
         $this->assertNotContains('Câu của admin', array_column($teacherRows, 1));
 
-        $this->assertCount(11, $this->exportAs($this->admin, self::ADMIN.'/export'));
+        $this->assertCount(16, $this->exportAs($this->admin, self::ADMIN.'/export'));
         $essays = $this->exportAs($this->admin, self::ADMIN.'/export?question_type=essay&status=draft');
         // An essay carries its "Cho nộp tệp" (ADR-0027 D5); a file without the column imported it as no.
-        $this->assertSame([$teacherRows[0], ['Tự luận', 'Câu của admin', '', '', '', '', '', '', '', '1', '', '', '', '', 'Không', '', '']], $essays);
+        $this->assertSame([$teacherRows[0], ['Tự luận', 'Câu của admin', '', '', '', '', '', '', '', '1', '', '', '', '', 'Không', '', '', '', '', '', '']], $essays);
         $this->assertSame('Có', collect($teacherRows)->firstWhere(0, 'Tự luận')[14]);
 
         // What comes out goes back in unchanged.
@@ -193,11 +194,12 @@ class AssessmentQuestionImportTest extends TestCase
         $this->actingAs($this->admin)
             ->post(self::ADMIN.'/import', ['file' => $this->xlsx($teacherRows), 'status' => 'published'], self::AJAX)
             ->assertCreated()
-            ->assertJson(['message' => 'Đã nhập 9 câu hỏi.']);
-        $this->assertSame($before + 9, DB::table('core_assessment_questions')->count());
-        // Admin now sees the teacher's nine and its own nine copies (Đúng / Sai nhiều ý, Đáp án số, Điền chỗ trống
-        // included): the same rows twice.
-        $expected = [...array_slice($teacherRows, 1), ...array_slice($teacherRows, 1)];
+            ->assertJson(['message' => 'Đã nhập 13 câu hỏi. Thêm 1 ngữ liệu.']);
+        $this->assertSame($before + 13, DB::table('core_assessment_questions')->count());
+        // Admin now sees the teacher's rows and its own copies (Đúng / Sai nhiều ý, Đáp án số, Điền chỗ trống, Nối cặp,
+        // Sắp xếp, the Ngữ liệu included): the same rows twice, the second passage told apart by (2).
+        $second = array_map(fn (array $row) => $row[17] === 'Thư mời sinh nhật' ? array_replace($row, [17 => 'Thư mời sinh nhật (2)']) : $row, array_slice($teacherRows, 1));
+        $expected = [...array_slice($teacherRows, 1), ...$second];
         $actual = array_slice($this->exportAs($this->admin, self::ADMIN.'/export?status=published'), 1);
         sort($expected);
         sort($actual);
@@ -226,7 +228,7 @@ class AssessmentQuestionImportTest extends TestCase
         $this->actingAs($this->admin)->get(self::ADMIN.'/import', self::AJAX)->assertOk()->assertDontSee('x-model="category"', false);
         $this->actingAs($this->admin)
             ->post(self::ADMIN.'/import', ['file' => new UploadedFile($path, 'mau.xlsx', null, null, true), 'category_id' => $thpt, 'status' => 'published'], self::AJAX)
-            ->assertCreated()->assertJson(['message' => 'Đã nhập 9 câu hỏi.']);
+            ->assertCreated()->assertJson(['message' => 'Đã nhập 13 câu hỏi. Thêm 1 ngữ liệu.']);
 
         // Read by its header names (the hints dropped, columns left out); an empty Cách tính điểm is all or nothing.
         $trueFalse = __('lf.LF_assessment_question_type_true_false');

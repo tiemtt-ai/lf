@@ -2,12 +2,14 @@
 
 namespace App\Services\Assessment\QuestionTypes;
 
+use Closure;
 use Illuminate\Support\Collection;
 
 /**
  * Nối cặp (ADR-0036 D8.4): 2–10 pairs (`match_left` and `match_right` rows sharing `group_no`) and up to 5 right-hand
  * items that match nothing (`match_right`, no group). The version shuffles the right-hand items once and keys them by
- * that order, so neither order nor key gives the answer away. A part is a left-hand item. Written only in the form.
+ * that order, so neither order nor key gives the answer away. A part is a left-hand item. In Excel the answer cell holds
+ * one `left = right` line per pair and `= right` per extra item (Amendment 1.23, D7.12).
  */
 final class Matching extends StructuredType
 {
@@ -172,9 +174,9 @@ final class Matching extends StructuredType
      * Whether the right-hand item the learner matched is the one that belongs to the left-hand item. Right-hand items
      * with the same text are one item to the learner ("chó → động vật", "mèo → động vật"), so either of them is right.
      *
-     * @return \Closure(int, int): bool
+     * @return Closure(int, int): bool
      */
-    private static function sameItem(object $versionQuestion): \Closure
+    private static function sameItem(object $versionQuestion): Closure
     {
         $texts = collect(self::decode($versionQuestion->options_snapshot)['right'] ?? [])->mapWithKeys(fn (array $item) => [(int) $item['key'] => (string) $item['text']]);
 
@@ -209,14 +211,47 @@ final class Matching extends StructuredType
         })->values()->all();
     }
 
-    public function inExcel(): bool
-    {
-        return false;
-    }
-
+    /** A pair whose left-hand item holds `=` would not read back from a cell: that question stays in the form. */
     public function exportCells(Collection $options, object $question): ?array
     {
-        return null;
+        [$pairs, $distractors] = self::parts(self::optionArrays($options));
+        $lines = [];
+        foreach ($pairs as $pair) {
+            if (str_contains((string) ($pair['left'] ?? ''), '=')) {
+                return null;
+            }
+            $lines[] = trim(($pair['left'] ?? '').' = '.($pair['right'] ?? ''));
+        }
+        foreach ($distractors as $text) {
+            $lines[] = '= '.$text;
+        }
+
+        return ['choices' => [], 'answer' => implode("\n", $lines)];
+    }
+
+    public function importFields(array $item, Closure $fail): array
+    {
+        $pairs = [];
+        $distractors = [];
+        foreach (preg_split('/\R/u', $item['answer']) ?: [] as $line) {
+            if (($line = trim($line)) === '') {
+                continue;
+            }
+            if (! str_contains($line, '=')) {
+                $fail('answer_matching', ['value' => $line]);
+            }
+            [$left, $right] = array_map('trim', explode('=', $line, 2));
+            if (mb_strlen($left) > 2000 || mb_strlen($right) > 2000) {
+                $fail('too_long');
+            }
+            if ($left === '') {
+                $distractors[] = $right;
+            } else {
+                $pairs[] = ['left' => $left, 'right' => $right];
+            }
+        }
+
+        return ['pairs' => $pairs, 'distractors' => $distractors];
     }
 
     public function takeView(?object $versionQuestion = null): string

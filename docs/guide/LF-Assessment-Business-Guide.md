@@ -1,6 +1,6 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.13
+Version: 1.14
 
 Document Status: Draft
 
@@ -380,17 +380,31 @@ Nội dung có định dạng:
 ## 6.5 Nhập và Xuất Excel câu hỏi
 
 * **Nhập Excel** nhận tệp .xlsx hoặc CSV theo tệp mẫu, tối đa 500 dòng, mỗi
-  dòng một câu. Hệ thống kiểm hết rồi mới lưu: có một dòng lỗi thì không lưu
-  câu nào và báo từng dòng lỗi.
-* Nhập được: hai dạng trắc nghiệm, Đúng / Sai (cả nhiều ý), Đáp án ngắn, Đáp
-  án số, Điền chỗ trống, Tự luận, Nói. Nối cặp và Sắp xếp chỉ soạn bằng form.
-* Tệp Excel chỉ mang chữ thường: không nhập ngữ liệu, ảnh, âm thanh, công thức.
+  dòng một câu hoặc một ngữ liệu. Hệ thống kiểm hết rồi mới lưu: có một dòng lỗi
+  thì không lưu gì và báo từng dòng lỗi.
+* Nhập được cả chín dạng câu. **Sắp xếp**: ô Đáp án ghi mỗi mục một dòng, theo
+  thứ tự đúng. **Nối cặp**: mỗi dòng `vế trái = vế phải`; dòng `= vế phải` là vế
+  phải thừa; vế trái không chứa dấu `=`.
+* **Ngữ liệu**: một dòng có Dạng câu = "Ngữ liệu", cột Ngữ liệu là tiêu đề, cột
+  Đề bài là nội dung. Các câu ghi cùng tiêu đề ở cột Ngữ liệu là câu con, theo
+  thứ tự dòng. Dòng Ngữ liệu phải nằm trên các câu con; hai dòng Ngữ liệu không
+  trùng tiêu đề. Ngữ liệu luôn được tạo mới, không gắn vào ngữ liệu đã có.
+* **Ảnh, âm thanh, video**: nén tệp Excel cùng các tệp thành một **.zip** rồi
+  nhập tệp .zip. Cột Ảnh ghi tối đa 5 tên tệp (cách nhau bằng `;`), Âm thanh
+  một tên, Video một tên (chỉ dòng Ngữ liệu). Tên phải có trong .zip; tệp trong
+  .zip mà không dòng nào dùng cũng báo lỗi. Tệp lưu vào Thư viện Media của người
+  nhập, cùng giới hạn như tải bằng form.
+* Nội dung vẫn là chữ thường: công thức, chữ đậm, bảng, lời thoại ngữ liệu và
+  ảnh trong từng lựa chọn soạn bằng form.
 * Tệp mẫu luôn đủ cột. Tệp có dòng tiêu đề đúng tên cột của LF thì thiếu cột
   vẫn nhập được. Để trống Cách tính điểm thì câu tính Đúng hết.
 * **Xuất Excel** xuất các câu đang thấy theo bộ lọc, tối đa 5.000 câu, cùng
-  cột với tệp mẫu nên nhập lại được. Câu Nối cặp, Sắp xếp, câu trắc nghiệm
-  quá 6 lựa chọn (A–F) hoặc có ảnh trong lựa chọn bị bỏ qua; số câu bỏ qua
+  cột với tệp mẫu nên nhập lại được. Câu con đi sau dòng Ngữ liệu của nó; cột
+  Ảnh, Âm thanh, Video ghi tên tệp. Câu trắc nghiệm quá 6 lựa chọn (A–F) hoặc có
+  ảnh trong lựa chọn, câu Nối cặp có dấu `=` ở vế trái bị bỏ qua; số câu bỏ qua
   xem ở ⓘ cạnh nút Xuất Excel.
+* **Xuất kèm tệp** tải một .zip gồm tệp Excel và các ảnh, âm thanh, video của
+  các câu; nhập lại ngay được, ví dụ để chép ngân hàng sang trung tâm khác.
 
 ## 6.6 Ngân hàng chung của trung tâm
 
@@ -1041,7 +1055,7 @@ Các giới hạn chính:
   (ví dụ "Giỏi khi không môn nào dưới 6,5").
 * Kỳ thi nhiều ngày (trừ chặng Nói hẹn giờ), thi thích ứng theo kết quả phần trước.
 * Tính năng AI (tạo câu hỏi, gợi ý chấm, nhận xét).
-* Nhập đề từ Word; nhập ngữ liệu, ảnh, âm thanh, Nối cặp, Sắp xếp từ Excel.
+* Nhập đề từ Word; nhập ảnh trong từng lựa chọn, lời thoại ngữ liệu từ Excel.
 * Thông báo qua email.
 * Nộp hộ học viên.
 * Múi giờ riêng theo từng trung tâm (để ADR riêng).

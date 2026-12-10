@@ -1,6 +1,6 @@
 # LF-Core-Assessment.md
 
-Version: 1.22
+Version: 1.23
 
 Document Status: Approved
 
@@ -53,13 +53,14 @@ Có:
   * Nhập câu hỏi từ Excel (.xlsx) hoặc CSV trên trang Câu hỏi: mỗi dòng một
     câu, cột cố định theo file mẫu; kiểm hết rồi lưu trong một transaction, có
     dòng lỗi thì không lưu câu nào; mỗi dòng đi qua đúng quy tắc của form; câu
-    thuộc người nhập. Chỉ văn bản thuần, không nhập ngữ liệu và media. Đọc file
-    bằng `App\Support\SimpleXlsx` (ZipArchive + XMLReader), không thêm thư viện.
+    thuộc người nhập. Chỉ văn bản thuần. Đọc file bằng `App\Support\SimpleXlsx`
+    (ZipArchive + XMLReader), không thêm thư viện. Ngữ liệu và media nhập được từ
+    2026-12-10 (mục dưới, Amendment 1.23).
   * Xuất Excel trên trang Câu hỏi: các câu đang thấy theo bộ lọc hiện tại
     (admin cả tenant, giáo viên chỉ câu của mình kể cả khi danh sách có câu dùng chung, ADR-0040), đúng các
     cột của file mẫu nên nhập lại được; tối đa 5.000 câu. Bỏ qua câu chỉ soạn
-    được bằng form: Nối cặp, Sắp xếp, Trắc nghiệm quá 6 lựa chọn (A–F) hoặc có
-    ảnh trong lựa chọn (2026-12-05); số câu bỏ qua nằm trong ⓘ cạnh nút Xuất Excel
+    được bằng form: Trắc nghiệm quá 6 lựa chọn (A–F) hoặc có ảnh trong lựa chọn
+    (2026-12-05), Nối cặp có `=` ở vế trái (2026-12-10); số câu bỏ qua nằm trong ⓘ cạnh nút Xuất Excel
     (không còn dòng chữ dưới thanh nút). Nút theo UI Kit:
     Nhập Excel (`file-input`), Xuất Excel (`file-output`).
   * Excel từ đợt 2 (ADR-0036 D8, D9): thêm cột Mức độ nhận thức và Cách tính
@@ -67,9 +68,28 @@ Có:
     `Đ,S,…`. Đáp án số: dạng câu "Đáp án số", đáp án `2,5 | 3 ± 0,05`. Điền chỗ
     trống: mỗi ô một dòng trong ô đáp án, `[1] Hà Nội | Ha Noi` (ô gõ) hoặc
     `[2] mèo | *chó` (ô chọn, `*` đánh dấu đúng; câu nháp chưa đánh dấu ghi
-    `[2]* mèo | chó`). Nối cặp và Sắp xếp chỉ soạn
-    bằng form: nhập thì báo lỗi dòng, xuất thì bỏ qua và trang Câu hỏi ghi số câu
-    bị bỏ qua.
+    `[2]* mèo | chó`).
+  * Excel đủ dạng câu (ADR-0036 Amendment 1.23, D7.12, 2026-12-10): thêm bốn cột
+    cuối Ngữ liệu, Ảnh, Âm thanh, Video (file cũ đọc theo vị trí vẫn đúng).
+    Sắp xếp: mỗi mục một dòng ở ô đáp án, theo thứ tự đúng. Nối cặp: `trái =
+    phải` mỗi dòng, `= phải` là vế phải thừa (tách ở dấu `=` đầu). Dòng Dạng =
+    "Ngữ liệu" là một ngữ liệu (cột Ngữ liệu = tiêu đề, Đề bài = nội dung, lưu
+    `plain`); câu ghi cùng tiêu đề (không phân biệt hoa thường) là câu con, theo
+    thứ tự dòng; dòng Ngữ liệu phải ở trên, trùng tiêu đề là lỗi; không gắn vào
+    ngữ liệu đã có. Nhập nhận .zip (một .xlsx / .csv và các tệp; bỏ thư mục
+    `__MACOSX`, tệp ẩn; tối đa 1.000 tệp, 3 GB khi giải nén; tệp .zip theo
+    `UploadLimit`). Cột Ảnh tối đa 5 tên (`;` hoặc xuống dòng), Âm thanh 1, Video 1
+    (chỉ dòng Ngữ liệu); tên tìm theo đường dẫn trong .zip hoặc tên tệp duy nhất
+    (không phân biệt hoa thường). Trước khi lưu: tên có tệp, đuôi đúng loại,
+    `MediaService::assertAcceptable` (cỡ, nội dung như upload); tệp thừa trong .zip
+    là lỗi; .xlsx / .csv có tên tệp mà không kèm .zip là lỗi cả tệp. Câu và ngữ
+    liệu lưu trong một transaction, rồi tệp lưu qua
+    `AssessmentPromptMediaService::sync` như form; tệp Media vẫn từ chối được nêu
+    trong thông báo, câu vẫn lưu. Xuất Excel ghi dòng Ngữ liệu trước câu con (hai
+    ngữ liệu trùng tiêu đề thêm `(2)`), cột tệp ghi `mã media-tên tệp`; nút
+    **Xuất kèm tệp** (`package`, `export?files=1`) tải .zip gồm tệp Excel và các
+    tệp đó (tối đa 1 GB, quá thì báo ở toast lỗi). Lời thoại ngữ liệu, ảnh lựa
+    chọn vẫn soạn bằng form.
   * Cột Excel (ADR-0036 Amendment 1.16, D13.1): file mẫu và Xuất Excel luôn đủ
     cột, không theo danh mục. Dòng tiêu đề gồm toàn tên cột của LF (tiếng Việt
     hoặc Anh, không phân biệt hoa thường, bỏ phần "(…)") thì đọc theo tên, nên
@@ -1405,7 +1425,7 @@ Cập nhật 2026-11-30.
 | Hết giờ: trình duyệt tự nộp; server đóng lần làm bài quá hạn khi đọc (`submit_reason = timeout`, ân hạn `assessment.deadline_grace_seconds`) | Đã làm |
 | Kiểm chứng trình duyệt phía giáo viên | Đã làm (trừ nghe bài nói thuộc đề giáo viên) |
 | Micro thật, Safari / iOS | Chưa |
-| Nhập / Xuất Excel câu hỏi, tab Thống kê | Đã làm |
+| Nhập / Xuất Excel câu hỏi, tab Thống kê | Đã làm; đủ dạng câu, ngữ liệu, ảnh và âm thanh qua .zip, Xuất kèm tệp (ADR-0036 Amendment 1.23) đã làm 2026-12-10 (test `AssessmentExcelFullImportTest`) |
 | Tiêu chí chấm (ADR-0026): trang quản lý, chọn trong câu hỏi, chụp khi xuất bản, chấm từng tiêu chí, học viên xem điểm tiêu chí | Đã làm |
 | Phân công chấm (ADR-0027 D1–D4, Amendment 1.1–1.2): giao chấm theo đề ở danh sách Đề / Bài tập (nhiều đề một lần), Nhận chấm, tự nhận khi lưu điểm, Trả lại, cột và bộ lọc Người chấm | Đã làm |
 | Nộp tệp cho câu tự luận (ADR-0027 D5): "Cho nộp tệp" trong form và Excel, tải / xoá tệp khi làm bài, xem tệp khi chấm và ở kết quả | Đã làm |

@@ -1,6 +1,6 @@
 # ADR-0036 — Assessment Universal Platform
 
-Version: 1.22
+Version: 1.23
 
 Status: Approved
 
@@ -289,7 +289,8 @@ Người soạn thấy chín dạng:
 6. **Thêm trường "Mức độ nhận thức" bốn bậc**: nhận biết, thông hiểu, vận dụng,
    vận dụng cao.
 7. **Excel đợt đầu:** nhập và xuất sáu dạng cũ, Đúng / Sai nhiều ý, đáp án số và
-   Điền chỗ trống. Nối cặp và Sắp xếp chỉ soạn bằng form.
+   Điền chỗ trống. Nối cặp và Sắp xếp chỉ soạn bằng form. *Cập nhật 2026-12-10:
+   Nối cặp, Sắp xếp, ngữ liệu, ảnh và âm thanh nhập được (Amendment 1.23, D7.12).*
 
 ## D9 — Điểm từng phần
 
@@ -1743,6 +1744,53 @@ Owner: "Duyệt cả 5" — theo khuyến nghị của đề xuất:
 3. Bài thi tổ hợp có chặng liệt vẫn có nhãn theo điểm, kèm "Liệt".
 4. Áp dụng cho cả ba chế độ và Bài thi tổ hợp.
 5. Hiện ở các nơi của mục 10, gồm ô lọc và Phân bố xếp loại trong Thống kê.
+
+---
+
+# Amendment 1.23 — Nhập Excel đủ dạng câu (Approved 2026-12-10)
+
+> Đã làm 2026-12-10: `AssessmentQuestionImportService` (`open()`, .zip, dòng Ngữ liệu, cột tệp, `exportData()`), `Matching` / `Ordering` `importFields` / `exportCells`, `MediaService::assertAcceptable`, nút Xuất kèm tệp; test `AssessmentExcelFullImportTest`, `AssessmentQuestionImportTest`, `AssessmentPartialScoringTest`. Không migration.
+
+Đề xuất:
+[LF-Assessment-Full-Excel-Import-Proposal](../quality/LF-Assessment-Full-Excel-Import-Proposal.md).
+Owner duyệt ngày 2026-12-10 ("Duyệt 4 điểm nhập Excel"). Sửa D8.7 (Nối cặp, Sắp
+xếp chỉ soạn bằng form) và phần ngữ liệu, tệp của D7.7. Không đổi schema.
+
+## D7.12 — Nhập / Xuất Excel đủ dạng câu
+
+1. **Nối cặp, Sắp xếp** ghi ở cột Đáp án, mỗi dòng một mục:
+   * Sắp xếp: các mục theo thứ tự đúng, 2–10 mục.
+   * Nối cặp: `vế trái = vế phải`, 2–10 cặp; dòng `= vế phải` là vế phải thừa,
+     tối đa 5. Tách ở dấu `=` đầu tiên, nên vế trái không chứa `=`; câu có vế trái
+     chứa `=` chỉ soạn bằng form (Xuất Excel bỏ, có báo số câu bỏ).
+2. **Ngữ liệu** nằm cùng trang tính, cột **Ngữ liệu**:
+   * Dòng có Dạng = **Ngữ liệu**: cột Ngữ liệu là tiêu đề, cột Câu hỏi là nội
+     dung; Kỹ năng, Độ khó dùng cột sẵn có; danh mục và trạng thái theo hộp nhập.
+   * Dòng câu hỏi ghi cùng tiêu đề là câu con, theo thứ tự dòng; dòng Ngữ liệu
+     phải nằm phía trên câu con của nó.
+   * Tiêu đề chỉ tìm trong tệp; hai dòng Ngữ liệu trùng tiêu đề là lỗi. Không gắn
+     vào ngữ liệu đã có trên LF.
+   * Xuất Excel ghi dòng Ngữ liệu ngay trước các câu con có trong tệp; hai ngữ liệu
+     trùng tiêu đề được thêm số `(2)`, `(3)`.
+3. **Ảnh, âm thanh, video:**
+   * Nhập nhận thêm **.zip** chứa đúng một tệp .xlsx / .csv và các tệp media.
+   * Cột **Ảnh** (tối đa 5 tên, cách nhau bằng `;` hoặc xuống dòng), **Âm thanh**
+     (1 tên), **Video** (1 tên, chỉ dòng Ngữ liệu). Tên tìm theo đường dẫn trong
+     .zip, hoặc theo tên tệp không phân biệt hoa thường khi chỉ có một tệp tên đó.
+   * Trước khi lưu, mọi tên phải có tệp, đúng loại và cỡ như tải bằng form; tệp
+     trong .zip mà không dòng nào dùng cũng là lỗi. Tệp .xlsx / .csv không kèm .zip
+     mà có tên trong ba cột này cũng là lỗi.
+   * Câu và ngữ liệu lưu trong một giao dịch; tệp lưu vào Thư viện Media sau đó,
+     như form. Tệp nào vẫn bị Media từ chối thì câu vẫn lưu, thông báo nêu tên tệp.
+   * Ảnh của từng lựa chọn vẫn chỉ gắn bằng form (câu có ảnh lựa chọn: Xuất Excel
+     bỏ như trước).
+4. **Xuất Excel** có thêm **Xuất kèm tệp (.zip)**: tệp Excel và các tệp media;
+   tên trong cột là `mã media-tên tệp`, nên nhập lại được ngay. Xuất thường (.xlsx)
+   vẫn ghi tên tệp ở ba cột.
+5. Giữ nguyên: nội dung chữ thường (D7.7), một dòng lỗi thì không lưu gì, tối đa
+   500 dòng mỗi lần nhập (tính cả dòng Ngữ liệu), 5.000 câu mỗi lần xuất; .zip
+   theo giới hạn tệp hiện có. Câu, ngữ liệu nhập vào không Dùng chung (ADR-0040).
+   Lời thoại của ngữ liệu không có cột, soạn bằng form.
 
 ---
 

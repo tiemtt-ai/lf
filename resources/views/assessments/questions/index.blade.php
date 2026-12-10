@@ -158,6 +158,12 @@
                             <x-backend-icon name="file-output" class="ui-icon" />
                             {{ __('lf.LF_assessment_question_export') }}
                         </a>
+                        {{-- Xuất kèm tệp (ADR-0036 Amendment 1.23, D7.12): a .zip of the sheet and its pictures, sound, video. --}}
+                        <a class="ui-button ui-button--outline cursor-interaction" download data-tooltip="{{ __('lf.LF_assessment_question_export_files_tip') }}"
+                           href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '') + ['files' => 1]) }}">
+                            <x-backend-icon name="package" class="ui-icon" />
+                            {{ __('lf.LF_assessment_question_export_files') }}
+                        </a>
                         @if ($exportSkipped > 0)
                             <x-info-tip :text="__('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped])" align="end" />
                         @endif

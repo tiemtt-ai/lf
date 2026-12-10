@@ -16,7 +16,7 @@ class AssessmentQuestionTypesTest extends TestCase
         $this->assertSame(['essay', 'speaking'], QuestionTypes::gradedByHand());
         $this->assertSame(['essay'], QuestionTypes::allowingFiles());
         $this->assertSame(['short_answer', 'fill_blank'], QuestionTypes::allowingScoreOverride());
-        $this->assertSame(['matching', 'ordering'], QuestionTypes::formOnly());
+        $this->assertSame([], QuestionTypes::formOnly());
 
         $answerTypes = array_map(fn ($type) => $type->answerType(), QuestionTypes::all());
         $this->assertSame(['single_choice' => 'option', 'multiple_choice' => 'option', 'true_false' => 'structured',
