@@ -8,6 +8,7 @@ use App\Services\Assessment\AssessmentAttemptService as Attempts;
 use App\Services\Assessment\AssessmentCompositeAttemptService as Composites;
 use App\Services\Assessment\AssessmentInterviewService;
 use App\Services\Assessment\AssessmentLearnerService as Learner;
+use App\Services\Assessment\AssessmentDrawRules;
 use App\Services\Assessment\AssessmentQuizPublishService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
@@ -211,9 +212,18 @@ final class AssessmentLearnerController extends Controller
             $version = clone DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $quiz->current_version_id)->first();
             $questions = $this->attempts->versionQuestions($customerId, (int) $version->id);
         } else {
-            ['version' => $values, 'questions' => $rows] = app(AssessmentQuizPublishService::class)->draftSnapshot($customerId, $quiz, false);
+            ['version' => $values, 'questions' => $rows] = app(AssessmentQuizPublishService::class)->draftSnapshot($customerId, $quiz, false, $request->user());
             $version = (object) (['id' => 0, 'quiz_id' => $quiz->id] + $values);
             $questions = collect($rows)->values()->map(fn (array $row, int $i) => (object) (['id' => $i + 1, 'quiz_version_id' => 0, 'key_correction' => null] + $row));
+        }
+        // Bốc câu mỗi lượt (ADR-0039 D4.5): each opening draws a sample set from the pool.
+        if (($rules = AssessmentDrawRules::decode($version->draw_rules ?? null)) !== null) {
+            $questions = AssessmentDrawRules::pick($questions, $rules)
+                ->map(function (object $question, int $i): object {
+                    $question->sort_order = $i + 1;
+
+                    return $question;
+                });
         }
         // Every limit that needs the server is off; record_once too, so the recording can be tried again.
         $version->listen_limit = null;

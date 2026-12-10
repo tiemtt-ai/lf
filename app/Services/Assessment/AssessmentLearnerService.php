@@ -39,7 +39,7 @@ final class AssessmentLearnerService
             ->when($keyword !== '', fn ($query) => $query->where('v.title', 'like', '%'.$keyword.'%'))
             ->when($categoryId, fn ($query, $id) => $query->where('z.category_id', $id))
             ->select('z.id', 'z.quiz_kind', 'v.title', 'v.description', 'v.assessment_type', 'v.duration_minutes', 'v.max_attempts',
-                'v.question_count', 'v.total_points', 'v.pass_score_percentage', 'c.name as category_name')
+                'v.question_count', 'v.total_points', 'v.pass_score_percentage', 'v.draw_rules', 'c.name as category_name')
             ->selectSub($this->stageCount(), 'stage_count')
             ->orderBy('v.title');
     }
@@ -160,7 +160,7 @@ final class AssessmentLearnerService
             ->where('r.student_id', $studentId)
             ->selectSub($this->stageCount(), 'stage_count')
             ->addSelect('r.*', 'z.status as quiz_status', 'z.registration_open', 'z.quiz_kind', 'v.title', 'v.assessment_type',
-                'v.duration_minutes', 'v.max_attempts', 'v.question_count', 'v.total_points',
+                'v.duration_minutes', 'v.max_attempts', 'v.question_count', 'v.total_points', 'v.draw_rules',
                 'qa.status as assignment_status', 'qa.target_type as assignment_target', 'qa.cohort_id as assignment_cohort_id',
                 'qa.opens_at as assignment_opens_at', 'qa.due_at as assignment_due_at', 'qa.lock_after_due as assignment_lock')
             ->orderByRaw("CASE r.status WHEN 'active' THEN 0 WHEN 'exhausted' THEN 1 ELSE 2 END")

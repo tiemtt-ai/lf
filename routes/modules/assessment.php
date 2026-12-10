@@ -117,6 +117,11 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
                 Route::get('/questions/{itemId}/edit', 'editItem')->name('questions.edit');
                 Route::put('/questions/{itemId}', 'updateItem')->name('questions.update');
                 Route::post('/questions/{itemId}/move', 'moveItem')->name('questions.move');
+                // Bốc câu mỗi lượt (ADR-0039): the way the quiz takes questions, its rule lines, and live counts for the editor.
+                Route::post('/draw-mode', 'drawMode')->name('draw-mode');
+                Route::get('/draw-rules/edit', 'editDrawRules')->name('draw-rules.edit');
+                Route::put('/draw-rules', 'saveDrawRules')->name('draw-rules.update');
+                Route::post('/draw-rules/counts', 'drawCounts')->name('draw-rules.counts');
                 Route::post('/publish', 'publish')->name('publish');
                 Route::post('/archive', 'archive')->name('archive');
                 Route::post('/restore', 'restore')->name('restore');

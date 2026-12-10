@@ -383,7 +383,8 @@ rubric (ADR-0026); phân công chấm và nộp tệp (ADR-0027); Quiz trong kho
 * Kiểm tra đầu vào / xếp lớp và thang xếp loại: để ngỏ, làm sau. *Cập nhật
   2026-12-10: thang xếp loại có ở Amendment 1.22 (D9.8); xếp lớp vẫn để ngỏ.*
 * Bộ luyện tập theo luật (mỗi lượt một bộ câu bốc từ ngân hàng): làm sau, cần
-  ADR riêng như ADR-0025 đã ghi.
+  ADR riêng như ADR-0025 đã ghi. *Cập nhật 2026-12-10: có ở
+  [ADR-0039](ADR-0039-Assessment-Draw-Rules.md) cho Luyện tập và Bài tập.*
 * Gói đề, thanh toán, bán đề: làm sau.
 * Chia sẻ câu hỏi và đề giữa giáo viên: giai đoạn 2 theo ADR-0025. Hệ quả: giáo
   viên chỉ giao và ghép đề mình tạo (D4.6, D5.8).

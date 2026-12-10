@@ -210,7 +210,9 @@
                             @if ($showAuthor)
                                 <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_question_author') }}">{{ $quiz->author_name }}</td>
                             @endif
-                            <td @class(['mk-count-cell', 'mk-na' => (int) $quiz->question_count === 0]) data-label="{{ __('lf.LF_assessment_quiz_question_count') }}">{{ $quiz->quiz_kind === 'composite' ? '—' : number_format((int) $quiz->question_count) }}</td>
+                            <td @class(['mk-count-cell', 'mk-na' => (int) $quiz->question_count === 0]) data-label="{{ __('lf.LF_assessment_quiz_question_count') }}">{{ $quiz->quiz_kind === 'composite' ? '—' : (($quiz->draw_rules ?? null) !== null
+                                ? __('lf.LF_assessment_draw_list_count', ['count' => \App\Services\Assessment\AssessmentDrawRules::count(\App\Services\Assessment\AssessmentDrawRules::decode($quiz->draw_rules))])
+                                : number_format((int) $quiz->question_count)) }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_grader_column') }}">
                                 {{-- Rà lại 2026-12-07: a Bài thi tổ hợp is graded in its component quizzes; "Chưa có" is a warning only
                                      once the quiz is published, a draft without graders is the normal state. --}}

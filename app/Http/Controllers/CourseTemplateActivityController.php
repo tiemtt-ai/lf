@@ -1772,8 +1772,9 @@ class CourseTemplateActivityController extends Controller
             ->leftJoin('users as author', 'author.id', '=', 'z.created_by')
             ->when($keyword !== '', fn ($query) => $query->where('z.title', 'like', '%'.addcslashes($keyword, '%_\\').'%'))
             ->when($validated['assessment_type'] ?? null, fn ($query, $type) => $query->where('z.assessment_type', $type))
-            ->selectSub(fn ($query) => $query->from('core_assessment_quiz_version_questions as vq')->selectRaw('count(*)')
-                ->whereColumn('vq.quiz_version_id', 'z.current_version_id')->where('vq.customer_id', $customerId), 'question_count')
+            // Questions of one attempt: the version's count, not the pool of a quiz that draws (ADR-0039 D3.5).
+            ->selectSub(fn ($query) => $query->from('core_assessment_quiz_versions as qv')->select('qv.question_count')
+                ->whereColumn('qv.id', 'z.current_version_id')->where('qv.customer_id', $customerId), 'question_count')
             ->selectSub(fn ($query) => $query->from('core_assessment_quiz_version_stages as vs')->selectRaw('count(*)')
                 ->whereColumn('vs.quiz_version_id', 'z.current_version_id')->where('vs.customer_id', $customerId), 'stage_count')
             // A Bài thi tổ hợp's time is its published version's: the stages and the breaks between them (ADR-0036 D5.9).

@@ -99,7 +99,7 @@
     </header>
     @if ($preview)
         <div class="student-alert lf-exam-preview" role="note">
-            <span>{{ __(($previewPublished ?? false) ? 'lf.LF_assessment_preview_note_published' : 'lf.LF_assessment_preview_note') }}</span>
+            <span>{{ __(($previewPublished ?? false) ? 'lf.LF_assessment_preview_note_published' : 'lf.LF_assessment_preview_note') }}@if (($version->draw_rules ?? null) !== null) {{ __('lf.LF_assessment_draw_preview_note') }}@endif</span>
             <label class="lf-exam-preview__toggle"><input type="checkbox" data-preview-toggle> {{ __('lf.LF_assessment_preview_show_answers') }}</label>
         </div>
     @endif

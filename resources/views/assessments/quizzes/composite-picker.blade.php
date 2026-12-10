@@ -12,6 +12,8 @@
         <div>
             <h3 id="assessment-composite-picker-title">{{ __('lf.LF_assessment_composite_add_quizzes') }}</h3>
             <p class="ui-caption">{{ $stage->title }} · {{ $stage->stage_mode === 'interview' ? __('lf.LF_assessment_composite_picker_interview') : ($fixed ? __('lf.LF_assessment_composite_picker_fixed') : __('lf.LF_assessment_composite_picker_elective', ['max' => \App\Services\Assessment\AssessmentCompositeService::MAX_ELECTIVE])) }}</p>
+            {{-- ADR-0039 D1.4, D6: a quiz that draws each attempt is left out, and the picker says so. --}}
+            <p class="ui-caption" data-draw-composite-note>{{ __('lf.LF_assessment_draw_composite_note') }}</p>
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>

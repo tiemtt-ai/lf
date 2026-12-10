@@ -4080,6 +4080,29 @@
 .lf-admin-ui .ui-auto-table td { padding: 6px 14px; }
 .lf-admin-ui .ui-auto-table td input { width: 96px; max-width: 100%; }
 .lf-admin-ui .ui-auto-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+/* Bốc câu mỗi lượt (ADR-0039): the way a quiz takes questions, its rule lines and the editor's rows. */
+.lf-admin-ui .ui-draw-mode { margin: 0 0 18px; }
+.lf-admin-ui .ui-draw-mode fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.lf-admin-ui .ui-draw-mode legend { margin-bottom: 8px; }
+.lf-admin-ui .ui-draw-mode .ui-option-cards { max-width: 760px; }
+.lf-admin-ui .ui-draw-mode .ui-caption { margin-top: 8px; }
+.lf-admin-ui .ui-draw-kinds { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.lf-admin-ui [data-ui-live-region="draw"] > .ui-draw-kinds { margin: 0; padding: 0 20px 12px; }
+.lf-admin-ui .ui-draw-foot { display: grid; gap: 10px; padding: 12px 20px 16px; }
+.lf-admin-ui .ui-draw-foot > * { margin: 0; }
+.lf-admin-ui .ui-draw-bank { white-space: nowrap; }
+.lf-admin-ui .ui-draw-bank.is-short { color: var(--ui-danger, #c0392b); font-weight: 500; }
+/* The lists of the line selects open inside the dialog body, not the table's own scroll box (one row high), and the
+   body keeps room for a list even with one line. */
+.lf-admin-ui .ui-draw-dialog .ui-table-wrap { overflow: visible; }
+.lf-admin-ui .ui-draw-dialog .ui-modal__body { min-height: min(420px, 60vh); }
+.lf-admin-ui .ui-draw-table td { padding: 6px 8px; vertical-align: top; }
+.lf-admin-ui .ui-draw-table td .ui-field { min-width: 0; margin: 0; }
+.lf-admin-ui .ui-draw-table td:nth-child(2) { min-width: 220px; }
+.lf-admin-ui .ui-draw-table td:nth-child(3), .lf-admin-ui .ui-draw-table td:nth-child(4) { min-width: 130px; }
+.lf-admin-ui .ui-draw-table td input { width: 84px; max-width: 100%; }
+.lf-admin-ui .ui-draw-table td.ui-draw-bank { padding-top: 14px; }
+.lf-admin-ui .ui-draw-table td:last-child { width: 44px; padding-top: 10px; }
 .lf-admin-ui .ui-auto-short { margin-bottom: 10px; padding: 10px 14px; border-radius: 8px; background: var(--ui-warning-soft); color: var(--ui-warning); font-size: 13px; }
 .lf-admin-ui .ui-auto-short ul { margin: 4px 0 0; padding-left: 18px; }
 .lf-admin-ui .ui-pick-list { display: grid; max-height: min(48vh, 420px); overflow-y: auto; border: 1px solid var(--ui-border); border-radius: 8px; }

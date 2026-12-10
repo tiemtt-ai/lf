@@ -43,7 +43,42 @@ final class AssessmentStatisticsService
         $official = $this->officials($attempts);
 
         return ['summary' => $this->summary($attempts, $official), 'grades' => $this->grades($customerId, $quizId, $official),
-            'questions' => $this->questions($customerId, $quizId, $official->pluck('id'))];
+            'questions' => $this->questions($customerId, $quizId, $official->pluck('id')),
+            'draw' => $this->drawLines($customerId, $quizId, $official->pluck('id'))];
+    }
+
+    /**
+     * Theo dòng luật (ADR-0039 D5.3): for the newest version that draws, each rule line with how often its questions
+     * were met in the official attempts and how often they were right (by parts, the share of the points). Null when no
+     * version of the quiz draws.
+     *
+     * @param  Collection<int, int>  $attemptIds
+     * @return array{version_no: int, lines: list<array{line: int, rule: array<string, mixed>, seen: int, rate: float|null}>}|null
+     */
+    private function drawLines(int $customerId, int $quizId, Collection $attemptIds): ?array
+    {
+        $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
+            ->whereNotNull('draw_rules')->orderByDesc('version_no')->first(['id', 'version_no', 'draw_rules']);
+        if (! $version) {
+            return null;
+        }
+        $answers = $attemptIds->isEmpty() ? collect() : DB::table(AssessmentAttemptService::ANSWERS_TABLE.' as an')
+            ->join(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE.' as vq', function ($join): void {
+                $join->on('vq.id', '=', 'an.quiz_version_question_id')->on('vq.customer_id', '=', 'an.customer_id');
+            })
+            ->where('an.customer_id', $customerId)->whereIn('an.attempt_id', $attemptIds)->where('vq.quiz_version_id', $version->id)
+            ->get(['vq.draw_line', 'vq.scoring_method', 'an.is_correct', 'an.score', 'an.max_score'])
+            ->groupBy('draw_line');
+
+        return ['version_no' => (int) $version->version_no, 'lines' => collect(AssessmentDrawRules::decode($version->draw_rules) ?? [])
+            ->map(function (array $rule, int $i) use ($answers): array {
+                $given = $answers->get($i + 1, collect());
+
+                return ['line' => $i + 1, 'rule' => $rule, 'seen' => $given->count(),
+                    'rate' => $given->isEmpty() ? null : round($given->sum(fn (object $answer) => ($answer->scoring_method ?? Scoring::ALL_OR_NOTHING) !== Scoring::ALL_OR_NOTHING
+                        ? ((float) $answer->max_score > 0 ? (float) $answer->score / (float) $answer->max_score : 0.0)
+                        : (float) (bool) $answer->is_correct) / $given->count() * 100, 1)];
+            })->values()->all()];
     }
 
     /**
@@ -198,7 +233,7 @@ final class AssessmentStatisticsService
             ->join(AssessmentQuizService::VERSIONS_TABLE.' as v', 'v.id', '=', 'vq.quiz_version_id')
             ->where('vq.customer_id', $customerId)->where('v.customer_id', $customerId)->where('v.quiz_id', $quizId)
             ->orderByDesc('v.version_no')->orderBy('vq.sort_order')
-            ->get(['vq.id', 'vq.question_id', 'vq.question_type', 'vq.scoring_method', 'vq.requires_manual_grading', 'vq.question_snapshot', 'v.version_no']);
+            ->get(['vq.id', 'vq.question_id', 'vq.question_type', 'vq.scoring_method', 'vq.requires_manual_grading', 'vq.question_snapshot', 'vq.draw_line', 'v.version_no']);
 
         $answers = $attemptIds->isEmpty() ? collect() : DB::table(AssessmentAttemptService::ANSWERS_TABLE)
             ->where('customer_id', $customerId)
@@ -218,6 +253,9 @@ final class AssessmentStatisticsService
         $newestVersion = $versionQuestions->max('version_no');
 
         return $versionQuestions->groupBy('question_id')
+            // A pool question of a version that draws (ADR-0039 D5.3) is listed once it has been met.
+            ->reject(fn (Collection $rows, $questionId) => $rows->every(fn (object $vq) => $vq->draw_line !== null)
+                && ! $answersBySource->has($questionId))
             ->map(function (Collection $rows, $questionId) use ($answersBySource, $newestVersion, $byParts, $answered, $corrected): array {
                 $latest = $rows->first();
                 $snapshot = json_decode((string) $latest->question_snapshot, true) ?: [];

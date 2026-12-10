@@ -59,6 +59,10 @@
             <div>
                 <h2 id="assessment-result-summary-title">{{ __('lf.LF_assessment_result_summary') }}</h2>
                 <p class="ui-caption">{{ __('lf.LF_assessment_quiz_version_number', ['number' => $version->version_no]) }} · {{ __('lf.LF_assessment_result_attempt_no', ['number' => $attempt->attempt_no]) }}</p>
+                @if (($version->draw_rules ?? null) !== null)
+                    {{-- Bốc câu mỗi lượt (ADR-0039 D5.2): the questions below are this attempt's own set. --}}
+                    <p class="ui-caption" data-draw-paper-note>{{ __('lf.LF_assessment_draw_paper_note', ['version' => $version->version_no]) }}</p>
+                @endif
             </div>
             <div class="mk-table-top__actions">
                 @if ($attempt->status === 'in_progress')

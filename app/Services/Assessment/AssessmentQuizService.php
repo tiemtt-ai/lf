@@ -279,6 +279,8 @@ final class AssessmentQuizService
                 'pass_score_percentage' => $source->pass_score_percentage,
                 'show_result_mode' => $source->show_result_mode,
                 'grade_scale' => $source->grade_scale,
+                // Bốc câu mỗi lượt (ADR-0039 D1.5): the rules are the frame, copied either way.
+                'draw_rules' => $source->draw_rules ?? null,
                 'registration_open' => false,
                 'status' => 'draft',
                 'content_updated_at' => $now,
@@ -360,6 +362,10 @@ final class AssessmentQuizService
     {
         if ($data['assessment_type'] === 'exam' && $data['duration_minutes'] === null) {
             throw ValidationException::withMessages(['duration_minutes' => __('lf.LF_assessment_quiz_error_exam_duration')]);
+        }
+        // An exam is one paper for everyone: a quiz that draws each attempt stays practice or exercise (ADR-0039 D1.3).
+        if ($data['assessment_type'] === 'exam' && ($existing->draw_rules ?? null) !== null) {
+            throw ValidationException::withMessages(['assessment_type' => __('lf.LF_assessment_draw_error_exam')]);
         }
         if ($data['assessment_type'] === 'practice' && $existing?->assessment_type !== 'practice' && $quizId !== null
             && DB::table('core_course_template_activities')->where('customer_id', $customerId)->where('assessment_quiz_id', $quizId)->exists()) {

@@ -17,15 +17,16 @@ final class AssessmentPaperOrder
     public const SHUFFLED_TYPES = ['single_choice', 'multiple_choice', 'fill_blank'];
 
     /**
-     * A new attempt's order, or null when the version shuffles nothing (the version order is then the order).
+     * A new attempt's order, or null when the version shuffles nothing (the version order is then the order). `$always`
+     * (a drawn set, ADR-0039 D4) gives the order of the questions passed even when nothing is shuffled.
      *
-     * @param  Collection<int, object>  $questions  the version questions, in version order
+     * @param  Collection<int, object>  $questions  the version questions, in version order (or the attempt's drawn set)
      */
-    public static function draw(object $version, Collection $questions): ?string
+    public static function draw(object $version, Collection $questions, bool $always = false): ?string
     {
         $shuffleQuestions = (bool) ($version->shuffle_questions ?? false);
         $shuffleOptions = (bool) ($version->shuffle_options ?? false);
-        if (! $shuffleQuestions && ! $shuffleOptions) {
+        if (! $shuffleQuestions && ! $shuffleOptions && ! $always) {
             return null;
         }
 
@@ -80,7 +81,8 @@ final class AssessmentPaperOrder
     /**
      * The version questions as this attempt shows them: reordered, choices reordered and relabelled, `sort_order` the
      * position on the paper. Without an order, the version order. A question missing from the order comes last in its
-     * section; an unknown key is left out.
+     * section; an unknown key is left out. A version that draws (its pool questions carry `draw_line`, ADR-0039 D7.4)
+     * shows only the questions in the order: the attempt's set.
      *
      * @param  Collection<int, object>  $questions  the version questions, in version order
      * @return Collection<int, object>
@@ -93,6 +95,9 @@ final class AssessmentPaperOrder
         }
 
         $position = array_flip(array_map('intval', $paper['questions'] ?? []));
+        if ($questions->contains(fn (object $question) => ($question->draw_line ?? null) !== null)) {
+            $questions = $questions->filter(fn (object $question) => isset($position[(int) $question->id]))->values();
+        }
         $sections = $questions->pluck('section_key')->map(fn ($key) => (int) $key)->unique()->values()->flip();
         $missing = count($position);
         $ordered = $questions->sortBy(fn (object $question, int $i) => [

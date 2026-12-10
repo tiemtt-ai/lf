@@ -63,7 +63,7 @@
                             @if ($registration->quiz_kind === 'composite')
                                 <li>{{ trans_choice('lf.LF_assessment_composite_stage_count', (int) $registration->stage_count, ['count' => (int) $registration->stage_count]) }}</li>
                             @else
-                                <li>{{ __('lf.LF_assessment_learner_fact_questions', ['count' => (int) $registration->question_count]) }}</li>
+                                <li>{{ __('lf.LF_assessment_learner_fact_questions', ['count' => (int) $registration->question_count]) }}@if (($registration->draw_rules ?? null) !== null) · <span data-draw-note>{{ __('lf.LF_assessment_draw_learner_note') }}</span>@endif</li>
                             @endif
                             <li>{{ $registration->duration_minutes ? __('lf.LF_assessment_learner_fact_minutes', ['minutes' => $registration->duration_minutes]) : __('lf.LF_assessment_learner_fact_untimed') }}</li>
                             <li>{{ $registration->max_attempts === null ? __('lf.LF_assessment_learner_attempts_used_unlimited', ['used' => $registration->attempts_used]) : __('lf.LF_assessment_learner_attempts_used', ['used' => $registration->attempts_used, 'max' => ((int) $registration->max_attempts + (int) ($registration->extra_attempts ?? 0))]) }}</li>

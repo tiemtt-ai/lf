@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Assessment;
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentCompositeService;
+use App\Services\Assessment\AssessmentDrawRules;
+use App\Services\Assessment\AssessmentDrawService;
 use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentInterviewService;
 use App\Services\Assessment\AssessmentMarkup;
@@ -46,6 +48,7 @@ final class AssessmentQuizBuilderController extends Controller
         private readonly Questions $questions,
         private readonly AssessmentGraderService $graders,
         private readonly AssessmentCompositeService $composites,
+        private readonly AssessmentDrawService $draws,
     ) {}
 
     public function show(Request $request, int $id): View
@@ -59,8 +62,20 @@ final class AssessmentQuizBuilderController extends Controller
         $versions = $this->publisher->versions($customerId, $id);
         $current = $versions->firstWhere('id', $quiz->current_version_id);
         $itemsBySection = $items->groupBy('quiz_section_id');
+        // Bốc câu mỗi lượt (ADR-0039): the rule lines, what each may draw now, and the pool of the version in use.
+        $rules = AssessmentDrawRules::decode($quiz->draw_rules ?? null);
+        $lineCounts = $rules ? $this->draws->lineCounts($customerId, $request->user(), $rules) : [];
 
         return view('assessments.quizzes.show', [
+            'drawRules' => $rules,
+            'drawCounts' => $lineCounts,
+            'categoryNames' => $rules !== null ? $this->draws->categoryNames($customerId) : [],
+            'drawBankNow' => array_sum($lineCounts),
+            'drawPoolInUse' => $rules !== null && $current !== null && $current->draw_rules !== null
+                ? DB::table(Publisher::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_version_id', $current->id)->count()
+                : null,
+            'drawBlocked' => $rules === null ? ($quiz->assessment_type === 'exam' ? 'exam' : ($items->isNotEmpty() ? 'questions' : null))
+                : ($rules !== [] ? 'rules' : null),
             'quiz' => $quiz,
             'category' => $quiz->category_id
                 ? DB::table(AssessmentCategoryService::TABLE)->where('customer_id', $customerId)->where('id', $quiz->category_id)->value('name')
@@ -68,8 +83,8 @@ final class AssessmentQuizBuilderController extends Controller
             'sections' => $this->drafts->withQuotaProgress($this->drafts->sections($customerId, $id), $itemsBySection),
             'items' => $itemsBySection,
             'hasAudio' => $this->drafts->hasAudio($customerId, $id),
-            'itemCount' => $items->count(),
-            'totalPoints' => $items->sum(fn (object $item) => (float) $item->points),
+            'itemCount' => $rules !== null ? AssessmentDrawRules::count($rules) : $items->count(),
+            'totalPoints' => $rules !== null ? AssessmentDrawRules::points($rules) : $items->sum(fn (object $item) => (float) $item->points),
             'versions' => $versions,
             'currentVersion' => $current,
             // The draft changed after the current version was published (settings, sections or questions), or one of its
@@ -118,6 +133,56 @@ final class AssessmentQuizBuilderController extends Controller
                 ->where('customer_id', $customerId)->where('quiz_id', $quiz->id)->where('status', 'active')->count(),
             'routePrefix' => $this->routePrefix($request),
         ]);
+    }
+
+    // ---- Bốc câu mỗi lượt (ADR-0039) ----
+
+    /** Câu cố định ↔ Bốc câu mỗi lượt (D1.1–D1.3). */
+    public function drawMode(Request $request, int $id): RedirectResponse
+    {
+        $validated = $request->validate(['mode' => ['required', Rule::in(['fixed', 'draw'])]]);
+        $this->draws->setMode($this->customerId(), $request->user(), $id, $validated['mode'] === 'draw');
+
+        return redirect()->route($this->routePrefix($request).'.show', ['id' => $id, 'tab' => 'questions'])
+            ->with('success', __($validated['mode'] === 'draw' ? 'lf.LF_assessment_draw_mode_on' : 'lf.LF_assessment_draw_mode_off'));
+    }
+
+    /** Sửa luật: the rule lines, each with what the bank lets it draw now. */
+    public function editDrawRules(Request $request, int $id): View
+    {
+        abort_unless($request->ajax(), 404);
+        $customerId = $this->customerId();
+        $quiz = $this->single($customerId, $request->user(), $id);
+        $rules = AssessmentDrawRules::decode($quiz->draw_rules ?? null);
+        abort_if($rules === null, 404);
+        $lines = $rules !== [] ? $rules : [['category_id' => $quiz->category_id === null ? null : (int) $quiz->category_id,
+            'difficulty' => null, 'skill' => null, 'count' => 10, 'points' => '1.00']];
+
+        return view('assessments.quizzes.draw-dialog', [
+            'quizId' => $id,
+            'lines' => $lines,
+            'counts' => array_values($this->draws->lineCounts($customerId, $request->user(), $lines)),
+            'categories' => app(AssessmentCategoryService::class)->options($customerId, null),
+            'routePrefix' => $this->routePrefix($request),
+        ]);
+    }
+
+    /** What each line may draw now, for the editor while it is filled (nothing saved). */
+    public function drawCounts(Request $request, int $id): JsonResponse
+    {
+        $customerId = $this->customerId();
+        $this->single($customerId, $request->user(), $id);
+        $lines = array_slice(AssessmentDrawRules::decode((array) $request->input(AssessmentDrawRules::FIELD, [])) ?? [], 0, AssessmentDrawRules::MAX_LINES);
+
+        return response()->json(['counts' => array_values($this->draws->lineCounts($customerId, $request->user(), $lines))]);
+    }
+
+    public function saveDrawRules(Request $request, int $id): JsonResponse
+    {
+        $lines = AssessmentDrawRules::fromInput((array) $request->input(AssessmentDrawRules::FIELD, []));
+        $this->draws->saveRules($this->customerId(), $request->user(), $id, $lines);
+
+        return response()->json(['message' => __('lf.LF_assessment_draw_saved')]);
     }
 
     // ---- Sections ----

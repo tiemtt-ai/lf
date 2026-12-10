@@ -78,6 +78,10 @@
                                 <span>{{ __('lf.LF_my_learning_exam_duration_fact') }} <strong>{{ $quiz->duration_minutes ? __('lf.LF_assessment_learner_fact_minutes', ['minutes' => $quiz->duration_minutes]) : __('lf.LF_assessment_learner_fact_untimed') }}</strong></span>
                                 <span>{{ $quiz->quiz_kind === 'composite' ? trans_choice('lf.LF_assessment_composite_stage_count', (int) $quiz->stage_count, ['count' => (int) $quiz->stage_count]) : __('lf.LF_assessment_learner_fact_questions', ['count' => $quiz->question_count]) }} · {{ __('lf.LF_assessment_learner_fact_points', ['points' => $trim($quiz->total_points)]) }} · {{ $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : __('lf.LF_assessment_learner_fact_attempts', ['count' => $quiz->max_attempts]) }}</span>
                             </p>
+                            @if (($quiz->draw_rules ?? null) !== null)
+                                {{-- Bốc câu mỗi lượt (ADR-0039 D6). --}}
+                                <p class="lf-catalog-exam__description" data-draw-note>{{ __('lf.LF_assessment_draw_learner_note') }}</p>
+                            @endif
                             @if (filled($quiz->description))
                                 <p class="lf-catalog-exam__description">{{ $quiz->description }}</p>
                             @endif

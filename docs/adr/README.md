@@ -86,6 +86,7 @@ Số ADR không được tái sử dụng hoặc đổi để lấp khoảng tr�
 | [ADR-0036](ADR-0036-Assessment-Universal-Platform.md) | Nền tảng Kiểm tra dùng chung cho mọi đối tượng: ba chế độ của Đề, Lượt giao, Bài thi tổ hợp, Bộ khung, nội dung có công thức, chín dạng câu, điểm từng phần, mẫu đề; sửa một phần ADR-0025 | Approved; Amendment 1.7 (2026-11-30, đã làm): Đề thi được giao giữ đáp án tới khi lượt giao đóng, giao Đề thi bắt buộc Giờ đóng, tự đăng ký một lần, Đề thi không vừa Mở đăng ký vừa được giao. Amendment 1.8 (2026-11-30, đã làm): sửa đáp án của phiên bản và chấm lại mọi bài (`core_assessment_version_question_corrections`) |
 | [ADR-0037](ADR-0037-Notifications.md) | Thông báo trong web (chuông ở site học viên, hộp thư `notification_inbox`) và nhắc Lượt giao: bài đã mở, trước hạn 24 giờ, giáo viên bấm "Nhắc" (đợt 3C-2 của ADR-0036) | Approved |
 | [ADR-0038](ADR-0038-Assessment-Speaking-Interview-Stage.md) | Chặng Nói theo lịch hẹn của Bài thi tổ hợp: giám khảo hỏi trực tiếp, mở ca cho thí sinh tự đặt, ngoài đồng hồ, vắng hẹn và hẹn lại (đợt 3D-3 của ADR-0036) | Approved |
+| [ADR-0039](ADR-0039-Assessment-Draw-Rules.md) | Bốc câu mỗi lượt cho Luyện tập và Bài tập: bảng luật "lấy bao nhiêu câu, từ đâu", kho câu chụp khi xuất bản, mỗi lượt một bộ câu, ưu tiên câu chưa gặp | Approved |
 
 ---
 

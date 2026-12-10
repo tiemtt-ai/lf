@@ -31,6 +31,7 @@ final class AssessmentQuizPublishService
         private readonly MediaService $media,
         private readonly AssessmentRubricService $rubrics,
         private readonly AssessmentCompositeService $composites,
+        private readonly AssessmentDrawService $draws,
     ) {}
 
     /** @return int the new version id */
@@ -50,8 +51,12 @@ final class AssessmentQuizPublishService
             }
 
             $this->assertModeKept($customerId, $quiz);
+            // Bốc câu mỗi lượt is for practice and exercises (ADR-0039 D1.3).
+            if (($quiz->draw_rules ?? null) !== null && $quiz->assessment_type === 'exam') {
+                throw ValidationException::withMessages(['publish' => __('lf.LF_assessment_draw_error_exam')]);
+            }
 
-            ['version' => $values, 'questions' => $rows, 'media' => $held] = $this->draftSnapshot($customerId, $quiz);
+            ['version' => $values, 'questions' => $rows, 'media' => $held] = $this->draftSnapshot($customerId, $quiz, true, $user);
             $now = now();
             $versionNo = (int) DB::table(AssessmentQuizService::VERSIONS_TABLE)
                 ->where('customer_id', $customerId)->where('quiz_id', $quizId)->max('version_no') + 1;
@@ -119,17 +124,31 @@ final class AssessmentQuizPublishService
      * times, and the media the version holds. With `$check` off nothing is refused, for Xem thử (ADR-0036 Amendment
      * 1.11, D12.4), which shows the draft as it would be published, half-made or not.
      *
+     * A quiz that draws each attempt (ADR-0039 D3) freezes its rules and its pool instead of a list: every question its
+     * lines may draw from `$user`'s reach (the quiz's author when none is given), in one section, each with its line
+     * and the line's points; the version's points and count are those of one attempt.
+     *
      * @return array{version: array<string, mixed>, questions: list<array<string, mixed>>, media: Collection<int, object>}
      */
-    public function draftSnapshot(int $customerId, object $quiz, bool $check = true): array
+    public function draftSnapshot(int $customerId, object $quiz, bool $check = true, ?User $user = null): array
     {
         $locale = $this->questions->locale();
         $sections = $this->drafts->sections($customerId, (int) $quiz->id)->values();
-        $sectionKeys = $sections->mapWithKeys(fn (object $section, int $i) => [(int) $section->id => $i + 1]);
-        $items = $this->drafts->items($customerId, (int) $quiz->id, $locale);
-        if ($check) {
-            $this->assertPublishable($customerId, $items, $locale);
+        $rules = AssessmentDrawRules::decode($quiz->draw_rules ?? null);
+        if ($rules !== null) {
+            $sections = $sections->take(1)->whenEmpty(fn (Collection $none) => $none->push((object) [
+                'id' => 0, 'title' => __('lf.LF_assessment_quiz_default_section'), 'description' => null, 'skill_type' => null]));
         }
+        $sectionKeys = $sections->mapWithKeys(fn (object $section, int $i) => [(int) $section->id => $i + 1]);
+        if ($rules !== null) {
+            $items = $this->drawItems($customerId, $user ?? User::query()->findOrFail($quiz->created_by), $rules, (int) $sections->first()->id, $locale, $check);
+        } else {
+            $items = $this->drafts->items($customerId, (int) $quiz->id, $locale);
+            if ($check) {
+                $this->assertPublishable($customerId, $items, $locale);
+            }
+        }
+        $total = $rules !== null ? AssessmentDrawRules::points($rules) : (float) $items->sum(fn (object $item) => (float) $item->points);
 
         $questionIds = $items->pluck('question_id')->map(fn ($id) => (int) $id)->all();
         $contents = DB::table('core_assessment_question_contents')->where('customer_id', $customerId)
@@ -154,11 +173,11 @@ final class AssessmentQuizPublishService
             $this->assertMediaReady($customerId, $items, $media->concat($optionMedia));
         }
         // A pass mark on a quiz worth nothing could never be reached: every attempt would read Chưa đạt.
-        if ($check && $quiz->pass_score_percentage !== null && $items->sum(fn (object $item) => (float) $item->points) <= 0) {
+        if ($check && $quiz->pass_score_percentage !== null && $total <= 0) {
             throw ValidationException::withMessages(['publish' => __('lf.LF_assessment_quiz_publish_error_zero_points')]);
         }
         if ($check) {
-            $this->assertGradeScale($quiz, (float) $items->sum(fn (object $item) => (float) $item->points));
+            $this->assertGradeScale($quiz, $total);
         }
 
         $passages = DB::table(AssessmentPassageService::TABLE)->where('customer_id', $customerId)->whereIn('id', $passageIds)->get()
@@ -186,8 +205,9 @@ final class AssessmentQuizPublishService
             'pass_score_percentage' => $quiz->pass_score_percentage,
             'show_result_mode' => $quiz->show_result_mode,
             'grade_scale' => $quiz->grade_scale,
-            'total_points' => number_format($items->sum(fn (object $item) => (float) $item->points), 2, '.', ''),
-            'question_count' => $items->count(),
+            'draw_rules' => $rules === null ? null : AssessmentDrawRules::encode($rules),
+            'total_points' => number_format($total, 2, '.', ''),
+            'question_count' => $rules !== null ? AssessmentDrawRules::count($rules) : $items->count(),
             'sections_snapshot' => json_encode($sections->map(fn (object $section, int $i) => [
                 'key' => $i + 1,
                 'title' => $section->title,
@@ -213,6 +233,7 @@ final class AssessmentQuizPublishService
                 'passage_id' => $question->passage_id,
                 'section_key' => $sectionKeys[(int) $item->quiz_section_id],
                 'sort_order' => $i + 1,
+                'draw_line' => $item->draw_line ?? null,
                 'question_type' => $type->key(),
                 'skill_type' => $question->skill_type,
                 'points' => $item->points,
@@ -433,7 +454,7 @@ final class AssessmentQuizPublishService
             ->leftJoin('users as u', 'u.id', '=', 'v.published_by')
             ->where('v.customer_id', $customerId)->where('v.quiz_id', $quizId)
             ->orderByDesc('v.version_no')
-            ->get(['v.id', 'v.version_no', 'v.question_count', 'v.total_points', 'v.published_at', 'u.name as publisher_name']);
+            ->get(['v.id', 'v.version_no', 'v.question_count', 'v.total_points', 'v.draw_rules', 'v.published_at', 'u.name as publisher_name']);
     }
 
     /**
@@ -504,21 +525,9 @@ final class AssessmentQuizPublishService
             $previous = $key;
         }
 
-        $options = DB::table('core_assessment_question_options')->where('customer_id', $customerId)
-            ->whereIn('question_id', $items->pluck('question_id'))->where('locale', $locale)->orderBy('sort_order')->get()->groupBy('question_id');
-        // The answer rules read the prompt (Điền chỗ trống) and the scoring method (Thang THPT needs 4 statements).
-        $context = DB::table(AssessmentQuestionService::TABLE.' as q')
-            ->leftJoin('core_assessment_question_contents as c', fn ($join) => $join->on('c.question_id', '=', 'q.id')
-                ->on('c.customer_id', '=', 'q.customer_id')->where('c.locale', '=', $locale))
-            ->where('q.customer_id', $customerId)->whereIn('q.id', $items->pluck('question_id'))
-            ->get(['q.id', 'q.scoring_method', 'q.numeric_tolerance', 'c.prompt', 'c.content_format'])->keyBy('id');
+        $problems = $this->answerProblems($customerId, $items->pluck('question_id')->map(fn ($id) => (int) $id)->all(), $locale);
         foreach ($items as $position => $item) {
-            $rows = QuestionType::optionArrays($options->get($item->question_id, collect()));
-            $question = $context->get($item->question_id);
-            if (QuestionTypes::get($item->question_type)->answerProblem($rows, [
-                'prompt' => $question?->prompt, 'content_format' => $question?->content_format ?? AssessmentMarkup::PLAIN,
-                'scoring_method' => $question?->scoring_method, 'numeric_tolerance' => $question?->numeric_tolerance,
-            ]) !== null) {
+            if (isset($problems[(int) $item->question_id])) {
                 $errors[] = __('lf.LF_assessment_quiz_publish_error_answers', [
                     'question' => __('lf.LF_assessment_quiz_question_number', ['number' => $position + 1]),
                 ]);
@@ -528,6 +537,118 @@ final class AssessmentQuizPublishService
         if ($errors !== []) {
             throw ValidationException::withMessages(['publish' => array_values(array_unique($errors))]);
         }
+    }
+
+    /**
+     * Questions whose answers break their type's rules (a choice question without a right choice, a blank without an
+     * answer…). The answer rules read the prompt (Điền chỗ trống) and the scoring method (Thang THPT needs 4 statements).
+     *
+     * @param  list<int>  $questionIds
+     * @return array<int, true>
+     */
+    private function answerProblems(int $customerId, array $questionIds, string $locale): array
+    {
+        $problems = [];
+        foreach (array_chunk($questionIds, 1000) as $chunk) {
+            $options = DB::table('core_assessment_question_options')->where('customer_id', $customerId)
+                ->whereIn('question_id', $chunk)->where('locale', $locale)->orderBy('sort_order')->get()->groupBy('question_id');
+            $context = DB::table(AssessmentQuestionService::TABLE.' as q')
+                ->leftJoin('core_assessment_question_contents as c', fn ($join) => $join->on('c.question_id', '=', 'q.id')
+                    ->on('c.customer_id', '=', 'q.customer_id')->where('c.locale', '=', $locale))
+                ->where('q.customer_id', $customerId)->whereIn('q.id', $chunk)
+                ->get(['q.id', 'q.question_type', 'q.scoring_method', 'q.numeric_tolerance', 'c.prompt', 'c.content_format']);
+            foreach ($context as $question) {
+                if (QuestionTypes::get($question->question_type)->answerProblem(QuestionType::optionArrays($options->get($question->id, collect())), [
+                    'prompt' => $question->prompt, 'content_format' => $question->content_format ?? AssessmentMarkup::PLAIN,
+                    'scoring_method' => $question->scoring_method, 'numeric_tolerance' => $question->numeric_tolerance,
+                ]) !== null) {
+                    $problems[(int) $question->id] = true;
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * The pool of a quiz that draws (ADR-0039 D3): for each line, the questions it may draw now, less those with an
+     * answer that breaks its rules or a file not ready (D3.2); at most MAX_POOL in all, each line keeping a random
+     * share and never fewer than it draws (D3.3). With `$check`, a line short of questions refuses the publish (D3.4).
+     *
+     * @return Collection<int, object> items as AssessmentQuizDraftService::items() gives them, with `draw_line`
+     */
+    private function drawItems(int $customerId, User $user, array $rules, int $sectionId, string $locale, bool $check): Collection
+    {
+        if ($check && $rules === []) {
+            throw ValidationException::withMessages(['publish' => __('lf.LF_assessment_draw_error_empty')]);
+        }
+        $lineIds = $this->draws->lineIds($customerId, $user, $rules);
+        $all = array_merge([], ...array_values($lineIds));
+        $bad = $this->answerProblems($customerId, $all, $locale) + $this->mediaNotReady($customerId, $all);
+        $lineIds = array_map(fn (array $ids) => array_values(array_filter($ids, fn (int $id) => ! isset($bad[$id]))), $lineIds);
+
+        $errors = [];
+        $names = $check ? $this->draws->categoryNames($customerId) : [];
+        foreach ($rules as $i => $line) {
+            $found = count($lineIds[$i + 1] ?? []);
+            if ($check && $found < $line['count']) {
+                $errors[] = __('lf.LF_assessment_draw_error_short', ['line' => $i + 1, 'rule' => AssessmentDrawRules::label($line, $names),
+                    'wanted' => $line['count'], 'found' => $found]);
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages(['publish' => $errors]);
+        }
+
+        $size = array_sum(array_map('count', $lineIds));
+        if ($size > AssessmentDrawRules::MAX_POOL) {
+            foreach ($lineIds as $line => $ids) {
+                $keep = max($rules[$line - 1]['count'], (int) floor(AssessmentDrawRules::MAX_POOL * count($ids) / $size));
+                $lineIds[$line] = collect($ids)->shuffle()->take($keep)->sort()->values()->all();
+            }
+        }
+
+        $types = DB::table(AssessmentQuestionService::TABLE)->where('customer_id', $customerId)->whereIn('id', array_merge([], ...array_values($lineIds)) ?: [0])
+            ->pluck('question_type', 'id');
+
+        return collect($lineIds)->flatMap(fn (array $ids, int $line) => array_map(fn (int $id) => (object) [
+            'question_id' => $id,
+            'quiz_section_id' => $sectionId,
+            'points' => $rules[$line - 1]['points'],
+            'passage_id' => null,
+            'passage_title' => null,
+            'question_type' => $types[$id] ?? null,
+            'draw_line' => $line,
+        ], $ids))->values();
+    }
+
+    /**
+     * Questions showing a file that is not ready (their prompt media or a choice image).
+     *
+     * @param  list<int>  $questionIds
+     * @return array<int, true>
+     */
+    private function mediaNotReady(int $customerId, array $questionIds): array
+    {
+        $notReady = [];
+        foreach (array_chunk($questionIds, 1000) as $chunk) {
+            $files = DB::table(AssessmentPromptMediaService::TABLE)->where('customer_id', $customerId)->whereIn('question_id', $chunk)
+                ->get(['question_id', 'media_file_id'])
+                ->concat(DB::table('core_assessment_question_options')->where('customer_id', $customerId)->whereIn('question_id', $chunk)
+                    ->whereNotNull('media_file_id')->get(['question_id', 'media_file_id']));
+            if ($files->isEmpty()) {
+                continue;
+            }
+            $ready = DB::table('media_files')->where('customer_id', $customerId)->whereIn('id', $files->pluck('media_file_id')->unique())
+                ->where('status', 'ready')->pluck('id')->map(fn ($id) => (int) $id)->flip();
+            foreach ($files as $file) {
+                if (! $ready->has((int) $file->media_file_id)) {
+                    $notReady[(int) $file->question_id] = true;
+                }
+            }
+        }
+
+        return $notReady;
     }
 
     /**

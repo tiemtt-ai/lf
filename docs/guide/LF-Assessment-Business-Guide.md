@@ -1,6 +1,6 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.11
+Version: 1.12
 
 Document Status: Draft
 
@@ -80,6 +80,10 @@ Bản 1.10 (2026-12-08): Bài thi tổ hợp có cách tính điểm chặng (Đ
 tỉ lệ, Theo bảng quy đổi), điểm liệt, cách tính tổng (cộng / trung bình, làm tròn)
 — [mục 8](#8-bài-thi-tổ-hợp); cập nhật bảng kỳ thi ở mục 2.1.
 
+Bản 1.12 (2026-12-10, ADR-0039): Luyện tập và Bài tập **Bốc câu mỗi lượt** — mỗi
+lượt một bộ câu mới bốc từ ngân hàng theo luật ([mục 7.4](#74-trang-đề)); Thống kê
+theo dòng luật ([mục 12.2](#122-quản-trị-và-giáo-viên)).
+
 ---
 
 # 2. Tổng quan
@@ -135,6 +139,7 @@ một vế "Dùng cho …".
 |---|---|---|
 | Luyện tập | Tự ôn, bấm Kiểm tra từng câu để biết đúng sai ngay; không tính vào Kết quả học tập | Ôn từ vựng, luyện dạng bài, đề ôn trước kỳ thi |
 | Bài tập | Bài về nhà, bài sau buổi học; có hạn nộp, làm nhiều lượt | Bài tập về nhà tiểu học, bài tập chương, bài viết nộp ảnh hoặc tệp |
+| Bốc câu mỗi lượt (cách lấy câu của Luyện tập, Bài tập) | Mỗi lượt là một bộ câu mới bốc từ ngân hàng theo luật (bao nhiêu câu, danh mục, độ khó, kỹ năng nào); không dùng cho Đề thi, Bài thi tổ hợp | Luyện từ vựng không lặp, bài tập về nhà mỗi em một đề, đề luyện ngắn mỗi ngày |
 | Đề thi | Bài kiểm tra một môn hoặc một kỹ năng, có giờ làm, khung giờ mở – đóng, trộn câu, ghi lại số lần rời trang | Kiểm tra 15 phút, 1 tiết, giữa kỳ, cuối kỳ, thi thử một môn |
 | Bài thi tổ hợp | Kỳ thi nhiều phần làm liền trong một buổi, mỗi phần có giờ riêng; có phần tự chọn, giờ nghỉ, thi Nói theo ca với giám khảo | Thi thử THPT nhiều môn, đánh giá năng lực, thi thử 4 kỹ năng ngoại ngữ |
 | Quiz trong khoá học | Kiểm tra cuối bài, cuối chương; đặt điều kiện Đạt để qua bài | Bài kiểm tra sau mỗi chương của khoá tự học hoặc lớp |
@@ -482,7 +487,34 @@ không thấy bản nháp quản trị đang sửa; dòng ghi chú đầu trang 
 làm, không áp số lần nghe và chỉ ghi âm một lần. Nút **Hiện đáp án** bật / tắt
 đáp án đúng và giải thích. Bài thi tổ hợp xem thử từng đề thành phần.
 
-Tab Câu hỏi:
+Tab Câu hỏi của Luyện tập và Bài tập có ô **Cách lấy câu**: **Câu cố định** (mọi
+học viên làm cùng danh sách câu, như dưới đây) hoặc **Bốc câu mỗi lượt**. Đề thi
+luôn là câu cố định. Muốn đổi cách khi đề đã có câu hoặc có dòng luật thì phải bỏ
+hết câu / dòng trước; ô bị khoá ghi rõ lý do.
+
+**Bốc câu mỗi lượt** ([ADR-0039](../adr/ADR-0039-Assessment-Draw-Rules.md)):
+
+* **Sửa luật** mở bảng tối đa 20 dòng; mỗi dòng: Danh mục (gồm danh mục con) ·
+  Độ khó · Kỹ năng · Số câu · Điểm mỗi câu; ô để "Tất cả" thì không lọc. Ví dụ:
+  "Chương 1 · Dễ · 10 câu · 0,5 điểm" và "Chương 1 · Khó · 5 câu · 1 điểm" cho
+  mỗi lượt 15 câu, 10 điểm. Tối đa 200 câu một lượt.
+* Cột **Ngân hàng có** đếm ngay số câu dòng đó bốc được (đỏ khi ít hơn số câu
+  cần). Một câu khớp nhiều dòng thì chỉ thuộc dòng đầu tiên.
+* Chỉ bốc câu lẻ, Sẵn sàng, của 8 dạng **tự chấm** (máy chấm ngay khi nộp:
+  Trắc nghiệm một / nhiều đáp án, Đúng / Sai, Điền đáp án ngắn, Đáp án số, Điền
+  chỗ trống, Nối cặp, Sắp xếp). Không bốc Tự luận, Nói (cần giáo viên chấm) và
+  câu của ngữ liệu. Ghi chú này hiện ngay trên trang.
+* **Xuất bản** chụp các câu khớp luật thành kho của phiên bản; dòng thiếu câu
+  thì không xuất bản được và báo dòng nào, cần bao nhiêu, có bao nhiêu. Câu thêm
+  vào ngân hàng sau đó chỉ được bốc khi **xuất bản lại**; tab Xuất bản báo khi
+  ngân hàng đã có thêm câu.
+* Mỗi lượt làm bốc đủ số câu từng dòng, **ưu tiên câu học viên chưa gặp** ở các
+  lượt trước; hết câu mới thì lấy lại câu đã gặp. Tải lại trang vẫn là bộ cũ.
+  Điểm tối đa của mọi lượt bằng nhau (tổng số câu × điểm mỗi câu).
+* Xem thử bốc một bộ mẫu từ bản nháp. Đề bốc câu không chọn được làm chặng của
+  Bài thi tổ hợp.
+
+Câu cố định:
 
 * **Thêm phần**, sửa, xoá, đổi thứ tự phần.
 * **Thêm câu hỏi**: chọn câu lẻ hoặc cả ngữ liệu từ ngân hàng (chỉ nội dung Sẵn
@@ -901,6 +933,10 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
   Bảng chỉ để xem, theo thang của phiên bản bài đã làm. Muốn sửa, bấm **Sửa thang
   trong cài đặt đề** (quản trị và người tạo đề): form cài đặt đề mở ở mục Xếp
   loại; sửa xong xuất bản lại, bài đã làm giữ nhãn cũ.
+* Đề **Bốc câu mỗi lượt**: bảng từng câu chỉ có câu đã xuất hiện, mỗi câu tính
+  trên số lượt gặp nó; thêm bảng **Theo dòng luật** (phiên bản bốc câu mới nhất):
+  mỗi dòng có số lần gặp và tỉ lệ đúng, để biết phần nào học viên còn yếu. Trang
+  bài làm ghi đây là bộ câu riêng của lượt đó.
 * Thống kê của Bài thi tổ hợp gồm phân bố điểm và số liệu từng chặng (điểm
   trung bình, số bài bỏ chặng, số người chọn từng đề ở chặng tự chọn).
 * Trang bài làm hiện câu trả lời theo thứ tự học viên đã thấy, lịch sử chấm, số
@@ -964,8 +1000,8 @@ Các giới hạn chính:
 
 # 15. Chưa có
 
-* Đề mà mỗi lượt làm một bộ câu khác nhau (Ghép tự động hiện chỉ chạy khi
-  soạn).
+* Bốc câu mỗi lượt cho Đề thi, chặng của Bài thi tổ hợp, câu Tự luận, Nói và
+  câu của ngữ liệu; bốc theo dạng câu hay Mức độ nhận thức.
 * Gói đề, bán đề, thanh toán.
 * Chia sẻ câu hỏi và đề giữa các giáo viên.
 * Thang xếp loại hay bảng quy đổi có sẵn (IELTS, TOEIC, VSTEP): người soạn tự

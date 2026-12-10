@@ -73,6 +73,9 @@
                     {{ $quiz->registration_open ? __('lf.LF_assessment_quiz_registration_open') : __('lf.LF_assessment_quiz_registration_closed_state') }}
                 </span>
                 <span class="ui-caption">{{ trans_choice('lf.LF_assessment_registration_active_count', $activeRegistrations, ['count' => $activeRegistrations]) }}</span>
+                @if ($drawRules !== null)
+                    <span class="ui-status ui-status--draft" data-tooltip="{{ __('lf.LF_assessment_draw_mode_draw_help') }}">{{ __('lf.LF_assessment_draw_mode_draw') }}</span>
+                @endif
             </div>
         </div>
         <div class="ui-enroll-head__actions">
@@ -246,6 +249,44 @@
                      page.querySelector('form[data-ui-live-filter]').requestSubmit();
                  },
              }">
+        {{-- Cách lấy câu (ADR-0039 D1): a fixed list or a new set each attempt; the other way is offered only when nothing
+             the author made would be lost, and the page says why not. --}}
+        @php
+            $drawing = $drawRules !== null;
+            $blockedReason = match ($drawBlocked) {
+                'exam' => __('lf.LF_assessment_draw_error_exam'),
+                'questions' => __('lf.LF_assessment_draw_error_has_questions'),
+                'rules' => __('lf.LF_assessment_draw_error_has_rules'),
+                default => null,
+            };
+        @endphp
+        <div data-ui-live-region="draw-mode">
+        @unless ($quiz->status === 'archived')
+            <form method="POST" action="{{ route($routePrefix.'.draw-mode', $quiz->id) }}" class="ui-draw-mode" data-assessment-draw-mode>
+                @csrf
+                <fieldset>
+                    <legend class="ui-field__label">{{ __('lf.LF_assessment_draw_mode') }}</legend>
+                    <div class="ui-option-cards">
+                        @foreach (['fixed' => ! $drawing, 'draw' => $drawing] as $mode => $current)
+                            <label @class(['ui-option-card', 'cursor-interaction', 'is-disabled' => ! $current && $blockedReason])>
+                                <input type="radio" name="mode" value="{{ $mode }}" @checked($current) @disabled(! $current && $blockedReason)
+                                       onchange="this.form.requestSubmit()">
+                                <span class="ui-option-card__dot" aria-hidden="true"></span>
+                                <span><b>{{ __('lf.LF_assessment_draw_mode_'.$mode) }}</b><small>{{ __('lf.LF_assessment_draw_mode_'.$mode.'_help') }}</small></span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @if ($blockedReason)
+                        <p class="ui-caption" data-assessment-draw-blocked>{{ $blockedReason }}</p>
+                    @endif
+                </fieldset>
+            </form>
+        @endunless
+        </div>
+
+        @if ($drawing)
+            @include('assessments.quizzes.partials.draw-rules')
+        @else
         <div class="mk-tablebar">
             <div>
                 <h2 id="assessment-quiz-questions-title" class="ui-passage-section-title">{{ __('lf.LF_assessment_quiz_questions') }}</h2>
@@ -436,6 +477,7 @@
                 @endforeach
             </table>
         </div>
+        @endif
     </section>
 
     {{-- Người chấm (ADR-0027 Amendment 1.2): teachers named on this quiz, besides admins, the creator and granters. --}}
@@ -510,6 +552,10 @@
             <div>
                 <h2 id="assessment-quiz-versions-title">{{ __('lf.LF_assessment_quiz_versions') }}</h2>
                 <p class="ui-caption">{{ __('lf.LF_assessment_quiz_versions_help') }}</p>
+                @if ($drawRules !== null && $quiz->status !== 'archived')
+                    {{-- ADR-0039 D3.6: the pool is frozen; questions added to the bank since come in on the next publish. --}}
+                    <p class="ui-caption" data-assessment-draw-publish-note>{{ __('lf.LF_assessment_draw_publish_note') }}</p>
+                @endif
             </div>
             @unless ($quiz->status === 'archived')
                 <div class="mk-table-top__actions">
@@ -533,6 +579,12 @@
             // Publishing off plan is allowed (ADR-0036 D11.2); the page says so before the button is pressed.
             $offPlan = $sections->filter(fn ($section) => $section->quota && ($section->quota->count !== $section->quota->wanted || $section->quota->off !== []));
         @endphp
+        @if ($drawRules !== null && $quiz->status !== 'archived' && $drawPoolInUse !== null && $drawPoolInUse !== $drawBankNow)
+            <p class="ui-quiz-notice" role="status" data-assessment-draw-bank-changed>
+                <x-backend-icon name="circle-alert" class="ui-icon" />
+                {{ __('lf.LF_assessment_draw_bank_changed', ['now' => $drawBankNow, 'version' => $drawPoolInUse]) }}
+            </p>
+        @endif
         @if ($offPlan->isNotEmpty() && $quiz->status !== 'archived')
             <p class="ui-quiz-notice" role="status">
                 <x-backend-icon name="circle-alert" class="ui-icon" />

@@ -95,6 +95,9 @@
         @if ($composite)
             @include('assessments.results.partials.composite-statistics')
         @else
+        @if (($stats['draw'] ?? null) !== null)
+            @include('assessments.results.partials.draw-statistics')
+        @endif
         <section class="mk-section" aria-labelledby="assessment-statistics-questions-title">
             <div class="ui-summary-head">
                 <div>
@@ -105,6 +108,9 @@
                     </h2>
                     {{-- The rows read fully graded students only: say so while some wait, or "3 đã nộp" above and "2" per question look wrong. A live region, so it follows the quiz picked. --}}
                     <p class="ui-caption ui-asm-stats-counted" data-ui-live-region="questions-counted">@if ($summary['pending'] > 0){{ __('lf.LF_assessment_statistics_questions_counted', ['graded' => $summary['graded'], 'pending' => $summary['pending']]) }}@endif</p>
+                    @if (($stats['draw'] ?? null) !== null)
+                        <p class="ui-caption" data-draw-statistics-note>{{ __('lf.LF_assessment_draw_statistics_note') }}</p>
+                    @endif
                 </div>
             </div>
             <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ __('lf.LF_assessment_statistics_questions') }}" tabindex="0">

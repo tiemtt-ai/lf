@@ -1,12 +1,12 @@
 # Table: core_assessment_quiz_version_questions
 
-Version: 1.2
+Version: 1.3
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-01
+Last Updated: 2026-12-10
 
 Document Path: database/assessment/core_assessment_quiz_version_questions.md
 
@@ -210,6 +210,21 @@ Không đổi cột. Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Pla
 * Gửi cho học viên được (trang làm bài cần để đếm ngược), như
   `recording_max_seconds`.
 * Snapshot cũ không có khoá: không có thời gian chuẩn bị.
+
+## Amendment 2026-12-10 (ADR-0039 D7, Approved — Owner 2026-12-10) — dòng luật của câu trong kho
+
+| Field | Type | Meaning |
+|---|---|---|
+| draw_line | SMALLINT UNSIGNED NULL | Dòng luật (1-based) của câu trong kho của phiên bản bốc câu; NULL ở phiên bản câu cố định. |
+
+```sql
+CHECK chk_asm_qvq_draw_line (draw_line IS NULL OR draw_line BETWEEN 1 AND 20);
+```
+
+* Ở phiên bản bốc câu mọi câu có `draw_line`; `points` là điểm mỗi câu của dòng; một phần duy nhất
+  (`section_key = 1`); không câu ngữ liệu, không câu chấm tay. Tối đa 2.000 câu một phiên bản.
+* Lượt làm chỉ có các câu nằm trong `core_assessment_attempts.paper_order.questions`.
+* Đặt sau `sort_order`. Dữ liệu có sẵn NULL.
 
 ## Sample Data
 

@@ -1,6 +1,6 @@
 # Table: core_assessment_attempts
 
-Version: 2.5
+Version: 2.6
 
 Document Status: Approved
 
@@ -372,6 +372,15 @@ Không đổi cột, ràng buộc hay chỉ mục.
   `due_at` ở Amendment D4 phía trên đọc là thời điểm muộn hơn giữa `due_at` của lượt
   giao và `personal_due_at`: `deadline_at` của Bài tập khoá khi hết hạn và "Nộp muộn"
   theo hạn đó.
+
+## Amendment 2026-12-10 (ADR-0039 D7, Approved — Owner 2026-12-10) — bộ câu của lượt làm
+
+Không đổi cột. Ở phiên bản bốc câu (`core_assessment_quiz_versions.draw_rules` có giá trị):
+
+* `paper_order` luôn có giá trị, ghi lúc tạo lượt làm: `questions` là bộ câu đã bốc, theo thứ tự học
+  viên thấy. Câu của kho không có trong `questions` không thuộc lượt làm: không hiện, không lưu, không
+  Kiểm tra, không chấm (thay cho "đọc an toàn" của D10.6 ở phiên bản này).
+* Câu trả lời chỉ có cho câu trong bộ; `max_score` = `total_points` của phiên bản như mọi lượt làm.
 
 ## Amendment 2026-12-10 (ADR-0036 Amendment 1.22, D9.8, Approved — Owner 2026-12-10) — nhãn xếp loại
 

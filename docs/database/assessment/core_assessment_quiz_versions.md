@@ -1,6 +1,6 @@
 # Table: core_assessment_quiz_versions
 
-Version: 1.2
+Version: 1.3
 
 Document Status: Approved
 
@@ -240,6 +240,18 @@ CHECK chk_asm_qv_total_rounding (total_rounding IS NULL OR total_rounding IN (0.
 * Khi xuất bản: `from` của dòng cuối ≤ `total_points` của phiên bản, không thì chặn xuất bản.
 * Nhãn của lượt làm (`core_assessment_attempts.grade_label`) luôn tra thang của phiên bản lượt làm,
   không đọc thang của đề.
+
+## Amendment 2026-12-10 (ADR-0039 D7, Approved — Owner 2026-12-10) — chụp bảng luật
+
+| Field | Type | Meaning |
+|---|---|---|
+| draw_rules | JSON NULL | Bảng luật chụp từ đề khi xuất bản (ADR-0039 D3); NULL = phiên bản câu cố định. Bất biến. |
+
+* Cùng dạng JSON với `core_assessment_quizzes.draw_rules`, luôn có ít nhất một dòng.
+* Phiên bản bốc câu: `total_points` = Σ `count` × `points`; `question_count` = Σ `count` (số câu mỗi
+  lượt, không phải số câu của kho). Các câu của kho là `core_assessment_quiz_version_questions` có
+  `draw_line`.
+* Đặt sau `grade_scale`. Phiên bản có sẵn NULL.
 
 ## Sample Data
 

@@ -5,7 +5,7 @@
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 378,
+  "document_count": 380,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -1957,6 +1957,52 @@
         "database/assessment/core_assessment_interview_slots.md",
         "database/assessment/core_assessment_interview_bookings.md",
         "database/assessment/core_assessment_attempt_stages.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "adr/ADR-0039-Assessment-Draw-Rules.md",
+      "title": "ADR-0039 — Bốc câu mỗi lượt",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "practice",
+        "question-bank"
+      ],
+      "keywords": {
+        "vi": [
+          "bốc câu mỗi lượt",
+          "luật bốc câu",
+          "kho câu",
+          "luyện tập",
+          "bài tập"
+        ],
+        "en": [
+          "draw rules",
+          "random question set",
+          "question pool",
+          "practice"
+        ]
+      },
+      "identifiers": [
+        "ADR-0039",
+        "AssessmentDrawRules",
+        "AssessmentDrawService"
+      ],
+      "related_documents": [
+        "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "quality/LF-Assessment-Draw-Rules-Proposal.md",
+        "database/assessment/core_assessment_quizzes.md",
+        "database/assessment/core_assessment_quiz_versions.md",
+        "database/assessment/core_assessment_quiz_version_questions.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"
@@ -12060,6 +12106,50 @@
       "related_documents": [
         "tech/LF-Tech-CSS.md",
         "tech/LF-Admin-Form-Design-Standard.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "quality/LF-Assessment-Draw-Rules-Proposal.md",
+      "title": "LF Assessment Draw Rules Proposal",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Approved",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "practice",
+        "question-bank"
+      ],
+      "keywords": {
+        "vi": [
+          "bốc câu mỗi lượt",
+          "luyện tập",
+          "bài tập",
+          "ngân hàng câu hỏi",
+          "đề ngẫu nhiên"
+        ],
+        "en": [
+          "draw rules",
+          "random question set",
+          "practice",
+          "question pool"
+        ]
+      },
+      "identifiers": [
+        "AssessmentAttemptService",
+        "AssessmentPaperOrder",
+        "AssessmentQuizPublishService",
+        "AssessmentQuizDraftService"
+      ],
+      "related_documents": [
+        "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "core/LF-Core-Assessment.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

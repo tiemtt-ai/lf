@@ -194,7 +194,11 @@ final class AssessmentQuizDraftService
     public function addQuestions(int $customerId, User $user, int $quizId, int $sectionId, array $questionIds, array $passageIds, bool $ownPoints = false): int
     {
         return DB::transaction(function () use ($customerId, $user, $quizId, $sectionId, $questionIds, $passageIds, $ownPoints): int {
-            $this->lockQuiz($customerId, $user, $quizId);
+            $quiz = $this->lockQuiz($customerId, $user, $quizId);
+            // A quiz that draws its questions each attempt has rules, not a list (ADR-0039 D1.1).
+            if (($quiz->draw_rules ?? null) !== null) {
+                throw ValidationException::withMessages(['question_ids' => __('lf.LF_assessment_draw_error_fixed_only')]);
+            }
             $this->section($customerId, $quizId, $sectionId);
 
             $passageRows = $passageIds === [] ? collect() : $this->passages->scoped($customerId, $user)->whereIn('id', $passageIds)->get(['id', 'status']);

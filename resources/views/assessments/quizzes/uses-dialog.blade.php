@@ -8,6 +8,8 @@
             'rows' => collect([
                 'practice' => __('lf.LF_assessment_quiz_type_practice'),
                 'exercise' => __('lf.LF_assessment_quiz_type_exercise'),
+                // Bốc câu mỗi lượt (ADR-0039 D6): a way of a Luyện tập or Bài tập, not a mode of its own.
+                'draw' => __('lf.LF_assessment_draw_mode_draw'),
                 'exam' => __('lf.LF_assessment_quiz_type_exam'),
                 'composite' => __('lf.LF_assessment_composite'),
                 'course' => __('lf.LF_assessment_uses_form_course_name'),

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Assessment\AssessmentDrawService;
 use App\Services\Assessment\AssessmentAssignmentService as Assignments;
 use App\Services\Assessment\AssessmentAttemptLeaveService;
 use App\Services\Assessment\AssessmentAttemptService as Attempts;
@@ -278,16 +279,21 @@ final class AssessmentResultController extends Controller
             ? (int) $validated['quiz_id']
             : (int) ($quizzes->first()->id ?? 0);
 
+        $composite = $quizId > 0 && DB::table(Quizzes::TABLE)->where('customer_id', $customerId)->where('id', $quizId)->value('quiz_kind') === 'composite';
+        // Bài thi tổ hợp (ADR-0036 D5.10): its stages and their quizzes instead of questions.
+        $stats = match (true) {
+            $quizId === 0 => null,
+            $composite => $this->statistics->forComposite($customerId, $user, $quizId),
+            default => $this->statistics->forQuiz($customerId, $user, $quizId),
+        };
+
         return view('assessments.results.statistics', [
             'quizzes' => $quizzes,
             'quizId' => $quizId,
-            'composite' => $composite = $quizId > 0 && DB::table(Quizzes::TABLE)->where('customer_id', $customerId)->where('id', $quizId)->value('quiz_kind') === 'composite',
-            // Bài thi tổ hợp (ADR-0036 D5.10): its stages and their quizzes instead of questions.
-            'stats' => match (true) {
-                $quizId === 0 => null,
-                $composite => $this->statistics->forComposite($customerId, $user, $quizId),
-                default => $this->statistics->forQuiz($customerId, $user, $quizId),
-            },
+            'composite' => $composite,
+            'stats' => $stats,
+            // Theo dòng luật (ADR-0039 D5.3) names each line's category by its path.
+            'drawNames' => ($stats['draw'] ?? null) !== null ? app(AssessmentDrawService::class)->categoryNames($customerId) : [],
             'pendingCount' => $this->pendingCount($customerId, $user),
             // Sửa đáp án (ADR-0036 Amendment 1.8, D9.6.1): an admin, or the quiz's author.
             'mayCorrect' => $quizId > 0 && ($user->role === 'customer_admin'

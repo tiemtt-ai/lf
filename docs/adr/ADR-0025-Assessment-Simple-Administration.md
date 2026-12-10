@@ -349,6 +349,8 @@ bốc ngẫu nhiên, người soạn xem lại rồi lưu thành đề cố đ�
 
 * Đề mà mỗi lượt làm một bộ câu khác (luật ghép lưu trong đề, bốc lúc học viên
   bắt đầu): cần bảng mới và đổi cách snapshot, thống kê; phải có ADR riêng.
+  *Cập nhật 2026-12-10: có ở [ADR-0039](ADR-0039-Assessment-Draw-Rules.md) (Bốc câu
+  mỗi lượt), không cần bảng mới.*
 * Bốc ngẫu nhiên ngữ liệu; lọc theo chủ đề (tag) — `topics` vẫn hoãn (D3).
 
 ---

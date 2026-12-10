@@ -79,7 +79,7 @@ final class AssessmentCompositeService
                 ->where('vq.question_type', '<>', 'speaking'), 'non_speaking')
             ->addSelect(['i.id', 'i.stage_id', 'i.component_quiz_id', 'i.sort_order', 'z.title', 'z.status', 'z.quiz_kind',
                 // The mode of the version a publish freezes, not of a draft changed since (ADR-0036 D5.1).
-                'v.assessment_type', 'z.created_by', 'z.current_version_id', 'v.version_no', 'v.question_count', 'v.total_points', 'v.listen_limit'])
+                'v.assessment_type', 'z.created_by', 'z.current_version_id', 'v.version_no', 'v.question_count', 'v.total_points', 'v.listen_limit', 'v.draw_rules'])
             ->get()
             ->groupBy('stage_id');
 
@@ -201,6 +201,8 @@ final class AssessmentCompositeService
                 $join->on('v.id', '=', 'z.current_version_id')->on('v.customer_id', '=', 'z.customer_id');
             })
             ->where('z.quiz_kind', 'single')->where('z.status', 'published')->where('v.assessment_type', '<>', 'practice')
+            // A quiz that draws each attempt is no stage's quiz (ADR-0039 D1.4).
+            ->whereNull('v.draw_rules')
             // A chặng Nói hẹn giờ offers quizzes of speaking questions only (ADR-0038 D1.2).
             ->when($speakingOnly, fn ($query) => $query->where('v.question_count', '>', 0)
                 ->whereNotExists(fn ($sub) => $sub->from(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE.' as vq')
@@ -300,7 +302,7 @@ final class AssessmentCompositeService
             $errors = [...$errors, ...$this->scoringProblems($stage)];
             foreach ($stage->items as $item) {
                 if ($item->status !== 'published' || $item->current_version_id === null || $item->quiz_kind !== 'single'
-                    || $item->assessment_type === 'practice') {
+                    || $item->assessment_type === 'practice' || $item->draw_rules !== null) {
                     $errors[] = __('lf.LF_assessment_composite_publish_error_component', ['quiz' => $item->title]);
                 } elseif ($user->role !== 'customer_admin' && (int) $item->created_by !== (int) $user->id) {
                     $errors[] = __('lf.LF_assessment_composite_publish_error_owner', ['quiz' => $item->title]);

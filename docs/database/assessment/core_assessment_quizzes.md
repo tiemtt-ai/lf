@@ -1,6 +1,6 @@
 # Table: core_assessment_quizzes
 
-Version: 2.2
+Version: 2.3
 
 Document Status: Approved
 
@@ -347,6 +347,21 @@ CHECK chk_asm_quiz_total_rounding (total_rounding IS NULL OR total_rounding IN (
 * Đặt sau `total_rounding`. Áp cho mọi chế độ và cho `quiz_kind = composite`. Dữ liệu có sẵn NULL.
 * Đổi thang là thay đổi chưa xuất bản (so với `grade_scale` của phiên bản hiện hành). Nhân bản đề
   chép cột. "Chép thang từ đề khác" chỉ đọc đề cùng `customer_id` mà người soạn mở được.
+
+## Amendment 2026-12-10 (ADR-0039 D7, Approved — Owner 2026-12-10) — bảng luật Bốc câu mỗi lượt
+
+| Field | Type | Meaning |
+|---|---|---|
+| draw_rules | JSON NULL | Bảng luật của bản nháp (ADR-0039). NULL = Câu cố định; mảng = Bốc câu mỗi lượt (`[]` = chưa có dòng). |
+
+* JSON là mảng dòng theo thứ tự: `[{"category_id":12,"difficulty":"hard","skill":null,"count":4,"points":"1.00"}]`.
+  `category_id` NULL = mọi danh mục (có danh mục thì tính cả danh mục con); `difficulty` trong
+  `easy, medium, hard` hoặc NULL; `skill` trong `reading, listening, writing, speaking, other` hoặc NULL.
+* Kiểm ở ứng dụng (cột JSON tự có `json_valid`): 0–20 dòng; `count` 1–200, tổng `count` ≤ 200;
+  `points` > 0, ≤ 1000, tối đa hai chữ số thập phân; `category_id` là danh mục cùng `customer_id`.
+* Chỉ `quiz_kind = single`, không `assessment_type = exam` (kiểm ở ứng dụng). Có `draw_rules` thì
+  bản nháp không có câu (`core_assessment_quiz_questions`); đổi cách chỉ khi câu hoặc luật trống.
+* Đặt sau `grade_scale`. Dữ liệu có sẵn NULL. Đổi luật là thay đổi chưa xuất bản. Nhân bản đề chép cột.
 
 ## Sample Data
 

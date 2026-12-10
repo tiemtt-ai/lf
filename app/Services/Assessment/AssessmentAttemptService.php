@@ -89,7 +89,7 @@ final class AssessmentAttemptService
                 'started_at' => $now,
                 'deadline_at' => $version->duration_minutes ? $now->copy()->addMinutes((int) $version->duration_minutes) : null,
                 'max_score' => $version->total_points,
-                'paper_order' => $this->drawPaperOrder($customerId, $version),
+                'paper_order' => $this->drawPaperOrder($customerId, $version, (int) $enrollment->student_id),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -156,7 +156,7 @@ final class AssessmentAttemptService
                     ? $this->assignments->deadline($assignment, $version, $now, $registration->personal_due_at)
                     : ($version->duration_minutes ? $now->copy()->addMinutes((int) $version->duration_minutes) : null),
                 'max_score' => $version->total_points,
-                'paper_order' => $this->drawPaperOrder($customerId, $version),
+                'paper_order' => $this->drawPaperOrder($customerId, $version, (int) $registration->student_id),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -183,7 +183,7 @@ final class AssessmentAttemptService
             $attempt = $this->lockOpen($customerId, $attemptId);
             $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
                 ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
-            abort_if(! $question, 404);
+            abort_if(! $question || ! self::onPaper($attempt, $question), 404);
 
             $type = QuestionTypes::get($question->question_type);
             $values = ['answer_type' => $type->answerType($question), 'answered_at' => now(), 'updated_at' => now()]
@@ -219,7 +219,7 @@ final class AssessmentAttemptService
                 ->where('id', $attempt->quiz_version_id)->value('assessment_type');
             $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
                 ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
-            abort_if(! $question || $mode !== 'practice' || (bool) $question->requires_manual_grading, 404);
+            abort_if(! $question || $mode !== 'practice' || (bool) $question->requires_manual_grading || ! self::onPaper($attempt, $question), 404);
             $question = $this->paperQuestions($customerId, $attempt)->firstWhere('id', (int) $question->id);
             if ($this->storedAnswer($customerId, $attemptId, $versionQuestionId)?->checked_at !== null) {
                 throw ValidationException::withMessages(['question' => __('lf.LF_assessment_learner_check_error_checked')]);
@@ -960,14 +960,35 @@ final class AssessmentAttemptService
         }
     }
 
-    /** A new attempt's order of questions and choices (ADR-0036 D10.6), or null when its version shuffles nothing. */
-    public function drawPaperOrder(int $customerId, object $version): ?string
+    /**
+     * A new attempt's order of questions and choices (ADR-0036 D10.6), or null when its version shuffles nothing. A
+     * version that draws (ADR-0039 D4) always gets one: the set drawn from its pool by the rules, the questions this
+     * learner has not met first, in that order unless the version shuffles.
+     */
+    public function drawPaperOrder(int $customerId, object $version, ?int $userId = null): ?string
     {
+        $rules = AssessmentDrawRules::decode($version->draw_rules ?? null);
+        if ($rules !== null) {
+            $seen = $userId === null ? [] : app(AssessmentDrawService::class)->seenQuestionIds($customerId, (int) $version->quiz_id, $userId);
+
+            return AssessmentPaperOrder::draw($version, AssessmentDrawRules::pick($this->versionQuestions($customerId, (int) $version->id), $rules, $seen), true);
+        }
         if (! ($version->shuffle_questions ?? false) && ! ($version->shuffle_options ?? false)) {
             return null;
         }
 
         return AssessmentPaperOrder::draw($version, $this->versionQuestions($customerId, (int) $version->id));
+    }
+
+    /** A question of a version that draws belongs to the attempt only when it is in the attempt's set (ADR-0039 D4.4). */
+    public static function onPaper(object $attempt, object $versionQuestion): bool
+    {
+        if (($versionQuestion->draw_line ?? null) === null) {
+            return true;
+        }
+        $paper = json_decode((string) ($attempt->paper_order ?? ''), true);
+
+        return in_array((int) $versionQuestion->id, array_map('intval', $paper['questions'] ?? []), true);
     }
 
     /**

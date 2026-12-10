@@ -1,6 +1,6 @@
 # LF-Core-Assessment.md
 
-Version: 1.20
+Version: 1.21
 
 Document Status: Approved
 
@@ -632,6 +632,34 @@ bài (`tenant/assessments/answers/`). Service, controller và form hỏi lớp d
 câu (`answersWithOptions`, `gradedByHand`, `allowsFileAnswer`…) thay vì liệt kê
 mã dạng. Thêm dạng mới là thêm một lớp và một partial. Kỹ năng: `reading`, `listening`, `writing`, `speaking`,
 `other`. Độ khó: `easy`, `medium`, `hard`.
+
+## Bốc câu mỗi lượt ([ADR-0039](../adr/ADR-0039-Assessment-Draw-Rules.md))
+
+* Luyện tập và Bài tập có hai cách lấy câu ở tab Câu hỏi: **Câu cố định** (danh
+  sách như trước) và **Bốc câu mỗi lượt**. Đề thi và chặng của Bài thi tổ hợp
+  chỉ dùng câu cố định; đề bốc câu không hiện trong danh sách chọn đề cho chặng.
+  Đổi cách lấy câu khi đề còn câu hoặc còn dòng luật thì bị chặn, kèm lý do.
+* Luật là bảng tối đa 20 dòng: Danh mục (gồm danh mục con) · Độ khó · Kỹ năng ·
+  Số câu · Điểm/câu; ô trống là "tất cả". Mỗi lượt tối đa 200 câu. Mỗi câu thuộc
+  dòng đầu tiên khớp với nó. Bảng sửa luật hiện ngay "Ngân hàng có" cho từng dòng.
+* Chỉ bốc câu lẻ đã xuất bản của 8 dạng tự chấm (không Tự luận, Nói, câu của
+  ngữ liệu), trong phạm vi câu người soạn thấy được. Câu sai luật đáp án hoặc
+  media chưa sẵn sàng bị bỏ khỏi kho.
+* Xuất bản chụp **kho câu** (tối đa 2.000 câu) vào `core_assessment_quiz_version_questions`
+  với `draw_line` và điểm của dòng; dòng thiếu câu chặn xuất bản và nói dòng
+  nào, cần bao nhiêu, có bao nhiêu. Câu thêm vào ngân hàng sau đó chỉ vào kho
+  khi xuất bản lại; tab Xuất bản báo khi ngân hàng đã có thêm câu.
+* Bắt đầu lượt: mỗi dòng bốc đủ số câu, ưu tiên câu học viên chưa gặp ở các lượt
+  trước của đề; bộ câu lưu ở `paper_order.questions` nên tải lại vẫn là bộ cũ.
+  Lưu, Kiểm tra, nộp chỉ nhận câu trong bộ (`AssessmentAttemptService::onPaper`);
+  điểm tối đa = Σ số câu × điểm/câu của phiên bản.
+* Thống kê theo câu chỉ liệt kê câu đã xuất hiện, mỗi câu tính trên số lượt gặp
+  nó; bảng **Theo dòng luật** của phiên bản bốc câu mới nhất cho số lần gặp và
+  tỉ lệ đúng từng dòng. Trang bài làm ghi đây là bộ câu riêng của lượt; Xem thử
+  bốc một bộ mẫu từ bản nháp.
+* Mã: `AssessmentDrawRules` (đọc, kiểm, bốc), `AssessmentDrawService` (đếm,
+  đổi cách, lưu luật), `AssessmentQuizPublishService::draftSnapshot`,
+  `AssessmentAttemptService::drawPaperOrder`, `AssessmentPaperOrder::apply`.
 
 ---
 
@@ -1379,6 +1407,7 @@ Cập nhật 2026-11-30.
 | Đợt 3F (ADR-0036 Amendment 1.20, D5.11–D5.13): bảng quy đổi điểm chặng, cách tính tổng (cộng / trung bình, làm tròn), điểm liệt | Đã làm 2026-12-08 (`score_method`, `score_table`, `eliminatory_score` ở `core_assessment_quiz_stages`, `core_assessment_quiz_version_stages`; `total_method`, `total_rounding` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `is_eliminated` ở `core_assessment_attempt_stages`; migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4; test `CompositeScoringTest`, `AssessmentCompositeExamTest`) |
 | Menu Kiểm tra theo luồng việc (ADR-0036 Amendment 1.21, D12.6): 5 mục; Ngân hàng câu hỏi gồm tab Câu hỏi, Ngữ liệu, Tiêu chí chấm; Lịch hỏi thi thành tab của Kết quả & Chấm bài; Danh mục cuối menu | Đã làm 2026-12-09 (không đổi route, quyền, schema; test `AssessmentNavigationTest`, `AssessmentAuthoringShortcutsTest`) |
 | Xếp loại (ADR-0036 Amendment 1.22, D9.8): thang "Từ điểm → Xếp loại" cho đề và Bài thi tổ hợp, chụp vào phiên bản; nhãn của lượt đã chấm ở Kết quả, Thống kê (Phân bố xếp loại), Excel, lượt giao và trang học viên | Đã làm 2026-12-10 (`grade_scale` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `grade_label` ở `core_assessment_attempts`; migration `2026_12_10_000100_add_assessment_grade_scale`, kiểm trên MariaDB 11.4; `GradeScale`; test `AssessmentGradeScaleTest`, `AssessmentCompositeExamTest`) |
+| Bốc câu mỗi lượt (ADR-0039): Luyện tập, Bài tập lấy câu theo luật Danh mục · Độ khó · Kỹ năng · Số câu · Điểm/câu; kho chụp khi xuất bản, mỗi lượt một bộ ưu tiên câu chưa gặp; Thống kê theo dòng luật | Đã làm 2026-12-10 (`draw_rules` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `draw_line` ở `core_assessment_quiz_version_questions`; migration `2026_12_10_000200_add_assessment_draw_rules`, kiểm trên MariaDB 11.4; test `AssessmentDrawRulesTest`) |
 | Mọi mục "Không có" ở Phạm vi giai đoạn 1 | Chưa làm |
 
 Kiểm chứng: [LF-Assessment-Learner-Regression-Audit](../quality/LF-Assessment-Learner-Regression-Audit.md).
