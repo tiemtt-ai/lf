@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Services\Assessment\AssessmentMarkup;
 use App\Services\MediaService;
-use App\Services\MediaShareBlockedException;
 use App\Services\MediaShareService;
 use App\Services\MediaStorageResidueSweeper;
 use App\Services\MediaThumbnailPresenter;
@@ -43,7 +42,7 @@ class MediaFileController extends Controller
     ) {}
 
     /**
-     * Set who a Media is shared with: nobody, chosen teachers, or every teacher (ADR-0021).
+     * Set who a Media is shared with: nobody, chosen teachers, or every teacher (ADR-0021, ADR-0041 D1, D5).
      */
     public function updateShares(Request $request, int $id): JsonResponse
     {
@@ -54,11 +53,7 @@ class MediaFileController extends Controller
             'note' => ['nullable', 'string', 'max:300'],
         ]);
 
-        try {
-            $state = $this->shares->apply($request->user(), $this->customerId(), $id, $validated['scope'], $validated['user_ids'] ?? [], $validated['note'] ?? null);
-        } catch (MediaShareBlockedException $exception) {
-            return response()->json(['message' => $exception->getMessage(), 'blocked' => $exception->users], 409);
-        }
+        $state = $this->shares->apply($request->user(), $this->customerId(), $id, $validated['scope'], $validated['user_ids'] ?? [], $validated['note'] ?? null);
 
         // The list reloads right after this answer, so the message is flashed for it to show as a toast.
         $request->session()->flash('success', __('lf.LF_media_share_saved'));

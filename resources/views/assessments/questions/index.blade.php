@@ -95,7 +95,7 @@
                             data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_filters') }}">
                         <option value="">{{ __('lf.LF_assessment_share_source_all') }}</option>
                         @foreach (\App\Services\Assessment\AssessmentQuestionService::SOURCES as $sourceOption)
-                            <option value="{{ $sourceOption }}" @selected($filters['source'] === $sourceOption)>{{ __('lf.LF_assessment_share_source_'.$sourceOption) }}</option>
+                            <option value="{{ $sourceOption }}" @selected($filters['source'] === $sourceOption)>{{ \App\Services\Assessment\AssessmentSharing::sourceLabel($sourceOption, auth()->user()) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -157,12 +157,6 @@
                            href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}">
                             <x-backend-icon name="file-output" class="ui-icon" />
                             {{ __('lf.LF_assessment_question_export') }}
-                        </a>
-                        {{-- Xuất kèm tệp (ADR-0036 Amendment 1.23, D7.12): a .zip of the sheet and its pictures, sound, video. --}}
-                        <a class="ui-button ui-button--outline cursor-interaction" download data-tooltip="{{ __('lf.LF_assessment_question_export_files_tip') }}"
-                           href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '') + ['files' => 1]) }}">
-                            <x-backend-icon name="package" class="ui-icon" />
-                            {{ __('lf.LF_assessment_question_export_files') }}
                         </a>
                         @if ($exportSkipped > 0)
                             <x-info-tip :text="__('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped])" align="end" />
@@ -228,7 +222,7 @@
                             </td>
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $questions->firstItem() + $loop->index }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_question_prompt') }}">
-                                <span class="mk-name-line"><span class="mk-name-text">{{ \Illuminate\Support\Str::limit((string) $question->prompt, 140) }}</span>@if ($question->shared)<span class="ui-shared-badge">{{ __('lf.LF_assessment_share_badge') }}</span>@endif</span>
+                                <span class="mk-name-line"><span class="mk-name-text">{{ \Illuminate\Support\Str::limit((string) $question->prompt, 140) }}</span>@if ($question->share_badge)<span class="ui-shared-badge">{{ $question->share_badge }}</span>@endif</span>
                                 <p class="ui-caption">
                                     {{ __('lf.LF_assessment_question_type_'.$question->question_type) }}
                                     @if ($question->skill_type) · {{ __('lf.LF_assessment_question_skill_'.$question->skill_type) }} @endif

@@ -6,7 +6,7 @@ Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-06
+Last Updated: 2026-12-11
 
 Proposal Date: 2026-11-06
 
@@ -57,6 +57,10 @@ chốt".
   gắn mới được; câu đã gắn vẫn giữ.
 
 ## D2 — Quyền
+
+> **Thay bởi ADR-0041 D9 (2026-12-11)** ở phần "dùng được": giáo viên dùng tiêu chí
+> của mình và tiêu chí được chia sẻ cho cả trung tâm hoặc cho mình; tiêu chí mới mặc
+> định Chỉ mình tôi. Tiêu chí của quản trị lúc chuyển nhận Cả trung tâm.
 
 * Admin (`customer_admin`) thấy, sửa, lưu trữ mọi rubric của tenant.
 * Giáo viên sửa rubric của mình; **dùng được** rubric của mình và rubric do

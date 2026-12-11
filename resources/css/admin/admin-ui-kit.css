@@ -2343,6 +2343,8 @@
 .lf-admin-ui .ui-cleanup-status[data-state=clean] { border-color: var(--ui-success-border); background: var(--ui-success-soft); color: var(--ui-success); }
 .lf-admin-ui .ui-cleanup-status[data-state=dirty] { border-color: var(--ui-warning-soft); background: var(--ui-warning-soft); color: var(--ui-warning); }
 .lf-admin-ui .ui-share__stack { display: grid; gap: 16px; }
+/* Chia sẻ ba mức (ADR-0041 D6): its fields sit in the dialog's own grid, full width like the other choices. */
+.lf-admin-ui .ui-share-audience { display: contents; }
 .lf-admin-ui .ui-usage-list { margin: 0; padding: 0; list-style: none; }
 .lf-admin-ui .ui-usage-list__item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--ui-border); }
 .lf-admin-ui .ui-usage-list__item:last-child { border-bottom: 0; }

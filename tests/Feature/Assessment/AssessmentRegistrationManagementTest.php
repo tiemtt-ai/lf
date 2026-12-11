@@ -288,6 +288,10 @@ class AssessmentRegistrationManagementTest extends TestCase
         $this->actingAs($user)->postJson($base.'/quizzes/'.$quiz.'/questions', ['quiz_section_id' => $section, 'question_ids' => [$question]], self::AJAX)
             ->assertCreated();
         $this->actingAs($user)->post($base.'/quizzes/'.$quiz.'/publish')->assertSessionHasNoErrors();
+        // An admin's quiz here is a đề chung: shared with every teacher (ADR-0041 D9).
+        if ($user->role === 'customer_admin') {
+            $this->actingAs($user)->putJson($base.'/quizzes/share', ['scope' => 'selected', 'ids' => [$quiz], 'share_scope' => 'all_teachers'], self::AJAX)->assertOk();
+        }
 
         return $quiz;
     }

@@ -13,7 +13,7 @@
 @section('content')
 @php
     $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['assessment_type'] || $filters['status'] || $filters['question_type'] || $filters['source'];
-    $common = $filters['source'] === 'common';
+    $listFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
     $statusClass = ['draft' => 'ui-status--draft', 'published' => 'ui-status--active', 'archived' => 'ui-status--archived'];
     $columns = $showAuthor ? 9 : 8;
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_filters')).'"';
@@ -44,6 +44,23 @@
         </x-slot:after>
     </x-ui-list-head>
     @include('assessments.quizzes.uses-dialog')
+    {{-- ADR-0041 D9.7: đề thi and Bài thi tổ hợp an admin shares with every teacher (most came from the old Đề chung),
+         to review. --}}
+    @php
+        $sharedSingle = (int) ($sharedExams->single ?? 0);
+        $sharedComposite = (int) ($sharedExams->composite ?? 0);
+    @endphp
+    @if ($sharedSingle + $sharedComposite > 0)
+        <p class="ui-caption ui-asm-share-reminder" role="note">
+            {{ trans_choice('lf.LF_assessment_quiz_shared_exams', $sharedSingle + $sharedComposite, ['count' => $sharedSingle + $sharedComposite]) }}
+            @if ($sharedSingle > 0)
+                <a href="{{ route($routePrefix.'.index', ['source' => 'shared', 'assessment_type' => 'exam']) }}">{{ trans_choice('lf.LF_assessment_quiz_shared_exams_single', $sharedSingle, ['count' => $sharedSingle]) }}</a>
+            @endif
+            @if ($sharedComposite > 0)
+                <a href="{{ route($routePrefix.'.index', ['source' => 'shared', 'assessment_type' => 'composite']) }}">{{ trans_choice('lf.LF_assessment_quiz_shared_exams_composite', $sharedComposite, ['count' => $sharedComposite]) }}</a>
+            @endif
+        </p>
+    @endif
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters">
@@ -59,16 +76,21 @@
                     </div>
                 </div>
 
-                {{-- Nguồn (ADR-0040 D5.2): a teacher's own quizzes, or Đề chung (the admins' published ones) to try or copy. --}}
-                @if ($isTeacher)
-                    <div class="ui-field mk-search">
-                        <label class="ui-field__label ui-sr-only" for="assessment-quiz-source">{{ __('lf.LF_assessment_share_source') }}</label>
-                        <select id="assessment-quiz-source" name="source" data-ui-kit-select {!! $selectLabels !!}>
+                {{-- Nguồn (ADR-0041 D6.4): a teacher's own quizzes, the ones shared with them (to try, give or copy), or
+                     both; an admin's Đang chia sẻ. --}}
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="assessment-quiz-source">{{ __('lf.LF_assessment_share_source') }}</label>
+                    <select id="assessment-quiz-source" name="source" data-ui-kit-select {!! $selectLabels !!}>
+                        @if ($isTeacher)
                             <option value="">{{ __('lf.LF_assessment_quiz_source_mine') }}</option>
-                            <option value="common" @selected($common)>{{ __('lf.LF_assessment_quiz_source_common') }}</option>
-                        </select>
-                    </div>
-                @endif
+                            <option value="shared" @selected($filters['source'] === 'shared')>{{ \App\Services\Assessment\AssessmentSharing::sourceLabel('shared', auth()->user()) }}</option>
+                            <option value="all" @selected($filters['source'] === 'all')>{{ __('lf.LF_assessment_share_source_all') }}</option>
+                        @else
+                            <option value="">{{ __('lf.LF_assessment_share_source_all') }}</option>
+                            <option value="shared" @selected($filters['source'] === 'shared')>{{ \App\Services\Assessment\AssessmentSharing::sourceLabel('shared', auth()->user()) }}</option>
+                        @endif
+                    </select>
+                </div>
 
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-quiz-category">{{ __('lf.LF_assessment_question_category') }}</label>
@@ -141,6 +163,14 @@
                         {{ __('lf.LF_assessment_composite_create') }}
                     </button>
                 </x-slot:create>
+                {{-- Chia sẻ (ADR-0041 D9): the single quizzes checked, or every one of the filters; the popup counts them. --}}
+                <button type="button" class="ui-button ui-button--outline cursor-interaction"
+                        data-ui-bulk-open data-ui-bulk-open-any data-ui-bulk-open-all
+                        data-url-base="{{ route($routePrefix.'.share.create', $listFilters) }}" data-url="{{ route($routePrefix.'.share.create', $listFilters) }}"
+                        data-ui-dialog-form-open data-ui-dialog-form-for="assessment-quiz-list" aria-haspopup="dialog">
+                    <x-backend-icon name="share-2" class="ui-icon" />
+                    {{ __('lf.LF_assessment_share_button') }}<span data-ui-bulk-open-count data-text-selected=" (:count)" aria-live="polite"></span>
+                </button>
                 <button type="button" class="ui-button ui-button--outline cursor-interaction" disabled
                         data-ui-bulk-open data-url-base="{{ route($routePrefix.'.graders.create') }}"
                         data-ui-dialog-form-open data-ui-dialog-form-for="assessment-quiz-list" aria-haspopup="dialog">
@@ -189,7 +219,7 @@
                         @endphp
                         <tr>
                             <td class="ui-check-cell" data-label="{{ __('lf.LF_assessment_quiz_select') }}">
-                                @if ($common)
+                                @if (! $quiz->mine)
                                     <span class="ui-bulk-lock" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_quiz_common_tip') }}" data-tooltip-align="start">
                                         <input type="checkbox" class="ui-bulk-box" disabled aria-label="{{ __('lf.LF_assessment_quiz_common_tip') }}">
                                     </span>
@@ -208,7 +238,7 @@
                             </td>
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $quizzes->firstItem() + $loop->index }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_quiz_title') }}">
-                                <span class="mk-name-line">@if ($common)<span class="mk-name-text" title="{{ $quiz->title }}">{{ $quiz->title }}</span><span class="ui-shared-badge">{{ __('lf.LF_assessment_quiz_source_common') }}</span>@else<a class="mk-name-text" href="{{ route($routePrefix.'.show', $quiz->id) }}" title="{{ $quiz->title }}">{{ $quiz->title }}</a>@endif</span>
+                                <span class="mk-name-line">@if (! $quiz->mine)<span class="mk-name-text" title="{{ $quiz->title }}">{{ $quiz->title }}</span>@else<a class="mk-name-text" href="{{ route($routePrefix.'.show', $quiz->id) }}" title="{{ $quiz->title }}">{{ $quiz->title }}</a>@endif @if ($quiz->share_badge)<span class="ui-shared-badge">{{ $quiz->share_badge }}</span>@endif</span>
                                 @php
                                     // Each part keeps to one line; the caption breaks only after a "·" (rà lại 2026-12-07).
                                     $metaParts = array_values(array_filter([
@@ -248,8 +278,10 @@
                                 <span class="ui-status {{ $statusClass[$quiz->status] ?? '' }}">{{ __('lf.LF_assessment_quiz_status_'.$quiz->status) }}</span>
                             </td>
                             <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
-                                {{-- Đề chung (ADR-0040 D5.2): only Xem thử and Nhân bản. --}}
-                                @if ($common)
+                                {{-- Shared with this teacher (ADR-0041 D4): only Xem thử and Nhân bản; a Bài thi tổ hợp is given from Giao bài. --}}
+                                @if (! $quiz->mine && $quiz->quiz_kind === 'composite')
+                                <span class="mk-na ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_quiz_shared_composite_tip') }}" aria-description="{{ __('lf.LF_assessment_quiz_shared_composite_tip') }}">—</span>
+                                @elseif (! $quiz->mine)
                                 <a class="ux-row-edit cursor-interaction" href="{{ route($routePrefix.'.preview', $quiz->id) }}" target="_blank" rel="noopener"
                                    aria-label="{{ __('lf.LF_assessment_preview') }}: {{ $quiz->title }}" data-tooltip="{{ __('lf.LF_assessment_preview') }}">
                                     <x-backend-icon name="eye" class="ui-icon" />
@@ -296,6 +328,6 @@
             :page-size-option="__('lf.LF_assessment_category_page_size_option', ['count' => $quizzes->perPage()])" />
     </section>
 
-    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-quiz-dialog-title assessment-quiz-graders-dialog-title'])
+    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-quiz-dialog-title assessment-quiz-graders-dialog-title assessment-share-dialog-title'])
 </div>
 @endsection

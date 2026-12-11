@@ -634,22 +634,6 @@
                           placeholder="{{ __('lf.LF_assessment_question_explanation_placeholder') }}">{{ $content?->explanation }}</textarea>
             </div>
 
-            {{-- Dùng chung (ADR-0040 D1, D7): a lone question; a child follows its passage. --}}
-            @if (! $passage && $readOnlyBy === null)
-                <div class="ui-field ui-field--full">
-                    <input type="hidden" name="is_shared" value="0">
-                    <label class="ui-switch-row" for="assessment-question-form-shared">
-                        <span class="ui-switch-row__text">
-                            <b>{{ __('lf.LF_assessment_share_switch') }}</b>
-                            <small>{{ __('lf.LF_assessment_share_switch_help') }}</small>
-                        </span>
-                        <span class="ui-switch">
-                            <input id="assessment-question-form-shared" type="checkbox" role="switch" name="is_shared" value="1" @checked($question?->is_shared)>
-                            <span></span>
-                        </span>
-                    </label>
-                </div>
-            @endif
         </div>
         @if ($readOnlyBy !== null)
             </fieldset>

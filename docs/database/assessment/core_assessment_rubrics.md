@@ -1,12 +1,12 @@
 # Table: core_assessment_rubrics
 
-Version: 2.1
+Version: 2.2
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-06
+Last Updated: 2026-12-11
 
 Document Path: database/assessment/core_assessment_rubrics.md
 
@@ -94,6 +94,31 @@ FOREIGN KEY (created_by) REFERENCES users(id);
 FOREIGN KEY (updated_by) REFERENCES users(id);
 FOREIGN KEY (category_id, customer_id) REFERENCES core_assessment_categories(id, customer_id); -- Amendment 1.1, RESTRICT
 ```
+
+## Amendment 2026-12-11 (ADR-0041 Amendment 1.1, Approved — Owner 2026-12-11) — Chia sẻ ba mức
+
+Theo [ADR-0041](../../adr/ADR-0041-Resource-Sharing-Levels.md) D7: tiêu chí chấm có ba mức
+Chỉ mình tôi / Người được chọn / Cả trung tâm. Cột dưới đây là Cả trung tâm; Người
+được chọn là các dòng [`core_assessment_shares`](core_assessment_shares.md) có
+`rubric_id`. Migration `2026_12_11_000200_add_quiz_rubric_sharing`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| is_shared | BOOLEAN NOT NULL DEFAULT false | Cả trung tâm: mọi giáo viên của trung tâm dùng được. |
+| shared_by | BIGINT UNSIGNED NULL | Người đặt Cả trung tâm; NULL khi không ở mức đó. |
+| shared_at | TIMESTAMP NULL | Lúc đặt Cả trung tâm; NULL khi không ở mức đó. |
+
+```sql
+CONSTRAINT chk_asm_rubric_shared_stamp CHECK ((is_shared = true) = (shared_at IS NOT NULL) AND (shared_at IS NULL) = (shared_by IS NULL));
+INDEX idx_asm_rubrics_shared (customer_id, is_shared, status);
+FOREIGN KEY fk_asm_rb_shared_by (shared_by) REFERENCES users(id);
+```
+
+* Giáo viên **dùng** (chọn cho câu, Xem) tiêu chí của mình, ở mức Cả trung tâm
+  hoặc chọn mình; chỉ **sửa** tiêu chí của mình. Thu hẹp chia sẻ không gỡ tiêu chí
+  khỏi câu đang dùng.
+* Dữ liệu có sẵn: tiêu chí của quản trị nhận `is_shared = true`
+  (`shared_by = created_by`); của giáo viên false.
 
 ## Sample Data
 

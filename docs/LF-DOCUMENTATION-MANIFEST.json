@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0",
-  "generated_or_updated_at": "2026-12-01",
+  "generated_or_updated_at": "2026-12-11",
   "root": "docs",
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 383,
+  "document_count": 386,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -1198,7 +1198,8 @@
         "adr/ADR-0007-SaaS-Tenant-Foundation.md",
         "adr/ADR-0018-Media-PII-And-External-Processing-Boundary.md",
         "database/media/media_file_shares.md",
-        "quality/LF-Media-Sharing-Proposal.md"
+        "quality/LF-Media-Sharing-Proposal.md",
+        "adr/ADR-0041-Resource-Sharing-Levels.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"
@@ -2048,7 +2049,58 @@
         "adr/ADR-0036-Assessment-Universal-Platform.md",
         "quality/LF-Assessment-Shared-Bank-Proposal.md",
         "database/assessment/core_assessment_questions.md",
-        "database/assessment/core_assessment_passages.md"
+        "database/assessment/core_assessment_passages.md",
+        "adr/ADR-0041-Resource-Sharing-Levels.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "adr/ADR-0041-Resource-Sharing-Levels.md",
+      "title": "ADR-0041 — Chia sẻ tài nguyên ba mức",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "media",
+        "permissions",
+        "sharing"
+      ],
+      "keywords": {
+        "vi": [
+          "chia sẻ",
+          "chỉ mình tôi",
+          "người được chọn",
+          "cả trung tâm",
+          "thu hồi chia sẻ"
+        ],
+        "en": [
+          "sharing levels",
+          "share with people",
+          "revoke sharing"
+        ]
+      },
+      "identifiers": [
+        "ADR-0041",
+        "core_assessment_shares",
+        "AssessmentSharing",
+        "MediaShareService"
+      ],
+      "related_documents": [
+        "adr/ADR-0021-Media-Sharing-Within-Tenant.md",
+        "adr/ADR-0040-Assessment-Shared-Bank.md",
+        "quality/LF-Resource-Sharing-Proposal.md",
+        "database/assessment/core_assessment_shares.md",
+        "database/media/media_file_shares.md",
+        "database/assessment/core_assessment_quizzes.md",
+        "database/assessment/core_assessment_rubrics.md",
+        "adr/ADR-0026-Assessment-Rubric.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"
@@ -4681,6 +4733,45 @@
       ],
       "related_documents": [
         "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_shares.md",
+      "title": "Table: core_assessment_shares",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question",
+        "sharing"
+      ],
+      "keywords": {
+        "vi": [
+          "lược đồ bảng",
+          "tài liệu cơ sở dữ liệu",
+          "chia sẻ câu hỏi",
+          "người được chọn"
+        ],
+        "en": [
+          "table schema",
+          "database documentation",
+          "assessment sharing",
+          "share recipients"
+        ]
+      },
+      "identifiers": [
+        "core_assessment_shares"
+      ],
+      "related_documents": [
+        "adr/ADR-0041-Resource-Sharing-Levels.md",
         "database/assessment/README.md"
       ],
       "superseded_by": null,
@@ -14712,6 +14803,57 @@
       ],
       "related_documents": [
         "LF-Development-Standards.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "quality/LF-Resource-Sharing-Proposal.md",
+      "title": "LF Resource Sharing Proposal",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Approved",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "media",
+        "permissions",
+        "sharing"
+      ],
+      "keywords": {
+        "vi": [
+          "chia sẻ",
+          "riêng tư",
+          "dùng chung",
+          "người được chọn",
+          "cả trung tâm",
+          "giáo viên",
+          "tiêu chí chấm",
+          "đề"
+        ],
+        "en": [
+          "resource sharing",
+          "private",
+          "share with people",
+          "tenant-wide sharing",
+          "teacher scope"
+        ]
+      },
+      "identifiers": [
+        "AssessmentSharing",
+        "MediaShareService",
+        "AssessmentRubricService",
+        "AssessmentQuizService"
+      ],
+      "related_documents": [
+        "adr/ADR-0021-Media-Sharing-Within-Tenant.md",
+        "adr/ADR-0033-Teacher-Permissions-And-Tenant-Owner.md",
+        "adr/ADR-0040-Assessment-Shared-Bank.md",
+        "adr/ADR-0041-Resource-Sharing-Levels.md",
+        "quality/LF-Assessment-Shared-Bank-Proposal.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

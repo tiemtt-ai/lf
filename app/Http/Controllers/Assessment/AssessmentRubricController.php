@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentQuestionService;
 use App\Services\Assessment\AssessmentRubricService as Rubrics;
+use App\Services\Assessment\AssessmentSharing;
 use App\Support\TenantContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,47 +31,130 @@ final class AssessmentRubricController extends Controller
     {
         $customerId = $this->customerId();
         $user = $request->user();
+        $filters = $this->filters($request);
+        $count = fn (string $table, string $column) => fn ($query) => $query->from($table)->selectRaw('count(*)')
+            ->whereColumn($table.'.'.$column, 'r.id')->where($table.'.customer_id', $customerId);
+
+        $rubrics = $this->filtered($this->rubrics->usable($customerId, $user), $filters, $customerId, $user)
+            ->leftJoin('users as author', 'author.id', '=', 'r.created_by')
+            ->select('r.*', 'author.name as author_name')
+            ->selectSub($count(Rubrics::ITEMS_TABLE, 'rubric_id'), 'item_count')
+            ->selectSub($count(AssessmentQuestionService::TABLE, 'rubric_id'), 'question_count')
+            ->selectSub(AssessmentSharing::peopleCount($customerId, 'rubric_id', 'r.id'), 'share_people')
+            ->orderByDesc('r.created_at')
+            ->orderByDesc('r.id')
+            ->paginate(10)
+            ->withQueryString();
+        $canEdit = fn (object $rubric) => $user->role === 'customer_admin' || (int) $rubric->created_by === (int) $user->id;
+        // The level of each row (ADR-0041 D6.4): with whom for its creator and an admin, "shared with me" for the others.
+        $rubrics->getCollection()->each(function (object $rubric) use ($canEdit): void {
+            $rubric->share_badge = AssessmentSharing::badge((bool) $rubric->is_shared, (int) $rubric->share_people, $canEdit($rubric));
+        });
+
+        return view('assessments.rubrics.index', [
+            'rubrics' => $rubrics,
+            'keyword' => $filters['keyword'],
+            'status' => $filters['status'],
+            'skill' => $filters['skill_type'],
+            'categoryId' => $filters['category_id'],
+            'source' => $filters['source'],
+            'filters' => $filters,
+            // The filter offers the active categories with their path, as on Câu hỏi; a rubric shows its own path.
+            'categories' => $this->categories->options($customerId, $filters['category_id']),
+            'paths' => $this->categories->paths($customerId),
+            'routePrefix' => $this->routePrefix($request),
+            'canEdit' => $canEdit,
+        ]);
+    }
+
+    /** @return array{keyword: string, status: string|null, skill_type: string|null, category_id: int|null, source: string|null} */
+    private function filters(Request $request): array
+    {
         $validated = $request->validate([
             'keyword' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', 'string'],
             'skill_type' => ['nullable', 'string'],
             'category_id' => ['nullable', 'integer'],
+            'source' => ['nullable', 'string'],
         ]);
-        $keyword = trim($validated['keyword'] ?? '');
-        // Lọc Kỹ năng (Owner 2026-12-06); an unknown value filters nothing.
-        $skill = in_array($validated['skill_type'] ?? null, AssessmentQuestionService::SKILLS, true) ? $validated['skill_type'] : null;
-        $status = in_array($validated['status'] ?? null, Rubrics::STATUSES, true) ? $validated['status'] : null;
-        // Lọc Danh mục (ADR-0026 Amendment 1.1, D8.4): the category chosen only, not its children, as on Câu hỏi.
-        $categoryId = isset($validated['category_id']) ? (int) $validated['category_id'] : null;
-        $count = fn (string $table, string $column) => fn ($query) => $query->from($table)->selectRaw('count(*)')
-            ->whereColumn($table.'.'.$column, 'r.id')->where($table.'.customer_id', $customerId);
 
-        $rubrics = $this->rubrics->usable($customerId, $user)
-            ->leftJoin('users as author', 'author.id', '=', 'r.created_by')
-            ->when($keyword !== '', fn ($query) => $query->where('r.title', 'like', '%'.$keyword.'%'))
-            ->when($status, fn ($query) => $query->where('r.status', $status))
-            ->when($skill, fn ($query) => $query->where('r.skill_type', $skill))
-            ->when($categoryId, fn ($query, $id) => $query->where('r.category_id', $id))
-            ->select('r.*', 'author.name as author_name')
-            ->selectSub($count(Rubrics::ITEMS_TABLE, 'rubric_id'), 'item_count')
-            ->selectSub($count(AssessmentQuestionService::TABLE, 'rubric_id'), 'question_count')
-            ->orderByDesc('r.created_at')
-            ->orderByDesc('r.id')
-            ->paginate(10)
-            ->withQueryString();
+        return [
+            'keyword' => trim($validated['keyword'] ?? ''),
+            'status' => in_array($validated['status'] ?? null, Rubrics::STATUSES, true) ? $validated['status'] : null,
+            // Lọc Kỹ năng (Owner 2026-12-06); an unknown value filters nothing.
+            'skill_type' => in_array($validated['skill_type'] ?? null, AssessmentQuestionService::SKILLS, true) ? $validated['skill_type'] : null,
+            // Lọc Danh mục (ADR-0026 Amendment 1.1, D8.4): the category chosen only, not its children, as on Câu hỏi.
+            'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
+            // Nguồn (ADR-0041 D6.4): Của tôi, Được chia sẻ với tôi (Đang chia sẻ for an admin).
+            'source' => in_array($validated['source'] ?? null, ['mine', 'shared'], true) ? $validated['source'] : null,
+        ];
+    }
 
-        return view('assessments.rubrics.index', [
-            'rubrics' => $rubrics,
-            'keyword' => $keyword,
-            'status' => $status,
-            'skill' => $skill,
-            'categoryId' => $categoryId,
-            // The filter offers the active categories with their path, as on Câu hỏi; a rubric shows its own path.
-            'categories' => $this->categories->options($customerId, $categoryId),
-            'paths' => $this->categories->paths($customerId),
-            'routePrefix' => $this->routePrefix($request),
-            'canEdit' => fn (object $rubric) => $user->role === 'customer_admin' || (int) $rubric->created_by === (int) $user->id,
+    /** @param  array<string, mixed>  $filters */
+    private function filtered(Builder $query, array $filters, int $customerId, $user): Builder
+    {
+        $admin = $user->role === 'customer_admin';
+
+        return $query
+            ->when($filters['keyword'] !== '', fn ($query) => $query->where('r.title', 'like', '%'.$filters['keyword'].'%'))
+            ->when($filters['status'], fn ($query, $status) => $query->where('r.status', $status))
+            ->when($filters['skill_type'], fn ($query, $skill) => $query->where('r.skill_type', $skill))
+            ->when($filters['category_id'], fn ($query, $id) => $query->where('r.category_id', $id))
+            ->when($filters['source'] === 'mine', fn ($query) => $query->where('r.created_by', $user->id))
+            ->when($filters['source'] === 'shared', fn ($query) => $admin
+                ? AssessmentSharing::whereShared($query, 'r', 'rubric_id', $customerId)
+                : $query->where('r.created_by', '<>', $user->id));
+    }
+
+    /** Hộp Chia sẻ (ADR-0041 D6.2, D9): the rubrics checked that the user may change, or every such one of the filters. */
+    public function shareDialog(Request $request): View
+    {
+        abort_unless($request->ajax(), 404);
+        $customerId = $this->customerId();
+        $filters = $this->filters($request);
+        $rows = $this->shareable($request, $filters, 'selected', $this->ids($request->query('ids', [])))->get(['r.id', 'r.is_shared']);
+
+        return view('assessments.partials.share-dialog', [
+            'kind' => 'rubric',
+            'action' => route($this->routePrefix($request).'.share.store'),
+            'ids' => $rows->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            'state' => $rows->count() === 1 ? AssessmentSharing::states($customerId, 'rubric_id', $rows)[(int) $rows->first()->id] : null,
+            'recipients' => AssessmentSharing::recipients($customerId, $request->user()),
+            'filters' => array_filter($filters, fn ($value) => $value !== null && $value !== ''),
+            'filterCount' => $this->shareable($request, $filters, 'filter', [])->count(),
         ]);
+    }
+
+    public function share(Request $request): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'scope' => ['required', Rule::in(['selected', 'filter'])],
+            'share_scope' => ['required', Rule::in(AssessmentSharing::SCOPES)],
+            'share_user_ids' => ['nullable', 'array', 'max:'.AssessmentSharing::MAX_PEOPLE],
+            'ids' => ['nullable', 'array', 'max:100'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+        $customerId = $this->customerId();
+        $people = AssessmentSharing::chosen($customerId, $validated['share_scope'], $validated['share_user_ids'] ?? []);
+        $rows = $this->shareable($request, $this->filters($request), $validated['scope'], $this->ids($validated['ids'] ?? []));
+        $result = AssessmentSharing::apply($rows, 'rubric', $customerId, $validated['share_scope'], $people, $request->user());
+        $message = trans_choice('lf.LF_assessment_share_done_rubric', $result['changed'], ['count' => $result['changed']]);
+
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
+    }
+
+    /** @param  list<int>  $ids */
+    private function shareable(Request $request, array $filters, string $scope, array $ids): Builder
+    {
+        $query = $this->rubrics->editable($this->customerId(), $request->user(), 'r');
+
+        return $scope === 'filter' ? $this->filtered($query, $filters, $this->customerId(), $request->user()) : $query->whereIn('r.id', $ids);
+    }
+
+    /** @return list<int> */
+    private function ids(mixed $ids): array
+    {
+        return collect(is_array($ids) ? $ids : [])->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->unique()->take(100)->values()->all();
     }
 
     public function create(Request $request): View

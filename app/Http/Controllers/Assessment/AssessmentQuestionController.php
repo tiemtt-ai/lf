@@ -80,6 +80,8 @@ final class AssessmentQuestionController extends Controller
             ->selectSub($count('core_assessment_quiz_version_questions'), 'version_count')
             ->selectSub($count('core_assessment_quiz_questions'), 'quiz_count')
             ->selectSub($count(AssessmentPromptMediaService::TABLE), 'media_count')
+            ->selectSub(AssessmentSharing::peopleCount($customerId, 'question_id', 'q.id'), 'share_people')
+            ->selectSub(AssessmentSharing::peopleCount($customerId, 'passage_id', 'q.passage_id'), 'passage_share_people')
             ->orderByDesc('q.created_at')
             ->orderByDesc('q.id')
             ->paginate(10)
@@ -87,7 +89,10 @@ final class AssessmentQuestionController extends Controller
         AssessmentMarkup::plainPrompts($questions->getCollection());
         $questions->getCollection()->each(function (object $question) use ($user): void {
             $question->can_edit = Questions::editableBy($question, $user);
-            $question->shared = (bool) $question->is_shared || (bool) $question->passage_shared;
+            // Chia sẻ (ADR-0041 D6.4): a child question shows its passage's level.
+            $question->share_badge = $question->passage_id === null
+                ? AssessmentSharing::badge((bool) $question->is_shared, (int) $question->share_people, $question->can_edit)
+                : AssessmentSharing::badge((bool) $question->passage_shared, (int) $question->passage_share_people, $question->can_edit);
         });
         // Xuất Excel leaves out what only the form can write; the list says how many of the filtered ones.
         $exportSkipped = $this->filtered($this->questions->scoped($customerId, $user, 'q'), $filters, $user)
@@ -154,19 +159,21 @@ final class AssessmentQuestionController extends Controller
     }
 
     /**
-     * Dùng chung hàng loạt (ADR-0040 D2.3): the rows checked, or every row of the list's filters, that the user may
-     * change. Child questions follow their passage and are left out.
+     * Hộp thoại Chia sẻ, hàng loạt (ADR-0040 D2.3, ADR-0041 D6): the rows checked, or every row of the list's filters,
+     * that the user may change. Child questions follow their passage and are left out. One row checked opens on its level.
      */
     public function shareDialog(Request $request): View
     {
         abort_unless($request->ajax(), 404);
         $filters = $this->filters($request);
-        $ids = $this->shareable($request, $filters, 'selected', $this->ids($request->query('ids', [])))->pluck('q.id')->map(fn ($id) => (int) $id)->all();
+        $rows = $this->shareable($request, $filters, 'selected', $this->ids($request->query('ids', [])))->get(['q.id', 'q.is_shared']);
 
         return view('assessments.partials.share-dialog', [
             'kind' => 'question',
             'action' => route($this->routePrefix($request).'.share.store'),
-            'ids' => $ids,
+            'ids' => $rows->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            'state' => $rows->count() === 1 ? AssessmentSharing::states($this->customerId(), 'question_id', $rows)[(int) $rows->first()->id] : null,
+            'recipients' => AssessmentSharing::recipients($this->customerId(), $request->user()),
             'filters' => array_filter($filters, fn ($value) => $value !== null && $value !== ''),
             'filterCount' => $this->shareable($request, $filters, 'filter', [])->count(),
         ]);
@@ -176,15 +183,16 @@ final class AssessmentQuestionController extends Controller
     {
         $validated = $request->validate([
             'scope' => ['required', Rule::in(['selected', 'filter'])],
-            'shared' => ['required', 'boolean'],
+            'share_scope' => ['required', Rule::in(AssessmentSharing::SCOPES)],
+            'share_user_ids' => ['nullable', 'array', 'max:'.AssessmentSharing::MAX_PEOPLE],
             'ids' => ['nullable', 'array', 'max:100'],
             'ids.*' => ['integer', 'distinct'],
         ]);
-        $shared = (bool) $validated['shared'];
+        $people = AssessmentSharing::chosen($this->customerId(), $validated['share_scope'], $validated['share_user_ids'] ?? []);
         $rows = $this->shareable($request, $this->filters($request), $validated['scope'], $this->ids($validated['ids'] ?? []));
-        $result = AssessmentSharing::set($rows, Questions::TABLE, $this->customerId(), $shared, $request->user(), false);
+        $result = AssessmentSharing::apply($rows, 'question', $this->customerId(), $validated['share_scope'], $people, $request->user());
 
-        return $this->shareResponse($request, $result, $shared, 'question');
+        return $this->shareResponse($request, $result, 'question');
     }
 
     private function shareable(Request $request, array $filters, string $scope, array $ids): Builder
@@ -201,9 +209,9 @@ final class AssessmentQuestionController extends Controller
     }
 
     /** @param  array{changed: int, others: int}  $result */
-    private function shareResponse(Request $request, array $result, bool $shared, string $kind): JsonResponse|RedirectResponse
+    private function shareResponse(Request $request, array $result, string $kind): JsonResponse|RedirectResponse
     {
-        $message = trans_choice('lf.LF_assessment_share_done_'.($shared ? 'on' : 'off').'_'.$kind, $result['changed'], ['count' => $result['changed']]);
+        $message = trans_choice('lf.LF_assessment_share_done_'.$kind, $result['changed'], ['count' => $result['changed']]);
         if ($result['others'] > 0) {
             $message .= ' '.trans_choice('lf.LF_assessment_share_still_used', $result['others'], ['count' => $result['others']]);
         }
@@ -543,7 +551,6 @@ final class AssessmentQuestionController extends Controller
             'rubric_id' => ['nullable', 'integer', 'min:1'],
             'allow_file_answer' => ['nullable', 'boolean'],
             'keep_option_order' => ['nullable', 'boolean'],
-            'is_shared' => ['nullable', 'boolean'],
             // ADR-0036 D10: the transcript of the audio prompt, an essay's length and a recording's time.
             'transcript' => ['nullable', 'string', 'max:50000'],
             'answer_length_unit' => ['nullable', 'string', Rule::in(AnswerLength::UNITS)],
@@ -638,8 +645,6 @@ final class AssessmentQuestionController extends Controller
             'rubric_id' => isset($validated['rubric_id']) ? (int) $validated['rubric_id'] : null,
             'allow_file_answer' => (bool) ($validated['allow_file_answer'] ?? false),
             'keep_option_order' => (bool) ($validated['keep_option_order'] ?? false),
-            // Dùng chung (ADR-0040 D2): only a form that shows the switch sends it.
-            ...($request->has('is_shared') ? ['is_shared' => $request->boolean('is_shared')] : []),
             // Lời thoại belongs to the audio (ADR-0036 D10.2): a question left without one keeps none (rà UI 2026-12-03).
             'transcript' => $this->keepsAudio($request, $questionId) ? $nullable($validated['transcript'] ?? null) : null,
             'answer_length' => $this->answerLength($validated, $type),

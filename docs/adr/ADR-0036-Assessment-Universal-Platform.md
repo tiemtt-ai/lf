@@ -6,7 +6,7 @@ Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-10
+Last Updated: 2026-12-11
 
 Proposal Date: 2026-11-27
 
@@ -1175,6 +1175,12 @@ viên, còn `active` ở lớp (không gồm trợ giảng), như D4.6 và Owner
 
 ## D4.13 — Đề chung
 
+> **Mở rộng bởi ADR-0041 D9 (2026-12-11).** "Đề chung" nay là đề đã
+> xuất bản được chia sẻ cho giáo viên (Cả trung tâm hoặc Người được chọn), của quản
+> trị hay của giáo viên khác; đề mới mặc định Chỉ mình tôi. Đề đơn đã xuất bản của
+> quản trị lúc chuyển nhận Cả trung tâm. Từ ADR-0041 Amendment 1.2 Bài thi tổ hợp
+> cũng vậy (người nhận chỉ giao); quy tắc "do quản trị tạo" dưới đây không còn dùng.
+
 1. **Đề chung** là đề (đơn hoặc bài thi tổ hợp) do quản trị tạo. Giáo viên có quyền
    soạn và giao đề (`assessment.authoring`) chọn được đề chung **đã xuất bản** khi
    Giao bài và khi tạo Giao lặp lại, cho lớp mình dạy hoặc học viên các lớp đó.
@@ -1749,7 +1755,7 @@ Owner: "Duyệt cả 5" — theo khuyến nghị của đề xuất:
 
 # Amendment 1.23 — Nhập Excel đủ dạng câu (Approved 2026-12-10)
 
-> Đã làm 2026-12-10: `AssessmentQuestionImportService` (`open()`, .zip, dòng Ngữ liệu, cột tệp, `exportData()`), `Matching` / `Ordering` `importFields` / `exportCells`, `MediaService::assertAcceptable`, nút Xuất kèm tệp; test `AssessmentExcelFullImportTest`, `AssessmentQuestionImportTest`, `AssessmentPartialScoringTest`. Không migration.
+> Đã làm 2026-12-10: `AssessmentQuestionImportService` (`open()`, .zip, dòng Ngữ liệu, cột tệp, `exportData()`), `Matching` / `Ordering` `importFields` / `exportCells`, `MediaService::assertAcceptable`; test `AssessmentExcelFullImportTest`, `AssessmentQuestionImportTest`, `AssessmentPartialScoringTest`. Không migration.
 
 Đề xuất:
 [LF-Assessment-Full-Excel-Import-Proposal](../quality/LF-Assessment-Full-Excel-Import-Proposal.md).
@@ -1784,9 +1790,9 @@ xếp chỉ soạn bằng form) và phần ngữ liệu, tệp của D7.7. Khôn
      như form. Tệp nào vẫn bị Media từ chối thì câu vẫn lưu, thông báo nêu tên tệp.
    * Ảnh của từng lựa chọn vẫn chỉ gắn bằng form (câu có ảnh lựa chọn: Xuất Excel
      bỏ như trước).
-4. **Xuất Excel** có thêm **Xuất kèm tệp (.zip)**: tệp Excel và các tệp media;
-   tên trong cột là `mã media-tên tệp`, nên nhập lại được ngay. Xuất thường (.xlsx)
-   vẫn ghi tên tệp ở ba cột.
+4. **Xuất Excel** (.xlsx) ghi tên tệp ở ba cột, dạng `mã media-tên tệp`. *Cập
+   nhật 2026-12-11: Owner bỏ nút Xuất kèm tệp (.zip) cùng code; xuất chỉ còn tệp
+   Excel.*
 5. Giữ nguyên: nội dung chữ thường (D7.7), một dòng lỗi thì không lưu gì, tối đa
    500 dòng mỗi lần nhập (tính cả dòng Ngữ liệu), 5.000 câu mỗi lần xuất; .zip
    theo giới hạn tệp hiện có. Câu, ngữ liệu nhập vào không Dùng chung (ADR-0040).

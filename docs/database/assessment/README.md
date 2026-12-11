@@ -6,7 +6,7 @@ Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-12-06
+Last Updated: 2026-12-11
 
 Document Path: database/assessment/README.md
 
@@ -137,6 +137,7 @@ Miền này tạo bằng chứng đánh giá; không tự đổi trạng thái c
 | [core_assessment_question_contents](core_assessment_question_contents.md) | Đề bài, giải thích, đáp án mẫu |
 | [core_assessment_question_options](core_assessment_question_options.md) | Lựa chọn và đáp án chấp nhận |
 | [core_assessment_question_media](core_assessment_question_media.md) | Media của câu hỏi hoặc ngữ liệu |
+| [core_assessment_shares](core_assessment_shares.md) | Giáo viên được chọn của câu hỏi lẻ hoặc ngữ liệu (mức Người được chọn, ADR-0041) |
 | [core_assessment_rubrics](core_assessment_rubrics.md) | Tiêu chí chấm dùng lại (ADR-0026) |
 | [core_assessment_rubric_items](core_assessment_rubric_items.md) | Từng tiêu chí của rubric (ADR-0026) |
 

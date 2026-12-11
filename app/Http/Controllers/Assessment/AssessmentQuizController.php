@@ -7,11 +7,13 @@ use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentCompositeService;
 use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentQuestionService;
+use App\Services\Assessment\AssessmentSharing;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\CompositeScoring;
 use App\Services\Assessment\GradeScale;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Support\TenantContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +37,52 @@ final class AssessmentQuizController extends Controller
     {
         $customerId = $this->customerId();
         $user = $request->user();
+        $filters = $this->filters($request);
+        $count = fn (string $table) => fn ($query) => $query->from($table)->selectRaw('count(*)')
+            ->whereColumn($table.'.quiz_id', 'z.id')->where($table.'.customer_id', $customerId);
+
+        $quizzes = $this->filtered($this->listed($customerId, $user, $filters['source']), $filters, $customerId, $user)
+            ->leftJoin(AssessmentCategoryService::TABLE.' as cat', function ($join): void {
+                $join->on('cat.id', '=', 'z.category_id')->on('cat.customer_id', '=', 'z.customer_id');
+            })
+            ->leftJoin('users as author', 'author.id', '=', 'z.created_by')
+            ->select('z.*', 'cat.name as category_name', 'author.name as author_name')
+            ->selectSub($count(Quizzes::QUESTIONS_TABLE), 'question_count')
+            ->selectSub($count(Quizzes::VERSIONS_TABLE), 'version_count')
+            ->selectSub($count(AssessmentGraderService::SCOPES_TABLE), 'grader_count')
+            ->selectSub($count(AssessmentCompositeService::STAGES_TABLE), 'stage_count')
+            ->selectSub(AssessmentSharing::peopleCount($customerId, 'quiz_id', 'z.id'), 'share_people')
+            ->orderByDesc('z.created_at')
+            ->orderByDesc('z.id')
+            ->paginate(10)
+            ->withQueryString();
+        // Each row says whether the user may change it, and its level (ADR-0041 D6.4); a quiz shared with a teacher is
+        // only tried, given and copied by them (D4).
+        $quizzes->getCollection()->each(function (object $quiz) use ($user): void {
+            $quiz->mine = $user->role === 'customer_admin' || (int) $quiz->created_by === (int) $user->id;
+            $quiz->share_badge = AssessmentSharing::badge((bool) $quiz->is_shared, (int) $quiz->share_people, $quiz->mine);
+        });
+
+        return view('assessments.quizzes.index', [
+            'quizzes' => $quizzes,
+            'gradable' => $this->graders->gradableQuizIds($customerId, collect($quizzes->items())->pluck('id')->map(fn ($id) => (int) $id)->all()),
+            'filters' => $filters,
+            'categories' => $this->categories->options($customerId),
+            'routePrefix' => $this->routePrefix($request),
+            'showAuthor' => $user->role === 'customer_admin' || $filters['source'] !== null,
+            'isTeacher' => $user->role !== 'customer_admin',
+            // D9.7: đề thi and Bài thi tổ hợp an admin shares with every teacher, to review and keep private if real exams.
+            'sharedExams' => $user->role === 'customer_admin'
+                ? $this->quizzes->scoped($customerId, $user)->where('assessment_type', 'exam')->where('is_shared', true)
+                    ->selectRaw("sum(case when quiz_kind = 'single' then 1 else 0 end) as single, sum(case when quiz_kind = 'composite' then 1 else 0 end) as composite")
+                    ->first()
+                : null,
+        ]);
+    }
+
+    /** @return array{keyword: string, category_id: int|null, assessment_type: string|null, status: string|null, question_type: string|null, source: string|null} */
+    private function filters(Request $request): array
+    {
         $validated = $request->validate([
             'keyword' => ['nullable', 'string', 'max:255'],
             'category_id' => ['nullable', 'integer'],
@@ -44,7 +92,12 @@ final class AssessmentQuizController extends Controller
             'source' => ['nullable', 'string'],
         ]);
         $questionType = $validated['question_type'] ?? null;
-        $filters = [
+        // Nguồn (ADR-0041 D6.4): a teacher's own quizzes (the default), the ones shared with them, or both; an admin's
+        // Đang chia sẻ. "common" is the old Đề chung link.
+        $source = ($validated['source'] ?? null) === 'common' ? 'shared' : ($validated['source'] ?? null);
+        $sources = $request->user()->role === 'customer_admin' ? ['shared'] : ['shared', 'all'];
+
+        return [
             'keyword' => trim($validated['keyword'] ?? ''),
             'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
             // `composite`: Bài thi tổ hợp (ADR-0036 D5); a mode lists single quizzes of that mode.
@@ -52,20 +105,34 @@ final class AssessmentQuizController extends Controller
             'status' => in_array($validated['status'] ?? null, Quizzes::STATUSES, true) ? $validated['status'] : null,
             // A question type in the draft, or "manual": something to grade by hand (draft or a published version).
             'question_type' => $questionType === 'manual' || QuestionTypes::exists($questionType) ? $questionType : null,
-            // Đề chung (ADR-0040 D5.2): a teacher lists the admins' published quizzes, to try or copy them.
-            'source' => $user->role !== 'customer_admin' && ($validated['source'] ?? null) === 'common' ? 'common' : null,
+            'source' => in_array($source, $sources, true) ? $source : null,
         ];
-        $count = fn (string $table) => fn ($query) => $query->from($table)->selectRaw('count(*)')
-            ->whereColumn($table.'.quiz_id', 'z.id')->where($table.'.customer_id', $customerId);
+    }
 
-        $quizzes = ($filters['source'] === 'common'
-            // A Bài thi tổ hợp is neither tried nor copied here, so it is not listed (it is still given from Giao bài).
-            ? $this->quizzes->assignable($customerId, $user, 'z')->where('z.created_by', '<>', $user->id)->where('z.quiz_kind', 'single')
-            : $this->quizzes->scoped($customerId, $user, 'z'))
-            ->leftJoin(AssessmentCategoryService::TABLE.' as cat', function ($join): void {
-                $join->on('cat.id', '=', 'z.category_id')->on('cat.customer_id', '=', 'z.customer_id');
-            })
-            ->leftJoin('users as author', 'author.id', '=', 'z.created_by')
+    /**
+     * The quizzes a list starts from. A teacher: their own, the published quizzes shared with them (a single one is tried,
+     * copied and given; a Bài thi tổ hợp is given from Giao bài), or both. An admin: every quiz, or the ones that reach a
+     * teacher.
+     */
+    private function listed(int $customerId, $user, ?string $source): Builder
+    {
+        if ($user->role === 'customer_admin') {
+            return $source === 'shared'
+                ? AssessmentSharing::whereShared($this->quizzes->scoped($customerId, $user, 'z'), 'z', 'quiz_id', $customerId)
+                : $this->quizzes->scoped($customerId, $user, 'z');
+        }
+
+        return match ($source) {
+            'shared' => $this->quizzes->assignable($customerId, $user, 'z')->where('z.created_by', '<>', $user->id),
+            'all' => $this->quizzes->assignable($customerId, $user, 'z'),
+            default => $this->quizzes->scoped($customerId, $user, 'z'),
+        };
+    }
+
+    /** @param  array<string, mixed>  $filters */
+    private function filtered(Builder $query, array $filters, int $customerId, $user): Builder
+    {
+        return $query
             ->when($filters['keyword'] !== '', fn ($query) => $query->where('z.title', 'like', '%'.$filters['keyword'].'%'))
             ->when($filters['category_id'], fn ($query, $id) => $query->where('z.category_id', $id))
             ->when($filters['assessment_type'] === 'composite', fn ($query) => $query->where('z.quiz_kind', 'composite'))
@@ -78,26 +145,70 @@ final class AssessmentQuizController extends Controller
                 ->join(AssessmentQuestionService::TABLE.' as fqq', function ($join): void {
                     $join->on('fqq.id', '=', 'fq.question_id')->on('fqq.customer_id', '=', 'fq.customer_id');
                 })
-                ->whereColumn('fq.quiz_id', 'z.id')->where('fq.customer_id', $customerId)->where('fqq.question_type', $filters['question_type'])))
-            ->select('z.*', 'cat.name as category_name', 'author.name as author_name')
-            ->selectSub($count(Quizzes::QUESTIONS_TABLE), 'question_count')
-            ->selectSub($count(Quizzes::VERSIONS_TABLE), 'version_count')
-            ->selectSub($count(AssessmentGraderService::SCOPES_TABLE), 'grader_count')
-            ->selectSub($count(AssessmentCompositeService::STAGES_TABLE), 'stage_count')
-            ->orderByDesc('z.created_at')
-            ->orderByDesc('z.id')
-            ->paginate(10)
-            ->withQueryString();
+                ->whereColumn('fq.quiz_id', 'z.id')->where('fq.customer_id', $customerId)->where('fqq.question_type', $filters['question_type'])));
+    }
 
-        return view('assessments.quizzes.index', [
-            'quizzes' => $quizzes,
-            'gradable' => $this->graders->gradableQuizIds($customerId, collect($quizzes->items())->pluck('id')->map(fn ($id) => (int) $id)->all()),
-            'filters' => $filters,
-            'categories' => $this->categories->options($customerId),
-            'routePrefix' => $this->routePrefix($request),
-            'showAuthor' => $user->role === 'customer_admin' || $filters['source'] === 'common',
-            'isTeacher' => $user->role !== 'customer_admin',
+    /**
+     * Hộp Chia sẻ (ADR-0041 D6.2, D9): the level of the quizzes checked that the user may change, or of every such quiz of
+     * the list's filters.
+     */
+    public function shareDialog(Request $request): View
+    {
+        abort_unless($request->ajax(), 404);
+        $customerId = $this->customerId();
+        $filters = $this->filters($request);
+        $rows = $this->shareable($request, $filters, 'selected', $this->ids($request->query('ids', [])))->get(['z.id', 'z.is_shared']);
+
+        return view('assessments.partials.share-dialog', [
+            'kind' => 'quiz',
+            'action' => route($this->routePrefix($request).'.share.store'),
+            'ids' => $rows->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            'state' => $rows->count() === 1 ? AssessmentSharing::states($customerId, 'quiz_id', $rows)[(int) $rows->first()->id] : null,
+            'recipients' => AssessmentSharing::recipients($customerId, $request->user()),
+            'filters' => array_filter($filters, fn ($value) => $value !== null && $value !== ''),
+            'filterCount' => $this->shareable($request, $filters, 'filter', [])->count(),
         ]);
+    }
+
+    public function share(Request $request): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'scope' => ['required', Rule::in(['selected', 'filter'])],
+            'share_scope' => ['required', Rule::in(AssessmentSharing::SCOPES)],
+            'share_user_ids' => ['nullable', 'array', 'max:'.AssessmentSharing::MAX_PEOPLE],
+            'ids' => ['nullable', 'array', 'max:100'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+        $customerId = $this->customerId();
+        $people = AssessmentSharing::chosen($customerId, $validated['share_scope'], $validated['share_user_ids'] ?? []);
+        $rows = $this->shareable($request, $this->filters($request), $validated['scope'], $this->ids($validated['ids'] ?? []));
+        $result = AssessmentSharing::apply($rows, 'quiz', $customerId, $validated['share_scope'], $people, $request->user());
+        $message = trans_choice('lf.LF_assessment_share_done_quiz', $result['changed'], ['count' => $result['changed']]);
+
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
+    }
+
+    /** @param  list<int>  $ids */
+    private function shareable(Request $request, array $filters, string $scope, array $ids): Builder
+    {
+        $customerId = $this->customerId();
+        $user = $request->user();
+        // Every kind (ADR-0041 Amendment 1.2); a teacher changes only their own quizzes.
+        $query = $this->quizzes->scoped($customerId, $user, 'z');
+        if ($scope !== 'filter') {
+            return $query->whereIn('z.id', $ids);
+        }
+        if ($filters['source'] === 'shared' && $user->role === 'customer_admin') {
+            AssessmentSharing::whereShared($query, 'z', 'quiz_id', $customerId);
+        }
+
+        return $this->filtered($query, $filters, $customerId, $user);
+    }
+
+    /** @return list<int> */
+    private function ids(mixed $ids): array
+    {
+        return collect(is_array($ids) ? $ids : [])->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->unique()->take(100)->values()->all();
     }
 
     /** Tạo đề opens the quiz form straight away (ADR-0036 Amendment 1.16 D13.2); `kind=composite` the Bài thi tổ hợp one. */

@@ -151,7 +151,6 @@ final class AssessmentQuizService
         });
     }
 
-    /** Quizzes this user may see: all of the tenant for an admin, only their own for a teacher. */
     /**
      * Quizzes with a grade scale this user may copy from ("Chép thang từ đề khác", ADR-0036 Amendment 1.22, D9.8.5): the
      * ones they can edit, newest first.
@@ -181,8 +180,9 @@ final class AssessmentQuizService
     }
 
     /**
-     * Quizzes a user may give or try (ADR-0036 Amendment 1.12, D4.13): an admin every quiz; a teacher their own and the
-     * published ones an admin made (đề chung). Nothing else follows from it: editing stays scoped().
+     * Quizzes a user may give, try or copy (ADR-0036 Amendment 1.12, D4.13; ADR-0041 D9.3, Amendment 1.2): an admin every
+     * quiz; a teacher their own, and another person's published quiz (single or Bài thi tổ hợp) shared with every teacher
+     * or with them. Nothing else follows from it: editing stays scoped().
      */
     public function assignable(int $customerId, User $user, string $alias = ''): Builder
     {
@@ -192,8 +192,8 @@ final class AssessmentQuizService
             ->where($prefix.'customer_id', $customerId)
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
                 ->where($prefix.'created_by', $user->id)
-                ->orWhere(fn ($query) => $query->where($prefix.'status', 'published')
-                    ->whereIn($prefix.'created_by', DB::table('users')->select('id')->where('customer_id', $customerId)->where('role', 'customer_admin')))));
+                ->orWhere(fn ($query) => $query->where($prefix.'status', 'published')->where(fn ($shared) => $shared
+                    ->where($prefix.'is_shared', true)->orWhereIn($prefix.'id', AssessmentSharing::chosenFor($customerId, $user, 'quiz_id'))))));
     }
 
     public function findAssignable(int $customerId, User $user, int $quizId, bool $lock = false): object

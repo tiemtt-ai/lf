@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -144,8 +143,6 @@ class MediaShareService
      * @param  array<int, int|string>  $teacherIds  used when the scope is `teachers`
      * @param  ?string  $note  what the owner tells the people it is shared with (kept only while shared)
      * @return array{scope: string, user_ids: array<int, int>, note: ?string}
-     *
-     * @throws MediaShareBlockedException when a teacher who would lose access still uses the Media
      */
     public function apply(User $actor, int $customerId, int $mediaId, string $scope, array $teacherIds = [], ?string $note = null): array
     {
@@ -188,11 +185,8 @@ class MediaShareService
             $active = DB::table('media_file_shares')->where('customer_id', $customerId)->where('media_file_id', $mediaId)
                 ->whereNull('revoked_at')->get(['id', 'grantee_key', 'grantee_type', 'grantee_user_id']);
             $current = $active->pluck('grantee_key')->all();
-
-            $before = $this->teachersWithAccess($active->pluck('grantee_key')->all(), $tenantTeachers);
-            $after = $this->teachersWithAccess($desired, $tenantTeachers);
-            $lost = array_values(array_diff($before, $after));
-            $this->refuseWhenStillUsed($customerId, $mediaId, $ownerId, $lost);
+            // Thu hồi luôn được (ADR-0041 D5, replacing ADR-0021 D7): what a teacher already attached keeps playing by
+            // the content's own access (ADR-0021 D5); lockForAttach() still stops new uses.
 
             $now = now();
             foreach ($active->filter(fn ($row): bool => ! in_array($row->grantee_key, $desired, true)) as $row) {
@@ -246,60 +240,5 @@ class MediaShareService
             ->where('owner_type', 'assessment_answer')->distinct()->pluck('media_file_id');
 
         return $byStudent->merge($asAnswer)->map(fn ($id): int => (int) $id)->unique()->sort()->values()->all();
-    }
-
-    /**
-     * Teachers who can see a Media for these active grantee keys.
-     *
-     * @param  array<int, string>  $keys
-     * @param  array<int, int>  $tenantTeachers
-     * @return array<int, int>
-     */
-    private function teachersWithAccess(array $keys, array $tenantTeachers): array
-    {
-        if (in_array('r:'.self::ROLE_TEACHER, $keys, true)) {
-            return $tenantTeachers;
-        }
-
-        // Only active teachers count: a deactivated teacher cannot sign in, so their share
-        // ending takes nothing away and must not freeze the owner's sharing (their content stays).
-        return collect($keys)->filter(fn (string $key): bool => str_starts_with($key, 'u:'))
-            ->map(fn (string $key): int => (int) substr($key, 2))
-            ->filter(fn (int $id): bool => in_array($id, $tenantTeachers, true))->values()->all();
-    }
-
-    /**
-     * @param  array<int, int>  $teachersLosingAccess
-     */
-    private function refuseWhenStillUsed(int $customerId, int $mediaId, int $ownerId, array $teachersLosingAccess): void
-    {
-        if ($teachersLosingAccess === []) {
-            return;
-        }
-
-        $users = DB::table('media_file_usages')
-            ->join('users', function ($join) use ($customerId): void {
-                $join->on('users.id', '=', 'media_file_usages.created_by')->where('users.customer_id', '=', $customerId);
-            })
-            ->where('media_file_usages.customer_id', $customerId)
-            ->where('media_file_usages.media_file_id', $mediaId)
-            ->where('media_file_usages.status', 'active')
-            ->whereIn('media_file_usages.created_by', $teachersLosingAccess)
-            ->where('media_file_usages.created_by', '!=', $ownerId)
-            ->groupBy('users.id', 'users.name')
-            ->get(['users.id', 'users.name', DB::raw('COUNT(*) as places')]);
-
-        if ($users->isNotEmpty()) {
-            throw new MediaShareBlockedException($this->blockedUsers($users));
-        }
-    }
-
-    /**
-     * @param  Collection<int, object>  $users
-     * @return array<int, array{id: int, name: string, places: int}>
-     */
-    private function blockedUsers(Collection $users): array
-    {
-        return $users->map(fn (object $user): array => ['id' => (int) $user->id, 'name' => (string) $user->name, 'places' => (int) $user->places])->all();
     }
 }

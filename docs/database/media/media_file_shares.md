@@ -6,7 +6,7 @@ Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-10-21
+Last Updated: 2026-12-11
 
 Document Path: database/media/media_file_shares.md
 
@@ -33,9 +33,10 @@ nhóm vai trò (`role`).
   `role` áp cho mọi giáo viên của tenant, kể cả giáo viên thêm sau.
 * Tạo share idempotent theo (media, người nhận); tạo lại share đã thu hồi tạo
   dòng mới (dòng đã thu hồi giữ nguyên làm audit).
-* Thu hồi đặt `revoked_at`, không xoá hàng. Thu hồi bị từ chối khi người nhận
-  (hoặc bất kỳ giáo viên, với share `role`) còn `media_file_usages` đang
-  `active` của Media đó; transaction khoá hàng share và kiểm tra usage cùng lúc.
+* Thu hồi đặt `revoked_at`, không xoá hàng. Thu hồi luôn được (ADR-0041 D5,
+  thay ADR-0021 D7): `media_file_usages` đang `active` của người nhận giữ nguyên;
+  người đó chỉ không gắn Media vào chỗ mới, vì việc gắn khoá hàng share và kiểm
+  lại quyền.
 * Một share còn hiệu lực là hàng có `revoked_at IS NULL`.
 * Share không đổi quyền sửa, xoá hay quyền phát nội dung (xem ADR-0021 D4, D5).
 * Không có share cho Media đã xoá (`media_files.status = deleted`).

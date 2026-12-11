@@ -6,7 +6,7 @@ Document Status: Approved
 
 Implementation Status: Not Applicable
 
-Last Updated: 2026-11-30
+Last Updated: 2026-12-11
 
 Document Path: quality/README.md
 
@@ -55,6 +55,7 @@ criteria hay không.
 * [LF-Assessment-Grade-Scale-Proposal.md](LF-Assessment-Grade-Scale-Proposal.md) — đề xuất Xếp loại (thang "Từ điểm → nhãn" gắn vào đề và Bài thi tổ hợp, chụp vào phiên bản); Owner duyệt 2026-12-10, nguồn của ADR-0036 Amendment 1.22 (đã làm).
 * [LF-Assessment-Draw-Rules-Proposal.md](LF-Assessment-Draw-Rules-Proposal.md) — đề xuất Bốc câu mỗi lượt (luật "lấy bao nhiêu câu, từ đâu", kho câu chụp vào phiên bản, mỗi lượt một bộ câu); Owner duyệt 2026-12-10, nguồn của ADR-0039.
 * [LF-Assessment-Shared-Bank-Proposal.md](LF-Assessment-Shared-Bank-Proposal.md) — đề xuất Ngân hàng chung của trung tâm (công tắc Dùng chung trên câu hỏi, ngữ liệu; giáo viên dùng để ra đề, không sửa; nhân bản đề chung); Owner duyệt 2026-12-10, nguồn của ADR-0040.
+* [LF-Resource-Sharing-Proposal.md](LF-Resource-Sharing-Proposal.md) — đề xuất chia sẻ tài nguyên ba mức (Chỉ mình tôi / Người được chọn / Cả trung tâm) dùng chung cho câu hỏi, ngữ liệu, tiêu chí chấm, đề, Media; Draft 2026-12-11, chờ Owner chốt.
 * [LF-Assessment-Full-Excel-Import-Proposal.md](LF-Assessment-Full-Excel-Import-Proposal.md) — đề xuất Nhập Excel đủ dạng câu (Nối cặp, Sắp xếp, ngữ liệu cùng trang tính, ảnh và âm thanh qua .zip, xuất kèm tệp); Owner duyệt 2026-12-10, nguồn của ADR-0036 Amendment 1.23.
 * [LF-Assessment-Rubric-Proposal.md](LF-Assessment-Rubric-Proposal.md) — đề xuất Rubric (tiêu chí chấm) cho câu tự luận / nói; Owner duyệt, nguồn của ADR-0026.
 * [LF-Assessment-Simple-Admin-Proposal.md](LF-Assessment-Simple-Admin-Proposal.md) — phân tích question_bank và đề xuất quản trị Assessment đơn giản, nguồn của ADR-0025; Owner đã duyệt (2026-11-06).

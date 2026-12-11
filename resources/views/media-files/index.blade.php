@@ -50,25 +50,21 @@
          usageOthersText: @js(__('lf.LF_media_usage_popup_others', ['count' => ':count'])),
          isTeacher: @js($isTeacher),
          shareScope: 'private',
-         shareIds: [],
-         shareSearch: '',
          shareNote: '',
          shareFeedback: '',
-         teachers: @js($shareTeachers),
-         get shareMatches() {
-             const text = this.shareSearch.trim().toLocaleLowerCase();
-             return this.teachers.filter(t => (t.name + ' ' + t.email + ' ' + (t.role === 'customer_admin' ? @js(__('lf.LF_media_share_role_admin')) : @js(__('lf.LF_media_share_role_teacher')))).toLocaleLowerCase().includes(text));
-         },
+         // Chia sẻ ba mức (ADR-0041 D6): the shared x-share-audience holds the level and the chosen teachers.
          resetShare(state = null) {
              this.shareScope = state?.scope ?? 'private';
-             this.shareIds = [...(state?.user_ids ?? [])];
-             this.shareSearch = '';
+             this.$dispatch('share-audience-set', { scope: this.shareScope, ids: state?.user_ids ?? [] });
              this.shareNote = state?.note ?? '';
              this.shareFeedback = '';
          },
+         shareIds() {
+             return [...this.$refs.shareAudience.querySelectorAll('input[name^=share_user_ids]')].map(input => Number(input.value));
+         },
          async saveShare() {
              if (this.shareSaving) return;
-             if (this.shareScope === 'teachers' && this.shareIds.length === 0) {
+             if (this.shareScope === 'teachers' && this.shareIds().length === 0) {
                  this.shareFeedback = @js(__('lf.LF_media_share_feedback_none'));
                  return;
              }
@@ -79,7 +75,7 @@
                      method: 'PUT',
                      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': this.csrf },
                      credentials: 'same-origin',
-                     body: JSON.stringify({ scope: this.shareScope, user_ids: this.shareScope === 'teachers' ? this.shareIds : [], note: this.shareScope === 'private' ? '' : this.shareNote }),
+                     body: JSON.stringify({ scope: this.shareScope, user_ids: this.shareScope === 'teachers' ? this.shareIds() : [], note: this.shareScope === 'private' ? '' : this.shareNote }),
                  });
                  let payload = null;
                  try { payload = await response.json(); } catch (error) { payload = null; }
@@ -567,31 +563,9 @@
             </header>
             <div class="ui-modal__body">
                 <div class="ui-share__stack">
-                    <div class="ui-field">
-                        <label class="ui-field__label" for="media-share-scope">{{ __('lf.LF_media_share_with') }}</label>
-                        <select id="media-share-scope" x-model="shareScope">
-                            <option value="private">{{ __('lf.LF_media_share_scope_private') }}</option>
-                            <option value="teachers">{{ __('lf.LF_media_share_scope_teachers') }}</option>
-                            <option value="all_teachers">{{ __('lf.LF_media_share_scope_public_option') }}</option>
-                        </select>
+                    <div x-ref="shareAudience" @change="shareScope = $el.querySelector('input[name=share_scope]:checked')?.value ?? shareScope">
+                        <x-share-audience id="media-share" :recipients="$shareTeachers" />
                     </div>
-                    <div x-show="shareScope === 'teachers'">
-                        <div class="ui-field">
-                            <label class="ui-field__label" for="media-share-search">{{ __('lf.LF_media_share_pick_teachers') }}</label>
-                            <input id="media-share-search" type="search" x-model="shareSearch" placeholder="{{ __('lf.LF_media_share_search_placeholder') }}" autocomplete="off">
-                        </div>
-                        <p class="ui-caption" x-show="teachers.length === 0">{{ __('lf.LF_media_share_no_teachers') }}</p>
-                        <div class="ui-share__people">
-                            <template x-for="person in shareMatches" x-bind:key="person.id">
-                                <label class="ui-share__person ui-check cursor-interaction">
-                                    <input type="checkbox" x-bind:value="person.id" x-model.number="shareIds">
-                                    <span class="ui-share__copy"><span x-text="person.name"></span><span class="ui-caption"><span x-text="person.role === 'customer_admin' ? @js(__('lf.LF_media_share_role_admin')) : @js(__('lf.LF_media_share_role_teacher'))"></span> · <span x-text="person.email"></span></span></span>
-                                </label>
-                            </template>
-                        </div>
-                        <p class="ui-caption" aria-live="polite" x-text="@js(__('lf.LF_media_share_selected')) + ' ' + shareIds.length"></p>
-                    </div>
-                    <p class="ui-caption" x-show="shareScope === 'all_teachers'">{{ __('lf.LF_media_share_public_note') }}</p>
                     <div class="ui-field" x-show="shareScope !== 'private'">
                         <label class="ui-field__label ui-field__label--tip" for="media-share-note"><span>{{ __('lf.LF_media_share_note_label') }}</span>
                             <x-info-tip :text="__('lf.LF_media_share_note_hint')" /></label>

@@ -12268,6 +12268,15 @@
           "generated": null
         },
         {
+          "name": "draw_rules",
+          "type": "json",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "duration_minutes",
           "type": "int",
           "nullable": true,
@@ -12376,6 +12385,33 @@
           "generated": null
         },
         {
+          "name": "is_shared",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "shared_by",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "shared_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "metadata",
           "type": "json",
           "nullable": true,
@@ -12432,7 +12468,23 @@
         },
         {
           "columns": [
+            "shared_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
             "updated_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "is_shared",
+            "status"
           ],
           "unique": false,
           "type": "btree"
@@ -12539,6 +12591,17 @@
         },
         {
           "columns": [
+            "shared_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
             "updated_by"
           ],
           "foreign_table": "users",
@@ -12552,6 +12615,12 @@
       "checks": [
         {
           "expression": "json_valid(`metadata`)"
+        },
+        {
+          "expression": "json_valid(`grade_scale`)"
+        },
+        {
+          "expression": "json_valid(`draw_rules`)"
         },
         {
           "expression": "`duration_minutes` is null or `duration_minutes` >= 1"
@@ -12600,6 +12669,9 @@
         },
         {
           "expression": "`total_rounding` is null or `total_rounding` in (0.25,0.50,1.00)"
+        },
+        {
+          "expression": "`is_shared` = 1 = (`shared_at` is not null) and `shared_at` is null = (`shared_by` is null)"
         }
       ],
       "triggers": [],
@@ -12847,6 +12919,33 @@
           "generated": null
         },
         {
+          "name": "is_shared",
+          "type": "tinyint",
+          "nullable": false,
+          "default": "0",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "shared_by",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "shared_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "created_at",
           "type": "timestamp",
           "nullable": true,
@@ -12886,6 +12985,13 @@
         },
         {
           "columns": [
+            "shared_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
             "updated_by"
           ],
           "unique": false,
@@ -12910,6 +13016,15 @@
         {
           "columns": [
             "customer_id",
+            "status"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "is_shared",
             "status"
           ],
           "unique": false,
@@ -12962,6 +13077,17 @@
         },
         {
           "columns": [
+            "shared_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
             "updated_by"
           ],
           "foreign_table": "users",
@@ -12981,6 +13107,295 @@
         },
         {
           "expression": "`total_points` > 0"
+        },
+        {
+          "expression": "`is_shared` = 1 = (`shared_at` is not null) and `shared_at` is null = (`shared_by` is null)"
+        }
+      ],
+      "triggers": [],
+      "views": []
+    },
+    {
+      "name": "core_assessment_shares",
+      "documentation": "database/assessment/core_assessment_shares.md",
+      "implementation_status": "implemented",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": true,
+          "generated": null
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "question_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "passage_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "quiz_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "rubric_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "user_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "shared_by",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": false,
+          "auto_increment": false,
+          "generated": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "passage_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "question_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "quiz_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "rubric_id",
+            "customer_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "shared_by"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "user_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "user_id"
+          ],
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "passage_id",
+            "user_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "question_id",
+            "user_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "quiz_id",
+            "user_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "rubric_id",
+            "user_id"
+          ],
+          "unique": true,
+          "type": "btree"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "customer_id"
+          ],
+          "foreign_table": "saas_customers",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "passage_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_passages",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "cascade"
+        },
+        {
+          "columns": [
+            "question_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_questions",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "cascade"
+        },
+        {
+          "columns": [
+            "quiz_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_quizzes",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "cascade"
+        },
+        {
+          "columns": [
+            "rubric_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_rubrics",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "cascade"
+        },
+        {
+          "columns": [
+            "shared_by"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "user_id"
+          ],
+          "foreign_table": "users",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
+        }
+      ],
+      "checks": [
+        {
+          "expression": "(`question_id` is not null) + (`passage_id` is not null) + (`quiz_id` is not null) + (`rubric_id` is not null) = 1"
         }
       ],
       "triggers": [],

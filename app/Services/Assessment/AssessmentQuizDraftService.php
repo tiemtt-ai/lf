@@ -66,8 +66,9 @@ final class AssessmentQuizDraftService
             ->get([
                 'qq.*', 'q.question_type', 'q.scoring_method', 'q.status as question_status', 'q.passage_id', 'c.prompt', 'c.content_format',
                 'p.title as passage_title', 'p.status as passage_status',
-                // Dùng chung (ADR-0040 D4.1): the page marks a shared question; its author may still change it.
-                DB::raw('CASE WHEN q.is_shared = 1 OR p.is_shared = 1 THEN 1 ELSE 0 END as shared'),
+                // Chia sẻ (ADR-0040 D4.1, ADR-0041): the page marks a shared question; its author may still change it.
+                DB::raw('CASE WHEN q.is_shared = 1 OR p.is_shared = 1 OR EXISTS (SELECT 1 FROM '.AssessmentSharing::TABLE
+                    .' s WHERE s.customer_id = qq.customer_id AND (s.question_id = q.id OR s.passage_id = q.passage_id)) THEN 1 ELSE 0 END as shared'),
             ]));
     }
 
@@ -335,7 +336,9 @@ final class AssessmentQuizDraftService
             ->tap(fn ($query) => $this->questions->whereSource($query, $customerId, $source, $user))
             ->orderByDesc('q.created_at')->orderByDesc('q.id')
             ->limit($limit)
-            ->get(['q.id', 'q.question_type', 'q.default_points', 'q.created_by', 'q.is_shared', 'c.prompt', 'c.content_format', 'cat.name as category_name']));
+            ->select(['q.id', 'q.question_type', 'q.default_points', 'q.created_by', 'q.is_shared', 'c.prompt', 'c.content_format', 'cat.name as category_name'])
+            ->selectSub(AssessmentSharing::peopleCount($customerId, 'question_id', 'q.id'), 'share_people')
+            ->get());
     }
 
     /**
@@ -435,8 +438,11 @@ final class AssessmentQuizDraftService
             ->whereExists(fn ($query) => $readyChildren($query)->selectRaw('1'))
             ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match->where('p.title', 'like', $like)->orWhere('cat.name', 'like', $like)))
             ->when($source === 'mine', fn ($query) => $query->where('p.created_by', $user->id))
-            ->when($source === 'shared', fn ($query) => $query->where('p.is_shared', true))
+            ->when($source === 'shared', fn ($query) => $user->role !== 'customer_admin'
+                ? $query->where('p.created_by', '<>', $user->id)
+                : AssessmentSharing::whereShared($query, 'p', 'passage_id', $customerId))
             ->select('p.id', 'p.title', 'p.skill_type', 'p.created_by', 'p.is_shared', 'cat.name as category_name')
+            ->selectSub(AssessmentSharing::peopleCount($customerId, 'passage_id', 'p.id'), 'share_people')
             ->selectSub(fn ($query) => $readyChildren($query)->selectRaw('count(*)'), 'ready_count')
             ->orderByDesc('p.created_at')->orderByDesc('p.id')
             ->limit($limit)

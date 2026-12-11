@@ -80,8 +80,8 @@
                 <dd @class(['mk-na' => ! $passage->skill_type])>{{ $passage->skill_type ? __('lf.LF_assessment_question_skill_'.$passage->skill_type) : __('lf.LF_assessment_passage_unset') }}</dd>
             </div>
             <div class="ui-summary__item">
-                <dt>{{ __('lf.LF_assessment_share_badge') }}</dt>
-                <dd>{{ $passage->is_shared ? __('lf.LF_assessment_share_yes') : __('lf.LF_assessment_share_no') }}</dd>
+                <dt>{{ __('lf.LF_assessment_share_title') }}</dt>
+                <dd>{{ $shareLabel }}</dd>
             </div>
             <div class="ui-summary__item">
                 <dt>{{ __('lf.LF_assessment_question_level') }}</dt>

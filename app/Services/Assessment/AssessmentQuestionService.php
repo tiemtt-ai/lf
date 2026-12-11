@@ -110,11 +110,6 @@ final class AssessmentQuestionService
                 'updated_by' => $user->id,
                 'updated_at' => $now,
             ];
-            // Dùng chung (ADR-0040 D1): a lone question only; a child follows its passage. A caller without it keeps it.
-            if (array_key_exists('is_shared', $data)) {
-                $lone = ($existing === null ? ($data['passage_id'] ?? null) : $existing->passage_id) === null;
-                $values += AssessmentSharing::values((bool) ($existing?->is_shared ?? false), $lone && (bool) $data['is_shared'], $user);
-            }
 
             if ($existing === null) {
                 // A child question joins its passage at the end; the passage row lock serialises the position.
@@ -274,8 +269,8 @@ final class AssessmentQuestionService
     }
 
     /**
-     * Questions this user may use (ADR-0040 D3): the ones they may change and, for a teacher, every lone question shared
-     * with the teachers of the tenant and every child of a passage they may use. Changing stays scoped().
+     * Questions this user may use (ADR-0040 D3, ADR-0041): the ones they may change and, for a teacher, every lone question
+     * shared with the whole centre or with them, and every child of a passage they may use. Changing stays scoped().
      */
     public function usable(int $customerId, User $user, string $alias = ''): Builder
     {
@@ -285,21 +280,28 @@ final class AssessmentQuestionService
             ->where($prefix.'customer_id', $customerId)
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
                 ->where($prefix.'created_by', $user->id)
-                ->orWhere(fn ($lone) => $lone->whereNull($prefix.'passage_id')->where($prefix.'is_shared', true))
+                ->orWhere(fn ($lone) => $lone->whereNull($prefix.'passage_id')->where(fn ($shared) => $shared->where($prefix.'is_shared', true)
+                    ->orWhereIn($prefix.'id', AssessmentSharing::chosenFor($customerId, $user, 'question_id'))))
                 ->orWhereIn($prefix.'passage_id', $this->passages->usable($customerId, $user)->select('id'))));
     }
 
     /** Lọc Nguồn (ADR-0040 D3.2) of a list. */
     public const SOURCES = ['mine', 'shared'];
 
-    /** Lọc Nguồn on questions aliased `q`: Của tôi, or Dùng chung (a shared lone question, or a child of a shared passage). */
+    /**
+     * Lọc Nguồn on questions aliased `q` (ADR-0041 D6.4): Của tôi; or `shared`, which for a teacher is Được chia sẻ với
+     * tôi (what they use and did not make, on top of usable()) and for an admin Đang chia sẻ (a lone question or a passage
+     * that reaches someone).
+     */
     public function whereSource(Builder $query, int $customerId, ?string $source, User $user): Builder
     {
         return match ($source) {
             'mine' => $query->where('q.created_by', $user->id),
-            'shared' => $query->where(fn ($shared) => $shared->where('q.is_shared', true)
-                ->orWhereIn('q.passage_id', DB::table(AssessmentPassageService::TABLE)->select('id')
-                    ->where('customer_id', $customerId)->where('is_shared', true))),
+            'shared' => $user->role !== 'customer_admin'
+                ? $query->where('q.created_by', '<>', $user->id)->whereNotIn('q.id', $this->scoped($customerId, $user)->select('id'))
+                : $query->where(fn ($shared) => AssessmentSharing::whereShared($shared, 'q', 'question_id', $customerId)
+                    ->orWhereIn('q.passage_id', AssessmentSharing::whereShared(
+                        DB::table(AssessmentPassageService::TABLE.' as p')->select('p.id')->where('p.customer_id', $customerId), 'p', 'passage_id', $customerId))),
             default => $query,
         };
     }

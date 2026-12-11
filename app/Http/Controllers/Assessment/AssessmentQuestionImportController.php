@@ -14,13 +14,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use ZipArchive;
 
 /**
  * Nhập / Xuất Excel on the Câu hỏi page, for admins and teachers. Imported questions belong to the person
@@ -28,9 +23,6 @@ use ZipArchive;
  */
 final class AssessmentQuestionImportController extends Controller
 {
-    /** Xuất kèm tệp reads at most this much media into one .zip. */
-    private const MAX_EXPORT_BYTES = 1024 * 1024 * 1024;
-
     public function __construct(
         private readonly AssessmentQuestionImportService $import,
         private readonly AssessmentCategoryService $categories,
@@ -92,10 +84,9 @@ final class AssessmentQuestionImportController extends Controller
     }
 
     /**
-     * Xuất Excel: the questions of the current list filters, in the import columns. `files=1` is Xuất kèm tệp: a .zip of
-     * the sheet and the media files its rows name (Amendment 1.23, D7.12).
+     * Xuất Excel: the questions of the current list filters, in the import columns.
      */
-    public function export(Request $request): Response|BinaryFileResponse|RedirectResponse
+    public function export(Request $request): Response
     {
         $validated = $request->validate([
             'keyword' => ['nullable', 'string', 'max:255'],
@@ -104,9 +95,8 @@ final class AssessmentQuestionImportController extends Controller
             'cognitive_level' => ['nullable', 'string'],
             'status' => ['nullable', 'string'],
             'source' => ['nullable', 'string'],
-            'files' => ['nullable', 'boolean'],
         ]);
-        $export = $this->import->exportData($this->customerId(), $request->user(), [
+        $rows = $this->import->exportRows($this->customerId(), $request->user(), [
             'keyword' => trim($validated['keyword'] ?? ''),
             'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
             'question_type' => QuestionTypes::exists($validated['question_type'] ?? null) ? $validated['question_type'] : null,
@@ -114,39 +104,7 @@ final class AssessmentQuestionImportController extends Controller
             'cognitive_level' => in_array($validated['cognitive_level'] ?? null, AssessmentQuestionService::COGNITIVE_LEVELS, true) ? $validated['cognitive_level'] : null,
             'source' => in_array($validated['source'] ?? null, AssessmentQuestionService::SOURCES, true) ? $validated['source'] : null,
         ]);
-        $filename = __('lf.LF_assessment_question_export_file').'-'.now()->format('Ymd-His');
-        if (! $request->boolean('files')) {
-            return $this->xlsx($export['rows'], $filename);
-        }
-
-        // The files are read from storage into the .zip; a very large set is better exported in parts.
-        if (collect($export['media'])->sum('file_size_bytes') > self::MAX_EXPORT_BYTES) {
-            return back()->with('error', __('lf.LF_assessment_question_export_too_big', ['size' => intdiv(self::MAX_EXPORT_BYTES, 1024 * 1024)]));
-        }
-        $dir = storage_path('app/tmp/assessment-export-'.Str::uuid()->toString());
-        File::ensureDirectoryExists($dir);
-        $path = $dir.'/'.$filename.'.zip';
-        $zip = new ZipArchive;
-        $zip->open($path, ZipArchive::CREATE);
-        $zip->addFromString($filename.'.xlsx', SimpleXlsx::write($export['rows'], __('lf.LF_navigation_menu_assessment_questions')));
-        foreach ($export['media'] as $name => $media) {
-            $stream = Storage::disk($media->storage_disk)->readStream($media->storage_key);
-            if ($stream === null || $stream === false) {
-                continue;
-            }
-            $copy = fopen($dir.'/'.$name, 'wb');
-            stream_copy_to_stream($stream, $copy);
-            fclose($stream);
-            fclose($copy);
-            $zip->addFile($dir.'/'.$name, $name);
-        }
-        $zip->close();
-        foreach (array_keys($export['media']) as $name) {
-            @unlink($dir.'/'.$name);
-        }
-        register_shutdown_function(fn () => File::deleteDirectory($dir));
-
-        return response()->download($path, $filename.'.zip', ['Content-Type' => 'application/zip', 'Cache-Control' => 'no-store'])->deleteFileAfterSend();
+        return $this->xlsx($rows, __('lf.LF_assessment_question_export_file').'-'.now()->format('Ymd-His'));
     }
 
     /** @param  list<list<string>>  $rows */

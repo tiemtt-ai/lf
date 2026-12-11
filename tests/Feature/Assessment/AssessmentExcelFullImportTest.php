@@ -14,7 +14,7 @@ use ZipArchive;
 
 /**
  * Nhập Excel đủ dạng câu (ADR-0036 Amendment 1.23, D7.12): Ngữ liệu rows and their questions in one sheet, and the
- * Ảnh / Âm thanh / Video columns naming files of an uploaded .zip; Xuất kèm tệp writes a .zip that imports again.
+ * Ảnh / Âm thanh / Video columns naming files of an uploaded .zip.
  */
 class AssessmentExcelFullImportTest extends TestCase
 {
@@ -136,7 +136,7 @@ class AssessmentExcelFullImportTest extends TestCase
         $this->assertSame(0, DB::table('media_files')->count());
     }
 
-    public function test_export_with_files_imports_again_as_it_was(): void
+    public function test_export_names_the_files(): void
     {
         $zip = $this->zip([self::HEADER,
             ['Ngữ liệu', 'Nội dung', '', '', '', '', 'Thư mời', 'tranh.png', 'nghe.mp3', ''],
@@ -145,37 +145,13 @@ class AssessmentExcelFullImportTest extends TestCase
         ], ['tranh.png' => $this->png(), 'nghe.mp3' => $this->mp3(), 'hinh.png' => $this->png(40)]);
         $this->actingAs($this->admin)->post(self::ADMIN.'/import', ['file' => $zip, 'status' => 'published'], self::AJAX)->assertCreated();
 
-        // Xuất Excel names the files; Xuất kèm tệp puts them in a .zip with the sheet.
+        // Xuất Excel writes the Ngữ liệu row before its question and names the files.
         $sheet = $this->sheetOf($this->actingAs($this->admin)->get(self::ADMIN.'/export')->assertOk()->getContent());
         $this->assertSame(['Ngữ liệu', 'Thư mời'], [$sheet[1][0], $sheet[1][17]]);
         $this->assertMatchesRegularExpression('/^\d+-tranh\.png$/', $sheet[1][18]);
         $this->assertMatchesRegularExpression('/^\d+-nghe\.mp3$/', $sheet[1][19]);
         $this->assertSame(['Đúng / Sai', 'Thư mời'], [$sheet[2][0], $sheet[2][17]]);
         $this->assertSame(['Nối cặp', "a = 1\nb = 2\n= 3"], [$sheet[3][0], $sheet[3][8]]);
-
-        $response = $this->actingAs($this->admin)->get(self::ADMIN.'/export?files=1')->assertOk();
-        $this->assertSame('application/zip', $response->headers->get('Content-Type'));
-        $path = $response->getFile()->getPathname();
-        $archive = new ZipArchive;
-        $archive->open($path);
-        $names = [];
-        for ($i = 0; $i < $archive->numFiles; $i++) {
-            $names[] = $archive->getNameIndex($i);
-        }
-        $archive->close();
-        $this->assertCount(4, $names);
-        $this->assertContains($sheet[1][18], $names);
-        $copy = tempnam(sys_get_temp_dir(), 'exp').'.zip';
-        copy($path, $copy);
-        $this->temp[] = $copy;
-
-        // The teacher brings the same back as their own.
-        $this->actingAs($this->teacher)->post(self::TEACHER.'/import', ['file' => new UploadedFile($copy, 'xuat.zip', null, null, true), 'status' => 'draft'], self::AJAX)
-            ->assertCreated()->assertJson(['message' => 'Đã nhập 2 câu hỏi. Thêm 1 ngữ liệu.']);
-        $this->assertSame(3, DB::table('core_assessment_question_media as m')
-            ->join('media_files as f', 'f.id', '=', 'm.media_file_id')->where('f.uploaded_by', $this->teacher->id)->count());
-        $child = DB::table('core_assessment_questions')->where('created_by', $this->teacher->id)->whereNotNull('passage_id')->first();
-        $this->assertSame((int) DB::table('core_assessment_passages')->where('created_by', $this->teacher->id)->value('id'), (int) $child->passage_id);
     }
 
     // ---- fixtures ----

@@ -83,6 +83,9 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::get('/rubrics/create', [AssessmentRubricController::class, 'create'])->name('rubrics.create');
         Route::post('/rubrics', [AssessmentRubricController::class, 'store'])->name('rubrics.store');
         Route::delete('/rubrics', [AssessmentRubricController::class, 'bulkDestroy'])->name('rubrics.bulk-destroy');
+        // Chia sẻ ba mức (ADR-0041 D9).
+        Route::get('/rubrics/share', [AssessmentRubricController::class, 'shareDialog'])->name('rubrics.share.create');
+        Route::put('/rubrics/share', [AssessmentRubricController::class, 'share'])->name('rubrics.share.store');
         Route::get('/rubrics/{id}', [AssessmentRubricController::class, 'show'])->whereNumber('id')->name('rubrics.show');
         Route::get('/rubrics/{id}/edit', [AssessmentRubricController::class, 'edit'])->whereNumber('id')->name('rubrics.edit');
         Route::put('/rubrics/{id}', [AssessmentRubricController::class, 'update'])->whereNumber('id')->name('rubrics.update');
@@ -95,6 +98,8 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         // Giao chấm (ADR-0027 Amendment 1.2): name the graders of one or many quizzes from the list (or the quiz page).
         Route::get('/quizzes/graders', [AssessmentQuizController::class, 'gradersDialog'])->name('quizzes.graders.create');
         Route::put('/quizzes/graders', [AssessmentQuizController::class, 'saveGraders'])->name('quizzes.graders.store');
+        Route::get('/quizzes/share', [AssessmentQuizController::class, 'shareDialog'])->name('quizzes.share.create');
+        Route::put('/quizzes/share', [AssessmentQuizController::class, 'share'])->name('quizzes.share.store');
         Route::get('/quizzes/{id}/edit', [AssessmentQuizController::class, 'edit'])->whereNumber('id')->name('quizzes.edit');
         Route::put('/quizzes/{id}', [AssessmentQuizController::class, 'update'])->whereNumber('id')->name('quizzes.update');
         // Nhân bản đề (ADR-0036 D11.4): Kèm câu hỏi or Chỉ khung, from the list or the quiz page.

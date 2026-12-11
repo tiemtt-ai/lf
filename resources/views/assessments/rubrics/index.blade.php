@@ -17,7 +17,8 @@
      data-msg-delete-error="{{ __('lf.LF_assessment_category_delete_error') }}"
      data-msg-session-expired="{{ __('lf.LF_assessment_category_session_expired') }}">
     @php
-        $hasActiveFilters = $keyword !== '' || $status || $skill || $categoryId;
+        $hasActiveFilters = $keyword !== '' || $status || $skill || $categoryId || $source;
+        $listFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
     @endphp
 
     <x-ui-list-toasts />
@@ -75,6 +76,18 @@
                     </select>
                 </div>
 
+                {{-- Nguồn (ADR-0041 D6.4). --}}
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="assessment-rubric-source">{{ __('lf.LF_assessment_share_source') }}</label>
+                    <select id="assessment-rubric-source" name="source" data-ui-kit-select
+                            data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
+                            data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_filters') }}">
+                        <option value="">{{ __('lf.LF_assessment_share_source_all') }}</option>
+                        <option value="mine" @selected($source === 'mine')>{{ __('lf.LF_assessment_share_source_mine') }}</option>
+                        <option value="shared" @selected($source === 'shared')>{{ \App\Services\Assessment\AssessmentSharing::sourceLabel('shared', auth()->user()) }}</option>
+                    </select>
+                </div>
+
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-rubric-status">{{ __('lf.LF_assessment_category_status') }}</label>
                     <select id="assessment-rubric-status" name="status" data-ui-kit-select
@@ -100,7 +113,8 @@
                 :label="__('lf.LF_assessment_category_bulk_delete')"
                 :confirm-title="__('lf.LF_assessment_rubric_bulk_delete_title')"
                 :confirm-message="__('lf.LF_assessment_rubric_bulk_delete_confirm', ['count' => ':count'])"
-                :confirm-label="__('lf.LF_assessment_category_bulk_delete')">
+                :confirm-label="__('lf.LF_assessment_category_bulk_delete')"
+                :blocked-hint="__('lf.LF_assessment_rubric_bulk_delete_blocked')">
                 <x-slot:create>
                     <button type="button" class="ui-button ui-button--outline cursor-interaction"
                             data-ui-dialog-form-open data-ui-dialog-form-for="assessment-rubric-list"
@@ -109,6 +123,14 @@
                         {{ __('lf.LF_assessment_rubric_create') }}
                     </button>
                 </x-slot:create>
+                {{-- Chia sẻ (ADR-0041 D9): the rubrics checked, or every one of the filters that the user may change. --}}
+                <button type="button" class="ui-button ui-button--outline cursor-interaction"
+                        data-ui-bulk-open data-ui-bulk-open-any data-ui-bulk-open-all
+                        data-url-base="{{ route($routePrefix.'.share.create', $listFilters) }}" data-url="{{ route($routePrefix.'.share.create', $listFilters) }}"
+                        data-ui-dialog-form-open data-ui-dialog-form-for="assessment-rubric-list" aria-haspopup="dialog">
+                    <x-backend-icon name="share-2" class="ui-icon" />
+                    {{ __('lf.LF_assessment_share_button') }}<span data-ui-bulk-open-count data-text-selected=" (:count)" aria-live="polite"></span>
+                </button>
             </x-ui-list-toolbar>
         </div>
 
@@ -143,15 +165,23 @@
                         @php
                             $editable = $canEdit($rubric);
                             $isActive = $rubric->status === 'active';
-                            $lockReason = ! $editable
-                                ? __('lf.LF_assessment_rubric_admin_owned')
-                                : ((int) $rubric->question_count > 0 ? trans_choice('lf.LF_assessment_rubric_delete_blocked', (int) $rubric->question_count, ['count' => (int) $rubric->question_count]) : null);
+                            $lockReason = ! $editable ? __('lf.LF_assessment_rubric_admin_owned') : null;
+                            $deleteBlocker = (int) $rubric->question_count > 0
+                                ? trans_choice('lf.LF_assessment_rubric_delete_blocked', (int) $rubric->question_count, ['count' => (int) $rubric->question_count])
+                                : null;
                         @endphp
                         <tr>
                             <td class="ui-check-cell" data-label="{{ __('lf.LF_assessment_category_select') }}">
+                                {{-- One in use is still chosen for Chia sẻ (the one place a level is set, ADR-0041 Amendment 1.3),
+                                     never for Xóa. --}}
                                 @if ($lockReason)
                                     <span class="ui-bulk-lock" tabindex="0" data-tooltip="{{ $lockReason }}" data-tooltip-align="start">
                                         <input type="checkbox" class="ui-bulk-box" disabled aria-label="{{ $lockReason }}">
+                                    </span>
+                                @elseif ($deleteBlocker)
+                                    <span class="ui-bulk-lock ui-bulk-hint" data-tooltip="{{ $deleteBlocker }}" data-tooltip-align="start">
+                                        <input type="checkbox" class="ui-bulk-box" data-ui-bulk-item data-ui-bulk-no-delete value="{{ $rubric->id }}"
+                                               aria-label="{{ __('lf.LF_assessment_category_select') }}: {{ $rubric->title }}" aria-description="{{ $deleteBlocker }}">
                                     </span>
                                 @else
                                     <input type="checkbox" class="ui-bulk-box" data-ui-bulk-item value="{{ $rubric->id }}"
@@ -160,7 +190,7 @@
                             </td>
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $rubrics->firstItem() + $loop->index }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_rubric_title') }}">
-                                <span class="mk-name-line"><span class="mk-name-text" title="{{ $rubric->title }}">{{ $rubric->title }}</span></span>
+                                <span class="mk-name-line"><span class="mk-name-text" title="{{ $rubric->title }}">{{ $rubric->title }}</span>@if ($rubric->share_badge)<span class="ui-shared-badge">{{ $rubric->share_badge }}</span>@endif</span>
                                 <p class="ui-caption">
                                     {{ trans_choice('lf.LF_assessment_rubric_item_count', (int) $rubric->item_count, ['count' => (int) $rubric->item_count]) }}@if ($rubric->skill_type) · {{ __('lf.LF_assessment_question_skill_'.$rubric->skill_type) }}@endif
                                 </p>
@@ -229,7 +259,7 @@
             :page-size-option="__('lf.LF_assessment_category_page_size_option', ['count' => $rubrics->perPage()])" />
     </section>
 
-    <dialog class="ui-modal" data-columns="2" aria-labelledby="assessment-rubric-dialog-title" data-ui-dialog-form
+    <dialog class="ui-modal" data-columns="2" aria-labelledby="assessment-rubric-dialog-title assessment-share-dialog-title" data-ui-dialog-form
             data-msg-load-error="{{ __('lf.LF_assessment_category_dialog_load_error') }}"
             data-msg-discard-title="{{ __('lf.LF_assessment_category_dialog_discard_title') }}"
             data-msg-discard-text="{{ __('lf.LF_assessment_category_dialog_discard_text') }}"

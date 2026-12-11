@@ -56,12 +56,14 @@ final class AssessmentPassageController extends Controller
             ->selectSub(fn ($query) => $children($query)->selectRaw('count(*)'), 'question_count')
             ->selectSub(fn ($query) => $query->from(AssessmentPromptMediaService::TABLE.' as pm')->selectRaw('count(*)')
                 ->whereColumn('pm.passage_id', 'p.id')->where('pm.customer_id', $customerId), 'media_count')
+            ->selectSub(AssessmentSharing::peopleCount($customerId, 'passage_id', 'p.id'), 'share_people')
             ->orderByDesc('p.created_at')
             ->orderByDesc('p.id')
             ->paginate(10)
             ->withQueryString();
         $passages->getCollection()->each(function (object $passage) use ($user): void {
             $passage->can_edit = $user->role === 'customer_admin' || (int) $passage->created_by === (int) $user->id;
+            $passage->share_badge = AssessmentSharing::badge((bool) $passage->is_shared, (int) $passage->share_people, $passage->can_edit);
         });
         // What blocks deleting each row: a quiz draft or a published version that uses one of its questions.
         $passages->getCollection()->each(function (object $passage) use ($customerId): void {
@@ -101,7 +103,10 @@ final class AssessmentPassageController extends Controller
     {
         return $query
             ->when($filters['source'] === 'mine', fn ($query) => $query->where('p.created_by', $user->id))
-            ->when($filters['source'] === 'shared', fn ($query) => $query->where('p.is_shared', true))
+            // Được chia sẻ với tôi for a teacher (on top of usable()), Đang chia sẻ for an admin (ADR-0041 D6.4).
+            ->when($filters['source'] === 'shared', fn ($query) => $user->role !== 'customer_admin'
+                ? $query->where('p.created_by', '<>', $user->id)
+                : AssessmentSharing::whereShared($query, 'p', 'passage_id', $this->customerId()))
             ->when($filters['keyword'] !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('p.title', 'like', '%'.$filters['keyword'].'%')
                 ->orWhere('p.content', 'like', '%'.$filters['keyword'].'%')))
@@ -116,11 +121,14 @@ final class AssessmentPassageController extends Controller
         abort_unless($request->ajax(), 404);
         $filters = $this->filters($request);
         $ids = collect((array) $request->query('ids', []))->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->unique()->take(100)->values()->all();
+        $rows = $this->shareable($request, $filters, 'selected', $ids)->get(['p.id', 'p.is_shared']);
 
         return view('assessments.partials.share-dialog', [
             'kind' => 'passage',
             'action' => route($this->routePrefix($request).'.share.store'),
-            'ids' => $this->shareable($request, $filters, 'selected', $ids)->pluck('p.id')->map(fn ($id) => (int) $id)->all(),
+            'ids' => $rows->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            'state' => $rows->count() === 1 ? AssessmentSharing::states($this->customerId(), 'passage_id', $rows)[(int) $rows->first()->id] : null,
+            'recipients' => AssessmentSharing::recipients($this->customerId(), $request->user()),
             'filters' => array_filter($filters, fn ($value) => $value !== null && $value !== ''),
             'filterCount' => $this->shareable($request, $filters, 'filter', [])->count(),
         ]);
@@ -130,15 +138,16 @@ final class AssessmentPassageController extends Controller
     {
         $validated = $request->validate([
             'scope' => ['required', Rule::in(['selected', 'filter'])],
-            'shared' => ['required', 'boolean'],
+            'share_scope' => ['required', Rule::in(AssessmentSharing::SCOPES)],
+            'share_user_ids' => ['nullable', 'array', 'max:'.AssessmentSharing::MAX_PEOPLE],
             'ids' => ['nullable', 'array', 'max:100'],
             'ids.*' => ['integer', 'distinct'],
         ]);
-        $shared = (bool) $validated['shared'];
+        $people = AssessmentSharing::chosen($this->customerId(), $validated['share_scope'], $validated['share_user_ids'] ?? []);
         $rows = $this->shareable($request, $this->filters($request), $validated['scope'], array_map('intval', $validated['ids'] ?? []));
-        $result = AssessmentSharing::set($rows, Passages::TABLE, $this->customerId(), $shared, $request->user(), true);
+        $result = AssessmentSharing::apply($rows, 'passage', $this->customerId(), $validated['share_scope'], $people, $request->user());
 
-        $message = trans_choice('lf.LF_assessment_share_done_'.($shared ? 'on' : 'off').'_passage', $result['changed'], ['count' => $result['changed']]);
+        $message = trans_choice('lf.LF_assessment_share_done_passage', $result['changed'], ['count' => $result['changed']]);
         if ($result['others'] > 0) {
             $message .= ' '.trans_choice('lf.LF_assessment_share_still_used', $result['others'], ['count' => $result['others']]);
         }
@@ -222,6 +231,10 @@ final class AssessmentPassageController extends Controller
             'children' => $this->passages->children($customerId, $id, $this->questions->locale()),
             'routePrefix' => $this->routePrefix($request),
             'canEdit' => $canEdit,
+            // Chia sẻ (ADR-0041 D6.4): its level for whoever may change it; "Được chia sẻ" for the others.
+            'shareLabel' => AssessmentSharing::badge((bool) $passage->is_shared,
+                DB::table(AssessmentSharing::TABLE)->where('customer_id', $passage->customer_id)->where('passage_id', $passage->id)->count(), $canEdit)
+                ?? __('lf.LF_share_level_private'),
             'authorName' => $canEdit ? null : (string) DB::table('users')->where('id', $passage->created_by)->value('name'),
             'questionRoute' => str_replace('passages', 'questions', $this->routePrefix($request)),
         ]);
@@ -294,7 +307,6 @@ final class AssessmentPassageController extends Controller
             'skill_type' => ['nullable', 'string', Rule::in(Questions::SKILLS)],
             'difficulty_level' => ['nullable', 'string', Rule::in(Questions::LEVELS)],
             'status' => ['required', 'string', Rule::in(Passages::STATUSES)],
-            'is_shared' => ['nullable', 'boolean'],
         ] + collect(AssessmentPromptMediaService::roles('passage'))->flatMap(fn (string $slot) => [
             $slot.'_file' => match (AssessmentPromptMediaService::fileType('passage', $slot)) {
                 'image' => ['nullable', 'file', 'image', $max],
@@ -325,8 +337,6 @@ final class AssessmentPassageController extends Controller
             'skill_type' => $validated['skill_type'] ?? null,
             'difficulty_level' => $validated['difficulty_level'] ?? null,
             'status' => $validated['status'],
-            // Dùng chung (ADR-0040 D2): only a form that shows the switch sends it.
-            ...($request->has('is_shared') ? ['is_shared' => $request->boolean('is_shared')] : []),
         ];
     }
 

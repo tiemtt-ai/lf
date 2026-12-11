@@ -6,7 +6,7 @@ Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-10
+Last Updated: 2026-12-11
 
 Proposal Date: 2026-12-10
 
@@ -48,6 +48,8 @@ ngữ liệu" thay vì gán giáo viên cho từng đề.
 2. Câu con của ngữ liệu theo ngữ liệu; không có cờ riêng.
 3. Phạm vi duy nhất là "mọi giáo viên của trung tâm" (cùng `customer_id`). Không
    chia sẻ cho từng người, từng nhóm; không chia sẻ chéo trung tâm.
+   *Mở rộng bởi ADR-0041 (2026-12-11):* công tắc thành ba mức Chỉ mình tôi /
+   Người được chọn / Cả trung tâm; Cả trung tâm vẫn là `is_shared`.
 4. Tiêu chí chấm giữ quy tắc hiện có.
 
 ## D2 — Ai bật, ai tắt
@@ -56,6 +58,8 @@ ngữ liệu" thay vì gán giáo viên cho từng đề.
 2. Người tạo bật / tắt câu, ngữ liệu của mình.
 3. Bật / tắt trên form và hàng loạt ở danh sách Câu hỏi, Ngữ liệu (các dòng đã
    chọn, hoặc mọi dòng theo bộ lọc của người đó). Hộp xác nhận nói số dòng.
+   *(Thay bởi ADR-0041 D6.2, Amendment 1.3: chỉ đặt ở nút Chia sẻ của danh sách,
+   form không có mục Chia sẻ.)*
 4. Ghi người bật và lúc bật.
 
 ## D3 — Hai quyền: dùng và sửa
@@ -102,11 +106,14 @@ ngữ liệu" thay vì gán giáo viên cho từng đề.
 3. Chỉ mục `(customer_id, is_shared, status)`.
 4. Không bảng chia sẻ riêng (một phạm vi duy nhất). Chia sẻ cho từng người sau
    này thì thêm bảng; cờ này giữ nghĩa "mọi giáo viên".
+   *Đã thêm bởi ADR-0041 (2026-12-11):* bảng `core_assessment_shares` giữ người
+   được chọn; `is_shared` giữ nghĩa Cả trung tâm.
 5. Dữ liệu có sẵn: `false`. Đề, phiên bản, bài làm cũ không đổi.
 
 ## D7 — Ghi chú trên màn hình
 
-Công tắc trên form giải thích ai thấy, ai sửa và nhắc để riêng câu đề thi thật;
+*(ADR-0041 Amendment 1.3: lời giải thích nằm ở hộp Chia sẻ của danh sách, form
+không còn công tắc.)* Công tắc trên form giải thích ai thấy, ai sửa và nhắc để riêng câu đề thi thật;
 danh sách có ô lọc Nguồn, nhãn Dùng chung và tên người tạo; câu dùng chung trong
 đề của giáo viên có nhãn; hộp bật hàng loạt nói số dòng; tắt khi đang được dùng
 nói số đề của người khác.

@@ -78,7 +78,7 @@
                     <select id="assessment-passage-source" name="source" data-ui-kit-select {!! $selectLabels !!}>
                         <option value="">{{ __('lf.LF_assessment_share_source_all') }}</option>
                         @foreach (\App\Services\Assessment\AssessmentQuestionService::SOURCES as $sourceOption)
-                            <option value="{{ $sourceOption }}" @selected($filters['source'] === $sourceOption)>{{ __('lf.LF_assessment_share_source_'.$sourceOption) }}</option>
+                            <option value="{{ $sourceOption }}" @selected($filters['source'] === $sourceOption)>{{ \App\Services\Assessment\AssessmentSharing::sourceLabel($sourceOption, auth()->user()) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -181,7 +181,7 @@
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $passages->firstItem() + $loop->index }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_passage_title') }}">
                                 <span class="mk-name-line">
-                                    <a class="mk-name-text" href="{{ route($routePrefix.'.show', $passage->id) }}">{{ $passage->title }}</a>@if ($passage->is_shared)<span class="ui-shared-badge">{{ __('lf.LF_assessment_share_badge') }}</span>@endif
+                                    <a class="mk-name-text" href="{{ route($routePrefix.'.show', $passage->id) }}">{{ $passage->title }}</a>@if ($passage->share_badge)<span class="ui-shared-badge">{{ $passage->share_badge }}</span>@endif
                                 </span>
                                 {{-- Only what is set: Kỹ năng · Độ khó · files; nothing set, no line (rà Kiểm tra 2026-12-05). --}}
                                 @php

@@ -155,15 +155,18 @@ final class AssessmentRubricService
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where($prefix.'created_by', $user->id));
     }
 
-    /** Rubrics this user may choose on a question: editable ones plus, for a teacher, those an admin created. */
+    /**
+     * Rubrics this user may choose on a question and view (ADR-0041 D9.3): an admin every one; a teacher their own and
+     * those shared with every teacher or with them.
+     */
     public function usable(int $customerId, User $user, string $alias = 'r'): Builder
     {
         return DB::table(self::TABLE.' as '.$alias)
             ->where($alias.'.customer_id', $customerId)
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
                 ->where($alias.'.created_by', $user->id)
-                ->orWhereIn($alias.'.created_by', DB::table('users')->select('id')
-                    ->where('customer_id', $customerId)->where('role', 'customer_admin'))));
+                ->orWhere($alias.'.is_shared', true)
+                ->orWhereIn($alias.'.id', AssessmentSharing::chosenFor($customerId, $user, 'rubric_id'))));
     }
 
     /**

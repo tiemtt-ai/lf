@@ -103,7 +103,8 @@ class AssessmentRubricTest extends TestCase
         $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics?skill_type=speaking')->assertOk()
             ->assertSee('Của tôi')->assertDontSee('Chuẩn trung tâm');
         $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics?skill_type=writing')->assertOk()
-            ->assertSee('Chuẩn trung tâm')->assertDontSee('>Của tôi<', false)
+            // "Của tôi" is also the Nguồn filter's option (ADR-0041 D6.4), so the row is matched by its title.
+            ->assertSee('Chuẩn trung tâm')->assertDontSee('title="Của tôi"', false)
             ->assertSee('name="skill_type"', false);
         DB::table('core_assessment_rubrics')->where('id', $mine)->update(['skill_type' => 'writing']);
 
@@ -177,6 +178,10 @@ class AssessmentRubricTest extends TestCase
         $this->assertSame($rubric, (int) DB::table('core_assessment_questions')->where('id', $questionId)->value('rubric_id'));
 
         $this->actingAs($this->teacher)->deleteJson(self::TEACHER.'/rubrics', ['ids' => [$rubric]], self::AJAX)->assertStatus(409);
+        // Still ticked on the list for Chia sẻ, never for Xóa (ADR-0041 Amendment 1.3).
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics')->assertOk()
+            ->assertSee('data-ui-bulk-item data-ui-bulk-no-delete value="'.$rubric.'"', false)
+            ->assertSee(e(__('lf.LF_assessment_rubric_bulk_delete_blocked')), false);
         // Its form says what saving will change (rà UI 2026-12-03).
         $this->actingAs($this->teacher)->get(self::TEACHER.'/rubrics/'.$rubric.'/edit', self::AJAX)->assertOk()
             ->assertSeeText(trans_choice('lf.LF_assessment_rubric_in_use', 1, ['count' => 1]));
@@ -314,8 +319,13 @@ class AssessmentRubricTest extends TestCase
             'title' => $title, 'status' => 'active', 'skill_type' => 'writing',
             'items' => $items ?? [['title' => 'Nội dung', 'max_points' => '5'], ['title' => 'Ngôn ngữ', 'max_points' => '5']],
         ], self::AJAX)->assertCreated();
+        $id = (int) DB::table('core_assessment_rubrics')->max('id');
+        // An admin's rubric here is the centre's standard: shared with every teacher from the list (ADR-0041 D9).
+        if ($user->role === 'customer_admin') {
+            $this->actingAs($user)->putJson($base.'/rubrics/share', ['scope' => 'selected', 'ids' => [$id], 'share_scope' => 'all_teachers'], self::AJAX)->assertOk();
+        }
 
-        return (int) DB::table('core_assessment_rubrics')->max('id');
+        return $id;
     }
 
     private function questionPayload(array $overrides): array

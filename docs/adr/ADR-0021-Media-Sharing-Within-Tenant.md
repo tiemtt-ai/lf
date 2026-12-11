@@ -8,7 +8,7 @@ Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-10
+Last Updated: 2026-12-11
 
 Proposal Date: 2026-10-21
 
@@ -96,6 +96,10 @@ Chủ sở hữu thấy số nơi dùng của người khác ("đang dùng ở N
 người khác") nhưng không thấy tên nội dung của họ.
 
 ## D7 — Thu hồi chia sẻ bị chặn khi đang được dùng
+
+> **Đã thay bằng ADR-0041 D5 (Owner duyệt 2026-12-11).** Thu hồi luôn được, không còn 409; nơi đang dùng
+> giữ nguyên Media, người bị thu hồi chỉ không gắn được vào chỗ mới (`lockForAttach` vẫn kiểm khi gắn).
+> Đoạn dưới giữ làm lịch sử.
 
 Thu hồi một chia sẻ (hoặc đưa Media về *Chỉ mình tôi*) bị từ chối với 409 nếu
 người nhận (hoặc, với nhóm vai trò, bất kỳ giáo viên nào) còn usage đang hoạt

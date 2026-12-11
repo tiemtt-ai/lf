@@ -196,7 +196,8 @@ final class AssessmentAssignmentController extends Controller
         $assignment->version_no = $version->version_no;
         $assignment->quiz_title = $version->title;
         // The settings of the version given, shown under its name (rà UI 2026-12-03).
-        $assignment->quiz_kind = $this->quizzes->assignable($customerId, $request->user())->where('id', $assignment->quiz_id)->value('quiz_kind');
+        // Read from the quiz itself: sharing taken back later leaves the assignment as it was (ADR-0041 D5.2).
+        $assignment->quiz_kind = DB::table(Quizzes::TABLE)->where('customer_id', $customerId)->where('id', $assignment->quiz_id)->value('quiz_kind');
         $assignment->duration_minutes = $version->duration_minutes;
         $assignment->max_attempts = $version->max_attempts;
         $assignment->show_result_mode = $version->show_result_mode;

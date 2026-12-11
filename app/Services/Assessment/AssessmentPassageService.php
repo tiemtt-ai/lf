@@ -46,17 +46,15 @@ final class AssessmentPassageService
                 'updated_by' => $user->id,
                 'updated_at' => $now,
             ];
-            // Dùng chung (ADR-0040 D1): its child questions follow it. A caller without it keeps it.
-            if (array_key_exists('is_shared', $data)) {
-                $values += AssessmentSharing::values((bool) ($existing?->is_shared ?? false), (bool) $data['is_shared'], $user);
-            }
 
             if ($existing === null) {
-                return DB::table(self::TABLE)->insertGetId($values + [
+                $passageId = DB::table(self::TABLE)->insertGetId($values + [
                     'customer_id' => $customerId,
                     'created_by' => $user->id,
                     'created_at' => $now,
                 ]);
+
+                return $passageId;
             }
 
             DB::table(self::TABLE)->where('customer_id', $customerId)->where('id', $passageId)->update($values);
@@ -76,8 +74,8 @@ final class AssessmentPassageService
     }
 
     /**
-     * Passages this user may use (ADR-0040 D3): the ones they may change and, for a teacher, every passage shared with
-     * the teachers of the tenant. Changing stays scoped().
+     * Passages this user may use (ADR-0040 D3, ADR-0041): the ones they may change and, for a teacher, every passage
+     * shared with the whole centre or with them. Changing stays scoped().
      */
     public function usable(int $customerId, User $user, string $alias = ''): Builder
     {
@@ -86,7 +84,8 @@ final class AssessmentPassageService
         return DB::table(self::TABLE.($alias === '' ? '' : ' as '.$alias))
             ->where($prefix.'customer_id', $customerId)
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
-                ->where($prefix.'created_by', $user->id)->orWhere($prefix.'is_shared', true)));
+                ->where($prefix.'created_by', $user->id)->orWhere($prefix.'is_shared', true)
+                ->orWhereIn($prefix.'id', AssessmentSharing::chosenFor($customerId, $user, 'passage_id'))));
     }
 
     public function findUsable(int $customerId, User $user, int $passageId): object

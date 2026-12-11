@@ -6,7 +6,7 @@ Document Status: Approved
 
 Implementation Status: Not Applicable
 
-Last Updated: 2026-11-30
+Last Updated: 2026-12-11
 
 Document Path: adr/README.md
 
@@ -68,7 +68,7 @@ Số ADR không được tái sử dụng hoặc đổi để lấp khoảng tr�
 | [ADR-0018](ADR-0018-Media-PII-And-External-Processing-Boundary.md) | Media PII classification, redacted derivative và external-processing boundary | Approved |
 | [ADR-0019](ADR-0019-Media-Structured-Extraction-Boundary.md) | Locator vocabulary cho region/table/sheet, chỗ chứa structured extraction, ranh giới Media quan sát vs AI diễn giải | Approved |
 | [ADR-0020](ADR-0020-AI-Vision-Interpretation-Boundary.md) | Diễn giải biểu đồ/sơ đồ/ảnh: neo trích dẫn, model run bắt buộc, quota chặn trước, retention theo ADR-0018 | Approved |
-| [ADR-0021](ADR-0021-Media-Sharing-Within-Tenant.md) | Chia sẻ Media trong tenant: admin thấy hết, giáo viên theo chia sẻ, chặn thu hồi khi đang dùng | Approved |
+| [ADR-0021](ADR-0021-Media-Sharing-Within-Tenant.md) | Chia sẻ Media trong tenant: admin thấy hết, giáo viên theo chia sẻ, chặn thu hồi khi đang dùng (D7 thay bằng ADR-0041 D5) | Approved |
 | [ADR-0022](ADR-0022-Course-Type-On-Template.md) | Loại khóa học chuyển từ Product sang Course Template; thay phần offering của ADR-0014. Amendment 1.1 (2026-11-09): chỉ còn Tự học / Theo lớp | Approved |
 | [ADR-0023](ADR-0023-Cohort-Content-Order.md) | Thứ tự Lesson và Activity riêng của từng lớp, ngày thuộc về vị trí, khóa lịch đã qua, hủy buổi thì dời các bài sau, học viên thấy thứ tự của lớp | Approved |
 | [ADR-0024](ADR-0024-Cohort-Owned-Content.md) | Mỗi lớp có bản nội dung riêng, tab Buổi học giống hoàn toàn tab Nội dung của Template | Archived: Owner rút 2026-11-05 |
@@ -87,7 +87,8 @@ Số ADR không được tái sử dụng hoặc đổi để lấp khoảng tr�
 | [ADR-0037](ADR-0037-Notifications.md) | Thông báo trong web (chuông ở site học viên, hộp thư `notification_inbox`) và nhắc Lượt giao: bài đã mở, trước hạn 24 giờ, giáo viên bấm "Nhắc" (đợt 3C-2 của ADR-0036) | Approved |
 | [ADR-0038](ADR-0038-Assessment-Speaking-Interview-Stage.md) | Chặng Nói theo lịch hẹn của Bài thi tổ hợp: giám khảo hỏi trực tiếp, mở ca cho thí sinh tự đặt, ngoài đồng hồ, vắng hẹn và hẹn lại (đợt 3D-3 của ADR-0036) | Approved |
 | [ADR-0039](ADR-0039-Assessment-Draw-Rules.md) | Bốc câu mỗi lượt cho Luyện tập và Bài tập: bảng luật "lấy bao nhiêu câu, từ đâu", kho câu chụp khi xuất bản, mỗi lượt một bộ câu, ưu tiên câu chưa gặp | Approved |
-| [ADR-0040](ADR-0040-Assessment-Shared-Bank.md) | Ngân hàng chung của trung tâm: công tắc Dùng chung trên câu hỏi, ngữ liệu; giáo viên dùng để ra đề, không sửa; nhân bản câu và đề chung | Approved |
+| [ADR-0040](ADR-0040-Assessment-Shared-Bank.md) | Ngân hàng chung của trung tâm: công tắc Dùng chung trên câu hỏi, ngữ liệu; giáo viên dùng để ra đề, không sửa; nhân bản câu và đề chung | Approved; mở rộng bởi ADR-0041 |
+| [ADR-0041](ADR-0041-Resource-Sharing-Levels.md) | Chia sẻ tài nguyên ba mức: Chỉ mình tôi / Người được chọn / Cả trung tâm; chỉ chọn giáo viên; thu hồi luôn được, nơi đang dùng giữ nguyên (thay ADR-0021 D7); Đợt 1 câu hỏi, ngữ liệu, Media; Đợt 2 (Amendment 1.1, 1.2) đề, Bài thi tổ hợp, tiêu chí chấm; 1.3 chỉ chia sẻ ở danh sách | Approved |
 
 ---
 

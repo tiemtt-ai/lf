@@ -2,8 +2,8 @@
     $selected = count($ids);
 @endphp
 {{--
-    Dùng chung hàng loạt (ADR-0040 D2.3, D7): turn the switch on or off for the rows checked that the user may change, or
-    for every such row of the list's filters. Each choice says how many rows it touches.
+    Chia sẻ hàng loạt (ADR-0040 D2.3, ADR-0041 D6): set the level of the rows checked that the user may change, or of every
+    such row of the list's filters. Each choice says how many rows it touches; one row checked opens on its level.
 --}}
 <form class="ui-modal__form" method="POST" novalidate action="{{ $action }}"
       x-data="{ scope: @js($selected > 0 ? 'selected' : 'filter') }">
@@ -18,7 +18,7 @@
     <header class="ui-modal__header">
         <div>
             <h3 id="assessment-share-dialog-title">{{ __('lf.LF_assessment_share_title') }}</h3>
-            <p class="ui-caption">{{ __('lf.LF_assessment_share_switch_help') }}</p>
+            <p class="ui-caption">{{ __('lf.LF_assessment_share_dialog_help') }}</p>
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
@@ -33,7 +33,7 @@
                         <span>
                             <span class="ui-framework-setup__name">{{ trans_choice('lf.LF_assessment_share_scope_selected_'.$kind, $selected, ['count' => $selected]) }}</span>
                             @if ($selected === 0)
-                                <span class="ui-caption">{{ __('lf.LF_assessment_share_scope_selected_none') }}</span>
+                                <span class="ui-caption">{{ __($kind === 'question' ? 'lf.LF_assessment_share_scope_selected_none' : 'lf.LF_assessment_share_scope_selected_none_other') }}</span>
                             @endif
                         </span>
                     </label>
@@ -46,25 +46,9 @@
                     </label>
                 </div>
             </fieldset>
-            <fieldset class="ui-field ui-field--full">
-                <legend class="ui-field__label">{{ __('lf.LF_assessment_share_action') }}</legend>
-                <div class="ui-framework-setup__choices">
-                    <label class="ui-framework-setup__choice cursor-interaction">
-                        <input type="radio" name="shared" value="1" checked>
-                        <span>
-                            <span class="ui-framework-setup__name">{{ __('lf.LF_assessment_share_on') }}</span>
-                            <span class="ui-caption">{{ __('lf.LF_assessment_share_on_help') }}</span>
-                        </span>
-                    </label>
-                    <label class="ui-framework-setup__choice cursor-interaction">
-                        <input type="radio" name="shared" value="0">
-                        <span>
-                            <span class="ui-framework-setup__name">{{ __('lf.LF_assessment_share_off') }}</span>
-                            <span class="ui-caption">{{ __('lf.LF_assessment_share_off_help') }}</span>
-                        </span>
-                    </label>
-                </div>
-            </fieldset>
+            <x-share-audience id="assessment-share-dialog" :recipients="$recipients"
+                              :scope="$state['scope'] ?? 'private'" :user-ids="$state['user_ids'] ?? []"
+                              :note="__('lf.LF_assessment_share_note_'.$kind)" />
         </div>
     </div>
     <footer class="ui-modal__footer">

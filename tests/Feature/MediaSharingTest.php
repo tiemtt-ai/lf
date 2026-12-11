@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\MediaService;
-use App\Services\MediaShareBlockedException;
 use App\Services\MediaShareService;
 use App\Support\TenantContext;
 use Illuminate\Database\QueryException;
@@ -146,7 +145,7 @@ class MediaSharingTest extends TestCase
         $service->apply($teachers[0], $customerId, $othersMedia, 'all_teachers');
     }
 
-    public function test_revoking_is_refused_while_a_teacher_still_uses_the_media_and_names_who(): void
+    public function test_revoking_is_allowed_while_a_teacher_uses_the_media_and_their_uses_stay(): void
     {
         [$customerId, $admin, $teachers] = $this->world();
         $media = $this->upload($admin, 'Doc');
@@ -155,24 +154,13 @@ class MediaSharingTest extends TestCase
         $this->actingAs($teachers[0]);
         app(MediaService::class)->attachUsage($media, 'course_activity', 501, 'document');
         app(MediaService::class)->attachUsage($media, 'course_activity', 502, 'document');
-        $this->actingAs($admin);
 
-        // The teacher who uses it cannot be removed; the other one can.
-        $this->putJson(self::URL."/{$media}/shares", ['scope' => 'teachers', 'user_ids' => [$teachers[1]->id]])
-            ->assertStatus(409)
-            ->assertJsonPath('blocked.0.id', $teachers[0]->id)
-            ->assertJsonPath('blocked.0.places', 2)
-            ->assertJsonPath('message', fn ($message) => str_contains($message, $teachers[0]->name));
-        $this->putJson(self::URL."/{$media}/shares", ['scope' => 'private'])->assertStatus(409);
-        $this->assertSame(2, DB::table('media_file_shares')->where('media_file_id', $media)->whereNull('revoked_at')->count(), 'nothing changed');
-
-        $this->putJson(self::URL."/{$media}/shares", ['scope' => 'teachers', 'user_ids' => [$teachers[0]->id]])->assertOk();
-
-        // Once the teacher stops using it, it can be revoked.
-        $this->actingAs($teachers[0]);
-        app(MediaService::class)->detachUsage($media, 'course_activity', 501, 'document');
-        app(MediaService::class)->detachUsage($media, 'course_activity', 502, 'document');
-        $this->actingAs($admin)->putJson(self::URL."/{$media}/shares", ['scope' => 'private'])->assertOk();
+        // Thu hồi luôn được (ADR-0041 D5): the teacher's two places keep the Media; they attach it nowhere new.
+        $this->actingAs($admin)->putJson(self::URL."/{$media}/shares", ['scope' => 'teachers', 'user_ids' => [$teachers[1]->id]])->assertOk();
+        $this->putJson(self::URL."/{$media}/shares", ['scope' => 'private'])->assertOk();
+        $this->assertSame(0, DB::table('media_file_shares')->where('media_file_id', $media)->whereNull('revoked_at')->count());
+        $this->assertSame(2, DB::table('media_file_usages')->where('media_file_id', $media)->where('status', 'active')->count());
+        $this->assertNull(DB::transaction(fn () => app(MediaShareService::class)->lockForAttach($customerId, $media, $teachers[0])));
     }
 
     public function test_a_learners_upload_or_answer_file_cannot_be_shared_and_shows_no_share_action(): void
@@ -253,8 +241,9 @@ class MediaSharingTest extends TestCase
         $service->attachUsage($media, 'course_activity', 7, 'document');
         $this->assertSame($coTeacher->id, (int) DB::table('media_file_usages')->where('media_file_id', $media)->value('created_by'));
 
-        $this->expectException(MediaShareBlockedException::class);
+        // Making it private again is allowed and leaves that use in place (ADR-0041 D5).
         app(MediaShareService::class)->apply($owner, $customerId, $media, 'private');
+        $this->assertSame(1, DB::table('media_file_usages')->where('media_file_id', $media)->where('status', 'active')->count());
     }
 
     public function test_the_attach_side_check_takes_the_share_lock_and_sees_a_revocation(): void
@@ -290,7 +279,7 @@ class MediaSharingTest extends TestCase
         $this->assertSame(0, DB::table('media_file_shares')->where('media_file_id', $media)->whereNull('revoked_at')->count());
     }
 
-    public function test_leaving_the_whole_group_is_refused_for_any_teacher_who_uses_it_but_a_chosen_one_may_stay(): void
+    public function test_leaving_the_whole_group_is_allowed_even_when_a_teacher_uses_it(): void
     {
         [$customerId, $admin, $teachers] = $this->world();
         $media = $this->upload($admin, 'Doc');
@@ -300,9 +289,7 @@ class MediaSharingTest extends TestCase
         app(MediaService::class)->attachUsage($media, 'course_activity', 601, 'document');
         $this->actingAs($admin);
 
-        $this->putJson(self::URL."/{$media}/shares", ['scope' => 'teachers', 'user_ids' => [$teachers[0]->id]])
-            ->assertStatus(409)->assertJsonPath('blocked.0.id', $teachers[2]->id);
-        $this->putJson(self::URL."/{$media}/shares", ['scope' => 'teachers', 'user_ids' => [$teachers[0]->id, $teachers[2]->id]])->assertOk();
+        $this->putJson(self::URL."/{$media}/shares", ['scope' => 'teachers', 'user_ids' => [$teachers[0]->id]])->assertOk();
         $this->assertDatabaseHas('media_file_shares', ['media_file_id' => $media, 'grantee_role' => 'teacher', 'revoked_at' => Carbon::now()]);
     }
 

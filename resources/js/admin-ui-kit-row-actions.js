@@ -13,7 +13,8 @@
  *    something is checked, its `data-url` is the base plus the checked values (`data-ui-bulk-name`, default `ids[]`) and
  *    its `[data-ui-bulk-open-count]` child shows the number like the delete button; a checked item with
  *    `data-ui-bulk-no-open` (e.g. a quiz with nothing to grade by hand) is left out of it; with `data-ui-bulk-open-any` it
- *    also opens with nothing checked (Dùng chung of every row of the filters);
+ *    also opens with nothing checked (Dùng chung of every row of the filters); with `data-ui-bulk-open-all` it counts
+ *    every checked item, `data-ui-bulk-no-open` too (Chia sẻ on Đề, where that flag is for Giao chấm);
  *  - `[data-ui-confirm-post]`: a plain POST (e.g. a clean-up that is not tied to a row). Such a button may live outside
  *    the scope (the page heading): `data-ui-row-actions-for="<scope id>"` hands it to that scope.
  * Success: a toast and `ui-dialog-form-saved` so the list refetches (or, when the server answers `redirect`, a reload
@@ -128,8 +129,10 @@ export function initUiKitRowActions(scope, deps = {}) {
                 button.removeAttribute('aria-description');
             }
         }
-        const values = items.filter(box => box.checked && !box.hasAttribute('data-ui-bulk-no-open')).map(box => box.value);
+        const checked = items.filter(box => box.checked);
         for (const button of scope.querySelectorAll('[data-ui-bulk-open]')) {
+            const values = (button.hasAttribute('data-ui-bulk-open-all') ? checked : checked.filter(box => !box.hasAttribute('data-ui-bulk-no-open')))
+                .map(box => box.value);
             // `data-ui-bulk-open-any`: opens with nothing checked too (e.g. Dùng chung theo bộ lọc).
             button.disabled = values.length === 0 && !button.hasAttribute('data-ui-bulk-open-any');
             const base = attr(button, 'data-url-base');

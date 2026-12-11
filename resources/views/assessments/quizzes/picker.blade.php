@@ -88,7 +88,7 @@
             <div class="ui-field">
                 <span class="ui-field__label" id="assessment-quiz-picker-owner">{{ __('lf.LF_assessment_quiz_picker_owner') }}</span>
                 <div class="ui-chip-list" role="radiogroup" aria-labelledby="assessment-quiz-picker-owner">
-                    @foreach (['' => __('lf.LF_assessment_quiz_picker_owner_all'), 'mine' => __('lf.LF_assessment_share_source_mine'), 'shared' => __('lf.LF_assessment_share_source_shared')] as $value => $label)
+                    @foreach (['' => __('lf.LF_assessment_quiz_picker_owner_all'), 'mine' => __('lf.LF_assessment_share_source_mine'), 'shared' => \App\Services\Assessment\AssessmentSharing::sourceLabel('shared', auth()->user())] as $value => $label)
                         <label class="ui-chip cursor-interaction">
                             <input type="radio" value="{{ $value }}" x-model="src" @change="lookUp()">
                             <x-backend-icon name="check" class="ui-chip__check" />

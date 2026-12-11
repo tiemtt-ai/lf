@@ -5,16 +5,40 @@ namespace App\Services\Assessment;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Ngân hàng chung của trung tâm (ADR-0040): the Dùng chung switch of a lone question or a passage. Shared rows are used
- * by every teacher of the tenant; only the creator and an admin change them (the services' scoped()).
+ * Chia sẻ ba mức (ADR-0041, on ADR-0040) of a lone question, a passage, a single quiz or a rubric: Chỉ mình tôi, Người
+ * được chọn (rows of core_assessment_shares), Cả trung tâm (`is_shared`). A passage's child questions follow it. Shared
+ * rows are used, never changed, by the people they reach; only the creator and an admin change them (the services'
+ * scoped() / editable()).
  */
 final class AssessmentSharing
 {
+    public const TABLE = 'core_assessment_shares';
+
+    public const PRIVATE = 'private';
+
+    public const PEOPLE = 'teachers';
+
+    public const ALL = 'all_teachers';
+
+    public const SCOPES = [self::PRIVATE, self::PEOPLE, self::ALL];
+
+    /** What can be shared: its table, the alias its list queries use, and its column in core_assessment_shares. */
+    public const KINDS = [
+        'question' => [AssessmentQuestionService::TABLE, 'q', 'question_id'],
+        'passage' => [AssessmentPassageService::TABLE, 'p', 'passage_id'],
+        'quiz' => [AssessmentQuizService::TABLE, 'z', 'quiz_id'],
+        'rubric' => [AssessmentRubricService::TABLE, 'r', 'rubric_id'],
+    ];
+
+    /** Most teachers one save may name. */
+    public const MAX_PEOPLE = 200;
+
     /**
-     * The values that move a row to `$shared`, or none when it is there already: who turned it on and when are kept
-     * while it is shared (D6.1).
+     * The values that move a row's Cả trung tâm flag to `$shared`, or none when it is there already: who turned it on and
+     * when are kept while it is shared (ADR-0040 D6.1).
      *
      * @return array<string, mixed>
      */
@@ -28,26 +52,169 @@ final class AssessmentSharing
     }
 
     /**
-     * Turns the switch of `$rows` (questions aliased `q` or passages aliased `p`, already limited to what the user may
-     * change) to `$shared`.
+     * Who may be chosen (ADR-0041 D3): the active teachers of the tenant other than `$actor`. Admins see everything and
+     * are never chosen.
      *
-     * @return array{changed: int, others: int} rows changed, and, when turned off, how many quizzes of other people still
-     *                                          hold one of them (D4.2)
+     * @return list<array{id: int, name: string, email: string}>
      */
-    public static function set(Builder $rows, string $table, int $customerId, bool $shared, User $user, bool $passages): array
+    public static function recipients(int $customerId, User $actor): array
     {
-        $alias = $passages ? 'p' : 'q';
+        return DB::table('users')->where('customer_id', $customerId)->where('role', 'teacher')->where('status', 'active')
+            ->where('id', '<>', $actor->id)->orderBy('name')->get(['id', 'name', 'email'])
+            ->map(fn (object $user): array => ['id' => (int) $user->id, 'name' => (string) $user->name, 'email' => (string) $user->email])
+            ->all();
+    }
 
-        return DB::transaction(function () use ($rows, $alias, $table, $customerId, $shared, $user, $passages): array {
-            $changed = $rows->where($alias.'.is_shared', ! $shared)->orderBy($alias.'.id')->lockForUpdate()
-                ->pluck($alias.'.id')->map(fn ($id) => (int) $id)->all();
-            foreach (array_chunk($changed, 500) as $chunk) {
-                DB::table($table)->where('customer_id', $customerId)->whereIn('id', $chunk)
-                    ->update(self::values(! $shared, $shared, $user) + ['updated_at' => now()]);
+    /**
+     * The teachers of a Người được chọn save, checked against the tenant (an empty list for the other levels).
+     *
+     * @param  array<int, mixed>  $ids
+     * @return list<int>
+     */
+    public static function chosen(int $customerId, string $scope, array $ids): array
+    {
+        if ($scope !== self::PEOPLE) {
+            return [];
+        }
+        $ids = collect($ids)->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->unique()->values()->all();
+        $valid = $ids === [] ? [] : DB::table('users')->where('customer_id', $customerId)->where('role', 'teacher')
+            ->where('status', 'active')->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if ($ids === [] || count($valid) !== count($ids)) {
+            throw ValidationException::withMessages(['share_user_ids' => __('lf.LF_assessment_share_error_people')]);
+        }
+
+        return $ids;
+    }
+
+    /**
+     * The level of each row and the teachers chosen for it.
+     *
+     * @param  iterable<object>  $rows  with `id` and `is_shared`
+     * @return array<int, array{scope: string, user_ids: list<int>}>
+     */
+    public static function states(int $customerId, string $column, iterable $rows): array
+    {
+        $rows = collect($rows);
+        $people = DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn($column, $rows->pluck('id'))
+            ->orderBy('id')->get([$column.' as owner_id', 'user_id'])->groupBy('owner_id');
+        $states = [];
+        foreach ($rows as $row) {
+            $ids = $people->get($row->id, collect())->pluck('user_id')->map(fn ($id) => (int) $id)->values()->all();
+            $states[(int) $row->id] = [
+                'scope' => $row->is_shared ? self::ALL : ($ids === [] ? self::PRIVATE : self::PEOPLE),
+                'user_ids' => $row->is_shared ? [] : $ids,
+            ];
+        }
+
+        return $states;
+    }
+
+    /**
+     * Sets the chosen teachers of one row (`question_id`, `passage_id`, `quiz_id` or `rubric_id`), inside the caller's
+     * transaction. One source of truth (D8.3): Cả trung tâm and Chỉ mình tôi keep no rows. The creator is never a row.
+     *
+     * @param  list<int>  $userIds
+     */
+    public static function syncPeople(int $customerId, string $column, int $id, int $ownerId, array $userIds, User $user): void
+    {
+        $wanted = array_values(array_diff($userIds, [$ownerId]));
+        DB::table(self::TABLE)->where('customer_id', $customerId)->where($column, $id)
+            ->when($wanted !== [], fn ($query) => $query->whereNotIn('user_id', $wanted))->delete();
+        $have = DB::table(self::TABLE)->where('customer_id', $customerId)->where($column, $id)->pluck('user_id')
+            ->map(fn ($userId) => (int) $userId)->all();
+        $now = now();
+        foreach (array_diff($wanted, $have) as $userId) {
+            DB::table(self::TABLE)->insert([
+                'customer_id' => $customerId, $column => $id, 'user_id' => $userId,
+                'shared_by' => $user->id, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+        }
+    }
+
+    /**
+     * Sets the level of `$rows` (of a KINDS key, aliased as KINDS says, already limited to what the user may change):
+     * Hộp thoại Chia sẻ, hàng loạt (D6.2), which resets each row to the level chosen.
+     *
+     * @param  list<int>  $userIds  checked by chosen()
+     * @return array{changed: int, others: int} rows changed, and how many quizzes of other people still hold one of the
+     *                                          questions or passages that reach fewer people now (D5.3)
+     */
+    public static function apply(Builder $rows, string $kind, int $customerId, string $scope, array $userIds, User $user): array
+    {
+        [$table, $alias, $column] = self::KINDS[$kind];
+
+        return DB::transaction(function () use ($rows, $alias, $column, $table, $customerId, $scope, $userIds, $user, $kind): array {
+            $locked = $rows->orderBy($alias.'.id')->lockForUpdate()->get([$alias.'.id', $alias.'.is_shared', $alias.'.created_by']);
+            $before = self::states($customerId, $column, $locked);
+            $changed = 0;
+            $reduced = [];
+            foreach ($locked as $row) {
+                $id = (int) $row->id;
+                $people = $scope === self::PEOPLE ? array_values(array_diff($userIds, [(int) $row->created_by])) : [];
+                $was = $before[$id];
+                sort($people);
+                $had = $was['user_ids'];
+                sort($had);
+                if ($was['scope'] === ($scope === self::PEOPLE && $people === [] ? self::PRIVATE : $scope) && $had === $people) {
+                    continue;
+                }
+                $changed++;
+                if ($was['scope'] === self::ALL ? $scope !== self::ALL : array_diff($had, $people) !== []) {
+                    $reduced[] = $id;
+                }
+                $values = self::values((bool) $row->is_shared, $scope === self::ALL, $user);
+                if ($values !== []) {
+                    DB::table($table)->where('customer_id', $customerId)->where('id', $id)->update($values + ['updated_at' => now()]);
+                }
+                self::syncPeople($customerId, $column, $id, (int) $row->created_by, $people, $user);
             }
 
-            return ['changed' => count($changed), 'others' => $shared || $changed === [] ? 0 : self::othersHolding($customerId, $changed, $passages)];
+            $held = $reduced !== [] && in_array($kind, ['question', 'passage'], true);
+
+            return ['changed' => $changed, 'others' => $held ? self::othersHolding($customerId, $reduced, $kind === 'passage') : 0];
         });
+    }
+
+    /**
+     * Rows (aliased `$alias`) that reach someone other than their creator: Cả trung tâm, or at least one chosen teacher.
+     */
+    public static function whereShared(Builder $query, string $alias, string $column, int $customerId): Builder
+    {
+        return $query->where(fn ($shared) => $shared->where($alias.'.is_shared', true)
+            ->orWhereIn($alias.'.id', DB::table(self::TABLE)->select($column)->where('customer_id', $customerId)->whereNotNull($column)));
+    }
+
+    /** For selectSub(): how many teachers were chosen for the row whose id is `$ownerColumn` (e.g. `q.id`). */
+    public static function peopleCount(int $customerId, string $column, string $ownerColumn): \Closure
+    {
+        return fn ($query) => $query->from(self::TABLE.' as share_people')->selectRaw('count(*)')
+            ->whereColumn('share_people.'.$column, $ownerColumn)->where('share_people.customer_id', $customerId);
+    }
+
+    /** Ids (of `$column`) chosen for `$user`: a subquery for the services' usable(). */
+    public static function chosenFor(int $customerId, User $user, string $column): Builder
+    {
+        return DB::table(self::TABLE)->select($column)->where('customer_id', $customerId)->where('user_id', $user->id)->whereNotNull($column);
+    }
+
+    /** Lọc Nguồn's label (D6.4): Được chia sẻ với tôi for a teacher, Đang chia sẻ for an admin. */
+    public static function sourceLabel(string $source, ?User $user): string
+    {
+        return __('lf.LF_assessment_share_source_'.$source.($source === 'shared' && $user?->role === 'customer_admin' ? '_admin' : ''));
+    }
+
+    /**
+     * The label of a row's level in a list: null when it is private (ADR-0041 D6.4). Someone who only uses the row sees
+     * that it was shared, not with whom.
+     */
+    public static function badge(bool $all, int $people, bool $mine): ?string
+    {
+        return match (true) {
+            ! $all && $people === 0 => null,
+            ! $mine => __('lf.LF_assessment_share_badge_with_me'),
+            $all => __('lf.LF_assessment_share_badge_all'),
+            default => trans_choice('lf.LF_assessment_share_badge_people', $people, ['count' => $people]),
+        };
     }
 
     /**

@@ -1,12 +1,12 @@
 # Table: core_assessment_quizzes
 
-Version: 2.3
+Version: 2.4
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-10
+Last Updated: 2026-12-11
 
 Document Path: database/assessment/core_assessment_quizzes.md
 
@@ -362,6 +362,35 @@ CHECK chk_asm_quiz_total_rounding (total_rounding IS NULL OR total_rounding IN (
 * Chỉ `quiz_kind = single`, không `assessment_type = exam` (kiểm ở ứng dụng). Có `draw_rules` thì
   bản nháp không có câu (`core_assessment_quiz_questions`); đổi cách chỉ khi câu hoặc luật trống.
 * Đặt sau `grade_scale`. Dữ liệu có sẵn NULL. Đổi luật là thay đổi chưa xuất bản. Nhân bản đề chép cột.
+
+## Amendment 2026-12-11 (ADR-0041 Amendment 1.1, Approved — Owner 2026-12-11) — Chia sẻ ba mức
+
+Theo [ADR-0041](../../adr/ADR-0041-Resource-Sharing-Levels.md) D7: đề đơn có ba mức
+Chỉ mình tôi / Người được chọn / Cả trung tâm. Cột dưới đây là Cả trung tâm; Người
+được chọn là các dòng [`core_assessment_shares`](core_assessment_shares.md) có
+`quiz_id`. Migration `2026_12_11_000200_add_quiz_rubric_sharing`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| is_shared | BOOLEAN NOT NULL DEFAULT false | Cả trung tâm: mọi giáo viên của trung tâm dùng được. |
+| shared_by | BIGINT UNSIGNED NULL | Người đặt Cả trung tâm; NULL khi không ở mức đó. |
+| shared_at | TIMESTAMP NULL | Lúc đặt Cả trung tâm; NULL khi không ở mức đó. |
+
+```sql
+CONSTRAINT chk_asm_quiz_shared_stamp CHECK ((is_shared = true) = (shared_at IS NOT NULL) AND (shared_at IS NULL) = (shared_by IS NULL));
+INDEX idx_asm_quizzes_shared (customer_id, is_shared, status);
+FOREIGN KEY fk_asm_qz_shared_by (shared_by) REFERENCES users(id);
+```
+
+* Giáo viên **dùng** (giao, Xem thử, Nhân bản) đề của mình và đề **đã xuất bản**
+  của người khác ở mức Cả trung tâm hoặc chọn mình; chỉ **sửa** đề của mình.
+* Bài thi tổ hợp (`quiz_kind = 'composite'`) dùng cùng cột từ ADR-0041 Amendment
+  1.2 (2026-12-11): người nhận chỉ giao. Migration
+  `2026_12_11_000300_share_composite_quizzes` (không đổi cột) đặt Bài thi tổ hợp
+  đã xuất bản của quản trị `is_shared = true`.
+* Nhân bản đề tạo đề Chỉ mình tôi. Thu hẹp chia sẻ không đụng lượt giao đã tạo.
+* Dữ liệu có sẵn: đề đơn và Bài thi tổ hợp đã xuất bản của quản trị nhận
+  `is_shared = true` (`shared_by = created_by`); còn lại false.
 
 ## Sample Data
 

@@ -127,23 +127,13 @@ final class AssessmentQuestionImportService
 
     /**
      * Xuất Excel: header + one row per question, in the import columns, so an exported file can be edited and imported
-     * again. Only questions the user may see; filters as on the Câu hỏi list.
+     * again. Only questions the user may see; filters as on the Câu hỏi list. A child question follows its Ngữ liệu row,
+     * with the other children in the file; the Ảnh / Âm thanh / Video cells name the files.
      *
      * @param  array{keyword: string, category_id: int|null, question_type: string|null, status: string|null, cognitive_level?: string|null}  $filters
      * @return list<list<string>>
      */
     public function exportRows(int $customerId, User $user, array $filters): array
-    {
-        return $this->exportData($customerId, $user, $filters)['rows'];
-    }
-
-    /**
-     * The rows, and the media files their Ảnh / Âm thanh / Video cells name (`id-name` => media_files row), for Xuất kèm
-     * tệp (Amendment 1.23, D7.12). A child question follows its Ngữ liệu row, with the other children in the file.
-     *
-     * @return array{rows: list<list<string>>, media: array<string, object>}
-     */
-    public function exportData(int $customerId, User $user, array $filters): array
     {
         $locale = $this->questions->locale();
         $questions = $this->questions->scoped($customerId, $user, 'q')
@@ -171,17 +161,15 @@ final class AssessmentQuestionImportService
         $label = fn (string $group, ?string $value) => $value === null || $value === '' ? '' : __('lf.LF_assessment_question_'.$group.'_'.$value);
         $points = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
 
-        // Ảnh / Âm thanh / Video: `media id-file name`, unique in the file and in its .zip.
-        $media = [];
-        $mediaCells = function (string $kind, Collection $ids) use ($customerId, &$media): array {
+        // Ảnh / Âm thanh / Video: `media id-file name`, unique in the file.
+        $mediaCells = function (string $kind, Collection $ids) use ($customerId): array {
             $column = $kind === 'question' ? 'question_id' : 'passage_id';
             $cells = [];
             $rows = DB::table(AssessmentPromptMediaService::TABLE.' as m')->join('media_files as f', 'f.id', '=', 'm.media_file_id')
                 ->where('m.customer_id', $customerId)->whereIn('m.'.$column, $ids)
-                ->orderBy('m.sort_order')->get(['m.'.$column.' as owner_id', 'm.media_role', 'f.id', 'f.original_name', 'f.storage_disk', 'f.storage_key', 'f.file_size_bytes']);
+                ->orderBy('m.sort_order')->get(['m.'.$column.' as owner_id', 'm.media_role', 'f.id', 'f.original_name']);
             foreach ($rows as $row) {
                 $name = $row->id.'-'.preg_replace("#[;/\\\\\r\n]+#u", '_', (string) $row->original_name);
-                $media[$name] = $row;
                 $column = match ($row->media_role) {
                     'prompt_audio' => 'audio',
                     'prompt_video' => 'video',
@@ -261,21 +249,9 @@ final class AssessmentQuestionImportService
             }
         }
 
-        // Only the files of rows in the file: a .zip with a file no row names would not import again.
-        $named = [];
-        foreach ($rows as $row) {
-            foreach (['images', 'audio', 'video'] as $column) {
-                foreach ($this->names($row[$column]) as $name) {
-                    $named[$name] = true;
-                }
-            }
-        }
         $columns = self::COLUMNS;
 
-        return [
-            'rows' => [$this->header($columns), ...array_map(fn (array $row) => $this->project($row, $columns), $rows)],
-            'media' => array_intersect_key($media, $named),
-        ];
+        return [$this->header($columns), ...array_map(fn (array $row) => $this->project($row, $columns), $rows)];
     }
 
     /**
