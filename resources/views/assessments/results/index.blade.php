@@ -36,14 +36,6 @@
 
     <div class="ui-result-tabbar">
         @include('assessments.results.partials.tabs', ['activeTab' => $filters['tab']])
-        {{-- Live slot: the export follows the current tab and filters after a live search. --}}
-        <span class="ui-live-slot" data-ui-live-region="export">
-            <a class="ui-button ui-button--outline cursor-interaction" download
-               href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value, $key) => match ($key) { 'tab' => $value === 'pending', 'grader' => $value !== $defaultGrader, default => $value !== null && $value !== '' }, ARRAY_FILTER_USE_BOTH)) }}">
-                <x-backend-icon name="file-output" class="ui-icon" />
-                {{ __('lf.LF_export_excel') }}
-            </a>
-        </span>
     </div>
 
     <section class="mk-section" aria-labelledby="admin-page-title">
@@ -115,6 +107,17 @@
                 </span>
             </form>
 
+            <div class="mk-table-top__actions">
+                {{-- The list buttons under the filters, as on the other lists (UI Kit, rà UI 2026-12-12): Xuất Excel follows the
+                     current tab and filters after a live search (live slot). --}}
+                <span class="ui-live-slot" data-ui-live-region="export">
+                    <a class="ui-button ui-button--outline cursor-interaction" download
+                       href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value, $key) => match ($key) { 'tab' => $value === 'pending', 'grader' => $value !== $defaultGrader, default => $value !== null && $value !== '' }, ARRAY_FILTER_USE_BOTH)) }}">
+                        <x-backend-icon name="file-output" class="ui-icon" />
+                        {{ __('lf.LF_export_excel') }}
+                    </a>
+                </span>
+            </div>
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ __('lf.LF_navigation_menu_assessment_results') }}" tabindex="0">

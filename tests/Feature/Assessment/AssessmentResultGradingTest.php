@@ -243,7 +243,8 @@ class AssessmentResultGradingTest extends TestCase
             ->assertSee('aria-label="'.__('lf.LF_assessment_result_view').': Học viên Lan"', false)
             ->assertSee('ui-status--danger">'.__('lf.LF_assessment_result_failed'), false)
             ->assertSeeText(__('lf.LF_assessment_result_provisional_short'));
-        $this->assertMatchesRegularExpression('/ui-result-tabbar.*ui-result-tabs.*results\/export.*mk-section/s', $page->getContent());
+        // Xuất Excel sits with the list buttons under the filters, as on the other lists (rà UI 2026-12-12).
+        $this->assertMatchesRegularExpression('/ui-result-tabbar.*ui-result-tabs.*mk-section.*mk-filter-form.*mk-table-top__actions.*results\/export.*mk-table-scroll/s', $page->getContent());
         // Page tabs share the Template tab style, the count in ui-tab-count (Owner 2026-11-18).
         $page->assertSee('class="course-template-tabs ui-result-tabs"', false)->assertSee('ui-tab-count', false)->assertDontSee('ui-result-tab__count', false);
     }
