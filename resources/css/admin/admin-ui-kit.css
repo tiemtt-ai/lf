@@ -1977,7 +1977,7 @@
 .lf-admin-ui .mk-filter-form { display: contents; }
 .lf-admin-ui .mk-table-top__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .lf-admin-ui .mk-tablebar[data-wrapped] .mk-table-top__actions { margin-left: 0; }
-/* Foldable filter bar (Owner decision 2026-12-12; the enrollment and quiz lists): row 1 = the fields that fit on one line, then
+/* Foldable filter bar (Owner decision 2026-12-12; the enrollment, quiz and course product lists): row 1 = the fields that fit on one line, then
    "Thêm bộ lọc (N)" (<x-ui-filter-more>, admin-ui-kit-filterbar.js folds the rest) and "Xóa bộ lọc"; row 2 = the list buttons, always
    on their own row, left-aligned. Opened, every field shows (wrapping onto more rows) and the link reads "Thu gọn". */
 .lf-admin-ui .mk-tablebar--fold > .mk-table-top__actions { order: 3; flex: 1 1 100%; margin-left: 0; }

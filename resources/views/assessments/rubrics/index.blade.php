@@ -131,6 +131,21 @@
                     <x-backend-icon name="share-2" class="ui-icon" />
                     {{ __('lf.LF_assessment_share_button') }}<span data-ui-bulk-open-count data-text-selected=" (:count)" aria-live="polite"></span>
                 </button>
+                {{-- Excel (Owner 2026-12-12): one row per criterion; Xuất gives the rubrics of the filters the user may change. --}}
+                <x-ui-menu-button :label="__('lf.LF_assessment_question_excel')" icon="file-spreadsheet">
+                    <button type="button" class="ui-menu-button__item cursor-interaction"
+                            data-ui-dialog-form-open data-ui-dialog-form-for="assessment-rubric-list"
+                            data-url="{{ route($routePrefix.'.import.create') }}" aria-haspopup="dialog">
+                        <x-backend-icon name="file-input" class="ui-icon" />
+                        {{ __('lf.LF_assessment_question_import') }}
+                    </button>
+                    <span class="ui-live-slot" data-ui-live-region="export">
+                        <a class="ui-menu-button__item cursor-interaction" download href="{{ route($routePrefix.'.export', $listFilters) }}">
+                            <x-backend-icon name="file-output" class="ui-icon" />
+                            {{ __('lf.LF_assessment_question_export') }}
+                        </a>
+                    </span>
+                </x-ui-menu-button>
             </x-ui-list-toolbar>
         </div>
 

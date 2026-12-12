@@ -34,7 +34,8 @@
     <x-ui-list-head :title="__('lf.LF_course_product_index_heading')" :text="__('lf.LF_course_product_index_description')" />
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters">
+        {{-- Foldable filter bar (Owner 2026-12-12, as the quiz list): one row of filters, the rest behind "Thêm bộ lọc". --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" data-ui-live-filter>
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="keyword">
@@ -100,6 +101,8 @@
                         </a>
                     @endif
                 </span>
+
+                <x-ui-filter-more />
             </form>
 
             <x-ui-list-toolbar :url="route($routePrefix.'.bulk-destroy')" name="ids[]"

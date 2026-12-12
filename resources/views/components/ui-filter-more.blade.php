@@ -1,4 +1,4 @@
-{{-- UI Kit foldable filter bar (Owner decision 2026-12-12; the enrollment and quiz lists): the last child of the filter
+{{-- UI Kit foldable filter bar (Owner decision 2026-12-12; the enrollment, quiz and course product lists): the last child of the filter
      form of a `.mk-tablebar--fold` bar. Row 1 holds the fields that fit on one line, this "Thêm bộ lọc (N)" link when some do not, then
      "Xóa bộ lọc"; row 2 holds the list buttons. resources/js/admin-ui-kit-filterbar.js (inlined once, run here, before
      the first paint) folds and unfolds the fields; hidden fields still filter. --}}

@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Assessment;
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentQuestionService;
+use App\Services\Assessment\AssessmentRubricImportService;
 use App\Services\Assessment\AssessmentRubricService as Rubrics;
 use App\Services\Assessment\AssessmentSharing;
 use App\Support\TenantContext;
+use App\Support\XlsxDownload;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -15,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Tiêu chí chấm of the Kiểm tra module (ADR-0026), for admins and teachers. The list shows every rubric the user may
@@ -104,6 +107,61 @@ final class AssessmentRubricController extends Controller
             ->when($filters['source'] === 'shared', fn ($query) => $admin
                 ? AssessmentSharing::whereShared($query, 'r', 'rubric_id', $customerId)
                 : $query->where('r.created_by', '<>', $user->id));
+    }
+
+    /** Nhập Excel (Owner 2026-12-12): the popup. */
+    public function importDialog(Request $request): View
+    {
+        abort_unless($request->ajax(), 404);
+
+        return view('assessments.rubrics.import-dialog', [
+            'categories' => $this->categories->options($this->customerId()),
+            'routePrefix' => $this->routePrefix($request),
+            'maxRows' => AssessmentRubricImportService::MAX_ROWS,
+            'maxItems' => Rubrics::MAX_ITEMS,
+        ]);
+    }
+
+    /** Nhập Excel: every rubric of the file or none, owned by the importer, with the category and status chosen. */
+    public function import(Request $request, AssessmentRubricImportService $import): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'max:5120', 'extensions:xlsx,csv'],
+            'category_id' => ['nullable', 'integer', 'min:1'],
+            'status' => ['required', 'string', Rule::in(Rubrics::STATUSES)],
+        ]);
+        $count = $import->import($this->customerId(), $request->user(), $request->file('file'),
+            isset($validated['category_id']) ? (int) $validated['category_id'] : null, $validated['status']);
+
+        return $this->saved($request, trans_choice('lf.LF_assessment_rubric_import_done', $count, ['count' => $count]), 201);
+    }
+
+    /** Tệp mẫu of the import. */
+    public function importTemplate(AssessmentRubricImportService $import): Response
+    {
+        $rows = $import->templateRows();
+
+        return XlsxDownload::response(array_shift($rows), $rows, __('lf.LF_assessment_rubric_import_template_file'), __('lf.LF_navigation_menu_assessment_rubrics'));
+    }
+
+    /**
+     * Xuất Excel (Owner 2026-12-12): the rubrics of the current filters that the user may change, in the list's order,
+     * in the import columns.
+     */
+    public function export(Request $request, AssessmentRubricImportService $import): Response
+    {
+        $customerId = $this->customerId();
+        $user = $request->user();
+        $ids = $this->filtered($this->rubrics->editable($customerId, $user, 'r'), $this->filters($request), $customerId, $user)
+            ->orderByDesc('r.created_at')
+            ->orderByDesc('r.id')
+            ->limit(AssessmentRubricImportService::EXPORT_MAX_ROWS)
+            ->pluck('r.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+        $rows = $import->exportRows($customerId, $ids);
+
+        return XlsxDownload::response(array_shift($rows), $rows, __('lf.LF_assessment_rubric_export_file'), __('lf.LF_navigation_menu_assessment_rubrics'));
     }
 
     /** Hộp Chia sẻ (ADR-0041 D6.2, D9): the rubrics checked that the user may change, or every such one of the filters. */

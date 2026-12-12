@@ -1,5 +1,5 @@
 /*
- * UI Kit foldable list filter bar (`.mk-tablebar--fold`, Owner decision 2026-12-12; the enrollment and quiz lists):
+ * UI Kit foldable list filter bar (`.mk-tablebar--fold`, Owner decision 2026-12-12; the enrollment, quiz and course product lists):
  *   row 1  the filter fields that fit on one line, then the more-filters link with the number of folded fields when some do not,
  *          then the clear-filters button;
  *   row 2  the list buttons (`.mk-table-top__actions`), always on their own row (CSS).

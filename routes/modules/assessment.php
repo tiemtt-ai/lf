@@ -86,6 +86,11 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::post('/rubrics', [AssessmentRubricController::class, 'store'])->name('rubrics.store');
         Route::delete('/rubrics', [AssessmentRubricController::class, 'bulkDestroy'])->name('rubrics.bulk-destroy');
         // Chia sẻ ba mức (ADR-0041 D9).
+        // Nhập / Xuất Excel of the rubric list (Owner 2026-12-12): one row per criterion.
+        Route::get('/rubrics/import', [AssessmentRubricController::class, 'importDialog'])->name('rubrics.import.create');
+        Route::post('/rubrics/import', [AssessmentRubricController::class, 'import'])->name('rubrics.import.store');
+        Route::get('/rubrics/import/template', [AssessmentRubricController::class, 'importTemplate'])->name('rubrics.import.template');
+        Route::get('/rubrics/export', [AssessmentRubricController::class, 'export'])->name('rubrics.export');
         Route::get('/rubrics/share', [AssessmentRubricController::class, 'shareDialog'])->name('rubrics.share.create');
         Route::put('/rubrics/share', [AssessmentRubricController::class, 'share'])->name('rubrics.share.store');
         Route::get('/rubrics/{id}', [AssessmentRubricController::class, 'show'])->whereNumber('id')->name('rubrics.show');

@@ -358,11 +358,22 @@ final class AssessmentQuestionImportService
         }
     }
 
+    /**
+     * The rows of an .xlsx or a UTF-8 .csv upload (no .zip), read the way this import reads them: the Tiêu chí chấm
+     * import uses it too. Errors are on the `file` field.
+     *
+     * @return list<list<string>>
+     */
+    public function sheet(UploadedFile $file, int $maxRows): array
+    {
+        return $this->readSheet((string) $file->getRealPath(), strtolower($file->getClientOriginalExtension()), $maxRows);
+    }
+
     /** @return list<list<string>> */
-    private function readSheet(string $path, string $extension): array
+    private function readSheet(string $path, string $extension, int $maxRows = self::MAX_ROWS): array
     {
         try {
-            return $extension === 'csv' ? $this->readCsv($path) : SimpleXlsx::read($path, self::MAX_ROWS + 50);
+            return $extension === 'csv' ? $this->readCsv($path, $maxRows) : SimpleXlsx::read($path, $maxRows + 50);
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (Throwable) {
@@ -865,7 +876,7 @@ final class AssessmentQuestionImportService
     }
 
     /** @return list<list<string>> */
-    private function readCsv(string $path): array
+    private function readCsv(string $path, int $maxRows): array
     {
         $content = (string) file_get_contents($path);
         $content = preg_replace('/^\xEF\xBB\xBF/', '', $content);
@@ -882,7 +893,7 @@ final class AssessmentQuestionImportService
         $rows = [];
         while (($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
             $rows[] = array_map(fn ($value) => (string) $value, $row);
-            if (count($rows) > self::MAX_ROWS + 50) {
+            if (count($rows) > $maxRows + 50) {
                 break;
             }
         }

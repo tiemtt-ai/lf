@@ -21,6 +21,7 @@ Ngày rà soát: 2026-11-07 · Loại: rà soát + đề xuất (không sửa co
 - `app/Support/SimpleXlsx.php` có sẵn `read()` (tối đa 2000 dòng) và `write()` — đủ dùng cho xuất, không cần thư viện mới.
 - Đã có **Nhập + Xuất Excel**: duy nhất **Câu hỏi kiểm tra** (`assessments.questions.export|import|import.template`, cả admin và teacher). Xuất theo bộ lọc đang chọn, lọc `customer_id` của tenant hiện tại.
 - Cập nhật 2026-12-12 (Owner chốt): **Ngữ liệu** cũng có nút Excel. Nhập dùng chung popup nhập câu hỏi; Xuất (`assessments.passages.export`) cho các ngữ liệu khớp bộ lọc mà người dùng được sửa, mỗi ngữ liệu một dòng và các câu của nó ngay dưới, cùng cột với file mẫu, tối đa 5000 dòng.
+- Cập nhật 2026-12-12 (Owner chốt): **Tiêu chí chấm** có Nhập + Xuất Excel (`assessments.rubrics.import.create|import.store|import.template|export`). Mỗi dòng là một tiêu chí, các dòng cùng Tên bộ tiêu chí gộp thành một bộ; Mô tả bộ và Kỹ năng lấy ở dòng đầu của bộ; mỗi bộ tối đa 20 tiêu chí như form; Danh mục và Trạng thái chọn trên popup; có dòng lỗi thì không bộ nào được nhập; bộ trùng tên tạo bộ mới. Xuất cho các bộ khớp bộ lọc mà người dùng được sửa, cùng cột với file mẫu, hai bộ cùng tên thì bộ sau thêm (2), tối đa 5000 dòng.
 - Ghi danh hàng loạt (`course-enrollments.bulk-*`) là chọn trên giao diện, **không** nhập từ file.
 - Không danh sách nào khác có xuất/nhập Excel.
 
@@ -44,7 +45,8 @@ Ngày rà soát: 2026-11-07 · Loại: rà soát + đề xuất (không sửa co
 | Câu hỏi kiểm tra | `admin\|teacher.assessments.questions.index` | **Có** (nhập + xuất + file mẫu) | Đã đủ | — | — |
 | Đề kiểm tra | `admin\|teacher.assessments.quizzes.index` | Chưa | Không cần — nội dung soạn trong hệ thống | — | — |
 | Ngữ liệu (Bài đọc) | `admin\|teacher.assessments.passages.index` | **Có** từ 2026-12-12 (nhập qua popup câu hỏi + xuất) | Đã đủ | Cột của file mẫu nhập câu hỏi | — |
-| Rubric, Danh mục câu hỏi | `*.assessments.rubrics\|categories.index` | Chưa | Không cần | — | — |
+| Tiêu chí chấm (Rubric) | `admin\|teacher.assessments.rubrics.index` | **Có** từ 2026-12-12 (nhập + xuất + file mẫu) | Đã đủ | Tên bộ tiêu chí, Mô tả bộ, Kỹ năng, Tiêu chí, Mô tả tiêu chí, Điểm tối đa | — |
+| Danh mục câu hỏi | `*.assessments.categories.index` | Chưa | Không cần | — | — |
 | Khung chương trình, Phần / Bài / Hoạt động | `admin.course-templates.*`, `teacher.course-templates.*` | Chưa | Không cần — cấu trúc nội dung, không phải dữ liệu vận hành | — | — |
 | Giáo viên của khung chương trình | `*.course-templates.teachers.index` | Chưa | Không cần — danh sách ngắn | — | — |
 | Khung năng lực | `admin.learning-frameworks.index` | Chưa | Không cần | — | — |
