@@ -29,7 +29,6 @@
                 'reactivationEligible' => $row->reactivation_eligible,
             ]])
             ->all();
-        $advancedFiltersOpen = request()->query('advanced_filters') === '1';
         $hasActiveFilters = $keyword !== '' || $status || $source || $productId || $courseType || $enrolledBy || $enrolledFrom || $enrolledTo;
     @endphp
     @php
@@ -70,8 +69,9 @@
     <x-ui-list-head :title="__('lf.LF_course_enrollment_index_heading')" :text="__('lf.LF_course_enrollment_index_description')" />
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters ui-enroll-filterbar">
-            <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" data-ui-live-filter x-data="{ advancedFiltersOpen: @js($advancedFiltersOpen) }">
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold">
+            <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" data-ui-live-filter
+                  x-data x-on:change="['enrolled_from', 'enrolled_to'].includes($event.target.id) && $el.requestSubmit()">
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="keyword">{{ __('lf.LF_course_enrollment_common_keyword') }}</label>
                     <div class="ui-search">
@@ -105,11 +105,46 @@
                     </select>
                 </div>
 
-                <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="advancedFiltersOpen = !advancedFiltersOpen"
-                        :aria-expanded="advancedFiltersOpen.toString()" aria-controls="course-enrollment-advanced-filters">
-                    <span x-show="!advancedFiltersOpen">{{ __('lf.LF_course_enrollment_filter_show_advanced') }}</span>
-                    <span x-cloak x-show="advancedFiltersOpen">{{ __('lf.LF_course_enrollment_filter_hide_advanced') }}</span>
-                </button>
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="product_id">{{ __('lf.LF_course_enrollment_common_product') }}</label>
+                    <select id="product_id" name="product_id" data-ui-kit-select data-ui-empty-label="{{ __('lf.LF_course_enrollment_index_no_options') }}" data-ui-clear-label="{{ __('lf.LF_course_enrollment_common_clear_filters') }}">
+                        <option value="">{{ __('lf.LF_course_enrollment_filter_all_products') }}</option>
+                        @foreach ($filterProducts as $product)
+                            <option value="{{ $product->id }}" @selected($productId === $product->id)>{{ $product->title }} · {{ $product->product_code }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="enrolled_by">{{ __('lf.LF_course_enrollment_filter_creator') }}</label>
+                    <select id="enrolled_by" name="enrolled_by" data-ui-kit-select data-ui-empty-label="{{ __('lf.LF_course_enrollment_index_no_options') }}" data-ui-clear-label="{{ __('lf.LF_course_enrollment_common_clear_filters') }}">
+                        <option value="">{{ __('lf.LF_course_enrollment_filter_all_creators') }}</option>
+                        @foreach ($filterCreators as $creator)
+                            <option value="{{ $creator->id }}" @selected($enrolledBy === $creator->id)>{{ $creator->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="source">{{ __('lf.LF_course_enrollment_common_source') }}</label>
+                    <select id="source" name="source" data-ui-kit-select data-ui-empty-label="{{ __('lf.LF_course_enrollment_index_no_options') }}" data-ui-clear-label="{{ __('lf.LF_course_enrollment_common_clear_filters') }}">
+                        <option value="">{{ __('lf.LF_course_enrollment_common_all_sources') }}</option>
+                        @foreach (['admin', 'teacher', 'self_registration', 'purchase', 'promotion', 'import', 'api'] as $enrollmentSource)
+                            <option value="{{ $enrollmentSource }}" @selected($source === $enrollmentSource)>{{ __('lf.LF_course_enrollment_common_source_'.$enrollmentSource) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- The dates name themselves in the field (no visible label in the filter row); changing one filters at once. --}}
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="enrolled_from">{{ __('lf.LF_course_enrollment_filter_from') }}</label>
+                    <x-ui-date-input id="enrolled_from" name="enrolled_from" :value="$enrolledFrom" :placeholder="__('lf.LF_course_enrollment_filter_from')" />
+                </div>
+
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="enrolled_to">{{ __('lf.LF_course_enrollment_filter_to') }}</label>
+                    <x-ui-date-input id="enrolled_to" name="enrolled_to" :value="$enrolledTo" :placeholder="__('lf.LF_course_enrollment_filter_to')" />
+                </div>
 
                 <span class="ui-live-slot" data-ui-live-region="clear-filters">
                     @if ($hasActiveFilters)
@@ -117,28 +152,7 @@
                     @endif
                 </span>
 
-                <input type="hidden" name="advanced_filters" :value="advancedFiltersOpen ? '1' : '0'">
-                <div id="course-enrollment-advanced-filters" x-cloak x-show="advancedFiltersOpen" class="course-enrollment-advanced-filter-grid">
-                    <div class="ui-field"><label class="ui-field__label" for="product_id">{{ __('lf.LF_course_enrollment_common_product') }}</label><select id="product_id" name="product_id" data-ui-kit-select data-ui-empty-label="{{ __('lf.LF_course_enrollment_index_no_options') }}" data-ui-clear-label="{{ __('lf.LF_course_enrollment_common_clear_filters') }}"><option value="">{{ __('lf.LF_course_enrollment_filter_all_products') }}</option>@foreach ($filterProducts as $product)<option value="{{ $product->id }}" @selected($productId === $product->id)>{{ $product->title }} · {{ $product->product_code }}</option>@endforeach</select></div>
-                <div class="ui-field"><label class="ui-field__label" for="enrolled_by">{{ __('lf.LF_course_enrollment_filter_creator') }}</label><select id="enrolled_by" name="enrolled_by" data-ui-kit-select data-ui-empty-label="{{ __('lf.LF_course_enrollment_index_no_options') }}" data-ui-clear-label="{{ __('lf.LF_course_enrollment_common_clear_filters') }}"><option value="">{{ __('lf.LF_course_enrollment_filter_all_creators') }}</option>@foreach ($filterCreators as $creator)<option value="{{ $creator->id }}" @selected($enrolledBy === $creator->id)>{{ $creator->name }}</option>@endforeach</select></div>
-                    <div class="ui-field">
-                        <label class="ui-field__label" for="source">{{ __('lf.LF_course_enrollment_common_source') }}</label>
-                        <select id="source" name="source" data-ui-kit-select data-ui-empty-label="{{ __('lf.LF_course_enrollment_index_no_options') }}" data-ui-clear-label="{{ __('lf.LF_course_enrollment_common_clear_filters') }}">
-                            <option value="">{{ __('lf.LF_course_enrollment_common_all_sources') }}</option>
-                            @foreach (['admin', 'teacher', 'self_registration', 'purchase', 'promotion', 'import', 'api'] as $enrollmentSource)
-                                <option value="{{ $enrollmentSource }}" @selected($source === $enrollmentSource)>{{ __('lf.LF_course_enrollment_common_source_'.$enrollmentSource) }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="ui-field">
-                        <label class="ui-field__label" for="enrolled_from">{{ __('lf.LF_course_enrollment_filter_from') }}</label>
-                        <input id="enrolled_from" name="enrolled_from" type="date" value="{{ $enrolledFrom }}" x-on:change="$el.form.requestSubmit()">
-                    </div>
-                    <div class="ui-field">
-                        <label class="ui-field__label" for="enrolled_to">{{ __('lf.LF_course_enrollment_filter_to') }}</label>
-                        <input id="enrolled_to" name="enrolled_to" type="date" value="{{ $enrolledTo }}" x-on:change="$el.form.requestSubmit()">
-                    </div>
-                </div>
+                <x-ui-filter-more />
             </form>
 
             <div class="mk-table-top__actions">

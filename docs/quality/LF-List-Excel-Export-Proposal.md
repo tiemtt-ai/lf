@@ -20,6 +20,7 @@ Ngày rà soát: 2026-11-07 · Loại: rà soát + đề xuất (không sửa co
 
 - `app/Support/SimpleXlsx.php` có sẵn `read()` (tối đa 2000 dòng) và `write()` — đủ dùng cho xuất, không cần thư viện mới.
 - Đã có **Nhập + Xuất Excel**: duy nhất **Câu hỏi kiểm tra** (`assessments.questions.export|import|import.template`, cả admin và teacher). Xuất theo bộ lọc đang chọn, lọc `customer_id` của tenant hiện tại.
+- Cập nhật 2026-12-12 (Owner chốt): **Ngữ liệu** cũng có nút Excel. Nhập dùng chung popup nhập câu hỏi; Xuất (`assessments.passages.export`) cho các ngữ liệu khớp bộ lọc mà người dùng được sửa, mỗi ngữ liệu một dòng và các câu của nó ngay dưới, cùng cột với file mẫu, tối đa 5000 dòng.
 - Ghi danh hàng loạt (`course-enrollments.bulk-*`) là chọn trên giao diện, **không** nhập từ file.
 - Không danh sách nào khác có xuất/nhập Excel.
 
@@ -42,7 +43,8 @@ Ngày rà soát: 2026-11-07 · Loại: rà soát + đề xuất (không sửa co
 | Lớp của giáo viên | `teacher.cohorts.index` | Chưa | Không cần — chỉ là lối vào chấm đánh giá | — | — |
 | Câu hỏi kiểm tra | `admin\|teacher.assessments.questions.index` | **Có** (nhập + xuất + file mẫu) | Đã đủ | — | — |
 | Đề kiểm tra | `admin\|teacher.assessments.quizzes.index` | Chưa | Không cần — nội dung soạn trong hệ thống | — | — |
-| Bài đọc, Rubric, Danh mục câu hỏi | `*.assessments.passages\|rubrics\|categories.index` | Chưa | Không cần | — | — |
+| Ngữ liệu (Bài đọc) | `admin\|teacher.assessments.passages.index` | **Có** từ 2026-12-12 (nhập qua popup câu hỏi + xuất) | Đã đủ | Cột của file mẫu nhập câu hỏi | — |
+| Rubric, Danh mục câu hỏi | `*.assessments.rubrics\|categories.index` | Chưa | Không cần | — | — |
 | Khung chương trình, Phần / Bài / Hoạt động | `admin.course-templates.*`, `teacher.course-templates.*` | Chưa | Không cần — cấu trúc nội dung, không phải dữ liệu vận hành | — | — |
 | Giáo viên của khung chương trình | `*.course-templates.teachers.index` | Chưa | Không cần — danh sách ngắn | — | — |
 | Khung năng lực | `admin.learning-frameworks.index` | Chưa | Không cần | — | — |

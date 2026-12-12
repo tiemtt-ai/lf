@@ -45,6 +45,18 @@ class AssessmentQuestionManagementTest extends TestCase
         $this->teacher = $this->createUser($this->customerId, 'teacher');
     }
 
+    public function test_import_and_export_sit_in_one_excel_menu_button_of_the_list_toolbar(): void
+    {
+        $html = $this->actingAs($this->admin)->get(self::ADMIN.'?keyword=abc')->assertOk()->getContent();
+
+        // One "Excel" button whose list holds Nhập Excel and Xuất Excel; the export link follows the filters (live slot).
+        $this->assertMatchesRegularExpression('/mk-table-top__actions.*class="ui-menu-button".*aria-expanded="false".*'
+            .preg_quote(__('lf.LF_assessment_question_excel'), '/').'.*ui-menu-button__panel.*'
+            .'class="ui-menu-button__item[^"]*"[^>]*data-url="'.preg_quote(self::ADMIN, '/').'\/import".*'
+            .'data-ui-live-region="export".*class="ui-menu-button__item[^"]*"[^>]*download[^>]*href="'.preg_quote(self::ADMIN, '/').'\/export\?keyword=abc"/s', $html);
+        $this->assertSame(1, substr_count($html, 'class="ui-menu-button"'));
+    }
+
     public function test_single_choice_is_stored_with_content_and_ordered_options(): void
     {
         $category = $this->category('TOPIK I');

@@ -124,6 +124,23 @@
                     <x-backend-icon name="share-2" class="ui-icon" />
                     {{ __('lf.LF_assessment_share_button') }}<span data-ui-bulk-open-count data-text-selected=" (:count)" aria-live="polite"></span>
                 </button>
+                {{-- Excel (Owner 2026-12-12): Nhập opens the question import (its file takes Ngữ liệu rows with their questions);
+                     Xuất gives the passages of the current filters, each with its questions, in the same columns. --}}
+                <x-ui-menu-button :label="__('lf.LF_assessment_question_excel')" icon="file-spreadsheet">
+                    <button type="button" class="ui-menu-button__item cursor-interaction"
+                            data-ui-dialog-form-open data-ui-dialog-form-for="assessment-passage-list"
+                            data-url="{{ route(str_replace('.passages', '.questions', $routePrefix).'.import.create') }}" aria-haspopup="dialog">
+                        <x-backend-icon name="file-input" class="ui-icon" />
+                        {{ __('lf.LF_assessment_question_import') }}
+                    </button>
+                    <span class="ui-live-slot" data-ui-live-region="export">
+                        <a class="ui-menu-button__item cursor-interaction" download
+                           href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}">
+                            <x-backend-icon name="file-output" class="ui-icon" />
+                            {{ __('lf.LF_assessment_question_export') }}
+                        </a>
+                    </span>
+                </x-ui-menu-button>
             </x-ui-list-toolbar>
         </div>
 
@@ -238,6 +255,6 @@
             :page-size-option="__('lf.LF_assessment_category_page_size_option', ['count' => $passages->perPage()])" />
     </section>
 
-    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-passage-dialog-title'])
+    @include('assessments.passages.partials.dialog-host', ['dialogTitleId' => 'assessment-passage-dialog-title assessment-question-dialog-title assessment-share-dialog-title'])
 </div>
 @endsection

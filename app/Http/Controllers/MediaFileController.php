@@ -7,6 +7,7 @@ use App\Services\MediaService;
 use App\Services\MediaShareService;
 use App\Services\MediaStorageResidueSweeper;
 use App\Services\MediaThumbnailPresenter;
+use App\Services\ShareRecipients;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -310,10 +311,8 @@ class MediaFileController extends Controller
             'ownerType' => $ownerType,
             'usageStatus' => $usageStatus,
             'ownerTypeOptions' => $ownerTypeOptions,
-            // Candidates for the (not yet saved) sharing dialog: the active teachers of this tenant (admins already see every Media).
-            'shareTeachers' => DB::table('users')->where('customer_id', $customerId)->where('role', 'teacher')
-                ->where('status', 'active')->where('id', '<>', (int) $request->user()->id)->orderBy('name')->get(['id', 'name', 'email', 'role'])
-                ->map(fn ($u): array => ['id' => (int) $u->id, 'name' => (string) $u->name, 'email' => (string) $u->email, 'role' => (string) $u->role])->all(),
+            // Candidates for the sharing dialog, listed as in Kiểm tra (what each teaches, the least busy first; rà UI 2026-12-12).
+            'shareTeachers' => ShareRecipients::forTenant($customerId, $request->user()),
             'ownerObjects' => $ownerObjects,
             'ownerRefs' => $ownerRefs,
             'tabCounts' => $this->tabCounts($customerId, $teacherId),

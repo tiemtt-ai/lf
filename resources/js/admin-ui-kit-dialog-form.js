@@ -79,6 +79,10 @@ export function initUiKitDialogForm(scope, deps = {}) {
         if (!target?.isConnected && openerUrl) {
             target = [...scope.querySelectorAll('[data-ui-dialog-form-open]')].find(node => node.getAttribute('data-url') === openerUrl);
         }
+        // An opener inside a closed menu (<x-ui-menu-button>) is hidden: give the focus to the menu's button instead.
+        if (target && typeof target.getClientRects === 'function' && target.getClientRects().length === 0) {
+            target = target.closest?.('.ui-menu-button')?.querySelector?.('button') ?? target;
+        }
         target?.focus?.();
         opener = null;
     };

@@ -40,6 +40,12 @@ use ZipArchive;
  */
 final class AssessmentQuestionImportService
 {
+    /** Xuất Excel: at most this many rows in a file (Câu hỏi and Ngữ liệu lists). */
+    public const EXPORT_MAX_ROWS = 5000;
+
+    private const EXPORT_QUESTION_COLUMNS = ['q.id', 'q.question_type', 'q.skill_type', 'q.difficulty_level', 'q.cognitive_level', 'q.scoring_method',
+        'q.numeric_tolerance', 'q.default_points', 'q.allow_file_answer', 'q.passage_id', 'q.passage_sort_order', 'c.prompt', 'c.explanation', 'c.reference_answer'];
+
     public const MAX_ROWS = 500;
 
     /** Column keys in file order. */
@@ -135,11 +141,7 @@ final class AssessmentQuestionImportService
      */
     public function exportRows(int $customerId, User $user, array $filters): array
     {
-        $locale = $this->questions->locale();
-        $questions = $this->questions->scoped($customerId, $user, 'q')
-            ->leftJoin('core_assessment_question_contents as c', function ($join) use ($locale): void {
-                $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')->where('c.locale', '=', $locale);
-            })
+        $questions = $this->exportQuestions($customerId, $user)
             ->when($filters['keyword'] !== '', fn ($query) => $query->where('c.prompt', 'like', '%'.$filters['keyword'].'%'))
             ->when($filters['category_id'], fn ($query, $id) => $query->where('q.category_id', $id))
             ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
@@ -149,15 +151,59 @@ final class AssessmentQuestionImportService
             ->tap(fn ($query) => $this->questions->whereSource($query, $customerId, $filters['source'] ?? null, $user))
             // Đang soạn cho (ADR-0036 D6.1): the file holds what the list shows.
             ->orderBy('q.id')
-            ->limit(5000)
-            ->get(['q.id', 'q.question_type', 'q.skill_type', 'q.difficulty_level', 'q.cognitive_level', 'q.scoring_method', 'q.numeric_tolerance',
-                'q.default_points', 'q.allow_file_answer', 'q.passage_id', 'q.passage_sort_order', 'c.prompt', 'c.explanation', 'c.reference_answer']);
-
-        $options = DB::table('core_assessment_question_options')->where('customer_id', $customerId)
-            ->whereIn('question_id', $questions->pluck('id'))->orderBy('sort_order')->get()->groupBy('question_id');
+            ->limit(self::EXPORT_MAX_ROWS)
+            ->get(self::EXPORT_QUESTION_COLUMNS);
         $passages = DB::table(AssessmentPassageService::TABLE)->where('customer_id', $customerId)
             ->whereIn('id', $questions->pluck('passage_id')->filter()->unique())
             ->get(['id', 'title', 'content', 'skill_type', 'difficulty_level'])->keyBy('id');
+
+        return $this->exportFile($customerId, $questions, $passages, null);
+    }
+
+    /**
+     * Xuất Excel of the Ngữ liệu list: each passage given (in that order) as a Ngữ liệu row with its questions right under it,
+     * in the import columns, so the file can be edited and imported again. The caller passes passages the user may change;
+     * their child questions are the ones the user may change too (a teacher's own passage: all of them). A passage
+     * without questions is a Ngữ liệu row alone. At most EXPORT_MAX_ROWS rows: a passage whose rows would pass it is left out.
+     *
+     * @param  list<int>  $passageIds
+     * @return list<list<string>>
+     */
+    public function exportPassageRows(int $customerId, User $user, array $passageIds): array
+    {
+        $passages = DB::table(AssessmentPassageService::TABLE)->where('customer_id', $customerId)
+            ->whereIn('id', $passageIds)
+            ->get(['id', 'title', 'content', 'skill_type', 'difficulty_level'])->keyBy('id');
+        $questions = $this->exportQuestions($customerId, $user)
+            ->whereIn('q.passage_id', $passages->keys())
+            ->orderBy('q.passage_sort_order')->orderBy('q.id')
+            ->get(self::EXPORT_QUESTION_COLUMNS);
+
+        return $this->exportFile($customerId, $questions, $passages, array_values(array_filter($passageIds, fn (int $id) => $passages->has($id))));
+    }
+
+    /** Questions the user may change (ADR-0040 D3.3), with their content in the current locale, aliased `q` and `c`. */
+    private function exportQuestions(int $customerId, User $user): \Illuminate\Database\Query\Builder
+    {
+        $locale = $this->questions->locale();
+
+        return $this->questions->scoped($customerId, $user, 'q')
+            ->leftJoin('core_assessment_question_contents as c', function ($join) use ($locale): void {
+                $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')->where('c.locale', '=', $locale);
+            });
+    }
+
+    /**
+     * The rows of an export file. `$passageOrder` null: in the order of the questions, a passage written before its first
+     * child (Câu hỏi list). A list of ids: every passage in that order, each followed by its children (Ngữ liệu list).
+     *
+     * @param  list<int>|null  $passageOrder
+     * @return list<list<string>>
+     */
+    private function exportFile(int $customerId, Collection $questions, Collection $passages, ?array $passageOrder): array
+    {
+        $options = DB::table('core_assessment_question_options')->where('customer_id', $customerId)
+            ->whereIn('question_id', $questions->pluck('id'))->orderBy('sort_order')->get()->groupBy('question_id');
         $label = fn (string $group, ?string $value) => $value === null || $value === '' ? '' : __('lf.LF_assessment_question_'.$group.'_'.$value);
         $points = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
 
@@ -216,23 +262,10 @@ final class AssessmentQuestionImportService
         };
 
         $children = $questions->whereNotNull('passage_id')->sortBy('passage_sort_order')->groupBy('passage_id');
-        $written = [];
-        foreach ($questions as $question) {
-            if ($question->passage_id === null) {
-                if (($row = $questionRow($question)) !== null) {
-                    $rows[] = $row;
-                }
-
-                continue;
-            }
-            $passageId = (int) $question->passage_id;
-            if (isset($written[$passageId]) || ! $passages->has($passageId)) {
-                continue;
-            }
-            $written[$passageId] = true;
+        $passageRows = function (int $passageId) use ($passages, $passageMedia, $label, $titles, $children, $questionRow): array {
             $passage = $passages[$passageId];
             $files = $passageMedia[$passageId] ?? [];
-            $rows[] = array_replace(array_fill_keys(self::COLUMNS, ''), [
+            $block = [array_replace(array_fill_keys(self::COLUMNS, ''), [
                 'type' => __('lf.LF_assessment_question_import_type_passage'),
                 'prompt' => (string) $passage->content,
                 'skill' => $label('skill', $passage->skill_type),
@@ -241,11 +274,40 @@ final class AssessmentQuestionImportService
                 'images' => $files['images'] ?? '',
                 'audio' => $files['audio'] ?? '',
                 'video' => $files['video'] ?? '',
-            ]);
-            foreach ($children[$passageId] as $child) {
+            ])];
+            foreach ($children[$passageId] ?? [] as $child) {
                 if (($row = $questionRow($child)) !== null) {
-                    $rows[] = $row;
+                    $block[] = $row;
                 }
+            }
+
+            return $block;
+        };
+
+        if ($passageOrder !== null) {
+            foreach ($passageOrder as $passageId) {
+                $block = $passageRows($passageId);
+                if (count($rows) + count($block) > self::EXPORT_MAX_ROWS) {
+                    break;
+                }
+                array_push($rows, ...$block);
+            }
+        } else {
+            $written = [];
+            foreach ($questions as $question) {
+                if ($question->passage_id === null) {
+                    if (($row = $questionRow($question)) !== null) {
+                        $rows[] = $row;
+                    }
+
+                    continue;
+                }
+                $passageId = (int) $question->passage_id;
+                if (isset($written[$passageId]) || ! $passages->has($passageId)) {
+                    continue;
+                }
+                $written[$passageId] = true;
+                array_push($rows, ...$passageRows($passageId));
             }
         }
 

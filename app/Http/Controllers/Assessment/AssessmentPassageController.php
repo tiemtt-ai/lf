@@ -7,6 +7,7 @@ use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentMarkup;
 use App\Services\Assessment\AssessmentPassageService as Passages;
 use App\Services\Assessment\AssessmentPromptMediaService;
+use App\Services\Assessment\AssessmentQuestionImportService;
 use App\Services\Assessment\AssessmentQuestionService as Questions;
 use App\Services\Assessment\AssessmentSharing;
 use App\Models\User;
@@ -15,12 +16,14 @@ use App\Services\MediaService;
 use App\Services\MediaThumbnailPresenter;
 use App\Support\TenantContext;
 use App\Support\UploadLimit;
+use App\Support\XlsxDownload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
@@ -76,6 +79,26 @@ final class AssessmentPassageController extends Controller
             'categories' => $this->categories->options($customerId),
             'routePrefix' => $this->routePrefix($request),
         ]);
+    }
+
+    /**
+     * Xuất Excel of the Ngữ liệu list (Owner 2026-12-12): the passages of the current filters that the user may change
+     * (ADR-0040 D3.3, as the question export), in the list's order, each with its questions under it, in the import columns.
+     */
+    public function export(Request $request, AssessmentQuestionImportService $import): Response
+    {
+        $customerId = $this->customerId();
+        $user = $request->user();
+        $ids = $this->filtered($this->passages->scoped($customerId, $user, 'p'), $this->filters($request), $user)
+            ->orderByDesc('p.created_at')
+            ->orderByDesc('p.id')
+            ->limit(AssessmentQuestionImportService::EXPORT_MAX_ROWS)
+            ->pluck('p.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+        $rows = $import->exportPassageRows($customerId, $user, $ids);
+
+        return XlsxDownload::response(array_shift($rows), $rows, __('lf.LF_assessment_passage_export_file'), __('lf.LF_navigation_menu_assessment_passages'));
     }
 
     /** @return array{keyword: string, category_id: int|null, skill_type: string|null, status: string|null, source: string|null} */

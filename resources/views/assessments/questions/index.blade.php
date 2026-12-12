@@ -144,26 +144,28 @@
                     <x-backend-icon name="share-2" class="ui-icon" />
                     {{ __('lf.LF_assessment_share_button') }}<span data-ui-bulk-open-count data-text-selected=" (:count)" aria-live="polite"></span>
                 </button>
-                <button type="button" class="ui-button ui-button--outline cursor-interaction"
-                        data-ui-dialog-form-open data-ui-dialog-form-for="assessment-question-list"
-                        data-url="{{ route($routePrefix.'.import.create') }}" aria-haspopup="dialog">
-                    <x-backend-icon name="file-input" class="ui-icon" />
-                    {{ __('lf.LF_assessment_question_import') }}
-                </button>
-                {{-- Live slot: the export follows the current filters after a live search. What it leaves out is an ⓘ beside the
-                     button, not a line under the bar (UI Kit, Owner 2026-12-05). --}}
-                <span class="ui-live-slot" data-ui-live-region="export">
-                    <span class="ui-asm-export">
-                        <a class="ui-button ui-button--outline cursor-interaction" download
-                           href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}">
-                            <x-backend-icon name="file-output" class="ui-icon" />
-                            {{ __('lf.LF_assessment_question_export') }}
-                        </a>
-                        @if ($exportSkipped > 0)
-                            <x-info-tip :text="__('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped])" align="end" />
-                        @endif
+                {{-- Nhập / Xuất Excel in one menu button (Owner 2026-12-12). The export follows the current filters after a live
+                     search (live slot); what it leaves out is an ⓘ beside it (UI Kit, Owner 2026-12-05). --}}
+                <x-ui-menu-button :label="__('lf.LF_assessment_question_excel')" icon="file-spreadsheet">
+                    <button type="button" class="ui-menu-button__item cursor-interaction"
+                            data-ui-dialog-form-open data-ui-dialog-form-for="assessment-question-list"
+                            data-url="{{ route($routePrefix.'.import.create') }}" aria-haspopup="dialog">
+                        <x-backend-icon name="file-input" class="ui-icon" />
+                        {{ __('lf.LF_assessment_question_import') }}
+                    </button>
+                    <span class="ui-live-slot" data-ui-live-region="export">
+                        <span class="ui-menu-button__row">
+                            <a class="ui-menu-button__item cursor-interaction" download
+                               href="{{ route($routePrefix.'.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}">
+                                <x-backend-icon name="file-output" class="ui-icon" />
+                                {{ __('lf.LF_assessment_question_export') }}
+                            </a>
+                            @if ($exportSkipped > 0)
+                                <x-info-tip :text="__('lf.LF_assessment_question_export_skipped', ['count' => $exportSkipped])" align="end" />
+                            @endif
+                        </span>
                     </span>
-                </span>
+                </x-ui-menu-button>
             </x-ui-list-toolbar>
         </div>
 

@@ -426,9 +426,9 @@ Một trung tâm dựng một ngân hàng câu cho nhiều giáo viên mà khôn
 * Quản trị đặt mức cho mọi câu, ngữ liệu; giáo viên đặt cho của mình. Hộp
   **Chia sẻ** áp cho các dòng đã chọn hoặc mọi dòng theo bộ lọc hiện tại, mỗi
   lựa chọn ghi số dòng, nút **Áp dụng cho N câu** cũng vậy. Chọn đúng một dòng thì
-  hộp mở ở mức đang đặt; áp cho nhiều dòng thì chưa chọn sẵn mức nào, phải chọn
-  mức rồi mới bấm được. Chọn **Người được chọn** thì phải tick ít nhất một giáo
-  viên nút mới sáng; mỗi giáo viên một dòng, ghi số lớp đang dạy và số khóa học
+  hộp mở ở mức đang đặt (đổi sang Theo bộ lọc vẫn giữ mức đó); áp cho nhiều dòng
+  thì chưa chọn sẵn mức nào, phải chọn mức rồi mới bấm được. Chọn **Người được
+  chọn** thì phải tick ít nhất một giáo viên nút mới sáng; mỗi giáo viên một dòng, ghi số lớp đang dạy và số khóa học
   được phân công cạnh tên, email ở bên phải; giáo viên ít lớp, ít khóa nhất đứng
   đầu, bận nhất ở cuối. Hộp
   Chia sẻ đề ghi thêm số đề chưa xuất bản (ví dụ "29 đề · 6 chưa xuất bản"), vì

@@ -206,7 +206,8 @@ export function initUiKitToolbarWrap(bar, deps = {}) {
 }
 
 if (typeof document !== 'undefined') {
-    document.querySelectorAll('.lf-admin-ui .mk-tablebar').forEach(bar => { if (bar.querySelector('.mk-table-top__actions')) initUiKitToolbarWrap(bar); });
+    // A foldable filter bar puts its buttons on a row of their own (admin-ui-kit-filterbar.js).
+    document.querySelectorAll('.lf-admin-ui .mk-tablebar:not(.mk-tablebar--fold)').forEach(bar => { if (bar.querySelector('.mk-table-top__actions')) initUiKitToolbarWrap(bar); });
     const initialize = () => document.querySelectorAll('.lf-admin-ui[data-ui-row-actions]').forEach(scope => initUiKitRowActions(scope));
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true });
     else initialize();

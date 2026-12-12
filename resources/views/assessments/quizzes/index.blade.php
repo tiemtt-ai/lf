@@ -63,7 +63,8 @@
     @endif
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters">
+        {{-- Foldable filter bar (rà UI 2026-12-12, as the enrollment list): one row of filters, the rest behind "Thêm bộ lọc". --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" role="search" data-ui-live-filter>
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-quiz-keyword">{{ __('lf.LF_common_button_search') }}</label>
@@ -141,6 +142,8 @@
                         </a>
                     @endif
                 </span>
+
+                <x-ui-filter-more />
             </form>
 
             <x-ui-list-toolbar :url="route($routePrefix.'.bulk-destroy')" name="ids[]"

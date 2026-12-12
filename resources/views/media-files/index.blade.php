@@ -50,6 +50,7 @@
          usageOthersText: @js(__('lf.LF_media_usage_popup_others', ['count' => ':count'])),
          isTeacher: @js($isTeacher),
          shareScope: 'private',
+         sharePeople: 0,
          shareNote: '',
          shareFeedback: '',
          // Chia sẻ ba mức (ADR-0041 D6): the shared x-share-audience holds the level and the chosen teachers.
@@ -550,21 +551,26 @@
         </div>
     </dialog>
 
-    <dialog class="ui-modal ui-share" data-columns="1" aria-labelledby="media-library-share-title"
-            x-effect="if (shareOpen && !$el.open) $el.showModal(); else if (!shareOpen && $el.open) $el.close()"
+    {{-- Chia sẻ Media, laid out as the share popups of Kiểm tra (rà UI 2026-12-12): what is shared and an ⓘ under the
+         title, the three levels on one row, one teacher a line, Áp dụng held until a teacher is ticked for Người được chọn. --}}
+    {{-- On open the cursor goes to the level chosen, as Kiểm tra's popups focus their first field: left to the browser it
+         lands on the ⓘ under the title and opens its hint at once. --}}
+    <dialog class="ui-modal ui-share" aria-labelledby="media-library-share-title"
+            x-effect="if (shareOpen && !$el.open) { $el.showModal(); ($el.querySelector('input[name=share_scope]:checked') ?? $el.querySelector('input[name=share_scope]'))?.focus(); } else if (!shareOpen && $el.open) $el.close()"
             @close="closeShare()">
-        <div class="ui-modal__form">
+        <div class="ui-modal__form ui-share-dialog">
             <header class="ui-modal__header">
                 <div>
-                    <h3 id="media-library-share-title">{{ __('lf.LF_media_share_title') }}</h3>
-                    <span class="ui-caption"><span x-text="shareFor.name"></span><span x-show="shareFor.meta"> · <span x-text="shareFor.meta"></span></span></span>
+                    <h3 id="media-library-share-title">{{ __('lf.LF_media_share_dialog_title') }}</h3>
+                    <p class="ui-caption ui-share-dialog__lead"><span><span x-text="shareFor.name"></span><span x-show="shareFor.meta"> · <span x-text="shareFor.meta"></span></span></span>
+                        <x-info-tip class="lf-info-tip--wide" :text="__('lf.LF_media_share_audience_note')" /></p>
                 </div>
                 <button type="button" class="ui-modal__close cursor-interaction" aria-label="{{ __('lf.LF_common_button_close') }}" @click="closeShare()">×</button>
             </header>
             <div class="ui-modal__body">
                 <div class="ui-share__stack">
-                    <div x-ref="shareAudience" @change="shareScope = $el.querySelector('input[name=share_scope]:checked')?.value ?? shareScope">
-                        <x-share-audience id="media-share" :recipients="$shareTeachers" :note="__('lf.LF_media_share_audience_note')" />
+                    <div x-ref="shareAudience" @share-audience-changed="shareScope = $event.detail.scope ?? 'private'; sharePeople = $event.detail.count">
+                        <x-share-audience id="media-share" :recipients="$shareTeachers" />
                     </div>
                     <div class="ui-field" x-show="shareScope !== 'private'">
                         <label class="ui-field__label ui-field__label--tip" for="media-share-note"><span>{{ __('lf.LF_media_share_note_label') }}</span>
@@ -577,7 +583,8 @@
             <footer class="ui-modal__footer">
                 <span class="ui-caption" role="status" aria-live="polite" x-text="shareFeedback"></span>
                 <button type="button" class="ui-button cursor-interaction" @click="closeShare()">{{ __('lf.LF_media_share_cancel') }}</button>
-                <button type="button" class="ui-button ui-button--primary cursor-interaction" @click="saveShare()" x-bind:disabled="shareSaving"><x-backend-icon name="check" class="ui-icon" />{{ __('lf.LF_common_button_confirm') }}</button>
+                <button type="button" class="ui-button ui-button--primary cursor-interaction" @click="saveShare()"
+                        x-bind:disabled="shareSaving || (shareScope === 'teachers' && sharePeople === 0)"><x-backend-icon name="check" class="ui-icon" />{{ __('lf.LF_media_share_apply') }}</button>
             </footer>
         </div>
     </dialog>

@@ -73,6 +73,8 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::get('/passages/{id}', [AssessmentPassageController::class, 'show'])->whereNumber('id')->name('passages.show');
         Route::get('/passages/{id}/edit', [AssessmentPassageController::class, 'edit'])->whereNumber('id')->name('passages.edit');
         Route::put('/passages/{id}', [AssessmentPassageController::class, 'update'])->whereNumber('id')->name('passages.update');
+        // Xuất Excel of the Ngữ liệu list: passages with their questions, in the import columns (Nhập uses questions.import).
+        Route::get('/passages/export', [AssessmentPassageController::class, 'export'])->name('passages.export');
         Route::get('/passages/share', [AssessmentPassageController::class, 'shareDialog'])->name('passages.share.create');
         Route::put('/passages/share', [AssessmentPassageController::class, 'share'])->name('passages.share.store');
         Route::post('/passages/{id}/questions/{questionId}/move', [AssessmentPassageController::class, 'moveQuestion'])

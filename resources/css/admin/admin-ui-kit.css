@@ -1045,8 +1045,9 @@
         grid-template-columns: repeat(2,minmax(0,1fr))
     }
 }
+/* One column on a phone, whichever way the popup set its columns (the 3 → 2 rule above weighs more, so match its selector). */
 @container(max-width:460px) {
-    .lf-admin-ui .ui-modal[data-columns] .ui-modal__grid {
+    .lf-admin-ui :is(.ui-modal[data-columns], .ui-modal:has(.ui-modal__form[data-modal-columns])) .ui-modal__grid {
         grid-template-columns: 1fr
     }
 }
@@ -1956,13 +1957,39 @@
 .lf-admin-ui .ui-tip[data-tooltip] { cursor: help; }
 @media (prefers-reduced-motion: reduce) { .lf-admin-ui .ui-media-tile__empty, .lf-admin-ui .ui-media-tile__actions, .lf-admin-ui .ui-media-slot__hint { transition: none; } }
 .lf-admin-ui .ui-live-slot { display: contents; }
-/* Xuất Excel of the question list with its ⓘ (what the file leaves out) beside it. */
-.lf-admin-ui .ui-asm-export { display: inline-flex; align-items: center; gap: 6px; }
+/* Menu button (<x-ui-menu-button>, Owner decision 2026-12-12): an outline button whose short list of actions opens under it, in
+   the look of the select list (ux-combo__list / ux-option). */
+.lf-admin-ui .ui-menu-button { position: relative; display: inline-flex; }
+.lf-admin-ui .ui-menu-button__chevron { transition: transform .15s; }
+.lf-admin-ui .ui-menu-button [aria-expanded=true] .ui-menu-button__chevron { transform: rotate(180deg); }
+.lf-admin-ui .ui-menu-button__panel { position: absolute; top: calc(100% + 5px); left: 0; z-index: 40; min-width: 100%; width: max-content; padding: 5px 0; border: 1px solid var(--ui-color-e8eaf0); border-radius: var(--ui-control-radius); background: var(--ui-white); box-shadow: 0 6px 18px var(--ui-color-14223b16); }
+.lf-admin-ui .ui-menu-button__panel[data-align=end] { left: auto; right: 0; }
+.lf-admin-ui .ui-menu-button__row { display: flex; align-items: center; padding-right: 10px; }
+.lf-admin-ui .ui-menu-button__row:hover, .lf-admin-ui .ui-menu-button__row:focus-within { background: var(--ui-hover); }
+.lf-admin-ui .ui-menu-button__item { display: flex; flex: 1; align-items: center; gap: 8px; width: 100%; min-height: var(--ui-control-height); padding: 7px 12px; border: 0; background: none; color: var(--ui-text); font: 14px/20px var(--ui-font-family); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.lf-admin-ui .ui-menu-button__item:hover, .lf-admin-ui .ui-menu-button__item:focus-visible { background: var(--ui-hover); outline: none; }
+.lf-admin-ui .ui-menu-button__row .ui-menu-button__item:hover, .lf-admin-ui .ui-menu-button__row .ui-menu-button__item:focus-visible { background: none; }
+.lf-admin-ui .ui-menu-button__item .ui-icon { width: 16px; height: 16px; flex: none; color: var(--ui-muted); }
+.lf-admin-ui .mk-section:has(.ui-menu-button) { overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .lf-admin-ui .ui-menu-button__chevron { transition: none; } }
 /* The filters and the list buttons share one wrapping row (.mk-tablebar): the form adds no box of its own, and the button group is one flex
    item, so it either stays on the filter row or moves down whole, right-aligned. */
 .lf-admin-ui .mk-filter-form { display: contents; }
 .lf-admin-ui .mk-table-top__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .lf-admin-ui .mk-tablebar[data-wrapped] .mk-table-top__actions { margin-left: 0; }
+/* Foldable filter bar (Owner decision 2026-12-12; the enrollment and quiz lists): row 1 = the fields that fit on one line, then
+   "Thêm bộ lọc (N)" (<x-ui-filter-more>, admin-ui-kit-filterbar.js folds the rest) and "Xóa bộ lọc"; row 2 = the list buttons, always
+   on their own row, left-aligned. Opened, every field shows (wrapping onto more rows) and the link reads "Thu gọn". */
+.lf-admin-ui .mk-tablebar--fold > .mk-table-top__actions { order: 3; flex: 1 1 100%; margin-left: 0; }
+.lf-admin-ui .mk-tablebar--fold [data-ui-live-region="clear-filters"] > * { order: 2; }
+.lf-admin-ui .mk-tablebar--fold .mk-search[data-filter-overflow] { display: none; }
+.lf-admin-ui .mk-filter-more { order: 1; display: inline-flex; align-items: center; gap: 4px; height: var(--ui-control-height); padding: 0 2px; border: 0; background: none; color: var(--ui-primary); font: 14px/20px var(--ui-font-family); white-space: nowrap; cursor: pointer; }
+.lf-admin-ui .mk-filter-more[hidden] { display: none; }
+.lf-admin-ui .mk-filter-more:hover { text-decoration: underline; }
+.lf-admin-ui .mk-filter-more:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; border-radius: 4px; }
+.lf-admin-ui .mk-filter-more .ui-icon { width: 16px; height: 16px; transition: transform .15s; }
+.lf-admin-ui .mk-filter-more[aria-expanded=true] .ui-icon { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .lf-admin-ui .mk-filter-more .ui-icon { transition: none; } }
 .lf-admin-ui[aria-busy=true] [data-ui-live-region=table] { opacity: .6; transition: opacity .12s; }
 .lf-admin-ui .mk-col-secondary { width: 26%; }
 .lf-admin-ui .mk-col-count { width: 120px; }
@@ -3212,7 +3239,6 @@
 .lf-admin-ui .ui-enroll-col-source { width: 110px; }
 .lf-admin-ui .ui-enroll-col-date { width: 136px; }
 .lf-admin-ui .ui-enroll-nowrap { white-space: nowrap; }
-.lf-admin-ui .mk-filter-form .course-enrollment-advanced-filter-grid { display: grid; flex: 1 1 100%; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; order: 10; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--ui-color-e6e8ee); }
 @media (min-width: 900px) {
     .lf-admin-ui .ui-enroll-filterbar { flex-wrap: wrap; align-items: center; }
     .lf-admin-ui .ui-enroll-filterbar .mk-search { flex: 0 1 170px; }
@@ -4048,6 +4074,17 @@
 .lf-admin-ui .ui-asm-leaves summary { cursor: pointer; margin-top: 2px; }
 .lf-admin-ui .ui-asm-leaves ol { margin: 4px 0 0; padding-left: 18px; }
 .lf-admin-ui .ui-asm-import .ui-field__error { white-space: pre-line; }
+/* Nhập Excel (rà UI 2026-12-12): the three things to know as a numbered list, the template button on the right of the same box
+   (under it on a narrow popup); the file box is lower and, once a file is chosen, shows it with a solid border. */
+.lf-admin-ui .ui-asm-import__guide { align-items: center; justify-content: space-between; gap: 12px 20px; padding: 12px 14px; font-size: 13px; line-height: 20px; }
+.lf-admin-ui .ui-asm-import__steps { flex: 1 1 320px; display: grid; gap: 4px; margin: 0; padding-left: 18px; list-style: decimal; color: var(--ui-text); }
+.lf-admin-ui .ui-asm-import__guide > .ui-button { flex: none; }
+.lf-admin-ui .ui-asm-import__file { min-height: 72px; }
+.lf-admin-ui .ui-asm-import__file.is-picked { border-style: solid; border-color: var(--ui-primary); background: var(--ui-color-f7f8fd); }
+.lf-admin-ui .ui-asm-import__pick, .lf-admin-ui .ui-asm-import__picked { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; font-size: 13px; }
+.lf-admin-ui .ui-asm-import__picked b { color: var(--ui-text); font-weight: 500; overflow-wrap: anywhere; }
+.lf-admin-ui .ui-asm-import__picked .ui-icon { color: var(--ui-primary); }
+.lf-admin-ui .ui-asm-import__replace { flex-basis: 100%; text-align: center; color: var(--ui-muted); font-size: 12px; }
 .lf-admin-ui .ui-asm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0 20px 20px; } /* stat tiles sit right under the quiz picker */
 .lf-admin-ui .ui-asm-stats .ui-summary__item { padding: 12px 14px; border: 1px solid var(--ui-color-eceef3); border-radius: 6px; }
 .lf-admin-ui--list > :is(.ui-asm-stats-summary, .ui-result-summary-section) + .mk-section { margin-top: 16px; } /* the block under a summary is its own card, not glued to it */

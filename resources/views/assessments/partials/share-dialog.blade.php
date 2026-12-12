@@ -41,11 +41,10 @@
           },
           counts: { selected: {{ $selected }}, filter: {{ $filterCount }} },
           labels: @js(array_map(fn ($count) => __('lf.LF_assessment_share_apply', ['count' => $count]), $applyCounts)),
+          // Switching the rows keeps the level and teachers on screen: what is shown is what Áp dụng sets, and the
+          // button stays usable (rà UI 2026-12-12; clearing them left it dimmed with no reason given).
           setScope(scope) {
               this.scope = scope;
-              // The level shown is the one row's own only while that row is what Áp dụng changes.
-              this.level = scope === 'selected' ? @js($level) : null;
-              this.$dispatch('share-audience-set', { scope: this.level, ids: this.level ? @js(array_values($state['user_ids'] ?? [])) : [] });
           },
       }"
       @share-audience-changed="level = $event.detail.scope; people = $event.detail.count">

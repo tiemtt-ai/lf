@@ -209,6 +209,54 @@ class AssessmentQuestionImportTest extends TestCase
         $this->actingAs($student)->get(self::TEACHER.'/export')->assertForbidden();
     }
 
+    public function test_passage_export_gives_each_passage_with_its_questions_in_scope_and_imports_back(): void
+    {
+        // Xuất Excel of the Ngữ liệu list (Owner 2026-12-12): the template holds one Ngữ liệu with two questions.
+        $this->importTemplateAs($this->teacher, self::TEACHER);
+        $this->importTemplateAs($this->admin, self::ADMIN);
+        $other = $this->createTenant('tenant-b');
+        $otherAdmin = $this->createUser($other, 'customer_admin');
+        $this->importTemplateAs($otherAdmin, 'https://tenant-b.localhost/admin/assessments/questions');
+        $passageType = __('lf.LF_assessment_question_import_type_passage');
+        $teacherPassages = str_replace('/questions', '/passages', self::TEACHER);
+        $adminPassages = str_replace('/questions', '/passages', self::ADMIN);
+
+        // A teacher gets only their own passage, its row first and its questions right under it, in the import columns.
+        $teacherRows = $this->passageExportAs($this->teacher, $teacherPassages.'/export');
+        $this->assertSame(__('lf.LF_assessment_question_import_col_type'), $teacherRows[0][0]);
+        $this->assertCount(4, $teacherRows);
+        $this->assertSame($passageType, $teacherRows[1][0]);
+        $this->assertSame(['Thư mời sinh nhật', 'Thư mời sinh nhật'], [$teacherRows[2][17], $teacherRows[3][17]]);
+
+        // An admin gets every passage of the tenant, the newest first, and never another tenant's.
+        $adminRows = $this->passageExportAs($this->admin, $adminPassages.'/export');
+        $this->assertCount(7, $adminRows);
+        $this->assertSame([$passageType, $passageType], [$adminRows[1][0], $adminRows[4][0]]);
+        $this->assertEqualsCanonicalizing(['Thư mời sinh nhật', 'Thư mời sinh nhật (2)'], [$adminRows[1][17], $adminRows[4][17]]);
+        // The list's filters apply.
+        $this->assertCount(1, $this->passageExportAs($this->admin, $adminPassages.'/export?keyword=không-có-ngữ-liệu-này'));
+        $this->assertCount(4, $this->passageExportAs($this->admin, $adminPassages.'/export?source=mine'));
+
+        // What comes out goes back in through the question import.
+        $this->actingAs($this->admin)
+            ->post(self::ADMIN.'/import', ['file' => $this->xlsx($teacherRows), 'status' => 'draft'], self::AJAX)
+            ->assertCreated()
+            ->assertJson(['message' => 'Đã nhập 2 câu hỏi. Thêm 1 ngữ liệu.']);
+
+        $student = $this->createUser($this->customerId, 'student');
+        $this->actingAs($student)->get($teacherPassages.'/export')->assertForbidden();
+    }
+
+    public function test_the_passage_list_has_the_excel_menu(): void
+    {
+        $base = str_replace('/questions', '/passages', self::ADMIN);
+        $html = $this->actingAs($this->admin)->get($base.'?keyword=abc')->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count($html, 'class="ui-menu-button"'));
+        $this->assertMatchesRegularExpression('#class="ui-menu-button".*?data-url="'.preg_quote(self::ADMIN, '#').'/import".*?data-ui-live-region="export".*?href="'
+            .preg_quote($base, '#').'/export\?keyword=abc"#s', $html);
+    }
+
     public function test_the_file_always_has_every_column(): void
     {
         // ADR-0036 Amendment 1.16 D13.1: no Bộ khung, so the template and the export have every column, whatever the
@@ -273,6 +321,17 @@ class AssessmentQuestionImportTest extends TestCase
     {
         $response = $this->actingAs($user)->get($url)->assertOk();
         $this->assertStringContainsString('attachment; filename="cau-hoi-', $response->headers->get('Content-Disposition'));
+        $path = tempnam(sys_get_temp_dir(), 'exp');
+        file_put_contents($path, $response->getContent());
+
+        return SimpleXlsx::read($path);
+    }
+
+    /** @return list<list<string>> */
+    private function passageExportAs(User $user, string $url): array
+    {
+        $response = $this->actingAs($user)->get($url)->assertOk();
+        $this->assertStringContainsString('attachment; filename="ngu-lieu-', $response->headers->get('Content-Disposition'));
         $path = tempnam(sys_get_temp_dir(), 'exp');
         file_put_contents($path, $response->getContent());
 

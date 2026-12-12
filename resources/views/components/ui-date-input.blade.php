@@ -1,6 +1,7 @@
 {{-- UI Kit date input: admin-ui-kit-date.js turns it into the read-only dd/mm/yyyy field with the kit calendar; the server still gets yyyy-mm-dd.
-     With `time`, the field is dd/mm/yyyy hh:mm with hour and minute selects in the calendar; the server gets yyyy-mm-ddThh:mm. --}}
-@props(['id', 'name', 'value' => null, 'max' => null, 'min' => null, 'time' => false])
+     With `time`, the field is dd/mm/yyyy hh:mm with hour and minute selects in the calendar; the server gets yyyy-mm-ddThh:mm.
+     `placeholder` replaces the dd/mm/yyyy hint (a list filter without a visible label names itself there). --}}
+@props(['id', 'name', 'value' => null, 'max' => null, 'min' => null, 'time' => false, 'placeholder' => null])
 
 @php
     $weekdays = array_map(fn (string $day): string => __('lf.LF_common_weekday_'.$day), ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
@@ -8,7 +9,7 @@
 
 <input id="{{ $id }}" type="{{ $time ? 'datetime-local' : 'date' }}" name="{{ $name }}" value="{{ $value }}" data-ui-kit-date
        @if ($max) max="{{ $max }}" @endif @if ($min) min="{{ $min }}" @endif
-       data-placeholder="{{ $time ? __('lf.LF_common_date_time_placeholder') : __('lf.LF_common_date_placeholder') }}"
+       data-placeholder="{{ $placeholder ?? ($time ? __('lf.LF_common_date_time_placeholder') : __('lf.LF_common_date_placeholder')) }}"
        data-open-label="{{ __('lf.LF_common_date_open') }}"
        data-choose-label="{{ $time ? __('lf.LF_common_date_choose_time') : __('lf.LF_common_date_choose') }}"
        data-prev-label="{{ __('lf.LF_common_date_prev_month') }}"

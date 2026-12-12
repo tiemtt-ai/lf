@@ -887,9 +887,11 @@ class CourseEnrollmentManagementTest extends TestCase
         $this->assertMatchesRegularExpression('/mk-table-top__actions">.*course-enrollments\/create.*bulk-action--suspend.*bulk-action--reactivate.*bulk-action--cancel.*course-enrollments\/export/s', $html);
         $this->assertStringNotContainsString('ui-enroll-bulkbar', $html);
         $this->assertStringContainsString('role="dialog" aria-modal="true" aria-labelledby="bulk-lifecycle-title" aria-describedby="bulk-lifecycle-body"', $html);
-        $this->assertStringContainsString('name="advanced_filters" :value="advancedFiltersOpen ? \'1\' : \'0\'"', $html);
-        $this->assertStringContainsString('aria-controls="course-enrollment-advanced-filters"', $html);
-        $this->assertStringContainsString('x-show="advancedFiltersOpen" class="course-enrollment-advanced-filter-grid"', $html);
+        // No separate advanced panel: every filter is a field of the foldable bar ("Thêm bộ lọc" opens the ones that do not fit).
+        $this->assertStringNotContainsString('advanced_filters', $html);
+        $this->assertStringNotContainsString('course-enrollment-advanced-filter-grid', $html);
+        $this->assertStringContainsString('mk-tablebar mk-tablebar--filters mk-tablebar--fold', $html);
+        $this->assertMatchesRegularExpression('/mk-filter-form.*name="product_id".*name="enrolled_by".*name="source".*name="enrolled_from".*name="enrolled_to".*data-ui-filter-more.*<\/form>/s', $html);
         $this->assertStringContainsString(':aria-busy="submitting"', $html);
         $this->assertStringContainsString('if (this.submitting || this.lifecycleModalOpen', $html);
         $this->assertStringContainsString('x-ref="lifecycleForm"', $html);
@@ -940,11 +942,6 @@ class CourseEnrollmentManagementTest extends TestCase
             ->assertDontSee('value="999999" selected', false)
             ->assertSee('name="enrolled_from"', false)
             ->assertSee('value=""', false);
-
-        $this->actingAs($admin)
-            ->get('https://tenant-a.localhost/admin/course-enrollments?advanced_filters=1')
-            ->assertOk()
-            ->assertSee('x-data="{ advancedFiltersOpen: true }"', false);
     }
 
     public function test_bulk_lifecycle_applies_only_canonical_atomic_transitions_and_preserves_binding(): void
@@ -2011,7 +2008,7 @@ class CourseEnrollmentManagementTest extends TestCase
         $this->actingAs($admin)->get($url.'?course_type=blended')->assertOk()
             ->assertSee('name="course_type"', false)
             ->assertDontSee('name="student_id"', false)
-            ->assertSeeInOrder(['id="course-enrollment-advanced-filters"', 'name="source"'], false)
+            ->assertSeeInOrder(['name="course_type"', 'name="source"', 'data-ui-filter-more'], false)
             ->assertSee($classRow, false)
             ->assertDontSee($selfPacedRow, false);
         // An unknown value is ignored instead of emptying the list.
