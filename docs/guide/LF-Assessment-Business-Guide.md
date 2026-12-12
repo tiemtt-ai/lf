@@ -186,7 +186,7 @@ một vế "Dùng cho …".
 | Vai trò | Làm được |
 |---|---|
 | Quản trị trung tâm | Quản lý Danh mục. Xem, sửa mọi câu hỏi, ngữ liệu, tiêu chí chấm, đề, ghi danh, lượt giao, kết quả của trung tâm. Giao mọi đề cho mọi lớp đang hoạt động và mọi học viên. Chấm mọi bài. |
-| Giáo viên | Xem, sửa câu hỏi, ngữ liệu, tiêu chí chấm, đề do mình tạo; dùng thêm câu hỏi, ngữ liệu, tiêu chí chấm, đề được chia sẻ cho cả trung tâm hoặc cho mình (mục 6.6). Giao đề mình tạo và **đề chung** đã xuất bản của quản trị cho lớp mình dạy (giáo viên chính hoặc giáo viên, không gồm trợ giảng) và học viên của các lớp đó. Thấy và chấm bài của đề mình tạo, đề mình được giao chấm, bài mình đang giữ, và bài của lượt giao cho lớp mình dạy. Làm giám khảo ca hỏi thi được phân. |
+| Giáo viên | Xem, sửa câu hỏi, ngữ liệu, tiêu chí chấm, đề do mình tạo; dùng thêm câu hỏi, ngữ liệu, tiêu chí chấm, đề được chia sẻ cho cả trung tâm hoặc cho mình (mục 6.6). Giao đề mình tạo và **đề chung** đã xuất bản (của quản trị hoặc giáo viên khác) cho lớp mình dạy (giáo viên chính hoặc giáo viên, không gồm trợ giảng) và học viên của các lớp đó. Thấy và chấm bài của đề mình tạo, đề mình được giao chấm, bài mình đang giữ, và bài của lượt giao cho lớp mình dạy. Làm giám khảo ca hỏi thi được phân. |
 | Học viên | Xem đề đang mở đăng ký, tự đăng ký, nhận bài được giao, làm bài, đặt lịch thi Nói, xem kết quả của mình. |
 | Khách | Xem danh sách đề đang mở đăng ký (chỉ thông tin giới thiệu). |
 
@@ -419,11 +419,20 @@ Một trung tâm dựng một ngân hàng câu cho nhiều giáo viên mà khôn
   * **Chỉ mình tôi** (mặc định): chỉ người tạo dùng; quản trị trung tâm vẫn thấy.
   * **Người được chọn**: tìm và tick một hoặc nhiều giáo viên của trung tâm.
   * **Cả trung tâm**: mọi giáo viên, kể cả người vào sau.
-  Câu con của ngữ liệu theo ngữ liệu. Chỉ chọn được giáo viên, vì quản trị đã thấy
-  mọi thứ.
+  Câu con của ngữ liệu theo ngữ liệu. Người nhận thêm ngữ liệu vào đề ở "Thêm câu
+  hỏi", chỉ câu Sẵn sàng đi theo; ngữ liệu không vào Ghép tự động, Bốc câu và chưa
+  nhân bản được; hộp Chia sẻ ngữ liệu ghi cả số câu đi theo. Chỉ chọn được giáo
+  viên, vì quản trị đã thấy mọi thứ.
 * Quản trị đặt mức cho mọi câu, ngữ liệu; giáo viên đặt cho của mình. Hộp
-  **Chia sẻ** áp cho các dòng đã chọn hoặc mọi dòng theo bộ lọc hiện tại; chọn
-  đúng một dòng thì hộp mở ở mức đang đặt.
+  **Chia sẻ** áp cho các dòng đã chọn hoặc mọi dòng theo bộ lọc hiện tại, mỗi
+  lựa chọn ghi số dòng, nút **Áp dụng cho N câu** cũng vậy. Chọn đúng một dòng thì
+  hộp mở ở mức đang đặt; áp cho nhiều dòng thì chưa chọn sẵn mức nào, phải chọn
+  mức rồi mới bấm được. Chọn **Người được chọn** thì phải tick ít nhất một giáo
+  viên nút mới sáng; mỗi giáo viên một dòng, ghi số lớp đang dạy và số khóa học
+  được phân công cạnh tên, email ở bên phải; giáo viên ít lớp, ít khóa nhất đứng
+  đầu, bận nhất ở cuối. Hộp
+  Chia sẻ đề ghi thêm số đề chưa xuất bản (ví dụ "29 đề · 6 chưa xuất bản"), vì
+  người nhận chỉ thấy đề đã xuất bản.
 * Danh sách có ô lọc **Nguồn** (Mọi nguồn / Của tôi / Được chia sẻ với tôi; quản
   trị thấy Đang chia sẻ), cột Người tạo và nhãn: Cả trung tâm, N giáo viên, hoặc
   Được chia sẻ với tôi.
@@ -1068,9 +1077,9 @@ Các giới hạn chính:
 * Bốc câu mỗi lượt cho Đề thi, chặng của Bài thi tổ hợp, câu Tự luận, Nói và
   câu của ngữ liệu; bốc theo dạng câu hay Mức độ nhận thức.
 * Gói đề, bán đề, thanh toán.
-* Chia sẻ cho từng giáo viên hay tổ bộ môn; nhiều giáo viên cùng soạn một đề;
-  giáo viên dùng chung đề của mình; nhân bản ngữ liệu; chuyển quyền sở hữu khi
-  giáo viên nghỉ.
+* Chia sẻ cho tổ bộ môn; nhiều giáo viên cùng soạn một đề; nhân bản ngữ liệu;
+  chuyển quyền sở hữu khi giáo viên nghỉ. (Chia sẻ cho từng giáo viên và giáo
+  viên chia sẻ đề của mình đã có, xem mục 6.6.)
 * Thang xếp loại hay bảng quy đổi có sẵn (IELTS, TOEIC, VSTEP): người soạn tự
   nhập hoặc chép từ đề khác. Xếp lớp tự động theo nhãn; xếp loại nhiều điều kiện
   (ví dụ "Giỏi khi không môn nào dưới 6,5").

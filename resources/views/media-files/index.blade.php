@@ -564,7 +564,7 @@
             <div class="ui-modal__body">
                 <div class="ui-share__stack">
                     <div x-ref="shareAudience" @change="shareScope = $el.querySelector('input[name=share_scope]:checked')?.value ?? shareScope">
-                        <x-share-audience id="media-share" :recipients="$shareTeachers" />
+                        <x-share-audience id="media-share" :recipients="$shareTeachers" :note="__('lf.LF_media_share_audience_note')" />
                     </div>
                     <div class="ui-field" x-show="shareScope !== 'private'">
                         <label class="ui-field__label ui-field__label--tip" for="media-share-note"><span>{{ __('lf.LF_media_share_note_label') }}</span>

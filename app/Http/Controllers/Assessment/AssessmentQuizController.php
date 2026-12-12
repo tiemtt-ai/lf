@@ -157,7 +157,7 @@ final class AssessmentQuizController extends Controller
         abort_unless($request->ajax(), 404);
         $customerId = $this->customerId();
         $filters = $this->filters($request);
-        $rows = $this->shareable($request, $filters, 'selected', $this->ids($request->query('ids', [])))->get(['z.id', 'z.is_shared']);
+        $rows = $this->shareable($request, $filters, 'selected', $this->ids($request->query('ids', [])))->get(['z.id', 'z.is_shared', 'z.status']);
 
         return view('assessments.partials.share-dialog', [
             'kind' => 'quiz',
@@ -167,6 +167,11 @@ final class AssessmentQuizController extends Controller
             'recipients' => AssessmentSharing::recipients($customerId, $request->user()),
             'filters' => array_filter($filters, fn ($value) => $value !== null && $value !== ''),
             'filterCount' => $this->shareable($request, $filters, 'filter', [])->count(),
+            // Recipients see a shared quiz only once it is published: the popup counts those not yet (rà UI 2026-12-12).
+            'unpublishedCounts' => [
+                'selected' => $rows->where('status', '!=', 'published')->count(),
+                'filter' => $this->shareable($request, $filters, 'filter', [])->where('z.status', '!=', 'published')->count(),
+            ],
         ]);
     }
 

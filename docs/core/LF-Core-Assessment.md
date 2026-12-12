@@ -732,7 +732,9 @@ Answer Files (ghi âm)
 * Đặt mức: quản trị với mọi câu, ngữ liệu; người tạo với của mình. **Chỉ ở danh
   sách** (ADR-0041 Amendment 1.3): nút **Chia sẻ** của Câu hỏi, Ngữ liệu (component
   `x-share-audience` trong hộp; các dòng đã chọn, hoặc mọi dòng theo bộ lọc mà người
-  đó sửa được; chọn đúng một dòng thì hộp mở ở mức hiện tại). Route
+  đó sửa được; chọn đúng một dòng thì hộp mở ở mức hiện tại, còn nhiều dòng hay theo
+  bộ lọc thì chưa chọn mức nào và nút **Áp dụng cho N …** khoá đến khi chọn, để không
+  lỡ tay đưa cả loạt về Chỉ mình tôi; rà UI 2026-12-12). Route
   `questions.share.*`, `passages.share.*`. Form tạo, sửa không có mục Chia sẻ; lưu
   form không đổi mức (không còn `share_scope` trong luật kiểm của form, service
   `save()` không ghi `is_shared`); tài nguyên mới ở Chỉ mình tôi.

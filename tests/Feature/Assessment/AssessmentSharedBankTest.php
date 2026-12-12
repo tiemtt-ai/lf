@@ -125,12 +125,22 @@ class AssessmentSharedBankTest extends TestCase
         $first = $this->question($this->admin, 'Ngữ pháp 1');
         $second = $this->question($this->admin, 'Ngữ pháp 2');
         $this->question($this->admin, 'Từ vựng 1');
-        ['child' => $child] = $this->passage($this->admin, 'Bài nghe');
+        ['passage' => $listening, 'child' => $child] = $this->passage($this->admin, 'Bài nghe');
 
         // Every row of the filters, counted in the popup: lone questions only.
         $this->actingAs($this->admin)->get(self::ADMIN.'/questions/share?keyword=Ng%E1%BB%AF+ph%C3%A1p&ids[]='.$first.'&ids[]='.$child, self::AJAX)->assertOk()
-            ->assertSeeText(trans_choice('lf.LF_assessment_share_scope_selected_question', 1, ['count' => 1]))
-            ->assertSeeText(trans_choice('lf.LF_assessment_share_scope_filter_question', 2, ['count' => 2]));
+            ->assertSeeText([__('lf.LF_assessment_share_scope_selected_question'), trans_choice('lf.LF_assessment_share_count_question', 1, ['count' => 1])])
+            ->assertSeeText([__('lf.LF_assessment_share_scope_filter'), trans_choice('lf.LF_assessment_share_count_question', 2, ['count' => 2])])
+            ->assertSeeText(__('lf.LF_assessment_share_apply', ['count' => trans_choice('lf.LF_assessment_share_count_question', 1, ['count' => 1])]));
+        // A passage counts the questions that go with it.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/passages/share?ids[]='.$listening, self::AJAX)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_share_count_with', [
+                'items' => trans_choice('lf.LF_assessment_share_count_passage', 1, ['count' => 1]),
+                'extra' => trans_choice('lf.LF_assessment_share_count_question', 1, ['count' => 1]),
+            ]));
+        // Many rows open with no level chosen, so Áp dụng cannot reset them to Chỉ mình tôi by default.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/share?ids[]='.$first.'&ids[]='.$second, self::AJAX)->assertOk()
+            ->assertSee('level: null', false)->assertSee('scope: null', false);
         $this->actingAs($this->admin)->putJson(self::ADMIN.'/questions/share', ['scope' => 'filter', 'share_scope' => 'all_teachers', 'keyword' => 'Ngữ pháp'], self::AJAX)
             ->assertOk()->assertJson(['message' => trans_choice('lf.LF_assessment_share_done_question', 2, ['count' => 2])]);
         $this->assertSame([$first, $second], DB::table('core_assessment_questions')->where('is_shared', true)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all());
@@ -191,6 +201,12 @@ class AssessmentSharedBankTest extends TestCase
         $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$common.'/publish')->assertSessionHasNoErrors();
         // A published quiz reaches teachers once shared (ADR-0041 D9); a shared draft does not.
         $this->actingAs($this->teacher)->get(self::TEACHER.'/quizzes/'.$common.'/duplicate', self::AJAX)->assertNotFound();
+        // The popup counts the quizzes recipients will not see yet.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/share?ids[]='.$common.'&ids[]='.$draft, self::AJAX)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_share_count_with', [
+                'items' => trans_choice('lf.LF_assessment_share_count_quiz', 2, ['count' => 2]),
+                'extra' => trans_choice('lf.LF_assessment_share_count_unpublished', 1, ['count' => 1]),
+            ]));
         $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/share', ['scope' => 'selected', 'ids' => [$common, $draft], 'share_scope' => 'all_teachers'], self::AJAX)
             ->assertOk()->assertJson(['message' => trans_choice('lf.LF_assessment_share_done_quiz', 2, ['count' => 2])]);
 

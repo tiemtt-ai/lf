@@ -131,7 +131,23 @@ final class AssessmentPassageController extends Controller
             'recipients' => AssessmentSharing::recipients($this->customerId(), $request->user()),
             'filters' => array_filter($filters, fn ($value) => $value !== null && $value !== ''),
             'filterCount' => $this->shareable($request, $filters, 'filter', [])->count(),
+            // The questions of the passages go with them: the popup counts them beside the passages (rà UI 2026-12-12).
+            'childCounts' => [
+                'selected' => $this->childCount($rows->pluck('id')->map(fn ($id) => (int) $id)->all()),
+                'filter' => $this->childCount($this->shareable($request, $filters, 'filter', [])->select('p.id')),
+            ],
         ]);
+    }
+
+    /** Questions of the given passages (ids, or a query selecting `p.id`), whatever their status. */
+    private function childCount(array|Builder $passages): int
+    {
+        if ($passages === []) {
+            return 0;
+        }
+
+        return DB::table('core_assessment_questions')->where('customer_id', $this->customerId())
+            ->whereIn('passage_id', $passages)->count();
     }
 
     public function share(Request $request): JsonResponse|RedirectResponse

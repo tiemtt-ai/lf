@@ -63,7 +63,8 @@
                     </select>
                 </div>
 
-                <div class="ui-field mk-search">
+                {{-- Dạng câu and Mức độ nhận thức open with every choice in view, as on the question form. --}}
+                <div class="ui-field mk-search ui-question-type-field">
                     <label class="ui-field__label ui-sr-only" for="assessment-question-type">{{ __('lf.LF_assessment_question_type') }}</label>
                     <select id="assessment-question-type" name="question_type" data-ui-kit-select
                             data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
@@ -75,7 +76,7 @@
                     </select>
                 </div>
 
-                <div class="ui-field mk-search">
+                <div class="ui-field mk-search ui-question-cognitive-field">
                     <label class="ui-field__label ui-sr-only" for="assessment-question-cognitive">{{ __('lf.LF_assessment_question_cognitive') }}</label>
                     <select id="assessment-question-cognitive" name="cognitive_level" data-ui-kit-select
                             data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"

@@ -149,7 +149,7 @@
                 <thead>
                     <tr>
                         <th scope="col" class="ui-check-cell">
-                            <input type="checkbox" class="ui-bulk-box" data-ui-bulk-select-all aria-label="{{ __('lf.LF_assessment_category_select_all') }}">
+                            <input type="checkbox" class="ui-bulk-box" data-ui-bulk-select-all aria-label="{{ __('lf.LF_assessment_rubric_select_all') }}">
                         </th>
                         <th scope="col" class="mk-sequence">{{ __('lf.table_no') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_rubric_title') }}</th>
@@ -171,7 +171,7 @@
                                 : null;
                         @endphp
                         <tr>
-                            <td class="ui-check-cell" data-label="{{ __('lf.LF_assessment_category_select') }}">
+                            <td class="ui-check-cell" data-label="{{ __('lf.LF_assessment_rubric_select') }}">
                                 {{-- One in use is still chosen for Chia sẻ (the one place a level is set, ADR-0041 Amendment 1.3),
                                      never for Xóa. --}}
                                 @if ($lockReason)
@@ -181,11 +181,11 @@
                                 @elseif ($deleteBlocker)
                                     <span class="ui-bulk-lock ui-bulk-hint" data-tooltip="{{ $deleteBlocker }}" data-tooltip-align="start">
                                         <input type="checkbox" class="ui-bulk-box" data-ui-bulk-item data-ui-bulk-no-delete value="{{ $rubric->id }}"
-                                               aria-label="{{ __('lf.LF_assessment_category_select') }}: {{ $rubric->title }}" aria-description="{{ $deleteBlocker }}">
+                                               aria-label="{{ __('lf.LF_assessment_rubric_select') }}: {{ $rubric->title }}" aria-description="{{ $deleteBlocker }}">
                                     </span>
                                 @else
                                     <input type="checkbox" class="ui-bulk-box" data-ui-bulk-item value="{{ $rubric->id }}"
-                                           aria-label="{{ __('lf.LF_assessment_category_select') }}: {{ $rubric->title }}">
+                                           aria-label="{{ __('lf.LF_assessment_rubric_select') }}: {{ $rubric->title }}">
                                 @endif
                             </td>
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $rubrics->firstItem() + $loop->index }}</td>

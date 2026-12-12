@@ -2326,6 +2326,12 @@
 @media (hover: hover) {
     .lf-admin-ui :is(.ux-row-edit, .ux-row-delete, .ux-row-add, .ui-row-action, .ui-button, .ui-bulk-lock, .ui-source-icon, .ui-tip, .ui-markup-toolbar__button, .ui-question-choice__image-pick)[data-tooltip][data-tooltip-align=start]::after { right: auto; left: 0; }
 }
+/* The locked checkbox of a list row (rà UI 2026-12-12): its hint opens to the right, centred on the row, so the
+   table's scrolling box no longer cuts off the hint of the first row under the header. */
+@media (hover: hover) {
+    .lf-admin-ui .ui-check-cell > .ui-bulk-lock[data-tooltip]::after { top: 50%; bottom: auto; left: calc(100% + 10px); right: auto; transform: translateY(-50%); }
+    .lf-admin-ui .ui-check-cell > .ui-bulk-lock[data-tooltip]:not([data-shared])::before { top: 50%; bottom: auto; left: calc(100% + 5px); right: auto; transform: translateY(-50%); border: 5px solid transparent; border-left-width: 0; border-right-color: var(--ui-dark-surface); }
+}
 .lf-admin-ui .ui-cleanup { display: grid; gap: 18px; }
 .lf-admin-ui .ui-cleanup__step { display: flex; align-items: flex-start; gap: 14px; min-height: 52px; }
 .lf-admin-ui .ui-cleanup__step[hidden] { display: none; }
@@ -2345,15 +2351,43 @@
 .lf-admin-ui .ui-share__stack { display: grid; gap: 16px; }
 /* Chia sẻ ba mức (ADR-0041 D6): its fields sit in the dialog's own grid, full width like the other choices. */
 .lf-admin-ui .ui-share-audience { display: contents; }
+/* Hộp Chia sẻ của Kiểm tra (rà UI 2026-12-12): the two scopes and the three levels each fill the row; a choice that
+   cannot be taken is dimmed; the count of rows sits beside the choice's name. */
+.lf-admin-ui .ui-share-dialog .ui-share-dialog__scopes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lf-admin-ui .ui-share-dialog .ui-share-audience__levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lf-admin-ui .ui-framework-setup__choice.is-disabled { opacity: .55; cursor: not-allowed; }
+.lf-admin-ui .ui-share-dialog__copy { flex: 1; min-width: 0; }
+.lf-admin-ui .ui-share-dialog__lead { display: flex; align-items: center; gap: 6px; }
+.lf-admin-ui .ui-share-dialog__copy > .ui-caption { display: block; margin-top: 2px; }
+.lf-admin-ui .ui-share-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lf-admin-ui .ui-share-dialog__count { flex: none; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--ui-color-eef0fb); color: var(--ui-color-354494); font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; }
+@media (max-width: 720px) {
+    .lf-admin-ui .ui-share-dialog .ui-share-dialog__scopes,
+    .lf-admin-ui .ui-share-dialog .ui-share-audience__levels { grid-template-columns: 1fr; }
+}
 .lf-admin-ui .ui-usage-list { margin: 0; padding: 0; list-style: none; }
 .lf-admin-ui .ui-usage-list__item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--ui-border); }
 .lf-admin-ui .ui-usage-list__item:last-child { border-bottom: 0; }
 .lf-admin-ui .ui-usage-list__lead { flex: none; color: var(--ui-muted); }
 .lf-admin-ui .ui-usage-list__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.lf-admin-ui .ui-share__people { display: grid; gap: 10px; margin-top: 10px; }
-.lf-admin-ui .ui-share__person { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--ui-border); white-space: normal; }
-.lf-admin-ui .ui-share__copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.lf-admin-ui .ui-share__copy .ui-caption { display: block; }
+/* Người được chọn (rà UI 2026-12-12): count beside the label; one teacher a line, name and note on the left, email on
+   the right; a ticked one is tinted. */
+.lf-admin-ui .ui-share__picker { display: grid; gap: 8px; }
+.lf-admin-ui .ui-share__picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lf-admin-ui .ui-share__picker-head .ui-field__label { margin: 0; }
+.lf-admin-ui .ui-share__picked { flex: none; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--ui-color-eef0fb); color: var(--ui-color-354494); font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; }
+.lf-admin-ui .ui-share__picker > .ui-caption { margin: 0; }
+.lf-admin-ui .ui-share__people { display: grid; }
+.lf-admin-ui .ui-share__person { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 9px 8px; border-bottom: 1px solid var(--ui-border); white-space: nowrap; }
+.lf-admin-ui .ui-share__person:hover { background: var(--ui-hover); }
+.lf-admin-ui .ui-share__person:has(input:checked) { background: var(--ui-color-eef0fb); }
+.lf-admin-ui .ui-share__name { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.lf-admin-ui .ui-share__note { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lf-admin-ui .ui-share__email { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 520px) {
+    .lf-admin-ui .ui-share__person { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
+    .lf-admin-ui .ui-share__email { flex-basis: 100%; margin-left: 26px; }
+}
 .lf-admin-ui .ui-library-pick { display: grid; gap: 8px; margin-top: 8px; }
 .lf-admin-ui .ui-library-pick__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .lf-admin-ui .ui-library-pick__chosen { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
@@ -3827,8 +3861,10 @@
 .lf-admin-ui .ui-question-choice__keep .ui-markup-toolbar__help[data-tooltip]::after { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; max-width: 360px; }
 @media (prefers-reduced-motion: reduce) { .lf-admin-ui .ui-question-choice { transition: none; } }
 .lf-admin-ui .ui-result-option__image { display: block; max-width: 220px; max-height: 160px; margin-top: 6px; border-radius: 6px; }
-/* Dạng câu opens with every type in view, no scrolling (rà Kiểm tra 2026-12-05). */
-.lf-admin-ui .ui-question-type-field .ux-combo__list { max-height: none; }
+/* Dạng câu opens with every type in view, no scrolling: the question form (rà Kiểm tra 2026-12-05) and the
+   question list filter, where Mức độ nhận thức does the same (2026-12-12). */
+.lf-admin-ui .ui-question-type-field .ux-combo__list,
+.lf-admin-ui .ui-question-cognitive-field .ux-combo__list { max-height: none; }
 /* Đáp án từng phần (ADR-0036 D8): ý Đúng / Sai, ô trống, cặp nối, mục sắp xếp. */
 .lf-admin-ui .ui-question-parts__label { color: var(--ui-muted); font-weight: 500; text-align: center; }
 .lf-admin-ui .ui-question-parts__statement { grid-template-columns: 32px minmax(0, 1fr) auto auto; }
