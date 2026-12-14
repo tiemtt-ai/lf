@@ -13,9 +13,14 @@
     <div class="lf-exam-text lf-exam-question__prompt">{{ \App\Services\Assessment\AssessmentMarkup::prompt($question->prompt, $question->format, $question->type, \App\Services\Assessment\AssessmentMarkup::figures($question->media, $mediaUrls ?? [])) }}</div>
 @endif
 <div class="lf-exam-checked" data-checked>
-    <p @class(['lf-exam-state', 'lf-exam-checked__verdict', 'is-active' => (bool) $answer?->is_correct, 'is-pending' => $partial, 'is-wrong' => ! $answer?->is_correct && ! $partial]) role="status">
-        {{ __($answer?->is_correct ? 'lf.LF_assessment_learner_check_right' : ($partial ? 'lf.LF_assessment_result_partial' : 'lf.LF_assessment_learner_check_wrong')) }}
-    </p>
+    {{-- A Tự luận is not graded by Kiểm tra: it waits for its teacher, its đáp án mẫu below (Amendment 1.26). --}}
+    @if ($question->manual)
+        <p class="lf-exam-state lf-exam-checked__verdict is-pending" role="status">{{ __($answer?->grading_status === 'graded' ? 'lf.LF_assessment_learner_graded' : 'lf.LF_assessment_result_state_pending') }}</p>
+    @else
+        <p @class(['lf-exam-state', 'lf-exam-checked__verdict', 'is-active' => (bool) $answer?->is_correct, 'is-pending' => $partial, 'is-wrong' => ! $answer?->is_correct && ! $partial]) role="status">
+            {{ __($answer?->is_correct ? 'lf.LF_assessment_learner_check_right' : ($partial ? 'lf.LF_assessment_result_partial' : 'lf.LF_assessment_learner_check_wrong')) }}
+        </p>
+    @endif
     @include('tenant.assessments.partials.answer-review')
     @include('tenant.assessments.partials.answer-explain')
 </div>

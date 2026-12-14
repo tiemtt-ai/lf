@@ -130,6 +130,56 @@ class AssessmentModesFrameworksTest extends TestCase
         ], self::AJAX)->assertNotFound();
     }
 
+    public function test_practice_checks_an_essay_it_waits_for_its_teacher_and_shows_the_model_answer(): void
+    {
+        if (! \App\Services\Assessment\AssessmentAttemptService::CHECKS_ESSAY) {
+            $this->markTestSkipped('ADR-0036 Amendment 1.26 chờ migration nới chk_asm_ans_checked.');
+        }
+        $essay = $this->question(['question_type' => 'essay', 'prompt' => 'Nêu vai trò của đê', 'default_points' => '2',
+            'reference_answer' => 'Chống ngập lụt cho đồng bằng', 'allow_file_answer' => '1']);
+        $quiz = $this->quiz([$essay], ['assessment_type' => 'practice', 'max_attempts' => '', 'show_result_mode' => 'immediately']);
+        $attempt = $this->startAsStudent($this->register($quiz));
+        $vq = $this->versionQuestions($quiz);
+        $page = self::SITE.'/assessments/attempts/'.$attempt;
+
+        // A Tự luận of Luyện tập has Kiểm tra (Amendment 1.26); its model answer waits for it.
+        $this->actingAs($this->student)->get($page)->assertOk()->assertSee('data-check', false)
+            ->assertDontSeeText('Chống ngập lụt cho đồng bằng');
+
+        // Checked: locked and left Chờ chấm, the model answer shown, no grade.
+        $html = $this->actingAs($this->student)->postJson($page.'/check', ['question' => $vq['essay'], 'text' => 'Đê ngăn lũ'], self::AJAX)
+            ->assertOk()->json('html');
+        $this->assertStringContainsString('Chống ngập lụt cho đồng bằng', $html);
+        $this->assertStringContainsString('Đê ngăn lũ', $html);
+        $this->assertStringContainsString(__('lf.LF_assessment_result_state_pending'), $html);
+        $this->assertStringNotContainsString(__('lf.LF_assessment_learner_check_wrong'), $html);
+        $answer = DB::table('core_assessment_answers')->where('attempt_id', $attempt)->where('quiz_version_question_id', $vq['essay'])->first();
+        $this->assertNotNull($answer->checked_at);
+        $this->assertSame(['pending', null], [$answer->grading_status, $answer->score]);
+
+        // Locked: the text, the files and a second check.
+        $this->actingAs($this->student)->postJson($page.'/answers', ['question' => $vq['essay'], 'text' => 'Chép đáp án mẫu'], self::AJAX)->assertOk();
+        $this->assertSame('Đê ngăn lũ', DB::table('core_assessment_answers')->where('id', $answer->id)->value('answer_text'));
+        $this->actingAs($this->student)->post($page.'/files/'.$vq['essay'], ['file' => UploadedFile::fake()->image('bai.jpg')], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors('file');
+        $this->actingAs($this->student)->postJson($page.'/check', ['question' => $vq['essay'], 'text' => 'Lại'], self::AJAX)->assertUnprocessable();
+
+        // Submitted: the attempt waits for the teacher; the result keeps the model answer.
+        $this->actingAs($this->student)->post($page.'/submit', ['answers' => [
+            $vq['essay'] => ['present' => '1', 'text' => 'Chép đáp án mẫu'],
+        ]])->assertRedirect();
+        $this->assertSame(['submitted', 'pending'], array_values((array) DB::table('core_assessment_attempts')->where('id', $attempt)->first(['status', 'grading_status'])));
+        $this->assertSame('Đê ngăn lũ', DB::table('core_assessment_answers')->where('id', $answer->id)->value('answer_text'));
+        $this->actingAs($this->student)->get($page.'/result')->assertOk()->assertSeeText('Chống ngập lụt cho đồng bằng');
+
+        // Not practice: a Tự luận has no check and no model answer for the learner.
+        $exam = $this->quiz([$essay]);
+        $examAttempt = $this->startAsStudent($this->register($exam));
+        $this->actingAs($this->student)->postJson(self::SITE.'/assessments/attempts/'.$examAttempt.'/check', [
+            'question' => $this->versionQuestions($exam)['essay'], 'text' => 'Bài',
+        ], self::AJAX)->assertNotFound();
+    }
+
     public function test_a_checked_fill_blank_keeps_its_sentence(): void
     {
         $blank = $this->question(['question_type' => 'fill_blank', 'prompt' => 'Thủ đô của Việt Nam là [[1]] đó', 'blanks' => [

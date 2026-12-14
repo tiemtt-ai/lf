@@ -4693,6 +4693,7 @@ return [
     'LF_assessment_learner_check_failed' => 'Could not check, try again.',
     'LF_assessment_learner_check_error_checked' => 'This question was already checked.',
     'LF_assessment_learner_check_error_blank' => 'Answer this question before checking.',
+    'LF_assessment_learner_reference_answer' => 'Model answer',
     'LF_assessment_learner_transcript' => 'Transcript',
     'LF_assessment_learner_listen_left' => '{1} 1 listen left|[2,*] :count listens left',
     'LF_assessment_learner_listen_left_js' => ':count listens left',

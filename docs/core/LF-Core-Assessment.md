@@ -1,6 +1,6 @@
 # LF-Core-Assessment.md
 
-Version: 1.24
+Version: 1.25
 
 Document Status: Approved
 
@@ -313,7 +313,7 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
 |---|---|---|---|---|---|
 | Bài tập (`exercise`) | Không giới hạn | 3 | Khi chấm xong cả bài: chỉ điểm (rà UI 2026-12-03) | Không giới hạn | |
 | Đề thi (`exam`) | 60 phút | 1 | Khi chấm xong cả bài | 2 | Bắt buộc có thời gian (lưu và xuất bản) |
-| Luyện tập (`practice`) | Không giới hạn | Không giới hạn | Ngay | Không giới hạn | Không tính vào Kết quả học tập; không chọn được làm Quiz của khoá học |
+| Luyện tập (`practice`) | Không giới hạn | Không giới hạn | Ngay, không hiện điểm | Không giới hạn | Không tính vào Kết quả học tập; không chọn được làm Quiz của khoá học |
 
 * `max_attempts` để trống là không giới hạn lượt (mọi chế độ).
 * **Hiện kết quả** (`show_result_mode`): "Ngay khi nộp: điểm và đáp án"
@@ -412,7 +412,8 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   câu (Amendment 1.17, D4.8 mục 9).
 * Luyện tập có nút **Kiểm tra** ở từng câu tự chấm: lưu câu trả lời đang có,
   chấm ngay như lúc nộp và khoá câu (`answers.checked_at`); nộp bài giữ điểm
-  đã kiểm tra. Câu chấm tay không có nút này. Kiểm tra luôn hiện đúng/sai, đáp
+  đã kiểm tra. Câu chấm tay không có nút này (Kiểm tra câu Tự luận: ADR-0036
+  Amendment 1.26, chờ duyệt migration). Kiểm tra luôn hiện đúng/sai, đáp
   án, giải thích (`partials/checked`), không theo `show_result_mode`; form đề ở
   Luyện tập ghi chú dưới Hiện kết quả rằng mục này chỉ áp dụng cho trang kết quả
   sau khi nộp (rà UI 2026-12-03). Mô tả Loại không còn hứa "làm lại không giới
@@ -421,6 +422,14 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   liệu gọi ô bằng nhãn trên form (tham số attributes của `validate()`), ví dụ
   "Thời gian làm bài (phút) không được lớn hơn 1440.", không còn tên khoá tiếng
   Anh hay "Tên buổi học" của bảng tên chung.
+* Luyện tập **không hiện điểm** cho học viên (ADR-0036 Amendment 1.25, 2026-12-14):
+  `AssessmentLearnerService::visibility()` đặt `score = false` khi phiên bản đề là
+  `practice`. Trang làm bài không ghi tổng điểm và điểm từng câu; Kiểm tra chỉ ghi
+  đúng/sai; trang kết quả ẩn khối điểm (điểm, %, Đạt / Chưa đạt, Xếp loại) và điểm
+  tiêu chí rubric, mỗi câu ghi Đúng / Chưa đúng / Đúng một phần / Chờ chấm / Đã
+  chấm; thẻ đề và lượt ở Bài kiểm tra của tôi không ghi điểm. Lượt vẫn được chấm,
+  người soạn và giáo viên vẫn thấy điểm. Theo phiên bản: lượt trên phiên bản cũ
+  trước khi đổi sang Luyện tập giữ chế độ cũ.
 * **Số lần nghe** (`listen_limit`, 1–10) áp cho mọi audio đề bài của câu và
   ngữ liệu, chụp vào phiên bản; server đếm từng lần phát
   (`core_assessment_attempt_media_plays`, khoá dòng lượt làm), trang làm bài

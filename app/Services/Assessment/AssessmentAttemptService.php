@@ -206,8 +206,9 @@ final class AssessmentAttemptService
 
     /**
      * "Kiểm tra" of a practice attempt (ADR-0036 D10.5): saves the answer the page holds, grades it at once as submit()
-     * would and locks it. Only a practice version, only a question graded by the system, only once and only with an
-     * answer. Returns the answer row as stored.
+     * would and locks it. Only a practice version, only a question graded by the system or a Tự luận, only once and only
+     * with an answer. A Tự luận is not graded here: it is locked and left Chờ chấm, its đáp án mẫu shown (Amendment 1.26).
+     * Returns the answer row as stored.
      *
      * @param  array{option_keys?: list<int>, text?: string|null, response?: array<mixed>|null}  $answer
      */
@@ -219,7 +220,7 @@ final class AssessmentAttemptService
                 ->where('id', $attempt->quiz_version_id)->value('assessment_type');
             $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
                 ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
-            abort_if(! $question || $mode !== 'practice' || (bool) $question->requires_manual_grading || ! self::onPaper($attempt, $question), 404);
+            abort_if(! $question || $mode !== 'practice' || ! self::checkable($question) || ! self::onPaper($attempt, $question), 404);
             $question = $this->paperQuestions($customerId, $attempt)->firstWhere('id', (int) $question->id);
             if ($this->storedAnswer($customerId, $attemptId, $versionQuestionId)?->checked_at !== null) {
                 throw ValidationException::withMessages(['question' => __('lf.LF_assessment_learner_check_error_checked')]);
@@ -228,12 +229,17 @@ final class AssessmentAttemptService
             $type = QuestionTypes::get($question->question_type);
             $values = ['answer_type' => $type->answerType($question), 'answered_at' => now(), 'updated_at' => now()]
                 + $type->answerValues($question, $answer);
-            if (! $type->answered((object) ($values + ['answer_text' => null, 'selected_option_keys' => null, 'response_data' => null]), fn () => false)) {
+            $stored = $this->storedAnswer($customerId, $attemptId, $versionQuestionId);
+            $hasFile = fn () => $stored !== null && DB::table(self::FILES_TABLE)->where('customer_id', $customerId)->where('answer_id', $stored->id)->exists();
+            if (! $type->answered((object) ($values + ['answer_text' => null, 'selected_option_keys' => null, 'response_data' => null]), $hasFile)) {
                 throw ValidationException::withMessages(['question' => __('lf.LF_assessment_learner_check_error_blank')]);
             }
             $this->upsertAnswer($customerId, $attempt, $question, $values);
-            $this->upsertAnswer($customerId, $attempt, $question, $this->autoGrade($question, $this->storedAnswer($customerId, $attemptId, $versionQuestionId), now())
-                + ['checked_at' => now()]);
+            // A Tự luận waits for its teacher as on submit; the others are graded now.
+            $graded = (bool) $question->requires_manual_grading
+                ? ['grading_status' => 'pending', 'score' => null, 'is_correct' => null, 'updated_at' => now()]
+                : $this->autoGrade($question, $this->storedAnswer($customerId, $attemptId, $versionQuestionId), now());
+            $this->upsertAnswer($customerId, $attempt, $question, $graded + ['checked_at' => now()]);
 
             return $this->storedAnswer($customerId, $attemptId, $versionQuestionId);
         });
@@ -519,8 +525,23 @@ final class AssessmentAttemptService
         $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
             ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
         abort_if(! $question || ! self::allowsFiles($question), 404);
+        // A Tự luận checked in practice is locked with its files (ADR-0036 Amendment 1.26).
+        if ($this->storedAnswer($customerId, (int) $attempt->id, (int) $question->id)?->checked_at !== null) {
+            throw ValidationException::withMessages(['file' => __('lf.LF_assessment_learner_check_error_checked')]);
+        }
 
         return $question;
+    }
+
+    /**
+     * Has a Kiểm tra in practice (ADR-0036 D10.5): every question graded by the system. Tự luận (Amendment 1.26) waits
+     * for a migration that lets `chk_asm_ans_checked` keep a checked answer Chờ chấm; until then it has none.
+     */
+    public const CHECKS_ESSAY = false;
+
+    public static function checkable(object $versionQuestion): bool
+    {
+        return ! $versionQuestion->requires_manual_grading || (self::CHECKS_ESSAY && $versionQuestion->question_type === 'essay');
     }
 
     /** Cho nộp tệp, as frozen in the version (a snapshot without the key means no). */
@@ -578,8 +599,10 @@ final class AssessmentAttemptService
                 $answer = $answers->get($question->id);
                 $manual = (bool) $question->requires_manual_grading;
                 $values = ['updated_at' => $now];
-                // Checked in practice (ADR-0036 D10.5): graded then, and kept.
+                // Checked in practice (ADR-0036 D10.5): graded then, and kept; a checked Tự luận still waits for its teacher.
                 if ($answer?->checked_at !== null) {
+                    $pending = $pending || $answer->grading_status === 'pending';
+
                     continue;
                 }
 

@@ -4693,6 +4693,7 @@ return [
     'LF_assessment_learner_check_failed' => 'Chưa kiểm tra được, thử lại.',
     'LF_assessment_learner_check_error_checked' => 'Câu này đã kiểm tra.',
     'LF_assessment_learner_check_error_blank' => 'Trả lời câu này trước khi kiểm tra.',
+    'LF_assessment_learner_reference_answer' => 'Đáp án mẫu',
     'LF_assessment_learner_transcript' => 'Lời thoại',
     'LF_assessment_learner_listen_left' => '{1} Còn 1 lần nghe|[2,*] Còn :count lần nghe',
     'LF_assessment_learner_listen_left_js' => 'Còn :count lần nghe',

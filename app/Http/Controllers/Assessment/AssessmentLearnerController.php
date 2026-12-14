@@ -465,6 +465,7 @@ final class AssessmentLearnerController extends Controller
             'saved_at' => now()->format('H:i:s'),
             'html' => view('tenant.assessments.partials.checked', [
                 'question' => $question, 'answer' => $answers->get($question->id), 'mediaUrls' => $paper['mediaUrls'],
+                'attachments' => $this->attachmentsByQuestion($customerId, $answers),
             ])->render(),
         ]);
     }
@@ -868,6 +869,8 @@ final class AssessmentLearnerController extends Controller
                 'format' => $snapshot['content_format'] ?? 'plain',
                 'media' => $snapshot['media'] ?? [],
                 'explanation' => $show ? ($snapshot['explanation'] ?? null) : null,
+                // Đáp án mẫu of a Tự luận (ADR-0036 Amendment 1.26): Luyện tập shows it once checked or the answers may be seen.
+                'reference_answer' => $show && $practice && $question->requires_manual_grading ? ($snapshot['reference_answer'] ?? null) : null,
                 // Lời thoại (ADR-0036 D10.2): like the explanation, only once the answer may be seen.
                 'transcript' => $show ? ($snapshot['transcript'] ?? null) : null,
                 // Giới hạn khi làm bài (D10.3, D10.4): the take page counts words / characters and stops a recording.
@@ -878,7 +881,7 @@ final class AssessmentLearnerController extends Controller
                 'prepare_left' => $prepare !== null && $answer?->prepare_started_at !== null
                     ? Attempts::prepareLeft($prepare, $answer->prepare_started_at) : null,
                 'checked' => $checked,
-                'checkable' => $practice && ! $question->requires_manual_grading,
+                'checkable' => $practice && Attempts::checkable($question),
                 'options' => array_is_list($frozen) ? collect($frozen)
                     ->map(fn (array $option) => ['key' => (int) $option['key'], 'label' => $option['label'] ?? null, 'text' => $option['text'],
                         'media' => $option['media'] ?? null])->all() : [],

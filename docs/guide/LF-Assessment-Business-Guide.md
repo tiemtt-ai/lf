@@ -1,6 +1,6 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.15
+Version: 1.16
 
 Document Status: Draft
 
@@ -485,6 +485,7 @@ Một trung tâm dựng một ngân hàng câu cho nhiều giáo viên mà khôn
 | Số lần nghe | Không giới hạn | 2 | Không giới hạn |
 | Trộn câu, trộn lựa chọn | Tắt | Bật | Tắt |
 | Chỉ ghi âm một lần | Tắt | Bật | Tắt |
+| Học viên thấy điểm | Có | Có | Không |
 | Tính vào Kết quả học tập | Có | Có | Không |
 | Dùng làm Quiz của khoá học | Được | Được | Không |
 | Kiểm tra từng câu khi làm | Không | Không | Có |
@@ -892,7 +893,10 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   hiện đúng/sai, đáp án và giải thích của câu đó, dù Hiện kết quả chọn gì; Hiện
   kết quả chỉ áp dụng cho trang kết quả sau khi nộp (form ghi chú điều này). Số
   lượt làm của Luyện tập để trống là không giới hạn, nhập số thì giới hạn đúng
-  số đó.
+  số đó. Học viên **không thấy điểm** ở Luyện tập: trang làm bài, Kiểm tra, trang
+  kết quả, thẻ đề và Bài kiểm tra của tôi chỉ ghi Đúng / Chưa đúng / Đúng một
+  phần / Chờ chấm / Đã chấm. Bài vẫn được chấm, giáo viên vẫn thấy điểm. Lượt đã
+  mở trước khi đề đổi sang Luyện tập giữ cách hiện cũ (ADR-0036 Amendment 1.25).
 * **Rời trang khi thi** (chỉ Đề thi): mỗi lần học viên chuyển tab hoặc cửa sổ
   được ghi lại, học viên thấy hộp nhắc lần thứ mấy. Hệ thống không tự nộp,
   không chặn; giáo viên thấy số lần và tổng thời gian ở trang chấm.

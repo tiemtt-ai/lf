@@ -1,6 +1,6 @@
 # ADR-0036 — Assessment Universal Platform
 
-Version: 1.25
+Version: 1.26
 
 Status: Approved
 
@@ -1855,6 +1855,32 @@ viên vẫn thấy điểm ở trang quản trị).
 3. Áp dụng theo phiên bản: lượt làm trên phiên bản cũ của đề trước khi đổi sang
    Luyện tập vẫn theo chế độ cũ. Luyện tập vẫn không có Điểm chính thức (D9.7) và
    không vào Kết quả học tập (D3).
+
+---
+
+# Amendment 1.26 — Kiểm tra câu Tự luận ở Luyện tập (Proposed 2026-12-14)
+
+> Chờ duyệt migration. Code đã có nhưng đang tắt (`AssessmentAttemptService::CHECKS_ESSAY = false`): ràng buộc
+> `chk_asm_ans_checked` của `core_assessment_answers` (migration 2026_11_27_000400) chỉ cho `checked_at` khi câu
+> đã chấm tự động (`grading_status = not_required`, `score` khác null). Cần nới ràng buộc cho câu Tự luận đã kiểm
+> tra mà Chờ chấm (`grading_status = pending`, `score` null), qua Database Docs, Architecture Review rồi migration.
+
+Owner chốt ngày 2026-12-14: câu Tự luận của đề Luyện tập cũng có nút Kiểm tra, để
+học viên tự so bài với đáp án mẫu. Sửa quy tắc "câu chấm tay không có nút này" của
+D10.5 cho Tự luận; câu Nói vẫn không có.
+
+## D10.5.1 — Kiểm tra câu Tự luận
+
+1. Ở phiên bản đề `assessment_type = practice`, câu Tự luận có nút **Kiểm tra** như
+   câu tự chấm. Cần có chữ hoặc tệp đính kèm mới kiểm tra được.
+2. Kiểm tra lưu bài viết, **khoá câu** (`answers.checked_at`): không sửa chữ, không
+   thêm hay xoá tệp, không kiểm tra lại. Hệ thống không chấm: câu ở trạng thái
+   **Chờ chấm** (`grading_status = pending`) như khi nộp.
+3. Sau Kiểm tra, câu hiện **Đáp án mẫu** (`reference_answer` chụp trong phiên bản)
+   và giải thích nếu có. Trang kết quả của Luyện tập cũng hiện Đáp án mẫu theo cách
+   Hiện kết quả của đề. Bài tập và Đề thi không hiện Đáp án mẫu cho học viên.
+4. Nộp bài giữ bài viết đã kiểm tra; lượt có câu Tự luận đã kiểm tra mà chưa chấm
+   vẫn chờ giáo viên chấm (`submitted`, `pending`). Không hiện điểm (Amendment 1.25).
 
 ---
 
