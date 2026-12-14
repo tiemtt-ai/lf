@@ -136,7 +136,7 @@ class AssessmentExcelFullImportTest extends TestCase
         $this->assertSame(0, DB::table('media_files')->count());
     }
 
-    public function test_export_names_the_files(): void
+    public function test_export_leaves_the_file_columns_empty_and_imports_again(): void
     {
         $zip = $this->zip([self::HEADER,
             ['Ngữ liệu', 'Nội dung', '', '', '', '', 'Thư mời', 'tranh.png', 'nghe.mp3', ''],
@@ -145,13 +145,85 @@ class AssessmentExcelFullImportTest extends TestCase
         ], ['tranh.png' => $this->png(), 'nghe.mp3' => $this->mp3(), 'hinh.png' => $this->png(40)]);
         $this->actingAs($this->admin)->post(self::ADMIN.'/import', ['file' => $zip, 'status' => 'published'], self::AJAX)->assertCreated();
 
-        // Xuất Excel writes the Ngữ liệu row before its question and names the files.
-        $sheet = $this->sheetOf($this->actingAs($this->admin)->get(self::ADMIN.'/export')->assertOk()->getContent());
-        $this->assertSame(['Ngữ liệu', 'Thư mời'], [$sheet[1][0], $sheet[1][17]]);
-        $this->assertMatchesRegularExpression('/^\d+-tranh\.png$/', $sheet[1][18]);
-        $this->assertMatchesRegularExpression('/^\d+-nghe\.mp3$/', $sheet[1][19]);
+        // Xuất Excel writes the Ngữ liệu row before its question; Ảnh / Âm thanh / Video stay empty (no .zip comes with it).
+        $content = $this->actingAs($this->admin)->get(self::ADMIN.'/export')->assertOk()->getContent();
+        $sheet = $this->sheetOf($content);
+        $this->assertSame(['Ngữ liệu', 'Thư mời', '', '', ''], [$sheet[1][0], $sheet[1][17], $sheet[1][18] ?? '', $sheet[1][19] ?? '', $sheet[1][20] ?? '']);
         $this->assertSame(['Đúng / Sai', 'Thư mời'], [$sheet[2][0], $sheet[2][17]]);
-        $this->assertSame(['Nối cặp', "a = 1\nb = 2\n= 3"], [$sheet[3][0], $sheet[3][8]]);
+        $this->assertSame(['Nối cặp', "a = 1\nb = 2\n= 3", ''], [$sheet[3][0], $sheet[3][8], $sheet[3][18] ?? '']);
+
+        // The exported file imports again without a .zip.
+        $this->actingAs($this->admin)->post(self::ADMIN.'/import', ['file' => UploadedFile::fake()->createWithContent('xuat.xlsx', $content), 'status' => 'published'], self::AJAX)
+            ->assertCreated();
+        $this->assertSame(4, DB::table('core_assessment_questions')->count());
+        $this->assertSame(2, DB::table('core_assessment_passages')->count());
+    }
+
+    public function test_a_zip_entry_larger_than_it_claims_is_refused(): void
+    {
+        // A .zip may claim a small size and unpack far more (zip bomb): the copy stops at the claimed size.
+        $zip = $this->zip([self::HEADER, ['Trắc nghiệm một đáp án', 'Câu', 'Có', 'Không', 'A', '1', '', 'a.png', '', '']], ['a.png' => $this->png().str_repeat("\0", 200000)]);
+        $this->claimSize($zip->getPathname(), 'a.png', 100);
+
+        $this->actingAs($this->admin)->post(self::ADMIN.'/import', ['file' => $zip, 'status' => 'published'], self::AJAX)->assertUnprocessable()
+            ->assertJsonPath('errors.file.0', __('lf.LF_assessment_question_import_error_zip_too_big', ['count' => 1000]));
+        $this->assertSame(0, DB::table('core_assessment_questions')->count());
+    }
+
+    public function test_zip_paths_with_dot_or_backslash_are_read(): void
+    {
+        // Some tools store `./name` or `folder\name`: the files are still found.
+        $zip = $this->zip([self::HEADER, ['Trắc nghiệm một đáp án', 'Câu', 'Có', 'Không', 'A', '1', '', 'hinh\anh.png', 'nghe.mp3', '']],
+            ['./hinh\anh.png' => $this->png(), './nghe.mp3' => $this->mp3()]);
+        $this->actingAs($this->admin)->post(self::ADMIN.'/import', ['file' => $zip, 'status' => 'published'], self::AJAX)->assertCreated();
+        $this->assertSame(2, DB::table('media_files')->count());
+    }
+
+    public function test_a_sheet_inside_a_zip_keeps_the_5_mb_limit(): void
+    {
+        $csv = implode(',', self::HEADER)."\n".str_repeat("Trắc nghiệm một đáp án,Câu,Có,Không,A,1,,,,\n", 130000);
+        $this->assertGreaterThan(5 * 1024 * 1024, strlen($csv));
+        $path = tempnam(sys_get_temp_dir(), 'imp').'.zip';
+        $this->temp[] = $path;
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::CREATE);
+        $zip->addFromString('cau-hoi.csv', $csv);
+        $zip->close();
+
+        $this->actingAs($this->admin)->post(self::ADMIN.'/import', ['file' => new UploadedFile($path, 'lon.zip', 'application/zip', null, true), 'status' => 'published'], self::AJAX)
+            ->assertUnprocessable()->assertJsonPath('errors.file.0', __('lf.LF_assessment_question_import_error_sheet_too_big', ['max' => 5]));
+        $this->assertSame([], glob(storage_path('app/tmp/assessment-import-*')) ?: []);
+    }
+
+    public function test_left_over_unpacked_folders_are_swept_after_an_hour(): void
+    {
+        $old = storage_path('app/tmp/assessment-import-test-old');
+        $fresh = storage_path('app/tmp/assessment-import-test-fresh');
+        foreach ([$old, $fresh] as $dir) {
+            @mkdir($dir.'/0', 0777, true);
+            file_put_contents($dir.'/0/a.png', 'x');
+        }
+        touch($old, time() - 2 * 3600);
+
+        $this->artisan('assessment:prune-import-temp')->assertSuccessful();
+        $this->assertDirectoryDoesNotExist($old);
+        $this->assertDirectoryExists($fresh);
+        @unlink($fresh.'/0/a.png');
+        @rmdir($fresh.'/0');
+        @rmdir($fresh);
+    }
+
+    public function test_blank_rows_do_not_push_real_rows_past_the_cap(): void
+    {
+        // Blank lines (often between passage blocks) count for nothing: the rows after 551 physical lines still import.
+        $question = ['Trắc nghiệm một đáp án', 'Câu sau dòng trống', 'Có', 'Không', 'A', '1', '', '', '', ''];
+        $csv = implode(',', self::HEADER)."\n".str_repeat("\n", 600).implode(',', $question)."\n";
+        $this->actingAs($this->admin)->post(self::ADMIN.'/import', ['file' => UploadedFile::fake()->createWithContent('cau-hoi.csv', $csv), 'status' => 'published'], self::AJAX)
+            ->assertCreated();
+        $blank = array_fill(0, count(self::HEADER), '');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/import', ['file' => $this->xlsx([self::HEADER, ...array_fill(0, 600, $blank), $question]), 'status' => 'published'], self::AJAX)
+            ->assertCreated();
+        $this->assertSame(2, DB::table('core_assessment_questions')->count());
     }
 
     // ---- fixtures ----
@@ -176,6 +248,21 @@ class AssessmentExcelFullImportTest extends TestCase
         $zip->close();
 
         return new UploadedFile($path, 'ngan-hang.zip', 'application/zip', null, true);
+    }
+
+    /** Rewrites the uncompressed size a .zip claims for one entry, in its local and central headers. */
+    private function claimSize(string $path, string $name, int $size): void
+    {
+        $bytes = (string) file_get_contents($path);
+        foreach (["PK\x03\x04" => [26, 30, 22], "PK\x01\x02" => [28, 46, 24]] as $signature => [$nameLength, $nameAt, $sizeAt]) {
+            for ($at = strpos($bytes, $signature); $at !== false; $at = strpos($bytes, $signature, $at + 4)) {
+                $length = unpack('v', substr($bytes, $at + $nameLength, 2))[1];
+                if (substr($bytes, $at + $nameAt, $length) === $name) {
+                    $bytes = substr_replace($bytes, pack('V', $size), $at + $sizeAt, 4);
+                }
+            }
+        }
+        file_put_contents($path, $bytes);
     }
 
     /** @param  list<list<string>>  $rows */

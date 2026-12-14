@@ -402,7 +402,8 @@ Nội dung có định dạng:
   vẫn nhập được. Để trống Cách tính điểm thì câu tính Đúng hết.
 * **Xuất Excel** xuất các câu đang thấy theo bộ lọc, tối đa 5.000 câu, cùng
   cột với tệp mẫu nên nhập lại được. Câu con đi sau dòng Ngữ liệu của nó; cột
-  Ảnh, Âm thanh, Video ghi tên tệp. Câu trắc nghiệm quá 6 lựa chọn (A–F) hoặc có
+  Ảnh, Âm thanh, Video để trống, nên câu nhập lại từ tệp xuất không có ảnh, âm
+  thanh, video (gắn lại bằng form hoặc nhập kèm .zip). Câu trắc nghiệm quá 6 lựa chọn (A–F) hoặc có
   ảnh trong lựa chọn, câu Nối cặp có dấu `=` ở vế trái bị bỏ qua; số câu bỏ qua
   xem ở ⓘ cạnh nút Xuất Excel.
 
@@ -453,15 +454,16 @@ Một trung tâm dựng một ngân hàng câu cho nhiều giáo viên mà khôn
   Danh sách có lọc Nguồn và nhãn như Câu hỏi.
 * Đề và tiêu chí chấm mới, kể cả của quản trị, mặc định **Chỉ mình tôi**. Lúc
   chuyển sang cách mới, đề, Bài thi tổ hợp đã xuất bản và tiêu chí của quản trị
-  nhận **Cả trung tâm** để giáo viên vẫn dùng như cũ. Danh sách Đề của quản trị
-  nhắc số đề thi, Bài thi tổ hợp đang chia sẻ cho cả trung tâm: đề thi thật nên đặt
-  Chỉ mình tôi.
+  nhận **Cả trung tâm** để giáo viên vẫn dùng như cũ. Đề thi thật nên đặt Chỉ mình
+  tôi; lọc Nguồn "Đang chia sẻ" để xem các đề đang chia sẻ.
 * Thư viện Media dùng cùng ba mức. Thu hồi Media luôn được; nơi giáo viên đang
   dùng giữ nguyên, chỉ không gắn vào chỗ mới.
 * Nhân bản câu: câu mới của người bấm, cùng nội dung, đáp án, media, danh mục;
-  giữ trạng thái (Lưu trữ thành Nháp); không dùng chung. Chỉ câu lẻ.
-* Nhân bản đề chung: câu giáo viên không dùng được (không dùng chung, lưu trữ) bị
-  bỏ; hộp Nhân bản báo trước số câu bị bỏ.
+  giữ trạng thái (Lưu trữ thành Nháp); không dùng chung. Chỉ câu lẻ. Tiêu chí
+  chấm chỉ đi theo khi người bấm cũng được dùng tiêu chí đó.
+* Nhân bản đề chung: bản sao lấy đúng bản đang xuất bản (bản giáo viên Xem thử),
+  không lấy những gì người tạo đang sửa mà chưa xuất bản lại. Câu giáo viên không
+  dùng được (không dùng chung, lưu trữ) bị bỏ; hộp Nhân bản báo trước số câu bị bỏ.
 * Để riêng câu đề thi thật: câu dùng chung, giáo viên nào cũng xem được đáp án.
 
 ---

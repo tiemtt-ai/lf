@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentAttemptLeaveService;
 use App\Services\Assessment\AssessmentAttemptService as Attempts;
 use App\Services\Assessment\AssessmentCompositeAttemptService as Composites;
+use App\Services\Assessment\AssessmentDrawRules;
 use App\Services\Assessment\AssessmentInterviewService;
 use App\Services\Assessment\AssessmentLearnerService as Learner;
-use App\Services\Assessment\AssessmentDrawRules;
 use App\Services\Assessment\AssessmentQuizPublishService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
@@ -584,7 +584,8 @@ final class AssessmentLearnerController extends Controller
         }
         $version = $this->version($customerId, $attempt);
 
-        return response()->json(['urls' => $this->mediaUrls($customerId, $version, $this->mediaExpiry($attempt))]);
+        // Only the questions on this paper: a draw version holds the whole pool (ADR-0039 D4.4).
+        return response()->json(['urls' => $this->mediaUrls($customerId, $version, $this->mediaExpiry($attempt), $this->attempts->paperQuestions($customerId, $attempt))]);
     }
 
     /**
@@ -901,9 +902,9 @@ final class AssessmentLearnerController extends Controller
      *
      * @return array<int, string>
      */
-    private function mediaUrls(int $customerId, object $version, ?DateTimeInterface $expiresAt, ?Collection $versionQuestions = null): array
+    private function mediaUrls(int $customerId, object $version, ?DateTimeInterface $expiresAt, Collection $versionQuestions): array
     {
-        $ids = ($versionQuestions ?? $this->attempts->versionQuestions($customerId, (int) $version->id))
+        $ids = $versionQuestions
             ->flatMap(fn (object $question) => collect(json_decode((string) $question->question_snapshot, true)['media'] ?? [])->pluck('media_file_id')
                 ->merge(collect(json_decode((string) $question->options_snapshot, true) ?: [])->pluck('media.media_file_id')->filter()))
             ->merge(collect(json_decode((string) $version->passages_snapshot, true) ?: [])

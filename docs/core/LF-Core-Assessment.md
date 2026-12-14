@@ -77,8 +77,13 @@ Có:
     `plain`); câu ghi cùng tiêu đề (không phân biệt hoa thường) là câu con, theo
     thứ tự dòng; dòng Ngữ liệu phải ở trên, trùng tiêu đề là lỗi; không gắn vào
     ngữ liệu đã có. Nhập nhận .zip (một .xlsx / .csv và các tệp; bỏ thư mục
-    `__MACOSX`, tệp ẩn; tối đa 1.000 tệp, 3 GB khi giải nén; tệp .zip theo
-    `UploadLimit`). Cột Ảnh tối đa 5 tên (`;` hoặc xuống dòng), Âm thanh 1, Video 1
+    `__MACOSX`, tệp ẩn; tối đa 1.000 tệp, 3 GB khi giải nén, mỗi tệp không quá
+    cỡ .zip khai, vượt là lỗi cả tệp; tệp .xlsx / .csv trong .zip tối đa 5 MB như
+    khi nhập riêng; tên dạng `./tên` hay `thư mục\tên` vẫn đọc; tệp .zip theo
+    `UploadLimit`). Thư mục giải nén nằm ở `storage/app/tmp/assessment-import-*`,
+    xoá khi nhập xong; thư mục còn sót (lỗi nặng giữa chừng) được
+    `assessment:prune-import-temp` xoá mỗi giờ khi quá 60 phút. Dòng trống không
+    tính vào giới hạn 500 dòng (2026-12-14). Cột Ảnh tối đa 5 tên (`;` hoặc xuống dòng), Âm thanh 1, Video 1
     (chỉ dòng Ngữ liệu); tên tìm theo đường dẫn trong .zip hoặc tên tệp duy nhất
     (không phân biệt hoa thường). Trước khi lưu: tên có tệp, đuôi đúng loại,
     `MediaService::assertAcceptable` (cỡ, nội dung như upload); tệp thừa trong .zip
@@ -86,8 +91,9 @@ Có:
     liệu lưu trong một transaction, rồi tệp lưu qua
     `AssessmentPromptMediaService::sync` như form; tệp Media vẫn từ chối được nêu
     trong thông báo, câu vẫn lưu. Xuất Excel ghi dòng Ngữ liệu trước câu con (hai
-    ngữ liệu trùng tiêu đề thêm `(2)`), cột tệp ghi `mã media-tên tệp`. Nút Xuất
-    kèm tệp (.zip) đã bỏ 2026-12-11 (Owner). Lời thoại ngữ liệu, ảnh lựa chọn vẫn
+    ngữ liệu trùng tiêu đề thêm `(2)`). Nút Xuất kèm tệp (.zip) đã bỏ 2026-12-11
+    (Owner); từ 2026-12-14 (Owner) cột Ảnh, Âm thanh, Video của tệp xuất để trống
+    để tệp nhập lại được mà không cần .zip; câu nhập lại không có media. Lời thoại ngữ liệu, ảnh lựa chọn vẫn
     soạn bằng form.
   * Cột Excel (ADR-0036 Amendment 1.16, D13.1): file mẫu và Xuất Excel luôn đủ
     cột, không theo danh mục. Dòng tiêu đề gồm toàn tên cột của LF (tiếng Việt
@@ -756,9 +762,14 @@ Answer Files (ghi âm)
   của người khác còn giữ (`AssessmentSharing::apply()`). Xoá giữ quy tắc cũ.
 * **Nhân bản câu** (câu lẻ dùng được, `questions.copy`): câu mới của người bấm,
   cùng nội dung, đáp án, media (ghi nơi dùng media cho câu mới), danh mục, thuộc
-  tính; giữ trạng thái (Lưu trữ thành Nháp); mức Chỉ mình tôi.
+  tính; giữ trạng thái (Lưu trữ thành Nháp); mức Chỉ mình tôi. Tiêu chí chấm
+  chỉ đi theo khi người bấm chọn được nó (`usable()`, đang dùng), không thì bản
+  sao không có tiêu chí (2026-12-14).
 * **Nhân bản đề chung**: giáo viên nhân bản đề đã xuất bản được chia sẻ cho mình
-  (`AssessmentQuizService::assignable()`); câu không dùng được (không chia sẻ,
+  (`AssessmentQuizService::assignable()`), lấy từ **phiên bản đang xuất bản**
+  (cài đặt, phần, câu cố định; phần không mang chỉ tiêu), không lấy bản nháp người
+  tạo đang sửa (2026-12-14, `copySource()`); người tạo, quản trị nhân bản từ bản
+  nháp như cũ. Câu không dùng được (không chia sẻ,
   lưu trữ) bị bỏ, hộp Nhân bản báo trước số câu; bản sao ở mức Chỉ mình tôi. Danh
   sách Đề / Bài tập của giáo viên có lọc Nguồn Của tôi (mặc định) / **Được chia sẻ
   với tôi** / Mọi nguồn (`source=shared|all`; link cũ `source=common` vẫn dùng
@@ -771,8 +782,8 @@ Answer Files (ghi âm)
   chỉ giao),
   `usable()` của tiêu chí chấm (của mình, Cả trung tâm, chọn mình). Nút Chia sẻ ở
   danh sách (`quizzes.share.*`, `rubrics.share.*`; form không có), lọc Nguồn, nhãn mức.
-  Danh sách Đề của quản trị nhắc số đề thi `is_shared`, liên kết riêng đề đơn và
-  Bài thi tổ hợp (D9.7).
+  Dòng nhắc số đề thi `is_shared` trên danh sách Đề của quản trị (D9.7) đã bỏ
+  (Owner 2026-12-14); xem đề đang chia sẻ bằng lọc Nguồn.
   Sửa lượt giao đọc `quiz_kind` từ đề, không qua `assignable()`, để thu hồi không
   làm hỏng lượt giao cũ.
 * Kết quả, Thống kê, chấm bài không đổi: vẫn theo đề.

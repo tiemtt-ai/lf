@@ -5,10 +5,11 @@ namespace App\Http\Controllers\Assessment;
 use App\Http\Controllers\Controller;
 use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentCompositeService;
+use App\Services\Assessment\AssessmentDrawRules;
 use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentQuestionService;
-use App\Services\Assessment\AssessmentSharing;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
+use App\Services\Assessment\AssessmentSharing;
 use App\Services\Assessment\CompositeScoring;
 use App\Services\Assessment\GradeScale;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
@@ -71,12 +72,6 @@ final class AssessmentQuizController extends Controller
             'routePrefix' => $this->routePrefix($request),
             'showAuthor' => $user->role === 'customer_admin' || $filters['source'] !== null,
             'isTeacher' => $user->role !== 'customer_admin',
-            // D9.7: đề thi and Bài thi tổ hợp an admin shares with every teacher, to review and keep private if real exams.
-            'sharedExams' => $user->role === 'customer_admin'
-                ? $this->quizzes->scoped($customerId, $user)->where('assessment_type', 'exam')->where('is_shared', true)
-                    ->selectRaw("sum(case when quiz_kind = 'single' then 1 else 0 end) as single, sum(case when quiz_kind = 'composite' then 1 else 0 end) as composite")
-                    ->first()
-                : null,
         ]);
     }
 
@@ -403,7 +398,9 @@ final class AssessmentQuizController extends Controller
     private function draftMax(int $customerId, object $quiz): ?float
     {
         if ($quiz->quiz_kind !== 'composite') {
-            $points = $this->quizzes->draftPoints($customerId, (int) $quiz->id);
+            // A draw quiz has no fixed questions: its rules say what an attempt is worth (ADR-0039).
+            $rules = AssessmentDrawRules::decode($quiz->draw_rules ?? null);
+            $points = $rules !== null ? AssessmentDrawRules::points($rules) : $this->quizzes->draftPoints($customerId, (int) $quiz->id);
 
             return $points > 0 ? $points : null;
         }

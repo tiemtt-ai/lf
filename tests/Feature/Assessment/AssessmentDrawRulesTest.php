@@ -3,8 +3,11 @@
 namespace Tests\Feature\Assessment;
 
 use App\Models\User;
+use App\Services\Assessment\AssessmentCompositeService;
 use App\Services\Assessment\AssessmentDrawRules;
+use App\Services\Assessment\AssessmentStatisticsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -143,7 +146,7 @@ class AssessmentDrawRulesTest extends TestCase
         // A quiz that draws is no stage's quiz: an exercise is otherwise offered to a Bài thi tổ hợp.
         $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/'.$quiz, $this->settings(['assessment_type' => 'exercise', 'max_attempts' => '3']), self::AJAX)->assertOk();
         $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/publish')->assertSessionHasNoErrors();
-        $available = app(\App\Services\Assessment\AssessmentCompositeService::class)->available($this->customerId, $this->admin, 0);
+        $available = app(AssessmentCompositeService::class)->available($this->customerId, $this->admin, 0);
         $this->assertFalse($available->contains('id', $quiz));
 
         // Emptied, the quiz goes back to a fixed list; duplicating copies the rules.
@@ -205,7 +208,7 @@ class AssessmentDrawRulesTest extends TestCase
             ->assertSee('data-statistics-draw', false)
             ->assertSeeText(__('lf.LF_assessment_draw_statistics_note'))
             ->assertSee('data-draw-line="1"', false)->assertSee('data-draw-line="2"', false);
-        $stats = app(\App\Services\Assessment\AssessmentStatisticsService::class)->forQuiz($this->customerId, $this->admin, $quiz);
+        $stats = app(AssessmentStatisticsService::class)->forQuiz($this->customerId, $this->admin, $quiz);
         $this->assertSame($set->pluck('question_id')->sort()->values()->all(), $stats['questions']->pluck('question_id')->sort()->values()->all());
         $this->assertSame([[3, 100.0], [2, 100.0]], array_map(fn ($line) => [$line['seen'], $line['rate']], $stats['draw']['lines']));
 
@@ -218,6 +221,39 @@ class AssessmentDrawRulesTest extends TestCase
             ->assertSeeText(__('lf.LF_assessment_draw_preview_note'));
         $shown = collect(array_merge($easy, $hard))->filter(fn (int $id) => str_contains($preview->getContent(), 'Câu '.$id.' '));
         $this->assertCount(5, $shown);
+    }
+
+    public function test_the_grade_scale_hint_reads_the_rules_points(): void
+    {
+        // The rules are worth 3 × 1 + 2 × 2 = 7 points: the form's "≈ %" reads against them, not the empty draft.
+        ['quiz' => $quiz] = $this->drawQuiz(false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/edit', self::AJAX)->assertOk()->assertSee('points: 7', false);
+    }
+
+    public function test_fresh_media_links_cover_only_the_drawn_questions(): void
+    {
+        // Four easy questions with a picture each; every attempt draws one (ADR-0039 D4.4: the rest of the pool stays unseen).
+        $toan = $this->category('Toán');
+        foreach (range(1, 4) as $i) {
+            $this->actingAs($this->admin)->post(self::ADMIN.'/questions', ['question_type' => 'single_choice', 'prompt' => 'Nhìn hình '.$i, 'status' => 'published',
+                'default_points' => '1', 'difficulty_level' => 'easy', 'category_id' => $toan, 'prompt_image_file' => UploadedFile::fake()->image('hinh'.$i.'.png', 40 + $i, 30),
+                'options' => [['text' => 'Sai', 'correct' => 0], ['text' => 'Đúng', 'correct' => 1]]], self::AJAX)->assertCreated();
+        }
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes', $this->settings(), self::AJAX)->assertCreated();
+        $quiz = (int) DB::table('core_assessment_quizzes')->max('id');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/draw-mode', ['mode' => 'draw'])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/'.$quiz.'/draw-rules', ['draw_rules' => [
+            ['category_id' => (string) $toan, 'difficulty' => 'easy', 'skill' => '', 'count' => '1', 'points' => '1'],
+        ]], self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/publish')->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/registration', ['open' => '1'])->assertSessionHasNoErrors();
+
+        $attempt = $this->start($this->register($quiz));
+        $drawn = (int) $this->set($attempt)->sole()->question_id;
+        $media = (int) DB::table('core_assessment_question_media')->where('question_id', $drawn)->value('media_file_id');
+        $this->assertSame(4, DB::table('media_files')->where('status', 'ready')->count());
+        $urls = $this->actingAs($this->student)->getJson(self::SITE.'/assessments/attempts/'.$attempt.'/media', self::AJAX)->assertOk()->json('urls');
+        $this->assertSame([(string) $media], array_map('strval', array_keys($urls)));
     }
 
     public function test_a_teacher_draws_from_their_own_questions_and_never_another_tenant(): void

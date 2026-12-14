@@ -1,3 +1,7 @@
+@php
+    // A recipient copies the published version, whose sections carry no quotas (AssessmentQuizService::copySource()).
+    $published = auth()->user()->role !== 'customer_admin' && (int) $quiz->created_by !== (int) auth()->id();
+@endphp
 {{-- Nhân bản đề (ADR-0036 D11.4): a new draft of the current user; nothing of the source's versions, registrations or graders. --}}
 <form class="ui-modal__form" method="POST" novalidate action="{{ route($routePrefix.'.duplicate.store', $quiz->id) }}">
     @csrf
@@ -17,7 +21,7 @@
                     <input type="radio" name="content" value="with_questions" checked>
                     <span>
                         <span class="ui-framework-setup__name">{{ __('lf.LF_assessment_quiz_duplicate_with_questions') }}</span>
-                        <span class="ui-caption">{{ __('lf.LF_assessment_quiz_duplicate_with_questions_help') }}</span>
+                        <span class="ui-caption">{{ __($published ? 'lf.LF_assessment_quiz_duplicate_with_questions_help_published' : 'lf.LF_assessment_quiz_duplicate_with_questions_help') }}</span>
                         {{-- ADR-0040 D5.2: what the copy leaves out (archived, or not shared with the user), said beforehand. --}}
                         @if ($skipped > 0)
                             <span class="ui-caption ui-caption--warning">{{ trans_choice('lf.LF_assessment_quiz_duplicate_will_skip', $skipped, ['count' => $skipped]) }}</span>
@@ -28,7 +32,7 @@
                     <input type="radio" name="content" value="structure">
                     <span>
                         <span class="ui-framework-setup__name">{{ __('lf.LF_assessment_quiz_duplicate_structure') }}</span>
-                        <span class="ui-caption">{{ __('lf.LF_assessment_quiz_duplicate_structure_help') }}</span>
+                        <span class="ui-caption">{{ __($published ? 'lf.LF_assessment_quiz_duplicate_structure_help_published' : 'lf.LF_assessment_quiz_duplicate_structure_help') }}</span>
                     </span>
                 </label>
             </div>

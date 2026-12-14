@@ -218,7 +218,7 @@ final class SimpleXlsx
                 $rowIndex = $reader->getAttribute('r') !== null ? (int) $reader->getAttribute('r') - 1 : $rowIndex + 1;
                 $row = [];
                 if ($reader->isEmptyElement) {
-                    $rows[$rowIndex] = [];
+                    // A blank row (often only formatted) is not kept: the gap reads back as an empty line.
                     $row = null;
                 }
             } elseif ($reader->nodeType === XMLReader::ELEMENT && $reader->localName === 'c' && $row !== null) {
@@ -232,7 +232,10 @@ final class SimpleXlsx
                 }
                 $row[$col] = $value;
             } elseif ($reader->nodeType === XMLReader::END_ELEMENT && $reader->localName === 'row' && $row !== null) {
-                $rows[$rowIndex] = $row;
+                // Only rows with a value count towards $maxRows, so blank rows never push real ones past the cap.
+                if (array_filter($row, fn (string $value) => trim($value) !== '') !== []) {
+                    $rows[$rowIndex] = $row;
+                }
                 $row = null;
                 if (count($rows) > $maxRows) {
                     break;

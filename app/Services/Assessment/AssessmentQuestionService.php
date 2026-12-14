@@ -193,6 +193,9 @@ final class AssessmentQuestionService
                 'status' => $source->status === 'archived' ? 'draft' : $source->status,
                 'is_shared' => false, 'shared_by' => null, 'shared_at' => null,
                 'created_by' => $user->id, 'updated_by' => $user->id,
+                // The rubric comes along only when the copier may choose it (ADR-0041 D9.3), as the form would allow.
+                'rubric_id' => $source->rubric_id !== null && $this->rubrics->usable($customerId, $user)
+                    ->where('r.id', $source->rubric_id)->where('r.status', 'active')->exists() ? $source->rubric_id : null,
             ]));
 
             foreach (['core_assessment_question_contents', 'core_assessment_question_options', AssessmentPromptMediaService::TABLE] as $table) {

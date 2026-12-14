@@ -34,6 +34,9 @@ Schedule::command('assessment:run-assignment-series')->everyMinute()->withoutOve
 // Nhắc Lượt giao (ADR-0037 D4): "Bài đã mở" and "Sắp hết hạn" when their time comes, missed ones while still in time.
 Schedule::command('assessment:notify-assignments')->everyMinute()->withoutOverlapping(5);
 
+// Unpacked question-import .zip folders a fatal error left behind (ADR-0036 Amendment 1.23); local disk only.
+Schedule::command('assessment:prune-import-temp')->hourly()->withoutOverlapping(30);
+
 // Thông báo trong web giữ 90 ngày (ADR-0037 D6).
 Schedule::command('notifications:prune')->dailyAt('03:30')->withoutOverlapping(60);
 

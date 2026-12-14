@@ -44,23 +44,6 @@
         </x-slot:after>
     </x-ui-list-head>
     @include('assessments.quizzes.uses-dialog')
-    {{-- ADR-0041 D9.7: đề thi and Bài thi tổ hợp an admin shares with every teacher (most came from the old Đề chung),
-         to review. --}}
-    @php
-        $sharedSingle = (int) ($sharedExams->single ?? 0);
-        $sharedComposite = (int) ($sharedExams->composite ?? 0);
-    @endphp
-    @if ($sharedSingle + $sharedComposite > 0)
-        <p class="ui-caption ui-asm-share-reminder" role="note">
-            {{ trans_choice('lf.LF_assessment_quiz_shared_exams', $sharedSingle + $sharedComposite, ['count' => $sharedSingle + $sharedComposite]) }}
-            @if ($sharedSingle > 0)
-                <a href="{{ route($routePrefix.'.index', ['source' => 'shared', 'assessment_type' => 'exam']) }}">{{ trans_choice('lf.LF_assessment_quiz_shared_exams_single', $sharedSingle, ['count' => $sharedSingle]) }}</a>
-            @endif
-            @if ($sharedComposite > 0)
-                <a href="{{ route($routePrefix.'.index', ['source' => 'shared', 'assessment_type' => 'composite']) }}">{{ trans_choice('lf.LF_assessment_quiz_shared_exams_composite', $sharedComposite, ['count' => $sharedComposite]) }}</a>
-            @endif
-        </p>
-    @endif
 
     <section class="mk-section" aria-labelledby="admin-page-title">
         {{-- Foldable filter bar (rà UI 2026-12-12, as the enrollment list): one row of filters, the rest behind "Thêm bộ lọc". --}}

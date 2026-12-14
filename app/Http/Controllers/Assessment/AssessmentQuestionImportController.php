@@ -47,7 +47,7 @@ final class AssessmentQuestionImportController extends Controller
         // A .zip carries the media files too (ADR-0036 Amendment 1.23, D7.12): it may be as large as an upload.
         $zip = strtolower((string) $request->file('file')?->getClientOriginalExtension()) === 'zip';
         $validated = $request->validate([
-            'file' => ['required', 'file', 'max:'.($zip ? UploadLimit::effectiveKilobytes() : 5120), 'extensions:xlsx,csv,zip'],
+            'file' => ['required', 'file', 'max:'.($zip ? UploadLimit::effectiveKilobytes() : AssessmentQuestionImportService::MAX_SHEET_KB), 'extensions:xlsx,csv,zip'],
             'category_id' => ['nullable', 'integer', 'min:1'],
             'status' => ['required', 'string', Rule::in(['draft', 'published'])],
         ]);

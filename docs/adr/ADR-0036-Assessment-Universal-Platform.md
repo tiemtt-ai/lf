@@ -1792,7 +1792,9 @@ xếp chỉ soạn bằng form) và phần ngữ liệu, tệp của D7.7. Khôn
      bỏ như trước).
 4. **Xuất Excel** (.xlsx) ghi tên tệp ở ba cột, dạng `mã media-tên tệp`. *Cập
    nhật 2026-12-11: Owner bỏ nút Xuất kèm tệp (.zip) cùng code; xuất chỉ còn tệp
-   Excel.*
+   Excel.* *Cập nhật 2026-12-14: Owner chọn để trống ba cột này khi xuất, vì tệp
+   có tên tệp mà không kèm .zip bị từ chối cả tệp (mục 3) nên tệp xuất không nhập
+   lại được.*
 5. Giữ nguyên: nội dung chữ thường (D7.7), một dòng lỗi thì không lưu gì, tối đa
    500 dòng mỗi lần nhập (tính cả dòng Ngữ liệu), 5.000 câu mỗi lần xuất; .zip
    theo giới hạn tệp hiện có. Câu, ngữ liệu nhập vào không Dùng chung (ADR-0040).

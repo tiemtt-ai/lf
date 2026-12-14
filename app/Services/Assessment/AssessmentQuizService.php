@@ -4,6 +4,7 @@ namespace App\Services\Assessment;
 
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -155,9 +156,9 @@ final class AssessmentQuizService
      * Quizzes with a grade scale this user may copy from ("Chép thang từ đề khác", ADR-0036 Amendment 1.22, D9.8.5): the
      * ones they can edit, newest first.
      *
-     * @return \Illuminate\Support\Collection<int, object>
+     * @return Collection<int, object>
      */
-    public function gradeScales(int $customerId, User $user, ?int $exceptQuizId): \Illuminate\Support\Collection
+    public function gradeScales(int $customerId, User $user, ?int $exceptQuizId): Collection
     {
         return $this->scoped($customerId, $user)->whereNotNull('grade_scale')
             ->when($exceptQuizId !== null, fn ($query) => $query->where('id', '<>', $exceptQuizId))
@@ -250,24 +251,61 @@ final class AssessmentQuizService
     /** How many questions of the quiz a copy by `$user` would leave out (the Nhân bản popup says it beforehand). */
     public function duplicateSkipped(int $customerId, User $user, int $quizId): int
     {
-        $items = DB::table(self::QUESTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)->pluck('question_id')->map(fn ($id) => (int) $id);
+        $items = $this->copySource($customerId, $user, $this->findAssignable($customerId, $user, $quizId))['items'];
 
-        return $items->count() - $items->intersect($this->copyableQuestionIds($customerId, $user, $quizId))->count();
+        $ids = $items->pluck('question_id')->map(fn ($id) => (int) $id)->all();
+
+        return count($ids) - count(array_intersect($ids, $this->copyableQuestionIds($customerId, $user, $ids)));
     }
 
     /**
-     * Questions of the quiz that a copy keeps: ones the user may use (ADR-0040 D3), not archived, not in an archived
-     * passage.
+     * What a copy is made from. Someone who may edit the quiz copies its draft; a recipient copies the published
+     * version they try and give (ADR-0041 D9.3: a draft never reaches the recipient; ADR-0040 D5.2), whose sections
+     * carry no quotas. Items are the fixed questions in order: a draw version's pool is not copied, its rules are.
      *
+     * @return array{settings: object, sections: Collection<int, object>, items: Collection<int, object>}
+     */
+    private function copySource(int $customerId, User $user, object $quiz): array
+    {
+        if ($user->role === 'customer_admin' || (int) $quiz->created_by === (int) $user->id) {
+            $sections = DB::table(self::SECTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quiz->id)->orderBy('sort_order')->get();
+            $items = DB::table(self::QUESTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quiz->id)
+                ->orderBy('quiz_section_id')->orderBy('sort_order')->get(['question_id', 'quiz_section_id as section_key', 'points']);
+
+            return ['settings' => $quiz, 'sections' => $sections->map(fn (object $section) => (object) (['key' => $section->id] + (array) $section)), 'items' => $items];
+        }
+
+        $version = DB::table(self::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quiz->id)->where('id', $quiz->current_version_id)->first();
+        abort_if(! $version, 404);
+        $sections = collect(json_decode((string) $version->sections_snapshot, true) ?: [])->values()->map(fn (array $section, int $i) => (object) [
+            'key' => $section['key'], 'title' => $section['title'] ?? '', 'description' => $section['description'] ?? null,
+            'skill_type' => $section['skill_type'] ?? null, 'sort_order' => $i + 1, 'metadata' => null,
+            'quota_question_count' => null, 'quota_question_type' => null, 'quota_points' => null, 'quota_scoring_method' => null,
+        ]);
+        $items = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_version_id', $version->id)
+            ->whereNull('draw_line')->orderBy('sort_order')->get(['question_id', 'section_key', 'points']);
+
+        return ['settings' => $version, 'sections' => $sections, 'items' => $items];
+    }
+
+    /**
+     * Of the given questions, the ones a copy keeps: ones the user may use (ADR-0040 D3), not archived, not in an
+     * archived passage.
+     *
+     * @param  list<int>  $questionIds
      * @return list<int>
      */
-    private function copyableQuestionIds(int $customerId, User $user, int $quizId): array
+    private function copyableQuestionIds(int $customerId, User $user, array $questionIds): array
     {
+        if ($questionIds === []) {
+            return [];
+        }
+
         return app(AssessmentQuestionService::class)->usable($customerId, $user, 'q')
             ->leftJoin(AssessmentPassageService::TABLE.' as p', function ($join): void {
                 $join->on('p.id', '=', 'q.passage_id')->on('p.customer_id', '=', 'q.customer_id');
             })
-            ->whereIn('q.id', DB::table(self::QUESTIONS_TABLE)->select('question_id')->where('customer_id', $customerId)->where('quiz_id', $quizId))
+            ->whereIn('q.id', $questionIds)
             ->where('q.status', '<>', 'archived')
             ->where(fn ($query) => $query->whereNull('q.passage_id')->orWhere('p.status', '<>', 'archived'))
             ->pluck('q.id')->map(fn ($id) => (int) $id)->all();
@@ -277,7 +315,7 @@ final class AssessmentQuizService
      * Nhân bản đề (ADR-0036 D11.4): a new draft of the user, "Bản sao của …", with the source's settings, sections and
      * quotas; with its questions too when asked (the same bank questions, not copies). A question that is archived, or
      * whose passage is, or that the user can no longer reach, is left out and counted. Versions, registrations and
-     * graders are never copied.
+     * graders are never copied. A recipient copies the published version (copySource()).
      *
      * @return array{id: int, skipped: int}
      */
@@ -285,13 +323,14 @@ final class AssessmentQuizService
     {
         return DB::transaction(function () use ($customerId, $user, $quizId, $withQuestions): array {
             // Nhân bản đề chung (ADR-0040 D5.2): a teacher copies an admin's published quiz too.
-            $source = $this->findAssignable($customerId, $user, $quizId);
+            $quiz = $this->findAssignable($customerId, $user, $quizId);
             // Not for a composite in this batch (ADR-0036 D5).
-            abort_if($source->quiz_kind === 'composite', 404);
+            abort_if($quiz->quiz_kind === 'composite', 404);
+            ['settings' => $source, 'sections' => $sections, 'items' => $items] = $this->copySource($customerId, $user, $quiz);
             $now = now();
             $id = DB::table(self::TABLE)->insertGetId([
                 'customer_id' => $customerId,
-                'category_id' => $source->category_id,
+                'category_id' => $quiz->category_id,
                 'created_by' => $user->id,
                 'updated_by' => $user->id,
                 'title' => mb_strimwidth(__('lf.LF_assessment_quiz_copy_title', ['title' => $source->title]), 0, 255, '…'),
@@ -315,10 +354,9 @@ final class AssessmentQuizService
                 'updated_at' => $now,
             ]);
 
-            $sections = DB::table(self::SECTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)->orderBy('sort_order')->get();
             $sectionIds = [];
             foreach ($sections as $section) {
-                $sectionIds[$section->id] = DB::table(self::SECTIONS_TABLE)->insertGetId([
+                $sectionIds[$section->key] = DB::table(self::SECTIONS_TABLE)->insertGetId([
                     'customer_id' => $customerId,
                     'quiz_id' => $id,
                     'title' => $section->title,
@@ -337,16 +375,14 @@ final class AssessmentQuizService
 
             $skipped = 0;
             if ($withQuestions) {
-                $items = DB::table(self::QUESTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
-                    ->orderBy('quiz_section_id')->orderBy('sort_order')->get();
-                $kept = $items->whereIn('question_id', $this->copyableQuestionIds($customerId, $user, $quizId));
+                $kept = $items->whereIn('question_id', $this->copyableQuestionIds($customerId, $user, $items->pluck('question_id')->map(fn ($v) => (int) $v)->all()));
                 $skipped = $items->count() - $kept->count();
                 // Sort orders are renumbered per section, so a left-out question leaves no gap.
-                $kept->groupBy('quiz_section_id')->each(function ($rows, $sectionId) use ($customerId, $id, $sectionIds, $now): void {
+                $kept->groupBy('section_key')->each(function ($rows, $sectionKey) use ($customerId, $id, $sectionIds, $now): void {
                     DB::table(self::QUESTIONS_TABLE)->insert($rows->values()->map(fn ($row, int $i) => [
                         'customer_id' => $customerId,
                         'quiz_id' => $id,
-                        'quiz_section_id' => $sectionIds[$sectionId],
+                        'quiz_section_id' => $sectionIds[$sectionKey],
                         'question_id' => $row->question_id,
                         'sort_order' => $i + 1,
                         'points' => $row->points,

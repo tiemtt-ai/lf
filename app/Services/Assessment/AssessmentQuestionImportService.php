@@ -9,6 +9,7 @@ use App\Services\Assessment\QuestionTypes\Scoring;
 use App\Services\Assessment\QuestionTypes\ShortAnswer;
 use App\Services\MediaService;
 use App\Support\SimpleXlsx;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,12 @@ final class AssessmentQuestionImportService
     public const MAX_ZIP_FILES = 1000;
 
     private const MAX_UNZIPPED_BYTES = 3 * 1024 * 1024 * 1024;
+
+    /** The .xlsx / .csv itself, alone or inside a .zip: at most 5 MB. */
+    public const MAX_SHEET_KB = 5120;
+
+    /** Unpacked .zip folders left behind (a fatal error skips the clean-up) go after this many minutes. */
+    public const TEMP_TTL_MINUTES = 60;
 
     /** The extensions each media column takes, as the form's upload fields (MediaService checks the content too). */
     private const MEDIA_EXTENSIONS = [
@@ -183,7 +190,7 @@ final class AssessmentQuestionImportService
     }
 
     /** Questions the user may change (ADR-0040 D3.3), with their content in the current locale, aliased `q` and `c`. */
-    private function exportQuestions(int $customerId, User $user): \Illuminate\Database\Query\Builder
+    private function exportQuestions(int $customerId, User $user): Builder
     {
         $locale = $this->questions->locale();
 
@@ -207,27 +214,8 @@ final class AssessmentQuestionImportService
         $label = fn (string $group, ?string $value) => $value === null || $value === '' ? '' : __('lf.LF_assessment_question_'.$group.'_'.$value);
         $points = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
 
-        // Ảnh / Âm thanh / Video: `media id-file name`, unique in the file.
-        $mediaCells = function (string $kind, Collection $ids) use ($customerId): array {
-            $column = $kind === 'question' ? 'question_id' : 'passage_id';
-            $cells = [];
-            $rows = DB::table(AssessmentPromptMediaService::TABLE.' as m')->join('media_files as f', 'f.id', '=', 'm.media_file_id')
-                ->where('m.customer_id', $customerId)->whereIn('m.'.$column, $ids)
-                ->orderBy('m.sort_order')->get(['m.'.$column.' as owner_id', 'm.media_role', 'f.id', 'f.original_name']);
-            foreach ($rows as $row) {
-                $name = $row->id.'-'.preg_replace("#[;/\\\\\r\n]+#u", '_', (string) $row->original_name);
-                $column = match ($row->media_role) {
-                    'prompt_audio' => 'audio',
-                    'prompt_video' => 'video',
-                    default => 'images',
-                };
-                $cells[(int) $row->owner_id][$column][] = $name;
-            }
-
-            return array_map(fn (array $owner) => array_map(fn (array $names) => implode('; ', $names), $owner), $cells);
-        };
-        $questionMedia = $mediaCells('question', $questions->pluck('id'));
-        $passageMedia = $mediaCells('passage', $passages->keys());
+        // Ảnh / Âm thanh / Video stay empty (2026-12-11 / 2026-12-14): with Xuất kèm tệp gone no .zip comes with the file,
+        // and file names without a .zip refuse the whole import, so naming them would stop the file from importing again.
 
         // Two passages with one title would join in the file: the later ones get (2), (3).
         $titles = [];
@@ -239,14 +227,13 @@ final class AssessmentQuestionImportService
         }
 
         $rows = [];
-        $questionRow = function (object $question) use ($options, $label, $points, $questionMedia, $titles): ?array {
+        $questionRow = function (object $question) use ($options, $label, $points, $titles): ?array {
             $type = QuestionTypes::get($question->question_type);
             $cells = $type->exportCells($options->get($question->id, collect())->values(), $question);
             if ($cells === null) {
                 return null; // Trắc nghiệm past A–F or with a choice picture, `=` in a left-hand item: written only in the form.
             }
             $choices = array_replace(array_fill(0, count(self::OPTION_LETTERS), ''), $cells['choices']);
-            $files = $questionMedia[(int) $question->id] ?? [];
 
             return array_combine(self::COLUMNS, [
                 $label('type', ($cells['kind'] ?? null) === ShortAnswer::KIND_NUMBER ? self::NUMBER_TYPE : $question->question_type),
@@ -257,23 +244,19 @@ final class AssessmentQuestionImportService
                 $label('cognitive', $question->cognitive_level),
                 count($type->scoringMethods()) > 1 ? $label('scoring', $question->scoring_method ?? Scoring::ALL_OR_NOTHING) : '',
                 $question->passage_id === null ? '' : ($titles[(int) $question->passage_id] ?? ''),
-                $files['images'] ?? '', $files['audio'] ?? '', '',
+                '', '', '',
             ]);
         };
 
         $children = $questions->whereNotNull('passage_id')->sortBy('passage_sort_order')->groupBy('passage_id');
-        $passageRows = function (int $passageId) use ($passages, $passageMedia, $label, $titles, $children, $questionRow): array {
+        $passageRows = function (int $passageId) use ($passages, $label, $titles, $children, $questionRow): array {
             $passage = $passages[$passageId];
-            $files = $passageMedia[$passageId] ?? [];
             $block = [array_replace(array_fill_keys(self::COLUMNS, ''), [
                 'type' => __('lf.LF_assessment_question_import_type_passage'),
                 'prompt' => (string) $passage->content,
                 'skill' => $label('skill', $passage->skill_type),
                 'level' => $label('level', $passage->difficulty_level),
                 'passage' => $titles[$passageId],
-                'images' => $files['images'] ?? '',
-                'audio' => $files['audio'] ?? '',
-                'video' => $files['video'] ?? '',
             ])];
             foreach ($children[$passageId] ?? [] as $child) {
                 if (($row = $questionRow($child)) !== null) {
@@ -339,6 +322,9 @@ final class AssessmentQuestionImportService
                 throw ValidationException::withMessages(['file' => __('lf.LF_assessment_question_import_error_zip_sheet')]);
             }
             $sheet = reset($sheets);
+            if (filesize($files[$sheet]) > self::MAX_SHEET_KB * 1024) {
+                throw ValidationException::withMessages(['file' => __('lf.LF_assessment_question_import_error_sheet_too_big', ['max' => intdiv(self::MAX_SHEET_KB, 1024)])]);
+            }
             $rows = $this->readSheet($files[$sheet], strtolower(pathinfo($sheet, PATHINFO_EXTENSION)));
             unset($files[$sheet]);
 
@@ -348,6 +334,21 @@ final class AssessmentQuestionImportService
 
             throw $exception;
         }
+    }
+
+    /**
+     * Deletes unpacked .zip folders older than TEMP_TTL_MINUTES (`assessment:prune-import-temp`). Returns how many.
+     */
+    public function pruneTemp(): int
+    {
+        $deleted = 0;
+        foreach (File::glob(storage_path('app/tmp/assessment-import-*'), GLOB_ONLYDIR) as $dir) {
+            if (filemtime($dir) < time() - self::TEMP_TTL_MINUTES * 60 && File::deleteDirectory($dir)) {
+                $deleted++;
+            }
+        }
+
+        return $deleted;
     }
 
     /** @param  array{dir: string|null}  $upload */
@@ -418,14 +419,21 @@ final class AssessmentQuestionImportService
             foreach ($entries as $i => $name) {
                 $target = $dir.'/'.$i.'/'.basename($name);
                 File::ensureDirectoryExists(dirname($target));
-                $in = $zip->getStream($name);
+                // By index: `$name` is tidied (`./`, `\`), and libzip looks names up exactly.
+                $in = $zip->getStreamIndex($i);
                 $out = $in === false ? false : fopen($target, 'wb');
                 if ($in === false || $out === false) {
                     throw ValidationException::withMessages(['file' => __('lf.LF_assessment_question_import_error_unreadable')]);
                 }
-                stream_copy_to_stream($in, $out);
+                // The sizes summed above are what the .zip claims; copy at most that much, so a lying entry cannot fill the disk.
+                $declared = (int) ($zip->statIndex($i)['size'] ?? 0);
+                $copied = stream_copy_to_stream($in, $out, $declared + 1);
+                $over = $copied === false || $copied > $declared;
                 fclose($in);
                 fclose($out);
+                if ($over) {
+                    throw ValidationException::withMessages(['file' => __('lf.LF_assessment_question_import_error_zip_too_big', ['count' => self::MAX_ZIP_FILES])]);
+                }
                 $files[$name] = $target;
             }
 
@@ -891,9 +899,11 @@ final class AssessmentQuestionImportService
         fwrite($handle, $content);
         rewind($handle);
         $rows = [];
+        $filled = 0;
         while (($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
-            $rows[] = array_map(fn ($value) => (string) $value, $row);
-            if (count($rows) > $maxRows + 50) {
+            $rows[] = $row = array_map(fn ($value) => (string) $value, $row);
+            // Blank lines stay (row numbers in errors) but only lines with a value count towards the cap.
+            if (array_filter($row, fn (string $value) => trim($value) !== '') !== [] && ++$filled > $maxRows + 50) {
                 break;
             }
         }

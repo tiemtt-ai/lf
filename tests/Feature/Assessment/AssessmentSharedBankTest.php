@@ -430,7 +430,7 @@ class AssessmentSharedBankTest extends TestCase
             ->assertOk()->assertJson(['message' => trans_choice('lf.LF_assessment_share_done_quiz', 0, ['count' => 0])]);
     }
 
-    public function test_an_admin_quiz_is_private_until_shared_and_the_list_points_at_shared_exams(): void
+    public function test_an_admin_quiz_is_private_until_shared(): void
     {
         $exam = $this->quiz($this->admin, 'Đề thi thật', 'exam');
         $question = $this->question($this->admin, 'Câu của đề thi');
@@ -439,15 +439,13 @@ class AssessmentSharedBankTest extends TestCase
 
         // New quizzes start as Chỉ mình tôi (D1.1): no teacher reaches a published admin quiz until it is shared.
         $this->actingAs($this->teacher)->get(self::TEACHER.'/quizzes/'.$exam.'/preview')->assertNotFound();
-        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes')->assertOk()->assertDontSeeText(trans_choice('lf.LF_assessment_quiz_shared_exams', 1, ['count' => 1]));
 
         $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/share', ['scope' => 'filter', 'assessment_type' => 'exam', 'share_scope' => 'all_teachers'], self::AJAX)->assertOk();
         $this->actingAs($this->teacher)->get(self::TEACHER.'/quizzes/'.$exam.'/preview')->assertOk();
-        // D9.7: the admin is reminded of shared exams, with a link to them.
+        // The list shows the level on the row; the D9.7 reminder line was removed (Owner 2026-12-14).
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes')->assertOk()
-            ->assertSeeText(trans_choice('lf.LF_assessment_quiz_shared_exams', 1, ['count' => 1]))
-            ->assertSee(self::ADMIN.'/quizzes?source=shared&amp;assessment_type=exam', false)
-            ->assertSeeText(__('lf.LF_assessment_share_badge_all'));
+            ->assertSeeText(__('lf.LF_assessment_share_badge_all'))
+            ->assertDontSee('ui-asm-share-reminder', false);
     }
 
     public function test_a_combined_exam_takes_the_three_levels_and_is_given_not_tried(): void
@@ -479,12 +477,50 @@ class AssessmentSharedBankTest extends TestCase
             ->assertDontSee(self::TEACHER.'/quizzes/'.$exam.'/duplicate', false);
         $this->actingAs($this->colleague)->get(self::TEACHER.'/quizzes?source=shared')->assertOk()->assertDontSeeText('Bài thi tổ hợp HSA');
 
-        // At Cả trung tâm the admin is reminded of it, with a link to the combined exams.
+        // At Cả trung tâm every teacher finds it.
         $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/share', ['scope' => 'selected', 'ids' => [$exam], 'share_scope' => 'all_teachers'], self::AJAX)->assertOk();
         $this->actingAs($this->colleague)->get(self::TEACHER.'/quizzes?source=shared')->assertOk()->assertSeeText('Bài thi tổ hợp HSA');
-        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes')->assertOk()
-            ->assertSeeText(trans_choice('lf.LF_assessment_quiz_shared_exams', 1, ['count' => 1]))
-            ->assertSee(self::ADMIN.'/quizzes?source=shared&amp;assessment_type=composite', false);
+    }
+
+    public function test_a_recipient_copies_the_published_quiz_not_the_draft(): void
+    {
+        $first = $this->question($this->admin, 'Câu đã xuất bản', true);
+        $later = $this->question($this->admin, 'Câu thêm vào nháp', true);
+        $quiz = $this->quiz($this->admin, 'Đề chung');
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/questions', ['quiz_section_id' => $this->section($quiz), 'question_ids' => [$first]], self::AJAX)->assertSuccessful();
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/publish')->assertSessionHasNoErrors();
+        $this->share($this->admin, 'quizzes', $quiz, 'all_teachers');
+        // The admin goes on editing the draft without publishing again.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/questions', ['quiz_section_id' => $this->section($quiz), 'question_ids' => [$later]], self::AJAX)->assertSuccessful();
+        $copied = fn () => DB::table('core_assessment_quiz_questions')->where('quiz_id', DB::table('core_assessment_quizzes')->max('id'))->pluck('question_id')->map(fn ($id) => (int) $id)->all();
+
+        // A recipient copies what they try and give: the published version (ADR-0041 D9.3).
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/quizzes/'.$quiz.'/duplicate', ['content' => 'with_questions'], self::AJAX)->assertCreated();
+        $this->assertSame([$first], $copied());
+        $this->assertSame(1, DB::table('core_assessment_quiz_sections')->where('quiz_id', DB::table('core_assessment_quizzes')->max('id'))->count());
+        // The author copies the draft.
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/duplicate', ['content' => 'with_questions'], self::AJAX)->assertCreated();
+        $this->assertSame([$first, $later], $copied());
+    }
+
+    public function test_a_question_copy_drops_a_rubric_the_copier_may_not_use(): void
+    {
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/rubrics', ['title' => 'Tiêu chí riêng', 'status' => 'active', 'items' => [['title' => 'Ý', 'max_points' => '5']]], self::AJAX)->assertCreated();
+        $rubric = (int) DB::table('core_assessment_rubrics')->max('id');
+        $this->actingAs($this->teacher)->postJson(self::TEACHER.'/questions', ['question_type' => 'essay', 'prompt' => 'Viết đoạn văn', 'status' => 'published',
+            'default_points' => '5', 'rubric_id' => $rubric], self::AJAX)->assertCreated();
+        $essay = (int) DB::table('core_assessment_questions')->max('id');
+        $this->assertSame($rubric, (int) DB::table('core_assessment_questions')->where('id', $essay)->value('rubric_id'));
+        $this->share($this->teacher, 'questions', $essay, 'all_teachers');
+        $copyRubric = fn () => DB::table('core_assessment_questions')->orderByDesc('id')->value('rubric_id');
+
+        // The question is shared, the rubric is not: the colleague's copy has no rubric.
+        $this->actingAs($this->colleague)->postJson(self::TEACHER.'/questions/'.$essay.'/copy', [], self::AJAX)->assertCreated();
+        $this->assertNull($copyRubric());
+        // Once the rubric is shared too, it comes along.
+        $this->share($this->teacher, 'rubrics', $rubric, 'all_teachers');
+        $this->actingAs($this->colleague)->postJson(self::TEACHER.'/questions/'.$essay.'/copy', [], self::AJAX)->assertCreated();
+        $this->assertSame($rubric, (int) $copyRubric());
     }
 
     public function test_rubrics_take_the_three_levels(): void
