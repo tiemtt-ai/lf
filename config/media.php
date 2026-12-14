@@ -278,6 +278,8 @@ return [
         'course_cohort',
         'assessment_question',
         'assessment_passage',
+        // Ảnh bìa của đề (ADR-0036 Amendment 1.24, D3.1): usage cover_image only.
+        'assessment_quiz',
         'assessment_quiz_version',
         'assessment_answer',
         'liveclass_recording',

@@ -15,6 +15,8 @@
     $lastSection = null;
     $lastPassage = null;
     $graded = $attempt->status === 'graded';
+    // Luyện tập shows no score (ADR-0036 Amendment 1.25): each question says right or wrong instead.
+    $practice = $version->assessment_type === 'practice';
 @endphp
     @if ($course)
         <a class="lf-exam-back" href="{{ $course['back'] }}">← {{ $course['back_label'] }}</a>
@@ -49,6 +51,7 @@
             </span>
         </div>
 
+        @unless ($practice)
         <div class="lf-exam-score">
             @if ($visible['score'] && ! $graded)
                 {{-- Rà học viên 2026-12-06: a big "0 / 15" read as the final mark; the mark stays open until graded. --}}
@@ -90,6 +93,7 @@
                 <p class="lf-exam-score__meta" data-answers-at>{{ __('lf.LF_assessment_learner_answers_at', ['time' => $visible['answers_at']->format('d/m/Y H:i')]) }}</p>
             @endif
         </div>
+        @endunless
 
         <dl class="tenant-detail-grid lf-exam-result__facts">
             <div><dt>{{ __('lf.LF_assessment_result_started_at') }}</dt><dd>{{ $date($attempt->started_at) }}</dd></div>
@@ -149,7 +153,9 @@
                         ])
                               @if ($partial) title="{{ __('lf.LF_assessment_result_partial') }}" @endif>
                             @if ($pending)
-                                {{ __('lf.LF_assessment_learner_waiting_grading') }} · {{ $trim($question->points) }}
+                                {{ __('lf.LF_assessment_learner_waiting_grading') }}@unless ($practice) · {{ $trim($question->points) }}@endunless
+                            @elseif ($practice)
+                                {{ __($question->manual ? 'lf.LF_assessment_learner_graded' : ($answer?->is_correct ? 'lf.LF_assessment_learner_check_right' : ($partial ? 'lf.LF_assessment_result_partial' : 'lf.LF_assessment_learner_check_wrong'))) }}
                             @else
                                 {{ $trim($answer?->score ?? 0) }} / {{ $trim($question->points) }}
                             @endif
@@ -170,7 +176,7 @@
                                 @foreach ($question->rubric['items'] as $item)
                                     <li>
                                         <span>{{ $item['title'] }}</span>
-                                        <strong>{{ $trim($criterionScores[$item['key']] ?? 0) }} / {{ $trim($item['max_points']) }}</strong>
+                                        @unless ($practice)<strong>{{ $trim($criterionScores[$item['key']] ?? 0) }} / {{ $trim($item['max_points']) }}</strong>@endunless
                                     </li>
                                 @endforeach
                             </ul>

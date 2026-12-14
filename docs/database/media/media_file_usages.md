@@ -1,12 +1,12 @@
 # Table: media_file_usages
 
-Version: 1.3
+Version: 1.4
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-11-06
+Last Updated: 2026-12-14
 
 Document Path: database/media/media_file_usages.md
 
@@ -33,7 +33,7 @@ hay S3.
 * Allowed `owner_type`: `course_template`, `course_template_version`,
   `course_product`, `course_activity`, `course_version_activity`,
   `course_cohort`, `assessment_question`, `assessment_passage`,
-  `assessment_quiz_version`, `assessment_answer`,
+  `assessment_quiz`, `assessment_quiz_version`, `assessment_answer`,
   `liveclass_recording`, `certificate`, `avatar`, `ai_knowledge`, `marketing`.
   `course_version_activity` is the published Version Activity owner required by
   [ADR-0012](../../adr/ADR-0012-Course-Template-Published-Version-Snapshot.md)
@@ -42,6 +42,9 @@ hay S3.
   `assessment_passage` (Media của ngữ liệu) và `assessment_quiz_version` (Media
   được snapshot khi xuất bản đề, giữ cho đề đã xuất bản không mất file) được
   thêm theo [ADR-0025](../../adr/ADR-0025-Assessment-Simple-Administration.md).
+  `assessment_quiz` (ảnh bìa của đề, chỉ với `usage_type = cover_image`, tối đa
+  một usage `active` mỗi đề; không chụp vào phiên bản) được thêm theo
+  [ADR-0036 Amendment 1.24](../../adr/ADR-0036-Assessment-Universal-Platform.md), 2026-12-14.
 * `course_category` occurs in the development database but is named by no
   approved document. It is registered as DOC-CONFLICT-0014 and is deliberately
   absent from the list above until the Media Domain Owner ratifies it. Do not

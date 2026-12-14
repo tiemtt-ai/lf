@@ -24,7 +24,12 @@
         @endphp
         <article class="student-products__card" data-learn-exam="{{ $registration->id }}">
             <a href="{{ route('student.assessments.mine') }}" class="student-products__image" tabindex="-1" aria-hidden="true">
-                <div class="student-exam-placeholder">{!! $icon('exams', 48) !!}</div>
+                @if (isset($covers[$registration->quiz_id]))
+                    {{-- Ảnh bìa của đề (ADR-0036 Amendment 1.24, D3.1): decoration, the title is right below. --}}
+                    <img src="{{ $covers[$registration->quiz_id] }}" alt="" loading="lazy" data-quiz-cover>
+                @else
+                    <div class="student-exam-placeholder">{!! $icon('exams', 48) !!}</div>
+                @endif
             </a>
             <div class="student-products__body">
                 <button type="button" class="student-products__like" data-coming-soon aria-disabled="true" aria-label="{{ __('lf.LF_my_learning_favorite') }}"></button>

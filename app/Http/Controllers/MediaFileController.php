@@ -723,6 +723,8 @@ class MediaFileController extends Controller
                 'course_category' => route($prefix.'.course-categories.index'),
                 'assessment_question' => route($prefix.'.assessments.questions.index'),
                 'assessment_passage' => route($prefix.'.assessments.passages.show', ['id' => $id]),
+                // Ảnh bìa của đề (ADR-0036 Amendment 1.24, D3.1).
+                'assessment_quiz' => route($prefix.'.assessments.quizzes.show', ['id' => $id]),
                 default => null,
             };
 
@@ -804,6 +806,7 @@ class MediaFileController extends Controller
             'course_template_version' => ['core_course_template_versions', 'title_snapshot'],
             'course_cohort' => ['core_course_cohorts', 'name'],
             'assessment_passage' => ['core_assessment_passages', 'title'],
+            'assessment_quiz' => ['core_assessment_quizzes', 'title'],
         ];
 
         foreach ($sources as $ownerType => [$table, $labelColumn]) {

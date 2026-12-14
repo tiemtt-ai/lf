@@ -9,6 +9,7 @@ use App\Services\Assessment\AssessmentCompositeAttemptService as Composites;
 use App\Services\Assessment\AssessmentDrawRules;
 use App\Services\Assessment\AssessmentInterviewService;
 use App\Services\Assessment\AssessmentLearnerService as Learner;
+use App\Services\Assessment\AssessmentQuizCoverService;
 use App\Services\Assessment\AssessmentQuizPublishService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
@@ -75,9 +76,13 @@ final class AssessmentLearnerController extends Controller
         ];
         $student = $request->user()?->role === 'student' ? $request->user() : null;
 
+        $quizzes = $this->learner->catalog($customerId, $filters['keyword'], $filters['category_id'])->paginate(12)->withQueryString();
+
         return view('tenant.assessments.index', [
             'tenant' => TenantContext::customer(),
-            'quizzes' => $this->learner->catalog($customerId, $filters['keyword'], $filters['category_id'])->paginate(12)->withQueryString(),
+            'quizzes' => $quizzes,
+            // Ảnh bìa (ADR-0036 Amendment 1.24, D3.1): quiz id => signed url of a ready cover.
+            'covers' => app(AssessmentQuizCoverService::class)->urls($customerId, $quizzes->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all()),
             'categories' => $this->learner->catalogCategories($customerId),
             'filters' => $filters,
             'registered' => $student ? $this->learner->activeRegistrations($customerId, (int) $student->id) : collect(),
@@ -119,12 +124,16 @@ final class AssessmentLearnerController extends Controller
         }
         $page = min($page, max(1, (int) ceil($registrations->count() / $perPage)));
 
+        $shown = $registrations->forPage($page, $perPage)->values();
+
         return view('tenant.assessments.mine', [
             'tenant' => TenantContext::customer(),
-            'registrations' => new LengthAwarePaginator($registrations->forPage($page, $perPage)->values(), $registrations->count(), $perPage, $page, [
+            'registrations' => new LengthAwarePaginator($shown, $registrations->count(), $perPage, $page, [
                 'path' => route('student.assessments.mine'),
                 'pageName' => 'page',
             ]),
+            // Ảnh bìa (ADR-0036 Amendment 1.24, D3.1): quiz id => signed url of a ready cover, for this page's rows.
+            'covers' => app(AssessmentQuizCoverService::class)->urls($customerId, $shown->pluck('quiz_id')->map(fn ($id) => (int) $id)->unique()->values()->all()),
         ]);
     }
 

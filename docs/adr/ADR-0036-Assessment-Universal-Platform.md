@@ -1,12 +1,12 @@
 # ADR-0036 — Assessment Universal Platform
 
-Version: 1.23
+Version: 1.25
 
 Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-11
+Last Updated: 2026-12-14
 
 Proposal Date: 2026-11-27
 
@@ -1799,6 +1799,62 @@ xếp chỉ soạn bằng form) và phần ngữ liệu, tệp của D7.7. Khôn
    500 dòng mỗi lần nhập (tính cả dòng Ngữ liệu), 5.000 câu mỗi lần xuất; .zip
    theo giới hạn tệp hiện có. Câu, ngữ liệu nhập vào không Dùng chung (ADR-0040).
    Lời thoại của ngữ liệu không có cột, soạn bằng form.
+
+---
+
+# Amendment 1.24 — Ảnh bìa của đề (Approved 2026-12-14)
+
+> Đã làm 2026-12-14: `AssessmentQuizCoverService`, ô Ảnh bìa ở form đề và Bài thi tổ hợp, thẻ đề ở trang Bài thi, tab Bài thi của tôi và hàng đề ở Bài kiểm tra của tôi; `config/media.php` thêm `assessment_quiz`; database docs `media_file_usages` 1.4; test `AssessmentQuizCoverTest`. Không migration.
+
+Owner yêu cầu ngày 2026-12-14 ("Làm ảnh bìa cho đề") để thẻ đề của học viên có
+ảnh riêng thay cho biểu tượng chung. Không đổi schema.
+
+## D3.1 — Ảnh bìa
+
+1. Mỗi đề (đề đơn và Bài thi tổ hợp) có **tối đa một ảnh bìa**, không bắt buộc.
+   Ảnh lưu ở Thư viện Media; đề giữ nó bằng một dòng `media_file_usages`
+   `owner_type = assessment_quiz`, `owner_id` = id đề, `usage_type = cover_image`.
+   Không thêm bảng, không thêm cột. Media Domain vẫn sở hữu tệp; Assessment kiểm
+   đề thuộc tenant và người sửa có quyền sửa đề (`scoped()`).
+2. Ô **Ảnh bìa** ở form tạo / sửa đề và Bài thi tổ hợp: tải ảnh lên hoặc chọn từ
+   Thư viện (giáo viên chỉ chọn được Media của mình hoặc được chia sẻ, ADR-0041),
+   bỏ ảnh. Ảnh mới được tải và kiểm trước khi ảnh cũ được gỡ; ảnh bị Media từ chối
+   thì đề giữ ảnh cũ.
+3. Ảnh bìa là phần trình bày như Danh mục, **không chụp vào phiên bản**: đổi hoặc
+   bỏ có hiệu lực ngay với học viên, không đánh dấu đề có thay đổi chờ xuất bản lại
+   (`content_updated_at` không đổi).
+4. Thẻ đề ở trang **Bài thi**, tab **Bài thi của tôi** (Khóa học của tôi) và hàng đề ở trang **Bài kiểm tra của tôi** (ảnh nhỏ đầu hàng, cập nhật 2026-12-14) hiện ảnh khi Media ở
+   trạng thái `ready` (link ký có hạn như mọi Media); không có ảnh, ảnh chưa xử lý
+   xong hoặc lỗi thì giữ biểu tượng chung. Ảnh phủ khung thẻ (`object-fit: cover`)
+   và chỉ để trang trí (`alt` rỗng) vì tên đề đã ở ngay dưới.
+5. **Xoá đề** gỡ ảnh bìa (usage `detached`); tệp vẫn ở Thư viện Media.
+   **Nhân bản đề** mang theo ảnh bìa khi người nhân bản dùng được Media đó; không
+   thì bản sao không có ảnh bìa.
+6. Thư viện Media ghi đề ở cột "Dùng ở" (tên đề), mở trang đề.
+
+---
+
+# Amendment 1.25 — Luyện tập không hiện điểm cho học viên (Approved 2026-12-14)
+
+> Đã làm 2026-12-14: `AssessmentLearnerService::visibility()`, trang làm bài, kết quả Kiểm tra từng câu, trang kết quả, thẻ đề ở trang Bài thi; test `AssessmentModesFrameworksTest`. Không migration.
+
+Owner chốt ngày 2026-12-14: đề Luyện tập là đề cương để ôn, "không cần điểm".
+Không đổi schema; câu vẫn có điểm và lượt vẫn được chấm như cũ (người soạn, giáo
+viên vẫn thấy điểm ở trang quản trị).
+
+## D3.2 — Luyện tập không hiện điểm
+
+1. Với phiên bản đề `assessment_type = practice`, học viên **không thấy điểm nào**:
+   tổng điểm đề ở thẻ đề và đầu trang làm bài, điểm từng câu, điểm sau khi bấm
+   Kiểm tra, khối điểm của trang kết quả (điểm, %, Đạt / Chưa đạt, Xếp loại),
+   điểm của từng lượt ở Bài kiểm tra của tôi và điểm tiêu chí rubric.
+2. Thay cho điểm, mỗi câu ghi **Đúng / Chưa đúng / Đúng một phần**; câu chấm tay
+   ghi **Chờ chấm** hoặc **Đã chấm**. Đáp án và giải thích vẫn theo D10.5 (Kiểm
+   tra) và cách Hiện kết quả của đề. Lượt ở Bài kiểm tra của tôi ghi Đã nộp / Chờ
+   chấm.
+3. Áp dụng theo phiên bản: lượt làm trên phiên bản cũ của đề trước khi đổi sang
+   Luyện tập vẫn theo chế độ cũ. Luyện tập vẫn không có Điểm chính thức (D9.7) và
+   không vào Kết quả học tập (D3).
 
 ---
 

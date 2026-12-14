@@ -8,12 +8,16 @@ use App\Services\Assessment\AssessmentCompositeService;
 use App\Services\Assessment\AssessmentDrawRules;
 use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentQuestionService;
+use App\Services\Assessment\AssessmentQuizCoverService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\AssessmentSharing;
 use App\Services\Assessment\CompositeScoring;
 use App\Services\Assessment\GradeScale;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
+use App\Services\MediaService;
+use App\Services\MediaThumbnailPresenter;
 use App\Support\TenantContext;
+use App\Support\UploadLimit;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -32,6 +36,8 @@ final class AssessmentQuizController extends Controller
         private readonly Quizzes $quizzes,
         private readonly AssessmentGraderService $graders,
         private readonly AssessmentCategoryService $categories,
+        private readonly AssessmentQuizCoverService $covers,
+        private readonly MediaThumbnailPresenter $thumbnails,
     ) {}
 
     public function index(Request $request): View
@@ -222,8 +228,11 @@ final class AssessmentQuizController extends Controller
     public function store(Request $request): JsonResponse|RedirectResponse
     {
         $request->validate(['quiz_kind' => ['nullable', Rule::in(['single', 'composite'])]]);
+        $data = $this->validated($request);
+        $library = $this->coverChoice($request);
         $id = $this->quizzes->save($this->customerId(), $request->user(), null,
-            ['quiz_kind' => $request->input('quiz_kind', 'single')] + $this->validated($request));
+            ['quiz_kind' => $request->input('quiz_kind', 'single')] + $data);
+        $this->syncCover($request, $id, $data['title'], $library);
         $message = __($request->input('quiz_kind') === 'composite' ? 'lf.LF_assessment_composite_created' : 'lf.LF_assessment_quiz_created');
 
         // A new quiz continues on its own page, where its questions are chosen.
@@ -241,7 +250,10 @@ final class AssessmentQuizController extends Controller
 
     public function update(Request $request, int $id): JsonResponse|RedirectResponse
     {
-        $this->quizzes->save($this->customerId(), $request->user(), $id, $this->validated($request));
+        $data = $this->validated($request);
+        $library = $this->coverChoice($request);
+        $this->quizzes->save($this->customerId(), $request->user(), $id, $data);
+        $this->syncCover($request, $id, $data['title'], $library);
         $message = __('lf.LF_assessment_quiz_updated');
 
         return $request->expectsJson()
@@ -391,7 +403,33 @@ final class AssessmentQuizController extends Controller
             // Xếp loại (ADR-0036 Amendment 1.22, D9.8): scales to copy, and the points a row's % is read against.
             'gradeScales' => $this->quizzes->gradeScales($customerId, $request->user(), $quiz?->id),
             'gradeMax' => $quiz === null ? null : $this->draftMax($customerId, $quiz),
+            'cover' => $quiz === null ? null : $this->coverSlot($customerId, (int) $quiz->id),
         ]);
+    }
+
+    /** Ảnh bìa (ADR-0036 Amendment 1.24, D3.1): the saved cover as the media slot shows it, or null. */
+    private function coverSlot(int $customerId, int $quizId): ?array
+    {
+        $media = $this->covers->current($customerId, $quizId);
+        if ($media === null) {
+            return null;
+        }
+        $media->signed_url = $media->status === 'ready' ? app(MediaService::class)->generateSignedUrl((int) $media->id) : null;
+
+        return ['presentation' => $this->thumbnails->image($media), 'name' => (string) $media->display_name, 'url' => $media->signed_url];
+    }
+
+    /** A cover picked from the library, checked before the quiz is saved so a bad pick saves nothing. */
+    private function coverChoice(Request $request): ?int
+    {
+        return $this->covers->libraryChoice($this->customerId(), $request->user(), $request->input('cover_image_library_id'), $request->file('cover_image_file'));
+    }
+
+    /** The cover file is stored after the quiz is saved: storage writes cannot be rolled back with the database. */
+    private function syncCover(Request $request, int $quizId, string $title, ?int $library): void
+    {
+        $this->covers->sync($this->customerId(), $request->user(), $quizId, $request->file('cover_image_file'), $library,
+            $request->boolean('remove_cover_image'), $title);
     }
 
     /** What the quiz's next version would be worth: its questions, or its stages added or averaged (D5.12). */
@@ -433,6 +471,10 @@ final class AssessmentQuizController extends Controller
             'total_rounding' => ['nullable', Rule::in(['0.25', '0.5', '0.50', '1', '1.00'])],
             // Xếp loại (ADR-0036 Amendment 1.22, D9.8): the rows as text, one a line; blank = no scale.
             'grade_scale' => ['nullable', 'string', 'max:5000'],
+            // Ảnh bìa (ADR-0036 Amendment 1.24, D3.1).
+            'cover_image_file' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:'.UploadLimit::effectiveKilobytes()],
+            'cover_image_library_id' => ['nullable', 'integer', 'min:1'],
+            'remove_cover_image' => ['nullable', 'boolean'],
         ], [], [
             // Errors name the fields as the form does (rà UI 2026-12-03), not by their keys.
             'title' => __('lf.LF_assessment_quiz_title'),
@@ -450,6 +492,7 @@ final class AssessmentQuizController extends Controller
             'total_method' => __('lf.LF_assessment_composite_total_method'),
             'total_rounding' => __('lf.LF_assessment_composite_total_rounding'),
             'grade_scale' => __('lf.LF_assessment_grade_scale'),
+            'cover_image_file' => __('lf.LF_assessment_quiz_cover'),
         ]);
         $description = trim((string) ($validated['description'] ?? ''));
 

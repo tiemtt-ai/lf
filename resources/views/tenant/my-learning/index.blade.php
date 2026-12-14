@@ -76,7 +76,7 @@
                 </div>
             </div>
         @else
-            @include('tenant.my-learning.partials.'.($view === 'favorite' ? 'favorites' : $tab), ['items' => $items, 'lock' => $lock, 'icon' => $icon, 'favoriteIds' => $favoriteIds])
+            @include('tenant.my-learning.partials.'.($view === 'favorite' ? 'favorites' : $tab), ['items' => $items, 'lock' => $lock, 'icon' => $icon, 'favoriteIds' => $favoriteIds, 'covers' => $covers ?? []])
         @endif
     </section>
 @endsection

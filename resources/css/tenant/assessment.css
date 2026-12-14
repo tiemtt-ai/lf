@@ -126,9 +126,24 @@
 .lf-exam-row {
     padding: 22px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 176px minmax(0, 1fr) auto;
     gap: 20px;
     align-items: start;
+}
+
+/* Ảnh bìa của đề (ADR-0036 Amendment 1.24, D3.1): 16:9 like the quiz cards; no cover keeps the exam icon. */
+.lf-exam-row__cover {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--student-surface-soft);
+}
+
+.lf-exam-row__cover img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
 }
 
 /* A notification leads to #assignment-{id} (ADR-0037 D4.4): clear of the sticky site header. */
@@ -1215,9 +1230,30 @@ li.lf-exam-option {
     }
 }
 
+@media (max-width: 860px) {
+    .lf-exam-row {
+        grid-template-columns: 128px minmax(0, 1fr);
+    }
+
+    .lf-exam-row__actions {
+        grid-column: 2;
+        justify-items: start;
+        max-width: none;
+        text-align: left;
+    }
+}
+
 @media (max-width: 640px) {
     .lf-exam-row {
         grid-template-columns: 1fr;
+    }
+
+    .lf-exam-row__cover {
+        aspect-ratio: 16 / 7;
+    }
+
+    .lf-exam-row__actions {
+        grid-column: auto;
     }
 
     .lf-exam-row__actions {

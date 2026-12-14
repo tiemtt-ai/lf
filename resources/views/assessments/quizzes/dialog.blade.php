@@ -14,7 +14,7 @@
             'record_once' => (bool) $quiz->record_once]
         : $defaults[$mode];
 @endphp
-<form class="ui-modal__form" method="POST" novalidate data-modal-columns="3"
+<form class="ui-modal__form" method="POST" enctype="multipart/form-data" novalidate data-modal-columns="3"
       x-data="{ mode: @js($mode), defaults: @js($defaults), editing: @js($isEdit),
                 apply(mode) {
                     this.mode = mode;
@@ -100,6 +100,25 @@
                 <label class="ui-field__label" for="assessment-quiz-form-description">{{ __('lf.LF_assessment_quiz_description') }}</label>
                 <textarea id="assessment-quiz-form-description" name="description" rows="4" maxlength="5000"
                           placeholder="{{ __('lf.LF_assessment_quiz_description_placeholder') }}">{{ $quiz?->description }}</textarea>
+            </div>
+            {{-- Ảnh bìa (ADR-0036 Amendment 1.24, D3.1): Tải lên | Thư viện, as every file choice of the module. --}}
+            <div class="ui-field ui-field--full ui-question-media">
+                <p class="ui-field__label ui-field__label--tip" id="assessment-quiz-cover-label">
+                    {{ __('lf.LF_assessment_quiz_cover') }}
+                    <x-info-tip :text="__('lf.LF_assessment_quiz_cover_help')" />
+                </p>
+                <div class="ui-question-media__item">
+                    <x-ui-media-slot id="cover_image_file" name="cover_image_file" accept="image/jpeg,image/png,image/gif,image/webp" kind="image"
+                        labelledby="assessment-quiz-cover-label"
+                        :presentation="$cover['presentation'] ?? null"
+                        :display-name="$cover['name'] ?? null"
+                        :preview-url="$cover['url'] ?? null"
+                        remove-name="remove_cover_image"
+                        empty-icon="upload" library-split
+                        library-name="cover_image_library_id" :library-caption="__('lf.LF_assessment_quiz_cover')">
+                        <x-upload-hint ui-kit :formats="['JPG', 'PNG', 'GIF', 'WEBP']" />
+                    </x-ui-media-slot>
+                </div>
             </div>
             @if ($composite)
             {!! $attemptsField !!}
@@ -255,4 +274,5 @@
             {{ __('lf.LF_common_button_confirm') }}
         </button>
     </footer>
+    <x-media-library-picker />
 </form>

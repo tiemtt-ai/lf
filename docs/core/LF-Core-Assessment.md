@@ -1,12 +1,12 @@
 # LF-Core-Assessment.md
 
-Version: 1.23
+Version: 1.24
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-12-11
+Last Updated: 2026-12-14
 
 Document Path: core/LF-Core-Assessment.md
 
@@ -1276,9 +1276,18 @@ Rà phía học viên 2026-12-06:
 
 Media Domain sở hữu file thật của câu hỏi, ngữ liệu và ghi âm Speaking.
 Assessment chỉ lưu `media_file_id` và ghi `media_file_usages`
-(`assessment_question`, `assessment_passage`, `assessment_quiz_version`,
-`assessment_answer`). Phiên bản đề giữ usage riêng để file không bị xoá khi tác
-giả gỡ khỏi câu hỏi.
+(`assessment_question`, `assessment_passage`, `assessment_quiz`,
+`assessment_quiz_version`, `assessment_answer`). Phiên bản đề giữ usage riêng để
+file không bị xoá khi tác giả gỡ khỏi câu hỏi.
+
+**Ảnh bìa của đề** (ADR-0036 Amendment 1.24, D3.1, 2026-12-14): đề đơn và Bài thi
+tổ hợp có tối đa một ảnh bìa, usage `assessment_quiz` / `cover_image`
+(`AssessmentQuizCoverService`). Ô Ảnh bìa ở form đề (dưới Giới thiệu): tải lên, chọn
+từ Thư viện, bỏ ảnh; ảnh mới được tải xong mới gỡ ảnh cũ. Ảnh không chụp vào phiên
+bản: đổi có hiệu lực ngay, không đánh dấu chờ xuất bản lại. Thẻ đề ở trang Bài thi,
+tab Bài thi của tôi và hàng đề ở Bài kiểm tra của tôi hiện ảnh `ready` (phủ khung, `alt` rỗng), không có thì giữ
+biểu tượng chung. Xoá đề gỡ usage; nhân bản đề mang ảnh theo khi người nhân bản
+dùng được Media đó. Thư viện Media ghi đề ở "Dùng ở", mở trang đề.
 
 Ảnh, audio của câu hỏi và ảnh, audio, video của ngữ liệu được tải lên trong form
 hoặc chọn từ Thư viện Media (bộ chọn chung của ADR-0021: admin chọn mọi file của
@@ -1497,6 +1506,7 @@ Cập nhật 2026-11-30.
 | Đợt 3F (ADR-0036 Amendment 1.20, D5.11–D5.13): bảng quy đổi điểm chặng, cách tính tổng (cộng / trung bình, làm tròn), điểm liệt | Đã làm 2026-12-08 (`score_method`, `score_table`, `eliminatory_score` ở `core_assessment_quiz_stages`, `core_assessment_quiz_version_stages`; `total_method`, `total_rounding` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `is_eliminated` ở `core_assessment_attempt_stages`; migration `2026_12_08_000100_add_assessment_composite_scoring`, kiểm trên MariaDB 11.4; test `CompositeScoringTest`, `AssessmentCompositeExamTest`) |
 | Menu Kiểm tra theo luồng việc (ADR-0036 Amendment 1.21, D12.6): 5 mục; Ngân hàng câu hỏi gồm tab Câu hỏi, Ngữ liệu, Tiêu chí chấm; Lịch hỏi thi thành tab của Kết quả & Chấm bài; Danh mục cuối menu | Đã làm 2026-12-09 (không đổi route, quyền, schema; test `AssessmentNavigationTest`, `AssessmentAuthoringShortcutsTest`) |
 | Xếp loại (ADR-0036 Amendment 1.22, D9.8): thang "Từ điểm → Xếp loại" cho đề và Bài thi tổ hợp, chụp vào phiên bản; nhãn của lượt đã chấm ở Kết quả, Thống kê (Phân bố xếp loại), Excel, lượt giao và trang học viên | Đã làm 2026-12-10 (`grade_scale` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `grade_label` ở `core_assessment_attempts`; migration `2026_12_10_000100_add_assessment_grade_scale`, kiểm trên MariaDB 11.4; `GradeScale`; test `AssessmentGradeScaleTest`, `AssessmentCompositeExamTest`) |
+| Ảnh bìa của đề (ADR-0036 Amendment 1.24, D3.1): một ảnh cho đề đơn và Bài thi tổ hợp, chọn ở form đề, hiện trên thẻ đề của học viên | Đã làm 2026-12-14 (usage `media_file_usages` `assessment_quiz` / `cover_image`, không migration; `AssessmentQuizCoverService`; test `AssessmentQuizCoverTest`) |
 | Ngân hàng chung (ADR-0040): câu hỏi lẻ, ngữ liệu Dùng chung với giáo viên; phạm vi dùng `usable()` tách phạm vi sửa `scoped()`; bật/tắt hàng loạt theo dòng chọn hoặc bộ lọc; nhân bản câu; nhân bản đề chung | Đã làm 2026-12-10 (`is_shared`, `shared_by`, `shared_at` ở `core_assessment_questions`, `core_assessment_passages`; migration `2026_12_10_000300_add_assessment_shared_bank`, kiểm trên MariaDB 11.4; test `AssessmentSharedBankTest`) |
 | Chia sẻ ba mức (ADR-0041 Đợt 1): Chỉ mình tôi / Người được chọn / Cả trung tâm cho câu hỏi lẻ, ngữ liệu và Media; thu hồi Media luôn được (thay ADR-0021 D7) | Đã làm 2026-12-11 (`core_assessment_shares`, migration `2026_12_11_000100_create_assessment_shares`, kiểm trên MariaDB 11.4; test `AssessmentSharedBankTest`, `MediaSharingTest`). Đợt 2 (ADR-0041 D9: đề, tiêu chí chấm) đã làm 2026-12-11, migration `2026_12_11_000200_add_quiz_rubric_sharing` (đề đơn đã xuất bản và tiêu chí của quản trị nhận Cả trung tâm); Bài thi tổ hợp theo Amendment 1.2, migration `2026_12_11_000300_share_composite_quizzes`; kiểm trên MariaDB 11.4 |
 | Bốc câu mỗi lượt (ADR-0039): Luyện tập, Bài tập lấy câu theo luật Danh mục · Độ khó · Kỹ năng · Số câu · Điểm/câu; kho chụp khi xuất bản, mỗi lượt một bộ ưu tiên câu chưa gặp; Thống kê theo dòng luật | Đã làm 2026-12-10 (`draw_rules` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `draw_line` ở `core_assessment_quiz_version_questions`; migration `2026_12_10_000200_add_assessment_draw_rules`, kiểm trên MariaDB 11.4; test `AssessmentDrawRulesTest`) |

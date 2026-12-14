@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Assessment\AssessmentLearnerService;
+use App\Services\Assessment\AssessmentQuizCoverService;
 use App\Services\CourseProgressRecorder;
 use App\Services\LearnerCourseQuizService;
 use App\Services\LearnerMyLearningService;
@@ -82,6 +83,8 @@ class LearnerMyLearningController extends Controller
             'groups' => $groups,
             'items' => $items,
             'favoriteIds' => $tab === 'courses' ? $this->catalog->favoriteIds($customerId, $studentId) : collect(),
+            // Ảnh bìa của đề (ADR-0036 Amendment 1.24, D3.1): quiz id => signed url of a ready cover.
+            'covers' => $tab === 'exams' ? app(AssessmentQuizCoverService::class)->urls($customerId, $items->pluck('quiz_id')->map(fn ($id) => (int) $id)->unique()->values()->all()) : [],
             'filter' => ['q' => $search, 'category' => $category, 'categories' => $categories,
                 'count' => ($search !== '' ? 1 : 0) + ($category !== '' ? 1 : 0)],
         ]);

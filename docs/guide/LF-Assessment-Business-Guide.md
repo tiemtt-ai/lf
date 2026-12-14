@@ -1,12 +1,12 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.14
+Version: 1.15
 
 Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-11
+Last Updated: 2026-12-14
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -535,6 +535,12 @@ mở đầu giống vậy (Tên đề và Danh mục; Giới thiệu), rồi S�
   có nhãn theo điểm. Thang chốt vào phiên bản khi xuất bản: sửa thang cần xuất
   bản lại, bài đã chấm giữ nhãn cũ. Xuất bản bị chặn nếu dòng cuối vượt điểm tối
   đa của đề.
+* **Ảnh bìa** (không bắt buộc, cả đề đơn và Bài thi tổ hợp, từ 2026-12-14): một
+  ảnh, tải lên hoặc chọn từ Thư viện Media, nằm dưới Giới thiệu. Thẻ đề ở trang
+  Bài thi, tab Bài thi của tôi và hàng đề ở Bài kiểm tra của tôi của học viên hiện ảnh này thay cho biểu tượng chung.
+  Ảnh không thuộc phiên bản: đổi hay bỏ thì học viên thấy ngay, không cần xuất bản
+  lại. Xoá đề gỡ ảnh (tệp vẫn ở Thư viện); nhân bản đề mang ảnh theo nếu người
+  nhân bản dùng được tệp đó.
 
 ## 7.3 Tạo đề
 

@@ -172,7 +172,7 @@ final class AssessmentLearnerService
             ->join(AssessmentQuizService::VERSIONS_TABLE.' as v', 'v.id', '=', 'a.quiz_version_id')
             ->where('a.customer_id', $customerId)->where('a.user_id', $studentId)
             ->whereIn('a.quiz_registration_id', $registrations->pluck('id'))->orderBy('a.attempt_no')
-            ->get(['a.*', 'v.show_result_mode'])
+            ->get(['a.*', 'v.show_result_mode', 'v.assessment_type'])
             ->each(fn (object $attempt) => $attempt->visible = $this->visibility($attempt, $attempt))
             ->groupBy('quiz_registration_id');
 
@@ -287,6 +287,8 @@ final class AssessmentLearnerService
      * has closed for everyone (ADR-0036 Amendment 1.7, D4.8): the score follows the mode, and `answers_at` tells the
      * page when the rest comes. The lists that show a score only do not pass it.
      *
+     * Luyện tập shows no score at all (ADR-0036 Amendment 1.25): right or wrong and the answers, never points.
+     *
      * @return array{score: bool, answers: bool, feedback: bool, answers_at: CarbonInterface|null}
      */
     public function visibility(object $attempt, object $version, ?CarbonInterface $answersAt = null): array
@@ -298,6 +300,9 @@ final class AssessmentLearnerService
             'score_only' => ['score' => $graded, 'answers' => false, 'feedback' => $graded],
             default => ['score' => false, 'answers' => false, 'feedback' => false],
         };
+        if (($version->assessment_type ?? null) === 'practice') {
+            $visible['score'] = false;
+        }
         // Held only while something would be shown: "Chỉ hiện điểm" and "Không hiện" promise no answers at all.
         $held = $answersAt !== null && now()->lt($answersAt) && $version->show_result_mode !== 'hidden';
 

@@ -47,6 +47,14 @@
                 @endphp
                 {{-- #assignment-{id}: where a reminder of the assignment leads (ADR-0037 D4.4). --}}
                 <article class="student-card lf-exam-row" aria-labelledby="registration-{{ $registration->id }}" @if ($registration->assignment_id) id="assignment-{{ $registration->assignment_id }}" @endif>
+                    {{-- Ảnh bìa của đề (ADR-0036 Amendment 1.24, D3.1): decoration, the title is beside it; none keeps the icon. --}}
+                    <div class="lf-exam-row__cover" aria-hidden="true">
+                        @if (isset($covers[$registration->quiz_id]))
+                            <img src="{{ $covers[$registration->quiz_id] }}" alt="" loading="lazy" data-quiz-cover>
+                        @else
+                            <div class="student-exam-placeholder">{!! \App\Support\LearnerHubIcon::svg('exams', 40) !!}</div>
+                        @endif
+                    </div>
                     <div class="lf-exam-row__main">
                         <div class="lf-exam-card__top">
                             <span @class(['student-badge', 'is-green' => in_array($registration->assessment_type, ['exercise', 'practice'], true)])>{{ $registration->quiz_kind === 'composite' ? __('lf.LF_assessment_composite') : __('lf.LF_assessment_quiz_type_'.($registration->assessment_type ?? 'exam')) }}</span>

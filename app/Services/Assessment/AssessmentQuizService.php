@@ -242,6 +242,10 @@ final class AssessmentQuizService
                 ->delete();
             DB::table(AssessmentCompositeService::STAGES_TABLE)->where('customer_id', $customerId)->whereIn('quiz_id', $ids)->delete();
             DB::table(self::SECTIONS_TABLE)->where('customer_id', $customerId)->whereIn('quiz_id', $ids)->delete();
+            // Ảnh bìa (ADR-0036 Amendment 1.24, D3.1): the usage goes, the file stays in the Media library.
+            foreach ($ids as $id) {
+                app(AssessmentQuizCoverService::class)->detach($customerId, (int) $id);
+            }
             DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn('id', $ids)->delete();
 
             return null;
@@ -391,6 +395,8 @@ final class AssessmentQuizService
                     ])->all());
                 });
             }
+            // Ảnh bìa (ADR-0036 Amendment 1.24, D3.1 point 5): kept when the copier may use that Media.
+            app(AssessmentQuizCoverService::class)->copy($customerId, $user, (int) $quiz->id, $id);
 
             return ['id' => $id, 'skipped' => $skipped];
         });

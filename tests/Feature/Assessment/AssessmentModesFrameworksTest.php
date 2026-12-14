@@ -89,9 +89,15 @@ class AssessmentModesFrameworksTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('question');
         $this->actingAs($this->student)->postJson($check, ['question' => $vq['essay'], 'text' => 'Bài'], self::AJAX)->assertNotFound();
 
-        // The wrong choice, checked: graded at once, then locked.
-        $this->actingAs($this->student)->postJson($check, ['question' => $vq['single_choice'], 'option_keys' => [1]], self::AJAX)
-            ->assertOk()->assertJsonStructure(['html']);
+        // Luyện tập shows no points (Amendment 1.25): not on the paper, not on a checked question.
+        $fourPoints = __('lf.LF_assessment_learner_fact_points', ['points' => '4']);
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()->assertDontSeeText($fourPoints);
+
+        // The wrong choice, checked: graded at once, then locked; right or wrong only.
+        $checked = $this->actingAs($this->student)->postJson($check, ['question' => $vq['single_choice'], 'option_keys' => [1]], self::AJAX)
+            ->assertOk()->assertJsonStructure(['html'])->json('html');
+        $this->assertStringContainsString(__('lf.LF_assessment_learner_check_wrong'), $checked);
+        $this->assertStringNotContainsString(' / ', strip_tags($checked));
         $answer = DB::table('core_assessment_answers')->where('attempt_id', $attempt)->where('quiz_version_question_id', $vq['single_choice'])->first();
         $this->assertNotNull($answer->checked_at);
         $this->assertSame([0, '0.00'], [(int) $answer->is_correct, number_format((float) $answer->score, 2, '.', '')]);
@@ -108,9 +114,17 @@ class AssessmentModesFrameworksTest extends TestCase
         $this->assertSame('[1]', DB::table('core_assessment_answers')->where('id', $answer->id)->value('selected_option_keys'));
         $this->assertSame(0, (int) DB::table('core_assessment_answers')->where('id', $answer->id)->value('is_correct'));
 
-        // Not practice: no check.
+        // The result and the list say right or wrong, never a score.
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
+            ->assertDontSee('lf-exam-score', false)->assertSeeText(__('lf.LF_assessment_learner_check_wrong'))
+            ->assertDontSeeText('0 / ')->assertDontSeeText(__('lf.LF_assessment_learner_result_after_grading'));
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()->assertDontSeeText('0 / ');
+
+        // Not practice: no check, and the paper gives its points.
         $exam = $this->quiz([$this->choiceQuestion()]);
         $examAttempt = $this->startAsStudent($this->register($exam));
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$examAttempt)->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_question_type_single_choice').' · ');
         $this->actingAs($this->student)->postJson(self::SITE.'/assessments/attempts/'.$examAttempt.'/check', [
             'question' => $this->versionQuestions($exam)['single_choice'], 'option_keys' => [2],
         ], self::AJAX)->assertNotFound();

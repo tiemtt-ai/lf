@@ -89,8 +89,11 @@
             </p>
             <h1>{{ $version->title }}</h1>
             <p class="student-section-copy">
-                {{ __('lf.LF_assessment_learner_fact_questions', ['count' => $questions->count()]) }} ·
-                {{ __('lf.LF_assessment_learner_fact_points', ['points' => $trim($version->total_points)]) }}
+                {{ __('lf.LF_assessment_learner_fact_questions', ['count' => $questions->count()]) }}
+                {{-- Luyện tập shows no points (ADR-0036 Amendment 1.25). --}}
+                @unless ($version->assessment_type === 'practice')
+                    · {{ __('lf.LF_assessment_learner_fact_points', ['points' => $trim($version->total_points)]) }}
+                @endunless
                 @unless ($preview)
                     · {{ __('lf.LF_assessment_learner_autosave_note') }}
                 @endunless
@@ -125,7 +128,7 @@
                           data-answered="{{ $question->answered ? '1' : '0' }}">
                     <legend class="lf-exam-question__head">
                         <span class="lf-exam-question__number">{{ __('lf.LF_assessment_quiz_question_number', ['number' => $question->number]) }}</span>
-                        <span class="lf-exam-question__meta">{{ __('lf.LF_assessment_question_type_'.$question->type) }} · {{ __('lf.LF_assessment_learner_fact_points', ['points' => $trim($question->points)]) }}</span>
+                        <span class="lf-exam-question__meta">{{ __('lf.LF_assessment_question_type_'.$question->type) }}@unless ($version->assessment_type === 'practice') · {{ __('lf.LF_assessment_learner_fact_points', ['points' => $trim($question->points)]) }}@endunless</span>
                     </legend>
                     {{-- Điền chỗ trống draws its prompt itself, with the blanks in it. --}}
                     {{-- Images the prompt places are drawn in it; the others below it (ADR-0036 D7.11), so below the answer
