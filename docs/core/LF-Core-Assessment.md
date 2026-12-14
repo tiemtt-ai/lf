@@ -1,6 +1,6 @@
 # LF-Core-Assessment.md
 
-Version: 1.25
+Version: 1.26
 
 Document Status: Approved
 
@@ -412,8 +412,12 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   câu (Amendment 1.17, D4.8 mục 9).
 * Luyện tập có nút **Kiểm tra** ở từng câu tự chấm: lưu câu trả lời đang có,
   chấm ngay như lúc nộp và khoá câu (`answers.checked_at`); nộp bài giữ điểm
-  đã kiểm tra. Câu chấm tay không có nút này (Kiểm tra câu Tự luận: ADR-0036
-  Amendment 1.26, chờ duyệt migration). Kiểm tra luôn hiện đúng/sai, đáp
+  đã kiểm tra. Câu Nói không có nút này. Câu Tự luận có nút Kiểm tra (ADR-0036
+  Amendment 1.26, 2026-12-14): lưu và khoá bài viết cùng tệp đính kèm, không chấm
+  (câu Chờ chấm, nộp bài vẫn chờ giáo viên), hiện Đáp án mẫu (`reference_answer`).
+  Trang kết quả Luyện tập cũng hiện Đáp án mẫu; Bài tập, Đề thi thì không.
+  `chk_asm_ans_checked` cho câu gõ chữ đã kiểm tra được Chờ chấm hoặc Đã chấm
+  (migration `2026_12_14_000100_allow_checked_text_answers_pending`). Kiểm tra luôn hiện đúng/sai, đáp
   án, giải thích (`partials/checked`), không theo `show_result_mode`; form đề ở
   Luyện tập ghi chú dưới Hiện kết quả rằng mục này chỉ áp dụng cho trang kết quả
   sau khi nộp (rà UI 2026-12-03). Mô tả Loại không còn hứa "làm lại không giới

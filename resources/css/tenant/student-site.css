@@ -560,15 +560,8 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .lf-catalog-card button.sb2b-course-reregister{ display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 10px 16px; border: 1px solid #d6e1f3; border-radius: 10px; color: #245dc1; background: #fff; font-size: 14px; font-weight: 700; }
 .standard-b2b-site .lf-catalog-card .sb2b-course-pending{ font-weight: 600; }
 
-/* Test card of the catalogue: one full-width action. */
-.standard-b2b-site .lf-catalog-exam .student-products__badge{ max-width: 100%; }
-.standard-b2b-site .lf-catalog-exam .lf-catalog-exam__description{ margin: 10px 0 0; display: -webkit-box; overflow: hidden; color: #65718a; font-size: 13px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.standard-b2b-site .lf-catalog-exam .student-exam-actions > *{ flex: 1; }
-.standard-b2b-site .lf-catalog-exam .student-exam-actions form{ display: flex; }
-.standard-b2b-site .lf-catalog-exam .student-exam-actions__start{ justify-content: center; min-height: 40px; padding: 8px 14px; border: 1px solid #4157c8; border-radius: 10px; color: #fff; background: #4157c8; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
-.standard-b2b-site .lf-catalog-exam .student-exam-actions__start:hover{ background: #3449b5; }
-.standard-b2b-site .lf-catalog-exam .student-exam-actions__results{ display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #245dc1; text-decoration: none; }
-.standard-b2b-site .lf-catalog-exam .lf-catalog-exam__registered{ display: inline-flex; margin: 0 0 8px 6px; padding: 3px 9px; border-radius: 7px; color: #477b24; background: #edf7e4; font-size: 12px; font-weight: 600; }
+/* Test card of the catalogue: the "Bài thi của tôi" card (lf-my-exam) with a short description and one full-width action. */
+.standard-b2b-site .lf-catalog-exam .lf-catalog-exam__description{ margin: 0; display: -webkit-box; overflow: hidden; color: #65718a; font-size: 13px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 /* Course detail. */
 .standard-b2b-site .lf-course-detail{ padding: 24px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px; align-items: start; }
@@ -676,3 +669,33 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 @media (max-width: 480px){ .standard-b2b-site .sb2b-default-banner__art{ display: none; } }
 /* A one-off notice after a refused action ("Điểm danh" once the Enrollment is no longer active). */
 .standard-b2b-site .lf-learn-notice { margin: 12px 0 16px; padding: 10px 14px; border: 1px solid #fed7aa; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+/* "Bài thi của tôi" card (lf-my-exam): type chip + optional state chip, one-line facts with icons, a solid main action. */
+.standard-b2b-site .student-products--exam .lf-my-exam{transition:box-shadow .2s,border-color .2s}
+.standard-b2b-site .student-products--exam .lf-my-exam:hover{border-color:#d3ddec;box-shadow:0 10px 28px rgb(36 50 75 / 10%)}
+.standard-b2b-site .student-products--exam .lf-my-exam__body{padding:16px 18px 18px;gap:12px}
+.standard-b2b-site .lf-my-exam__chips{display:flex;align-items:center;gap:6px;min-height:26px;min-width:0}
+.standard-b2b-site .lf-my-exam__chip{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;background:#edf3ff;color:#245dc1;white-space:nowrap;flex-shrink:0}
+.standard-b2b-site .lf-my-exam__chip[data-learn-exam-state]{display:block;min-width:0;flex-shrink:1;overflow:hidden;text-overflow:ellipsis}
+.standard-b2b-site .lf-my-exam__chip--progress{background:#fff4e0;color:#a5600a}
+.standard-b2b-site .lf-my-exam__chip--warn{background:#fff1e6;color:#a54b13}
+.standard-b2b-site .lf-my-exam__chip--muted{background:#eef1f5;color:#66748d}
+.standard-b2b-site .lf-my-exam__chip--done{background:#edf7e4;color:#477b24}
+.standard-b2b-site .student-products--exam .student-products__body p.lf-my-exam__note{margin:0;padding:0;background:none;border-radius:0;font-size:13px;line-height:1.5;color:#65718a;text-align:center}
+.standard-b2b-site .student-products--exam .lf-my-exam__chips .student-products__like{position:static;margin-left:auto;flex-shrink:0}
+.standard-b2b-site .student-products--exam h2.lf-my-exam__title{margin:0;font-size:17px;line-height:1.45;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:calc(17px * 1.45 * 2)}
+.standard-b2b-site .lf-my-exam__title a:hover{color:#245dc1}
+.standard-b2b-site .lf-my-exam__facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:14px;color:#53627a}
+.standard-b2b-site .lf-my-exam__facts li{display:flex;align-items:center;gap:8px;min-width:0}
+.standard-b2b-site .lf-my-exam__facts svg{width:17px;height:17px;flex-shrink:0;fill:none;stroke:#8995aa;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.standard-b2b-site .lf-my-exam__facts li.lf-my-exam__score{margin-top:2px;padding:8px 10px;border-radius:9px;background:#edf7e5;color:#477a13}
+.standard-b2b-site .lf-my-exam__facts li.lf-my-exam__score svg{stroke:#5b9a1c}
+.standard-b2b-site .lf-my-exam__score strong{color:#2f5a08;font-weight:700}
+.standard-b2b-site .lf-my-exam__actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:auto;padding-top:14px;border-top:1px solid #e9edf3}
+.standard-b2b-site .lf-my-exam__actions--pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.standard-b2b-site .lf-my-exam__actions form{display:contents}
+.standard-b2b-site .student-products--exam .lf-my-exam__btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;padding:9px 12px;border:1px solid #d6e1f3;border-radius:10px;background:#fff;color:#245dc1;font:inherit;font-size:14px;font-weight:700;line-height:1.3;text-align:center;text-decoration:none;cursor:pointer;transition:background-color .2s,border-color .2s,color .2s}
+.standard-b2b-site .student-products--exam .lf-my-exam__btn:hover{background:#f2f6fd;border-color:#b9d0f5;color:#245dc1}
+.standard-b2b-site .student-products--exam .lf-my-exam__btn--primary{border-color:#245dc1;background:#245dc1;color:#fff}
+.standard-b2b-site .student-products--exam .lf-my-exam__btn--primary:hover{border-color:#194da9;background:#194da9;color:#fff}
+.standard-b2b-site .student-products--exam .lf-my-exam__btn:disabled,.standard-b2b-site .student-products--exam .lf-my-exam__btn:disabled:hover{border-color:#e5e9f0;background:#f4f6f9;color:#9aa5b5;cursor:default}
+@media(max-width:575px){.standard-b2b-site .student-products--exam h2.lf-my-exam__title{min-height:0}}

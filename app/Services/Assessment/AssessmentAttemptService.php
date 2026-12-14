@@ -534,14 +534,12 @@ final class AssessmentAttemptService
     }
 
     /**
-     * Has a Kiểm tra in practice (ADR-0036 D10.5): every question graded by the system. Tự luận (Amendment 1.26) waits
-     * for a migration that lets `chk_asm_ans_checked` keep a checked answer Chờ chấm; until then it has none.
+     * Has a Kiểm tra in practice (ADR-0036 D10.5): every question graded by the system, and Tự luận (Amendment 1.26,
+     * kept Chờ chấm as `chk_asm_ans_checked` allows a checked answer typed in words). Nói has none.
      */
-    public const CHECKS_ESSAY = false;
-
     public static function checkable(object $versionQuestion): bool
     {
-        return ! $versionQuestion->requires_manual_grading || (self::CHECKS_ESSAY && $versionQuestion->question_type === 'essay');
+        return ! $versionQuestion->requires_manual_grading || $versionQuestion->question_type === 'essay';
     }
 
     /** Cho nộp tệp, as frozen in the version (a snapshot without the key means no). */

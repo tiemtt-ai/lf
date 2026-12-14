@@ -1,12 +1,12 @@
 # Table: core_assessment_answers
 
-Version: 2.1
+Version: 2.2
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-01
+Last Updated: 2026-12-14
 
 Document Path: database/assessment/core_assessment_answers.md
 
@@ -22,6 +22,9 @@ Document Path: database/assessment/core_assessment_answers.md
 > * ADR-0036 Amendment 1.3, D10.8–D10.9, 2026-11-28: cột `prepare_started_at`,
 >   chỉ ghi âm một lần, migration
 >   `2026_11_28_000100_add_assessment_speaking_record_once_and_prepare`.
+> * ADR-0036 Amendment 1.26, D10.5.1, 2026-12-14: câu gõ chữ đã kiểm tra được
+>   Chờ chấm hoặc Đã chấm (Kiểm tra câu Tự luận), migration
+>   `2026_12_14_000100_allow_checked_text_answers_pending`.
 
 ## Purpose
 
@@ -212,6 +215,29 @@ CHECK (checked_at IS NULL OR (answered_at IS NOT NULL AND score IS NOT NULL AND 
 * Nộp bài: câu đã kiểm giữ nguyên điểm, câu chưa kiểm chấm như hiện nay. Sửa
   điểm câu gõ chữ (Amendment D8–D9) vẫn áp dụng sau khi nộp.
 * Đáp án và giải thích của câu chưa kiểm vẫn không gửi cho học viên trước khi nộp.
+
+## Amendment 2026-12-14 (ADR-0036 Amendment 1.26, Approved — Owner 2026-12-14) — Kiểm tra câu Tự luận
+
+Theo [ADR-0036](../../adr/ADR-0036-Assessment-Universal-Platform.md) Amendment 1.26,
+D10.5.1. Không thêm cột; thay ràng buộc `chk_asm_ans_checked`:
+
+```sql
+CHECK (checked_at IS NULL OR (answered_at IS NOT NULL AND (
+    (grading_status = 'not_required' AND score IS NOT NULL)
+    OR (answer_type = 'text' AND grading_status = 'pending' AND score IS NULL)
+    OR (answer_type = 'text' AND grading_status = 'graded' AND score IS NOT NULL))));
+```
+
+* Câu `essay` của phiên bản `practice` có `checked_at`: "Kiểm tra" lưu bài viết,
+  khoá câu (chữ và tệp đính kèm) và để `grading_status = pending`, `score` NULL.
+  Hệ thống không chấm; giáo viên chấm sau khi nộp như mọi câu Tự luận, khi đó
+  `grading_status = graded` và có `score`.
+* `speaking` vẫn không có `checked_at` (`answer_type = audio`).
+* Nhánh `graded` của `text` cũng giữ đúng câu `short_answer` đã kiểm tra mà giáo
+  viên sửa điểm sau khi nộp (Amendment D8–D9), trước đây ràng buộc cũ chặn việc này.
+* Nộp bài giữ câu đã kiểm tra; lượt còn câu Chờ chấm thì `submitted` / `pending`.
+* Rollback: `down()` từ chối khi còn dòng đã kiểm tra mà không phải
+  `not_required`, vì ràng buộc cũ không chứa được.
 
 ## Amendment 2026-11-28 (D10.8–D10.9, Approved — Owner 2026-11-28) — ghi âm một lần, lúc bắt đầu chuẩn bị
 

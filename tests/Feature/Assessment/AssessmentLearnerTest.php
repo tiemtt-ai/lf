@@ -454,6 +454,7 @@ class AssessmentLearnerTest extends TestCase
         $this->assertStringContainsString('data-learn-exam="'.$registration.'"', $ended);
         $this->assertStringContainsString('/assessments/attempts/'.$attempt.'/result', $ended);
         $this->assertStringNotContainsString('data-learn-exam-start', $ended);
+        $this->assertStringContainsString('data-learn-exam-result', $ended);
 
         $other = $this->createUser($this->customerId, 'student');
         $this->actingAs($other)->get(self::SITE.'/my-courses?tab=exams&view=ended')->assertOk()

@@ -8,6 +8,7 @@
     $user = auth()->user();
     $isStudent = $user?->role === 'student';
     $trim = \App\Support\ScoreNumber::format(...);
+    $factIcon = fn (string $name) => \App\Support\LearnerHubIcon::svg($name, 17);
     $filtered = $filters['keyword'] !== '' || $filters['category_id'];
     $chip = fn (?int $categoryId) => route('tenant.assessments', array_filter(['keyword' => $filters['keyword'], 'category_id' => $categoryId]));
 @endphp
@@ -62,7 +63,7 @@
             <div class="student-products__grid">
                 @foreach ($quizzes as $quiz)
                     @php $isRegistered = $isStudent && $registered->has($quiz->id); @endphp
-                    <article class="student-products__card lf-catalog-exam" aria-labelledby="exam-{{ $quiz->id }}" data-catalog-exam="{{ $quiz->id }}">
+                    <article class="student-products__card lf-my-exam lf-catalog-exam" aria-labelledby="exam-{{ $quiz->id }}" data-catalog-exam="{{ $quiz->id }}">
                         <div class="student-products__image" aria-hidden="true">
                             @if (isset($covers[$quiz->id]))
                                 <img src="{{ $covers[$quiz->id] }}" alt="" loading="lazy" data-quiz-cover>
@@ -70,42 +71,58 @@
                                 <div class="student-exam-placeholder">{!! \App\Support\LearnerHubIcon::svg('exams', 48) !!}</div>
                             @endif
                         </div>
-                        <div class="student-products__body">
-                            <div class="student-products__badge">
-                                {{ $quiz->quiz_kind === 'composite' ? __('lf.LF_assessment_composite') : __('lf.LF_assessment_quiz_type_'.$quiz->assessment_type) }}@if ($quiz->category_name) · {{ $quiz->category_name }}@endif
+                        <div class="student-products__body lf-my-exam__body">
+                            <div class="lf-my-exam__chips">
+                                <span class="lf-my-exam__chip lf-my-exam__chip--type">{{ $quiz->quiz_kind === 'composite' ? __('lf.LF_assessment_composite') : __('lf.LF_assessment_quiz_type_'.$quiz->assessment_type) }}</span>
+                                @if ($isRegistered)
+                                    <span class="lf-my-exam__chip lf-my-exam__chip--done">✓ {{ __('lf.LF_assessment_learner_registered_badge') }}</span>
+                                @endif
+                                @if ($quiz->category_name)
+                                    <span class="lf-my-exam__chip lf-my-exam__chip--muted" data-learn-exam-state title="{{ $quiz->category_name }}">{{ $quiz->category_name }}</span>
+                                @endif
                             </div>
-                            @if ($isRegistered)
-                                <span class="lf-catalog-exam__registered">✓ {{ __('lf.LF_assessment_learner_registered_badge') }}</span>
-                            @endif
-                            <h2 id="exam-{{ $quiz->id }}">{{ $quiz->title }}</h2>
-                            <p class="student-exam-facts">
-                                <span>{{ __('lf.LF_my_learning_exam_duration_fact') }} <strong>{{ $quiz->duration_minutes ? __('lf.LF_assessment_learner_fact_minutes', ['minutes' => $quiz->duration_minutes]) : __('lf.LF_assessment_learner_fact_untimed') }}</strong></span>
-                                <span>{{ $quiz->quiz_kind === 'composite' ? trans_choice('lf.LF_assessment_composite_stage_count', (int) $quiz->stage_count, ['count' => (int) $quiz->stage_count]) : __('lf.LF_assessment_learner_fact_questions', ['count' => $quiz->question_count]) }}@unless ($quiz->assessment_type === 'practice') · {{ __('lf.LF_assessment_learner_fact_points', ['points' => $trim($quiz->total_points)]) }}@endunless · {{ $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : __('lf.LF_assessment_learner_fact_attempts', ['count' => $quiz->max_attempts]) }}</span>
-                            </p>
-                            @if (($quiz->draw_rules ?? null) !== null)
-                                {{-- Bốc câu mỗi lượt (ADR-0039 D6). --}}
-                                <p class="lf-catalog-exam__description" data-draw-note>{{ __('lf.LF_assessment_draw_learner_note') }}</p>
-                            @endif
+                            <h2 id="exam-{{ $quiz->id }}" class="lf-my-exam__title" title="{{ $quiz->title }}">{{ $quiz->title }}</h2>
+                            <ul class="lf-my-exam__facts">
+                                <li>
+                                    {!! $factIcon('time') !!}
+                                    <span><span class="sr-only">{{ __('lf.LF_my_learning_exam_duration_fact') }}</span> {{ $quiz->duration_minutes ? __('lf.LF_assessment_learner_fact_minutes', ['minutes' => $quiz->duration_minutes]) : __('lf.LF_assessment_learner_fact_untimed') }}</span>
+                                </li>
+                                <li>
+                                    {!! $factIcon('questions') !!}
+                                    <span>{{ $quiz->quiz_kind === 'composite' ? trans_choice('lf.LF_assessment_composite_stage_count', (int) $quiz->stage_count, ['count' => (int) $quiz->stage_count]) : __('lf.LF_assessment_learner_fact_questions', ['count' => $quiz->question_count]) }}@unless ($quiz->assessment_type === 'practice') · {{ __('lf.LF_assessment_learner_fact_points', ['points' => $trim($quiz->total_points)]) }}@endunless</span>
+                                </li>
+                                <li>
+                                    {!! $factIcon('attempts') !!}
+                                    <span>{{ $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : __('lf.LF_assessment_learner_fact_attempts', ['count' => $quiz->max_attempts]) }}</span>
+                                </li>
+                                @if (($quiz->draw_rules ?? null) !== null)
+                                    {{-- Bốc câu mỗi lượt (ADR-0039 D6). --}}
+                                    <li data-draw-note>
+                                        {!! $factIcon('shuffle') !!}
+                                        <span>{{ __('lf.LF_assessment_draw_learner_note') }}</span>
+                                    </li>
+                                @endif
+                            </ul>
                             @if (filled($quiz->description))
-                                <p class="lf-catalog-exam__description">{{ $quiz->description }}</p>
+                                <div class="lf-catalog-exam__description">{{ $quiz->description }}</div>
                             @endif
 
-                            <div class="student-exam-actions">
+                            <div class="lf-my-exam__actions">
                                 @guest
-                                    <a class="student-exam-actions__start" href="{{ route('login', ['experience' => 'student']) }}">{{ __('lf.LF_assessment_learner_login_to_register') }}</a>
+                                    <a class="lf-my-exam__btn lf-my-exam__btn--primary" href="{{ route('login', ['experience' => 'student']) }}">{{ __('lf.LF_assessment_learner_login_to_register') }}</a>
                                 @else
                                     @if ($isRegistered)
-                                        <a class="student-exam-actions__results" href="{{ route('student.assessments.mine') }}"><span>{{ __('lf.LF_assessment_learner_go_mine') }}</span><span aria-hidden="true">→</span></a>
+                                        <a class="lf-my-exam__btn" href="{{ route('student.assessments.mine') }}">{{ __('lf.LF_assessment_learner_go_mine') }} <span aria-hidden="true">→</span></a>
                                     @elseif ($isStudent && $spent->contains((int) $quiz->id))
                                         {{-- Registered once (ADR-0036 D4.9): more attempts come from the teacher. --}}
-                                        <p class="student-section-copy">{{ __('lf.LF_assessment_learner_attempts_used_up') }}</p>
+                                        <p class="lf-my-exam__note">{{ __('lf.LF_assessment_learner_attempts_used_up') }}</p>
                                     @elseif ($isStudent)
                                         <form method="POST" action="{{ route('student.assessments.register', $quiz->id) }}">
                                             @csrf
-                                            <button class="student-exam-actions__start" type="submit">{{ __('lf.LF_assessment_learner_register') }}</button>
+                                            <button class="lf-my-exam__btn lf-my-exam__btn--primary" type="submit">{{ __('lf.LF_assessment_learner_register') }}</button>
                                         </form>
                                     @else
-                                        <p class="student-section-copy">{{ __('lf.LF_assessment_learner_students_only') }}</p>
+                                        <p class="lf-my-exam__note">{{ __('lf.LF_assessment_learner_students_only') }}</p>
                                     @endif
                                 @endguest
                             </div>

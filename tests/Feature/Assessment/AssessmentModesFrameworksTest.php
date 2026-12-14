@@ -84,10 +84,11 @@ class AssessmentModesFrameworksTest extends TestCase
         $vq = $this->versionQuestions($quiz);
         $check = self::SITE.'/assessments/attempts/'.$attempt.'/check';
 
-        // Nothing chosen, a hand-graded question: refused.
+        // Nothing chosen, nothing written: refused.
         $this->actingAs($this->student)->postJson($check, ['question' => $vq['single_choice']], self::AJAX)
             ->assertUnprocessable()->assertJsonValidationErrors('question');
-        $this->actingAs($this->student)->postJson($check, ['question' => $vq['essay'], 'text' => 'Bài'], self::AJAX)->assertNotFound();
+        $this->actingAs($this->student)->postJson($check, ['question' => $vq['essay'], 'text' => '  '], self::AJAX)
+            ->assertUnprocessable()->assertJsonValidationErrors('question');
 
         // Luyện tập shows no points (Amendment 1.25): not on the paper, not on a checked question.
         $fourPoints = __('lf.LF_assessment_learner_fact_points', ['points' => '4']);
@@ -132,9 +133,6 @@ class AssessmentModesFrameworksTest extends TestCase
 
     public function test_practice_checks_an_essay_it_waits_for_its_teacher_and_shows_the_model_answer(): void
     {
-        if (! \App\Services\Assessment\AssessmentAttemptService::CHECKS_ESSAY) {
-            $this->markTestSkipped('ADR-0036 Amendment 1.26 chờ migration nới chk_asm_ans_checked.');
-        }
         $essay = $this->question(['question_type' => 'essay', 'prompt' => 'Nêu vai trò của đê', 'default_points' => '2',
             'reference_answer' => 'Chống ngập lụt cho đồng bằng', 'allow_file_answer' => '1']);
         $quiz = $this->quiz([$essay], ['assessment_type' => 'practice', 'max_attempts' => '', 'show_result_mode' => 'immediately']);

@@ -4748,7 +4748,7 @@
           "expression": "`response_data` is null or `answer_type` = 'structured'"
         },
         {
-          "expression": "`checked_at` is null or `answered_at` is not null and `score` is not null and `grading_status` = 'not_required'"
+          "expression": "`checked_at` is null or `answered_at` is not null and (`grading_status` = 'not_required' and `score` is not null or `answer_type` = 'text' and `grading_status` = 'pending' and `score` is null or `answer_type` = 'text' and `grading_status` = 'graded' and `score` is not null)"
         },
         {
           "expression": "`prepare_started_at` is null or `answer_type` = 'audio'"

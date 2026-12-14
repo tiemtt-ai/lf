@@ -1,6 +1,6 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.16
+Version: 1.17
 
 Document Status: Draft
 
@@ -889,6 +889,9 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   không chặn nộp. Câu bật Cho nộp tệp nhận tối đa 3 tệp (JPG, PNG, WEBP, HEIC,
   PDF, DOCX); tệp hiện link sau khi kiểm an toàn xong.
 * **Luyện tập**: mỗi câu tự chấm có nút **Kiểm tra**, chấm ngay và khoá câu đó.
+  Câu Tự luận cũng có nút Kiểm tra: bài viết được lưu và khoá, câu ghi Chờ chấm
+  (giáo viên vẫn chấm sau), rồi hiện **Đáp án mẫu** để học viên tự so. Trang kết
+  quả Luyện tập cũng hiện Đáp án mẫu. Câu Nói không có nút này.
   Câu Điền chỗ trống vẫn hiện câu văn, ô trống thành (n) ____. Kiểm tra luôn
   hiện đúng/sai, đáp án và giải thích của câu đó, dù Hiện kết quả chọn gì; Hiện
   kết quả chỉ áp dụng cho trang kết quả sau khi nộp (form ghi chú điều này). Số

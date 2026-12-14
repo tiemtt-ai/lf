@@ -1858,12 +1858,12 @@ viên vẫn thấy điểm ở trang quản trị).
 
 ---
 
-# Amendment 1.26 — Kiểm tra câu Tự luận ở Luyện tập (Proposed 2026-12-14)
+# Amendment 1.26 — Kiểm tra câu Tự luận ở Luyện tập (Approved 2026-12-14)
 
-> Chờ duyệt migration. Code đã có nhưng đang tắt (`AssessmentAttemptService::CHECKS_ESSAY = false`): ràng buộc
-> `chk_asm_ans_checked` của `core_assessment_answers` (migration 2026_11_27_000400) chỉ cho `checked_at` khi câu
-> đã chấm tự động (`grading_status = not_required`, `score` khác null). Cần nới ràng buộc cho câu Tự luận đã kiểm
-> tra mà Chờ chấm (`grading_status = pending`, `score` null), qua Database Docs, Architecture Review rồi migration.
+> Owner duyệt 2026-12-14, kể cả migration. Đã làm 2026-12-14: `AssessmentAttemptService::check()`, `checkable()`, khoá
+> tệp đính kèm; `partials/checked`, `partials/answer-explain`; test `AssessmentModesFrameworksTest`. Migration
+> `2026_12_14_000100_allow_checked_text_answers_pending` thay `chk_asm_ans_checked` của `core_assessment_answers`
+> (Database Docs: [core_assessment_answers](../database/assessment/core_assessment_answers.md), Amendment 2026-12-14).
 
 Owner chốt ngày 2026-12-14: câu Tự luận của đề Luyện tập cũng có nút Kiểm tra, để
 học viên tự so bài với đáp án mẫu. Sửa quy tắc "câu chấm tay không có nút này" của
@@ -1881,6 +1881,8 @@ D10.5 cho Tự luận; câu Nói vẫn không có.
    Hiện kết quả của đề. Bài tập và Đề thi không hiện Đáp án mẫu cho học viên.
 4. Nộp bài giữ bài viết đã kiểm tra; lượt có câu Tự luận đã kiểm tra mà chưa chấm
    vẫn chờ giáo viên chấm (`submitted`, `pending`). Không hiện điểm (Amendment 1.25).
+5. Dữ liệu: `checked_at` được có ở câu `answer_type = text` khi Chờ chấm (`score`
+   NULL) hoặc Đã chấm; câu khác vẫn chỉ khi chấm tự động xong. Câu Nói không có.
 
 ---
 
