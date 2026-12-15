@@ -232,7 +232,8 @@
 
 .lf-exam-take__head h1 {
     margin: 4px 0 6px;
-    font-size: clamp(24px, 3.4vw, 34px);
+    /* Sized to the question cards, not to a landing page (rà UI 2026-12-15). */
+    font-size: clamp(20px, 2.4vw, 28px);
     letter-spacing: -.03em;
 }
 
@@ -424,6 +425,42 @@ label.lf-exam-option:has(input:checked) {
 label.lf-exam-option:has(input:focus-visible) {
     outline: 2px solid var(--student-primary);
     outline-offset: 2px;
+}
+
+/* A choice is marked by its letter box (rà UI 2026-12-15): the radio or checkbox is kept for keyboard and screen
+   readers, out of sight, so the text has the width. */
+.lf-exam-option--pick {
+    position: relative;
+}
+
+.lf-exam-option--pick > input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.lf-exam-option--pick .lf-exam-option__label {
+    border: 1px solid var(--student-border);
+    background: var(--student-surface);
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.lf-exam-option--pick:has(input:checked) .lf-exam-option__label {
+    border-color: var(--student-primary);
+    color: var(--student-surface);
+    background: var(--student-primary);
+}
+
+/* Several may be chosen: square boxes, as checkboxes are. */
+.lf-exam-option--pick:has(input[type="checkbox"]) .lf-exam-option__label {
+    border-radius: 6px;
+}
+
+.lf-exam-option--pick:has(input[type="radio"]) .lf-exam-option__label {
+    border-radius: 50%;
 }
 
 .lf-exam-option__label {
@@ -689,7 +726,28 @@ li.lf-exam-option {
 .lf-exam-panel__card {
     padding: 18px;
     display: grid;
-    gap: 12px;
+    gap: 10px;
+}
+
+/* The small screen's bar opens the question list with it; a wide screen shows the list always. */
+.lf-exam-panel__toggle {
+    display: none;
+}
+
+.lf-exam-progressbar {
+    height: 6px;
+    margin-top: -4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--student-surface-soft);
+}
+
+.lf-exam-progressbar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--student-primary);
+    transition: width .2s ease;
 }
 
 .lf-exam-panel__label {
@@ -741,8 +799,32 @@ li.lf-exam-option {
     background: var(--student-primary);
 }
 
+/* How a checked question went (Luyện tập): right, partly right or waiting for the teacher, wrong. */
+.lf-exam-nav__item.is-right {
+    border-color: var(--student-green-start);
+    color: var(--student-surface);
+    background: var(--student-green-start);
+}
+
+.lf-exam-nav__item.is-pending {
+    border-color: var(--student-accent);
+    color: var(--student-text);
+    background: var(--student-accent);
+}
+
+.lf-exam-nav__item.is-wrong {
+    border-color: var(--student-danger);
+    color: var(--student-surface);
+    background: var(--student-danger);
+}
+
+/* The question being read. */
+.lf-exam-nav__item.is-current {
+    outline: 2px solid var(--student-primary-dark);
+    outline-offset: 2px;
+}
+
 .lf-exam-save {
-    min-height: 18px;
     margin: 0;
     color: var(--student-text-soft);
     font-size: 12px;
@@ -750,6 +832,10 @@ li.lf-exam-option {
 
 .lf-exam-save.is-error {
     color: var(--student-danger-text);
+}
+
+.lf-exam-save:empty {
+    display: none;
 }
 
 .lf-exam-submit {
@@ -945,6 +1031,15 @@ li.lf-exam-option {
 
 .lf-exam-check [data-check-status]:empty {
     display: none;
+}
+
+/* Nothing to check yet: plainly not available; once answered it is the question's own action. */
+.lf-exam-check__button:disabled {
+    border: 1px solid var(--student-border);
+    color: var(--student-text-soft);
+    background: var(--student-surface-soft);
+    box-shadow: none;
+    cursor: not-allowed;
 }
 
 .lf-exam-checked {
@@ -1178,7 +1273,8 @@ li.lf-exam-option {
         grid-template-columns: auto minmax(0, 1fr) auto;
         grid-template-areas:
             "timer progress submit"
-            "timer save submit";
+            "timer save submit"
+            "nav nav nav";
         align-items: center;
         gap: 2px 16px;
     }
@@ -1192,14 +1288,66 @@ li.lf-exam-option {
         grid-area: timer;
     }
 
-    .lf-exam-panel__progress {
-        grid-area: progress;
-        display: block;
-        align-self: end;
+    /* The count is the bar's button: it opens the question list (rà UI 2026-12-15). */
+    .lf-exam-panel .lf-exam-panel__progress,
+    .lf-exam-progressbar {
+        display: none;
     }
 
-    .lf-exam-panel__progress strong {
+    .lf-exam-panel__toggle {
+        grid-area: progress;
+        min-height: 40px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        align-self: center;
+        justify-self: start;
+        border: 0;
+        color: var(--student-text-soft);
+        background: none;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .lf-exam-panel__toggle strong {
+        color: var(--student-text);
         white-space: nowrap;
+    }
+
+    .lf-exam-panel__chevron {
+        width: 8px;
+        height: 8px;
+        margin-left: 2px;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: translateY(-2px) rotate(45deg);
+        transition: transform .15s ease;
+    }
+
+    .lf-exam-panel__toggle[aria-expanded="true"] .lf-exam-panel__chevron {
+        transform: translateY(2px) rotate(-135deg);
+    }
+
+    .lf-exam-panel.is-nav-open .lf-exam-nav {
+        grid-area: nav;
+        max-height: 40vh;
+        margin-top: 10px;
+        padding: 4px;
+        display: grid;
+        overflow-y: auto;
+    }
+
+    /* Narrower padding gives the text of each choice the width. */
+    .lf-exam-question {
+        padding: 16px;
+    }
+
+    .lf-exam-option {
+        padding: 10px 12px;
+        gap: 10px;
     }
 
     .lf-exam-save {

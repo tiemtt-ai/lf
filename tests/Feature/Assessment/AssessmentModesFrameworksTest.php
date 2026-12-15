@@ -9,8 +9,8 @@ use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -92,11 +92,19 @@ class AssessmentModesFrameworksTest extends TestCase
 
         // Luyện tập shows no points (Amendment 1.25): not on the paper, not on a checked question.
         $fourPoints = __('lf.LF_assessment_learner_fact_points', ['points' => '4']);
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()->assertDontSeeText($fourPoints);
+        // A choice is marked by its letter box (rà UI 2026-12-15).
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()->assertDontSeeText($fourPoints)
+            ->assertSee('class="lf-exam-option lf-exam-option--pick"', false);
 
         // The wrong choice, checked: graded at once, then locked; right or wrong only.
         $checked = $this->actingAs($this->student)->postJson($check, ['question' => $vq['single_choice'], 'option_keys' => [1]], self::AJAX)
-            ->assertOk()->assertJsonStructure(['html'])->json('html');
+            ->assertOk()->assertJsonStructure(['html'])->assertJsonPath('verdict', 'wrong')->json('html');
+        // Its box in the question list says how it went (rà UI 2026-12-15); a Trắc nghiệm card names no type.
+        $paper = $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#class="lf-exam-nav__item is-answered is-wrong" data-nav="'.$vq['single_choice'].'"#', $paper);
+        $this->assertStringNotContainsString('lf-exam-question__meta">'.__('lf.LF_assessment_question_type_single_choice'), $paper);
+        $this->assertStringContainsString('lf-exam-question__meta">'.__('lf.LF_assessment_question_type_essay'), $paper);
+        $this->assertStringNotContainsString('data-to-top', $paper);
         $this->assertStringContainsString(__('lf.LF_assessment_learner_check_wrong'), $checked);
         $this->assertStringNotContainsString(' / ', strip_tags($checked));
         $answer = DB::table('core_assessment_answers')->where('attempt_id', $attempt)->where('quiz_version_question_id', $vq['single_choice'])->first();
@@ -124,8 +132,11 @@ class AssessmentModesFrameworksTest extends TestCase
         // Not practice: no check, and the paper gives its points.
         $exam = $this->quiz([$this->choiceQuestion()]);
         $examAttempt = $this->startAsStudent($this->register($exam));
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$examAttempt)->assertOk()
-            ->assertSeeText(__('lf.LF_assessment_question_type_single_choice').' · ');
+        $examPaper = $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$examAttempt)->assertOk()->getContent();
+        // Its card gives the points alone: a Trắc nghiệm names no type (rà UI 2026-12-15).
+        [$before, $after] = explode('#', __('lf.LF_assessment_learner_fact_points', ['points' => '#']));
+        $this->assertMatchesRegularExpression('#lf-exam-question__meta">'.preg_quote($before, '#').'[\d,.]+'.preg_quote($after, '#').'</span>#u', $examPaper);
+        $this->assertStringNotContainsString(__('lf.LF_assessment_question_type_single_choice').' · ', $examPaper);
         $this->actingAs($this->student)->postJson(self::SITE.'/assessments/attempts/'.$examAttempt.'/check', [
             'question' => $this->versionQuestions($exam)['single_choice'], 'option_keys' => [2],
         ], self::AJAX)->assertNotFound();

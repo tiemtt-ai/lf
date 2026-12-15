@@ -11,7 +11,9 @@ const previewMode = 'examPreview' in root.dataset;
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content
     || form.querySelector('input[name="_token"]')?.value || '';
 const saveStatus = root.querySelector('[data-exam-save]');
-const answeredCount = root.querySelector('[data-exam-answered]');
+// The count shows twice (the panel, and its bar on a small screen); the bar under it fills as it grows.
+const answeredCounts = [...root.querySelectorAll('[data-exam-answered]')];
+const progressBar = root.querySelector('[data-exam-progress]');
 let submitting = false;
 let failedSaves = 0;
 
@@ -46,7 +48,21 @@ const markAnswered = (question, answered) => {
     const check = question.querySelector('[data-check]');
     if (check) check.disabled = ! answered;
     root.querySelector(`[data-nav="${question.dataset.question}"]`)?.classList.toggle('is-answered', answered);
-    answeredCount.textContent = String(root.querySelectorAll('[data-question][data-answered="1"]').length);
+    const done = root.querySelectorAll('[data-question][data-answered="1"]').length;
+    const total = root.querySelectorAll('[data-question]').length;
+    answeredCounts.forEach((count) => { count.textContent = String(done); });
+    if (progressBar) progressBar.style.width = `${total ? Math.round((done * 1000) / total) / 10 : 0}%`;
+};
+
+// How a checked question went, on its box in the question list: right, partly right or waiting, wrong.
+const VERDICT_CLASSES = { right: 'is-right', partial: 'is-pending', pending: 'is-pending', wrong: 'is-wrong' };
+const markVerdict = (question, verdict) => {
+    const item = root.querySelector(`[data-nav="${question.dataset.question}"]`);
+    if (! item || ! VERDICT_CLASSES[verdict]) return;
+    item.classList.remove('is-right', 'is-pending', 'is-wrong');
+    item.classList.add(VERDICT_CLASSES[verdict]);
+    const label = labels[`labelNav${verdict[0].toUpperCase()}${verdict.slice(1)}`];
+    if (label) item.title = label.replace(':number', item.textContent.trim());
 };
 
 // A part-by-part answer (ADR-0036 D8): fields named answers[id][response][key] give a map, answers[id][response][]
@@ -746,6 +762,7 @@ form.addEventListener('click', async (event) => {
         question.querySelector('[data-answer-fields]')?.remove();
         button.closest('.lf-exam-check')?.replaceWith(...place.childNodes);
         markAnswered(question, true);
+        markVerdict(question, data.verdict);
         setStatus(labels.labelSaved.replace(':time', data.saved_at || ''));
         question.querySelector('[data-checked] [role="status"]')?.focus?.();
     } catch (error) {
@@ -920,4 +937,42 @@ if (root.dataset.leaveUrl) {
     leaveDialog.querySelector('[data-exam-leave-close]').addEventListener('click', () => leaveDialog.close());
     // Opened again after the page was closed or reloaded: the server ended that leave when it drew the page.
     remind(Number(root.dataset.leaveCount || 0));
+}
+
+// ---- The question list (rà UI 2026-12-15): the question in view is marked; on a small screen the panel's bar opens
+// and closes the list, and going to a question closes it. ----
+
+const navToggle = root.querySelector('[data-exam-nav-toggle]');
+const panel = navToggle?.closest('.lf-exam-panel');
+const setNavOpen = (open) => {
+    if (! navToggle) return;
+    navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    panel.classList.toggle('is-nav-open', open);
+};
+navToggle?.addEventListener('click', () => setNavOpen(navToggle.getAttribute('aria-expanded') !== 'true'));
+root.querySelector('.lf-exam-nav')?.addEventListener('click', (event) => {
+    if (event.target.closest('[data-nav]')) setNavOpen(false);
+});
+
+if ('IntersectionObserver' in window) {
+    const visible = new Map();
+    const markCurrent = () => {
+        // The topmost question in the reading band is the one being read.
+        const current = [...visible.entries()].filter(([, shown]) => shown)
+            .map(([question]) => question)
+            .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+        if (! current) return;
+        root.querySelectorAll('[data-nav].is-current').forEach((item) => {
+            item.classList.remove('is-current');
+            item.removeAttribute('aria-current');
+        });
+        const item = root.querySelector(`[data-nav="${current.dataset.question}"]`);
+        item?.classList.add('is-current');
+        item?.setAttribute('aria-current', 'true');
+    };
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => visible.set(entry.target, entry.isIntersecting));
+        markCurrent();
+    }, { rootMargin: '-35% 0px -55% 0px' });
+    root.querySelectorAll('[data-question]').forEach((question) => observer.observe(question));
 }

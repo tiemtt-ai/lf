@@ -6,7 +6,7 @@ Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-11-19
+Last Updated: 2026-12-15
 
 Document Path: business/LF-Navigation.md
 
@@ -831,6 +831,8 @@ Quy tắc:
   "đã diễn ra" là Session `completed`; buổi `live` và buổi `scheduled` đã qua giờ chưa tính
   (ADR-0031 Amendment 1.1).
 * "Đề thi của tôi" (`/assessments/my`) vẫn giữ lịch sử từng lượt làm.
+* Thẻ đề ở tab Bài thi (2026-12-15): tiêu đề và ảnh bìa không phải liên kết, không dẫn sang
+  `/assessments/my`. Học viên dùng các nút của thẻ (Bắt đầu, Làm tiếp, Kết quả).
 * Đợt 2 (ADR-0030): `/my-courses/{enrollment}/lessons/{lesson}` là trang bài học
   (Activity theo thứ tự lớp, phát video / âm thanh / video nhúng, mở tài liệu ở tab mới,
   bài trước / bài tiếp); chi tiết khóa có nút "Học tiếp" và liên kết tới bài đang mở.

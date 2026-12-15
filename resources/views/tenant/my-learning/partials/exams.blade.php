@@ -28,14 +28,15 @@
             };
         @endphp
         <article class="student-products__card lf-my-exam" data-learn-exam="{{ $registration->id }}">
-            <a href="{{ route('student.assessments.mine') }}" class="student-products__image" tabindex="-1" aria-hidden="true">
+            {{-- Thẻ không dẫn tới trang khác (Owner 2026-12-15): học viên dùng các nút của thẻ. --}}
+            <div class="student-products__image" aria-hidden="true">
                 @if (isset($covers[$registration->quiz_id]))
                     {{-- Ảnh bìa của đề (ADR-0036 Amendment 1.24, D3.1): decoration, the title is right below. --}}
                     <img src="{{ $covers[$registration->quiz_id] }}" alt="" loading="lazy" data-quiz-cover>
                 @else
                     <div class="student-exam-placeholder">{!! $icon('exams', 48) !!}</div>
                 @endif
-            </a>
+            </div>
             <div class="student-products__body lf-my-exam__body">
                 <div class="lf-my-exam__chips">
                     <span class="lf-my-exam__chip lf-my-exam__chip--type">{{ __('lf.LF_assessment_quiz_type_'.($registration->assessment_type ?? 'exam')) }}</span>
@@ -44,7 +45,7 @@
                     @endif
                     <button type="button" class="student-products__like" data-coming-soon aria-disabled="true" aria-label="{{ __('lf.LF_my_learning_favorite') }}"></button>
                 </div>
-                <h2 class="lf-my-exam__title"><a href="{{ route('student.assessments.mine') }}" title="{{ $registration->title }}">{{ $registration->title ?? '—' }}</a></h2>
+                <h2 class="lf-my-exam__title" title="{{ $registration->title }}">{{ $registration->title ?? '—' }}</h2>
                 <ul class="lf-my-exam__facts">
                     <li>
                         {!! $factIcon('time') !!}

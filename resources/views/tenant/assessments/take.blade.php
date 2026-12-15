@@ -8,6 +8,9 @@
     @section('student_course_context', '1')
 @endif
 
+{{-- No floating AI Speak or back-to-top button over the answers (rà UI 2026-12-15). --}}
+@section('student_focus', '1')
+
 @section('content')
 @if ($course)
     <a class="lf-exam-back" href="{{ $course['back'] }}">← {{ $course['back_label'] }}</a>
@@ -23,6 +26,8 @@
     $lastSection = null;
     $lastPassage = null;
     $answeredCount = $questions->where('answered', true)->count();
+    // Trắc nghiệm needs no word on how to answer it; the other types keep their name as a hint (rà UI 2026-12-15).
+    $plainTypes = ['single_choice', 'multiple_choice'];
 @endphp
 <div class="lf-exam-take" data-exam-attempt
      @if ($preview)
@@ -42,6 +47,10 @@
          data-leave-count="{{ $leaveCount ?? '' }}"
          data-label-leave-message="{{ __('lf.LF_assessment_learner_leave_message') }}"
      @endif
+     data-label-nav-right="{{ __('lf.LF_assessment_learner_nav_right') }}"
+     data-label-nav-partial="{{ __('lf.LF_assessment_learner_nav_partial') }}"
+     data-label-nav-wrong="{{ __('lf.LF_assessment_learner_nav_wrong') }}"
+     data-label-nav-pending="{{ __('lf.LF_assessment_learner_nav_pending') }}"
      data-label-check-failed="{{ __('lf.LF_assessment_learner_check_failed') }}"
      data-label-listen-left="{{ __('lf.LF_assessment_learner_listen_left_js') }}"
      data-label-listen-none="{{ __('lf.LF_assessment_learner_listen_none') }}"
@@ -128,7 +137,15 @@
                           data-answered="{{ $question->answered ? '1' : '0' }}">
                     <legend class="lf-exam-question__head">
                         <span class="lf-exam-question__number">{{ __('lf.LF_assessment_quiz_question_number', ['number' => $question->number]) }}</span>
-                        <span class="lf-exam-question__meta">{{ __('lf.LF_assessment_question_type_'.$question->type) }}@unless ($version->assessment_type === 'practice') · {{ __('lf.LF_assessment_learner_fact_points', ['points' => $trim($question->points)]) }}@endunless</span>
+                        @php
+                            $meta = array_filter([
+                                in_array($question->type, $plainTypes, true) ? null : __('lf.LF_assessment_question_type_'.$question->type),
+                                $version->assessment_type === 'practice' ? null : __('lf.LF_assessment_learner_fact_points', ['points' => $trim($question->points)]),
+                            ]);
+                        @endphp
+                        @if ($meta)
+                            <span class="lf-exam-question__meta">{{ implode(' · ', $meta) }}</span>
+                        @endif
                     </legend>
                     {{-- Điền chỗ trống draws its prompt itself, with the blanks in it. --}}
                     {{-- Images the prompt places are drawn in it; the others below it (ADR-0036 D7.11), so below the answer
@@ -184,7 +201,7 @@
                         @if ($question->checkable)
                             {{-- Luyện tập (ADR-0036 D10.5): the answer is graded at once and then locked. --}}
                             <div class="lf-exam-check">
-                                <button type="button" class="student-button is-outline is-small" data-check @disabled(! $question->answered)>{{ __('lf.LF_assessment_learner_check') }}</button>
+                                <button type="button" class="student-button is-small lf-exam-check__button" data-check @disabled(! $question->answered)>{{ __('lf.LF_assessment_learner_check') }}</button>
                                 <span class="student-section-copy" data-check-status role="status"></span>
                             </div>
                         @endif
@@ -205,9 +222,24 @@
                     {{ __('lf.LF_assessment_learner_progress') }}
                     <strong><span data-exam-answered>{{ $answeredCount }}</span> / {{ $questions->count() }}</strong>
                 </p>
-                <nav class="lf-exam-nav" aria-label="{{ __('lf.LF_assessment_learner_jump') }}">
+                {{-- On a small screen the panel is one bar: this opens its question list (rà UI 2026-12-15). --}}
+                <button type="button" class="lf-exam-panel__toggle" data-exam-nav-toggle aria-expanded="false" aria-controls="exam-nav">
+                    {{ __('lf.LF_assessment_learner_progress') }}
+                    <strong><span data-exam-answered>{{ $answeredCount }}</span> / {{ $questions->count() }}</strong>
+                    <span class="lf-exam-panel__chevron" aria-hidden="true"></span>
+                </button>
+                <span class="lf-exam-progressbar" aria-hidden="true"><span data-exam-progress style="width: {{ $questions->count() ? round($answeredCount * 100 / $questions->count(), 1) : 0 }}%"></span></span>
+                {{-- Each box: answered, or how its Kiểm tra went (đúng, chưa đúng hết hoặc chờ chấm, sai); the one in view is marked. --}}
+                <nav id="exam-nav" class="lf-exam-nav" aria-label="{{ __('lf.LF_assessment_learner_jump') }}">
                     @foreach ($questions as $question)
-                        <a href="#q-{{ $question->id }}" @class(['lf-exam-nav__item', 'is-answered' => $question->answered]) data-nav="{{ $question->id }}">{{ $question->number }}</a>
+                        <a href="#q-{{ $question->id }}" @class([
+                            'lf-exam-nav__item',
+                            'is-answered' => $question->answered,
+                            'is-right' => $question->verdict === 'right',
+                            'is-wrong' => $question->verdict === 'wrong',
+                            'is-pending' => in_array($question->verdict, ['partial', 'pending'], true),
+                        ]) data-nav="{{ $question->id }}"
+                           @if ($question->verdict) title="{{ __('lf.LF_assessment_learner_nav_'.$question->verdict, ['number' => $question->number]) }}" @endif>{{ $question->number }}</a>
                     @endforeach
                 </nav>
                 <p class="lf-exam-save" data-exam-save role="status" aria-live="polite"></p>

@@ -226,6 +226,8 @@
             </div>
         </footer>
 
+        {{-- A page the student works in (the take page) keeps its own controls clear: no floating buttons (rà UI 2026-12-15). --}}
+        @unless (View::hasSection('student_focus'))
         <div class="mk-area-button-ai-mess">
             <button type="button" class="sb2b-ai-shortcut" data-coming-soon aria-label="{{ __('lf.LF_student_site_ai_speak') }}" data-tooltip="{{ __('lf.LF_student_site_ai_speak') }}">
                 <img alt="" width="72" src="{{ $img('aispeak.svg') }}">
@@ -234,6 +236,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
             </button>
         </div>
+        @endunless
         <p class="sb2b-toast" role="status" aria-live="polite" data-coming-soon-status></p>
     </div>
 @endsection

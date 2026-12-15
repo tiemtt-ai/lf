@@ -445,6 +445,8 @@ class AssessmentLearnerTest extends TestCase
         $this->assertStringContainsString('data-learn-exam="'.$registration.'"', $current);
         $this->assertStringContainsString('Đề trong khóa của tôi', $current);
         $this->assertStringContainsString(route('student.assessments.start', $registration), $current);
+        // Neither title nor cover leads elsewhere (Owner 2026-12-15): the card's buttons are its actions.
+        $this->assertStringNotContainsString('href="'.route('student.assessments.mine').'"', $current);
 
         $attempt = $this->finishedAttempt($registration);
         // One attempt allowed: the registration is used up and moves to the second view, with its result.

@@ -463,6 +463,7 @@ final class AssessmentLearnerController extends Controller
 
         return response()->json([
             'saved_at' => now()->format('H:i:s'),
+            'verdict' => $question->verdict,
             'html' => view('tenant.assessments.partials.checked', [
                 'question' => $question, 'answer' => $answers->get($question->id), 'mediaUrls' => $paper['mediaUrls'],
                 'attachments' => $this->attachmentsByQuestion($customerId, $answers),
@@ -834,6 +835,24 @@ final class AssessmentLearnerController extends Controller
      *
      * @return array<string, mixed>
      */
+    /**
+     * A checked question's verdict: a Tự luận waits for its teacher until graded (Amendment 1.26); otherwise right, partly
+     * right (some parts scored) or wrong.
+     */
+    private static function verdict(object $question, ?object $answer): string
+    {
+        if ($question->requires_manual_grading && $answer?->grading_status !== 'graded') {
+            return 'pending';
+        }
+        $score = (float) ($answer?->score ?? 0);
+        // A teacher's grade sets the score, not is_correct: full points is right.
+        if ($answer?->is_correct || ($question->requires_manual_grading && $score >= (float) $question->points)) {
+            return 'right';
+        }
+
+        return $score > 0 ? 'partial' : 'wrong';
+    }
+
     private function paper(int $customerId, object $attempt, object $version, $answers, bool $reveal, ?DateTimeInterface $mediaExpiresAt = null, bool $review = false, ?Collection $versionQuestions = null): array
     {
         $practice = $version->assessment_type === 'practice';
@@ -881,6 +900,8 @@ final class AssessmentLearnerController extends Controller
                 'prepare_left' => $prepare !== null && $answer?->prepare_started_at !== null
                     ? Attempts::prepareLeft($prepare, $answer->prepare_started_at) : null,
                 'checked' => $checked,
+                // How a checked question went, for its verdict and its box in the question list (right, partial, wrong, pending).
+                'verdict' => $checked ? self::verdict($question, $answer) : null,
                 'checkable' => $practice && Attempts::checkable($question),
                 'options' => array_is_list($frozen) ? collect($frozen)
                     ->map(fn (array $option) => ['key' => (int) $option['key'], 'label' => $option['label'] ?? null, 'text' => $option['text'],

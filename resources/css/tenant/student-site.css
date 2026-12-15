@@ -683,7 +683,6 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .student-products--exam .student-products__body p.lf-my-exam__note{margin:0;padding:0;background:none;border-radius:0;font-size:13px;line-height:1.5;color:#65718a;text-align:center}
 .standard-b2b-site .student-products--exam .lf-my-exam__chips .student-products__like{position:static;margin-left:auto;flex-shrink:0}
 .standard-b2b-site .student-products--exam h2.lf-my-exam__title{margin:0;font-size:17px;line-height:1.45;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:calc(17px * 1.45 * 2)}
-.standard-b2b-site .lf-my-exam__title a:hover{color:#245dc1}
 .standard-b2b-site .lf-my-exam__facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:14px;color:#53627a}
 .standard-b2b-site .lf-my-exam__facts li{display:flex;align-items:center;gap:8px;min-width:0}
 .standard-b2b-site .lf-my-exam__facts svg{width:17px;height:17px;flex-shrink:0;fill:none;stroke:#8995aa;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

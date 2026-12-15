@@ -52,7 +52,9 @@ export function installStudentSite(root = document) {
         hideStatus = setTimeout(() => status.classList.remove('is-visible'), 3000);
     });
 
+    // A page without floating buttons (the take page) has none.
     const toTop = site.querySelector('[data-to-top]');
+    if (! toTop) return;
     const update = () => toTop.classList.toggle('is-visible', window.scrollY > 300);
     window.addEventListener('scroll', update, { passive: true });
     toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));

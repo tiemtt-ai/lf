@@ -1,12 +1,12 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.17
+Version: 1.18
 
 Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-14
+Last Updated: 2026-12-15
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -874,6 +874,18 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   thì mở đúng trang có đề đó.
 * Lượt chờ chấm ghi "Chờ chấm · — / tổng điểm". Đề của lượt giao đã huỷ mang
   nhãn **Lượt giao đã huỷ**.
+* **Trang làm bài** (rà giao diện 2026-12-15):
+  * Khung bên phải có thanh tiến độ và ô số câu để nhảy tới từng câu. Ô của câu
+    đã trả lời màu xanh dương. Ở Luyện tập, câu đã Kiểm tra đổi màu theo kết
+    quả: xanh lá là đúng, vàng là đúng một phần hoặc chờ chấm, đỏ là sai. Ô của
+    câu đang xem có viền đậm.
+  * Trên điện thoại, khung này là một thanh trên cùng. Bấm "Đã trả lời n / tổng"
+    để mở hoặc đóng ô số câu.
+  * Lựa chọn trắc nghiệm được đánh dấu bằng ô chữ cái A, B, C…, không có vòng
+    tròn chọn riêng.
+  * Câu trắc nghiệm không ghi tên dạng câu. Các dạng khác vẫn ghi để học viên
+    biết cách trả lời. Nút Kiểm tra mờ đi khi câu chưa có câu trả lời.
+  * Trang không có nút nổi AI Speak và nút cuộn lên đầu trang.
 * **Tự lưu**: câu trả lời lưu theo từng câu trong lúc làm. Thoát ra rồi mở lại
   thì làm tiếp. Mở cùng bài ở tab hoặc thiết bị khác không ghi đè câu đã trả
   lời ở nơi kia.
