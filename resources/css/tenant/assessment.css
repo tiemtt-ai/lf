@@ -800,10 +800,11 @@ li.lf-exam-option {
 }
 
 /* How a checked question went (Luyện tập): right, partly right or waiting for the teacher, wrong. */
+/* Darker shades than the soft ones, so the white number reads (contrast over 4.5:1). */
 .lf-exam-nav__item.is-right {
-    border-color: var(--student-green-start);
+    border-color: var(--student-green-dark);
     color: var(--student-surface);
-    background: var(--student-green-start);
+    background: var(--student-green-dark);
 }
 
 .lf-exam-nav__item.is-pending {
@@ -813,10 +814,39 @@ li.lf-exam-option {
 }
 
 .lf-exam-nav__item.is-wrong {
-    border-color: var(--student-danger);
+    border-color: var(--student-danger-text);
     color: var(--student-surface);
-    background: var(--student-danger);
+    background: var(--student-danger-text);
 }
+
+/* Chú thích màu: one dot per colour of the boxes. */
+.lf-exam-legend {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    list-style: none;
+    color: var(--student-text-soft);
+    font-size: 12px;
+}
+
+.lf-exam-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.lf-exam-legend__dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.lf-exam-legend__dot.is-right { background: var(--student-green-dark); }
+.lf-exam-legend__dot.is-pending { background: var(--student-accent); }
+.lf-exam-legend__dot.is-wrong { background: var(--student-danger-text); }
+.lf-exam-legend__dot.is-answered { background: var(--student-primary); }
 
 /* The question being read. */
 .lf-exam-nav__item.is-current {
@@ -1053,6 +1083,58 @@ li.lf-exam-option {
     margin: 0;
 }
 
+/* Chờ chấm of a Tự luận, with a line saying what happens next. */
+.lf-exam-checked__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+}
+
+.lf-exam-checked__hint {
+    margin: 0;
+    color: var(--student-text-soft);
+    font-size: 14px;
+}
+
+/* Đáp án mẫu in a box of its own, beside the learner's answer box so the two compare. */
+.lf-exam-details--model {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--student-green-soft);
+}
+
+.lf-exam-details--model summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+    color: var(--student-green-text);
+}
+
+.lf-exam-details--model summary::-webkit-details-marker {
+    display: none;
+}
+
+/* A chevron like the page's own, turned down when open. */
+.lf-exam-details--model summary::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+}
+
+.lf-exam-details--model[open] summary::before {
+    transform: rotate(45deg) translate(-2px, -2px);
+}
+
+.lf-exam-details--model .lf-exam-text {
+    margin-top: 10px;
+}
+
 /* Số lần nghe (D10.1) and giới hạn độ dài (D10.3). */
 .lf-exam-listen {
     display: grid;
@@ -1274,7 +1356,8 @@ li.lf-exam-option {
         grid-template-areas:
             "timer progress submit"
             "timer save submit"
-            "nav nav nav";
+            "nav nav nav"
+            "legend legend legend";
         align-items: center;
         gap: 2px 16px;
     }
@@ -1329,6 +1412,17 @@ li.lf-exam-option {
 
     .lf-exam-panel__toggle[aria-expanded="true"] .lf-exam-panel__chevron {
         transform: translateY(2px) rotate(-135deg);
+    }
+
+    /* The key goes with the list: shown when the bar opens it. */
+    .lf-exam-panel .lf-exam-legend {
+        display: none;
+    }
+
+    .lf-exam-panel.is-nav-open .lf-exam-legend {
+        grid-area: legend;
+        margin-top: 8px;
+        display: flex;
     }
 
     .lf-exam-panel.is-nav-open .lf-exam-nav {
@@ -1526,10 +1620,11 @@ li.lf-exam-option {
     cursor: pointer;
 }
 
+/* The site's own field focus (a thin border and a soft ring), not a heavy outline (rà UI 2026-12-15). */
 .lf-exam-blank:focus-visible {
-    outline: 2px solid var(--student-primary);
-    outline-offset: 1px;
+    outline: 0;
     border-color: var(--student-primary);
+    box-shadow: 0 0 0 3px var(--student-primary-wash);
 }
 
 .lf-exam-match__right {

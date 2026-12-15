@@ -242,6 +242,15 @@
                            @if ($question->verdict) title="{{ __('lf.LF_assessment_learner_nav_'.$question->verdict, ['number' => $question->number]) }}" @endif>{{ $question->number }}</a>
                     @endforeach
                 </nav>
+                {{-- What the colours of the boxes say, where Kiểm tra gives them (Luyện tập; rà UI 2026-12-15). --}}
+                @if (! $preview && $questions->contains('checkable', true))
+                    <ul class="lf-exam-legend" aria-label="{{ __('lf.LF_assessment_learner_legend') }}">
+                        <li><span class="lf-exam-legend__dot is-right" aria-hidden="true"></span>{{ __('lf.LF_assessment_learner_legend_right') }}</li>
+                        <li><span class="lf-exam-legend__dot is-pending" aria-hidden="true"></span>{{ __('lf.LF_assessment_learner_legend_pending') }}</li>
+                        <li><span class="lf-exam-legend__dot is-wrong" aria-hidden="true"></span>{{ __('lf.LF_assessment_learner_legend_wrong') }}</li>
+                        <li><span class="lf-exam-legend__dot is-answered" aria-hidden="true"></span>{{ __('lf.LF_assessment_learner_legend_unchecked') }}</li>
+                    </ul>
+                @endif
                 <p class="lf-exam-save" data-exam-save role="status" aria-live="polite"></p>
                 @unless ($preview)
                     <button type="submit" form="exam-form" class="student-button lf-exam-submit" data-exam-submit>{{ __('lf.LF_assessment_learner_submit') }}</button>

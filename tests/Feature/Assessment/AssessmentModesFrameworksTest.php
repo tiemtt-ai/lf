@@ -94,7 +94,7 @@ class AssessmentModesFrameworksTest extends TestCase
         $fourPoints = __('lf.LF_assessment_learner_fact_points', ['points' => '4']);
         // A choice is marked by its letter box (rà UI 2026-12-15).
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()->assertDontSeeText($fourPoints)
-            ->assertSee('class="lf-exam-option lf-exam-option--pick"', false);
+            ->assertSee('class="lf-exam-option lf-exam-option--pick"', false)->assertSee('class="lf-exam-legend"', false);
 
         // The wrong choice, checked: graded at once, then locked; right or wrong only.
         $checked = $this->actingAs($this->student)->postJson($check, ['question' => $vq['single_choice'], 'option_keys' => [1]], self::AJAX)
@@ -137,6 +137,8 @@ class AssessmentModesFrameworksTest extends TestCase
         [$before, $after] = explode('#', __('lf.LF_assessment_learner_fact_points', ['points' => '#']));
         $this->assertMatchesRegularExpression('#lf-exam-question__meta">'.preg_quote($before, '#').'[\d,.]+'.preg_quote($after, '#').'</span>#u', $examPaper);
         $this->assertStringNotContainsString(__('lf.LF_assessment_question_type_single_choice').' · ', $examPaper);
+        // No Kiểm tra, no colours to explain.
+        $this->assertStringNotContainsString('class="lf-exam-legend"', $examPaper);
         $this->actingAs($this->student)->postJson(self::SITE.'/assessments/attempts/'.$examAttempt.'/check', [
             'question' => $this->versionQuestions($exam)['single_choice'], 'option_keys' => [2],
         ], self::AJAX)->assertNotFound();
@@ -161,6 +163,8 @@ class AssessmentModesFrameworksTest extends TestCase
         $this->assertStringContainsString('Chống ngập lụt cho đồng bằng', $html);
         $this->assertStringContainsString('Đê ngăn lũ', $html);
         $this->assertStringContainsString(__('lf.LF_assessment_result_state_pending'), $html);
+        $this->assertStringContainsString(e(__('lf.LF_assessment_learner_waiting_hint_model')), $html);
+        $this->assertStringContainsString('lf-exam-details lf-exam-details--model', $html);
         $this->assertStringNotContainsString(__('lf.LF_assessment_learner_check_wrong'), $html);
         $answer = DB::table('core_assessment_answers')->where('attempt_id', $attempt)->where('quiz_version_question_id', $vq['essay'])->first();
         $this->assertNotNull($answer->checked_at);

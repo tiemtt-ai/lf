@@ -15,7 +15,14 @@
 <div class="lf-exam-checked" data-checked>
     {{-- A Tự luận is not graded by Kiểm tra: it waits for its teacher, its đáp án mẫu below (Amendment 1.26). --}}
     @if ($question->manual)
-        <p class="lf-exam-state lf-exam-checked__verdict is-pending" role="status">{{ __($answer?->grading_status === 'graded' ? 'lf.LF_assessment_learner_graded' : 'lf.LF_assessment_result_state_pending') }}</p>
+        @php $waiting = $answer?->grading_status !== 'graded'; @endphp
+        <div class="lf-exam-checked__head">
+            <p class="lf-exam-state lf-exam-checked__verdict is-pending" role="status">{{ __($waiting ? 'lf.LF_assessment_result_state_pending' : 'lf.LF_assessment_learner_graded') }}</p>
+            {{-- What Chờ chấm means to a young learner (rà UI 2026-12-15). --}}
+            @if ($waiting)
+                <p class="lf-exam-checked__hint" data-waiting-hint>{{ __(filled($question->reference_answer ?? null) ? 'lf.LF_assessment_learner_waiting_hint_model' : 'lf.LF_assessment_learner_waiting_hint') }}</p>
+            @endif
+        </div>
     @else
         <p @class(['lf-exam-state', 'lf-exam-checked__verdict', 'is-active' => (bool) $answer?->is_correct, 'is-pending' => $partial, 'is-wrong' => ! $answer?->is_correct && ! $partial]) role="status">
             {{ __($answer?->is_correct ? 'lf.LF_assessment_learner_check_right' : ($partial ? 'lf.LF_assessment_result_partial' : 'lf.LF_assessment_learner_check_wrong')) }}

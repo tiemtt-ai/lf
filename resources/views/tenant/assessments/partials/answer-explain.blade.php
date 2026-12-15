@@ -1,7 +1,7 @@
 {{-- Giải thích and Lời thoại (ADR-0036 D10.2): shown only once the answer may be seen. --}}
 {{-- Đáp án mẫu of a Tự luận in Luyện tập (Amendment 1.26): open, so it is read right after Kiểm tra. --}}
 @if (filled($question->reference_answer ?? null))
-    <details class="lf-exam-details" open data-reference-answer>
+    <details class="lf-exam-details lf-exam-details--model" open data-reference-answer>
         <summary>{{ __('lf.LF_assessment_learner_reference_answer') }}</summary>
         <div class="lf-exam-text">{{ \App\Services\Assessment\AssessmentMarkup::html($question->reference_answer, $question->format) }}</div>
     </details>

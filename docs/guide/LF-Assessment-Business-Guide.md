@@ -877,8 +877,12 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
 * **Trang làm bài** (rà giao diện 2026-12-15):
   * Khung bên phải có thanh tiến độ và ô số câu để nhảy tới từng câu. Ô của câu
     đã trả lời màu xanh dương. Ở Luyện tập, câu đã Kiểm tra đổi màu theo kết
-    quả: xanh lá là đúng, vàng là đúng một phần hoặc chờ chấm, đỏ là sai. Ô của
-    câu đang xem có viền đậm.
+    quả: xanh lá là đúng, vàng là đúng một phần hoặc chờ chấm, đỏ là sai. Dưới ô
+    số câu có chú thích màu (chỉ ở đề có nút Kiểm tra). Ô của câu đang xem có
+    viền đậm.
+  * Câu Tự luận đã Kiểm tra: cạnh nhãn Chờ chấm có dòng "Bạn tự so với đáp án
+    mẫu; giáo viên sẽ chấm câu này."; Đáp án mẫu nằm trong khung nền xanh lá
+    nhạt, đặt dưới khung bài làm để so.
   * Trên điện thoại, khung này là một thanh trên cùng. Bấm "Đã trả lời n / tổng"
     để mở hoặc đóng ô số câu.
   * Lựa chọn trắc nghiệm được đánh dấu bằng ô chữ cái A, B, C…, không có vòng
