@@ -20,6 +20,7 @@ use App\Services\Ai\UnavailableEmbeddingProvider;
 use App\Services\Ai\UnavailableVectorStore;
 use App\Services\Ai\UnavailableVisionInterpretationProvider;
 use App\Services\TeacherPermissions;
+use App\Support\LoginDoor;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -122,11 +123,10 @@ class AppServiceProvider extends ServiceProvider
                 'email' => $notifiable->getEmailForPasswordReset(),
             ];
 
-            if ($notifiable->role === 'student') {
-                $parameters['experience'] = 'student';
-            }
+            // The reset page opens in the door of the account's role (ADR-0043 D5).
+            $route = LoginDoor::isBackofficeRole($notifiable->role) ? 'admin.password.reset' : 'password.reset';
 
-            return url(route('password.reset', $parameters, false));
+            return url(route($route, $parameters, false));
         });
 
         VerifyEmail::createUrlUsing(function (object $notifiable): string {

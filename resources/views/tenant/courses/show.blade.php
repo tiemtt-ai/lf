@@ -68,7 +68,7 @@
                     </p>
                 @endif
                 @guest
-                    <a class="student-button" href="{{ route('login', ['experience' => 'student']) }}">{{ __('lf.LF_course_card_guest_login_register_purchase') }}</a>
+                    <a class="student-button" href="{{ route('login') }}">{{ __('lf.LF_course_card_guest_login_register_purchase') }}</a>
                 @else
                     @if ($state === 'expired')
                         <span class="lf-learn-badge is-muted">{{ __('lf.LF_course_card_status_expired') }}</span>

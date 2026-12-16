@@ -1,56 +1,51 @@
-<x-auth-layout>
-    <section class="auth-login-card auth-forgot-card" aria-labelledby="reset-password-title">
-        <div class="auth-page-heading">
-            <h1 id="reset-password-title">{{ __('lf.LF_auth_reset_title') }}</h1>
-        </div>
+@extends('layouts.tenant')
 
-        <form method="POST" action="{{ route('password.store') }}">
-            @csrf
-            <input type="hidden" name="token" value="{{ $request->route('token') }}">
+@section('title', __('lf.LF_auth_reset_title').' | '.__('lf.LF_common_brand_student_name'))
+@section('tenant_page_class', 'student-page--login')
 
-            <div class="auth-field">
-                <label class="auth-label" for="email">{{ __('lf.LF_common_label_email') }}</label>
-                <input id="email" class="auth-input" type="email" name="email"
-                       value="{{ old('email', $request->email) }}"
-                       placeholder="{{ __('lf.LF_auth_forgot_email_placeholder') }}"
-                       required autofocus autocomplete="username">
-                <x-input-error :messages="$errors->get('email')" class="auth-error" />
-            </div>
-
-            <div class="auth-field" x-data="{ visible: false }">
-                <label class="auth-label" for="password">{{ __('lf.LF_common_label_password') }}</label>
-                <div class="auth-input-wrap">
-                    <input id="password" class="auth-input auth-password-input" type="password"
-                           x-bind:type="visible ? 'text' : 'password'" name="password"
-                           placeholder="{{ __('lf.LF_profile_placeholder_new_password') }}"
-                           aria-describedby="reset-password-help" required autocomplete="new-password">
-                    <button class="auth-password-toggle" type="button" x-on:click="visible = ! visible"
-                            x-bind:aria-label="visible ? @js(__('lf.LF_auth_login_hide_password')) : @js(__('lf.LF_auth_login_show_password'))">
-                        <svg x-show="! visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.75"></circle></svg>
-                        <svg x-show="visible" x-cloak viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 6.15A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a15 15 0 0 1-2.1 2.75M6.2 6.2C3.8 7.85 2.5 12 2.5 12s3.5 6 9.5 6a9.8 9.8 0 0 0 3.15-.52M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
-                    </button>
+@section('content')
+    <div class="student-login-shell">
+        <section class="student-card student-profile-card" aria-labelledby="student-reset-title" x-data="{ visible: false }">
+            <header class="student-page-heading">
+                <h1 id="student-reset-title">{{ __('lf.LF_auth_reset_title') }}</h1>
+                <p id="student-reset-help">{{ __('lf.LF_profile_help_new_password') }}</p>
+            </header>
+            <form method="POST" action="{{ route('password.store') }}">
+                @csrf
+                <input type="hidden" name="token" value="{{ $request->route('token') }}">
+                <div class="student-form-grid">
+                    <div class="student-form-group student-form-span">
+                        <label class="student-form-label" for="email">{{ __('lf.LF_common_label_email') }}</label>
+                        <input id="email" class="student-form-control" type="email" name="email"
+                               value="{{ old('email', $request->query('email')) }}"
+                               placeholder="{{ __('lf.LF_auth_forgot_email_placeholder') }}" required autofocus autocomplete="username"
+                               aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"
+                               @if ($errors->has('email')) aria-describedby="student-reset-email-error" @endif>
+                        <x-input-error id="student-reset-email-error" :messages="$errors->get('email')" class="student-alert is-danger" />
+                    </div>
+                    @foreach (['password' => 'LF_common_label_password', 'password_confirmation' => 'LF_common_label_confirm_password'] as $field => $label)
+                        <div class="student-form-group student-form-span">
+                            <label class="student-form-label" for="{{ $field }}">{{ __('lf.'.$label) }}</label>
+                            <input id="{{ $field }}" class="student-form-control" type="password" name="{{ $field }}"
+                                   x-bind:type="visible ? 'text' : 'password'" required autocomplete="new-password"
+                                   placeholder="{{ __('lf.'.($field === 'password' ? 'LF_profile_placeholder_new_password' : 'LF_profile_placeholder_confirm_new_password')) }}"
+                                   aria-invalid="{{ $errors->has($field) ? 'true' : 'false' }}"
+                                   aria-describedby="student-reset-help{{ $errors->has($field) ? ' student-reset-'.$field.'-error' : '' }}">
+                            <x-input-error :id="'student-reset-'.$field.'-error'" :messages="$errors->get($field)" class="student-alert is-danger" />
+                        </div>
+                    @endforeach
                 </div>
-                <p id="reset-password-help" class="auth-field-help">{{ __('lf.LF_profile_help_new_password') }}</p>
-                <x-input-error :messages="$errors->get('password')" class="auth-error" />
-            </div>
-
-            <div class="auth-field" x-data="{ visible: false }">
-                <label class="auth-label" for="password_confirmation">{{ __('lf.LF_common_label_confirm_password') }}</label>
-                <div class="auth-input-wrap">
-                    <input id="password_confirmation" class="auth-input auth-password-input" type="password"
-                           x-bind:type="visible ? 'text' : 'password'" name="password_confirmation"
-                           placeholder="{{ __('lf.LF_profile_placeholder_confirm_new_password') }}"
-                           required autocomplete="new-password">
-                    <button class="auth-password-toggle" type="button" x-on:click="visible = ! visible"
-                            x-bind:aria-label="visible ? @js(__('lf.LF_auth_login_hide_password')) : @js(__('lf.LF_auth_login_show_password'))">
-                        <svg x-show="! visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.75"></circle></svg>
-                        <svg x-show="visible" x-cloak viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 6.15A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a15 15 0 0 1-2.1 2.75M6.2 6.2C3.8 7.85 2.5 12 2.5 12s3.5 6 9.5 6a9.8 9.8 0 0 0 3.15-.52M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
-                    </button>
+                <div class="student-login-options">
+                    <label class="student-login-remember" for="show-passwords">
+                        <input id="show-passwords" type="checkbox" x-model="visible">
+                        <span>{{ __('lf.LF_auth_login_show_password') }}</span>
+                    </label>
                 </div>
-                <x-input-error :messages="$errors->get('password_confirmation')" class="auth-error" />
+                <button class="student-button student-login-submit" type="submit">{{ __('lf.LF_auth_reset_title') }}</button>
+            </form>
+            <div class="student-login-options">
+                <a class="student-login-recovery" href="{{ route('login') }}">{{ __('lf.LF_auth_forgot_back_login') }}</a>
             </div>
-
-            <button class="auth-submit" type="submit">{{ __('lf.LF_auth_reset_title') }}</button>
-        </form>
-    </section>
-</x-auth-layout>
+        </section>
+    </div>
+@endsection

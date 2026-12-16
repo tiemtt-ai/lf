@@ -115,7 +115,7 @@
 
                             <div class="lf-my-exam__actions">
                                 @guest
-                                    <a class="lf-my-exam__btn lf-my-exam__btn--primary" href="{{ route('login', ['experience' => 'student']) }}">{{ __('lf.LF_assessment_learner_login_to_register') }}</a>
+                                    <a class="lf-my-exam__btn lf-my-exam__btn--primary" href="{{ route('login') }}">{{ __('lf.LF_assessment_learner_login_to_register') }}</a>
                                 @else
                                     @if ($isRegistered)
                                         <a class="lf-my-exam__btn" href="{{ route('student.courses.index', ['tab' => 'exams']) }}">{{ __('lf.LF_assessment_learner_go_mine') }} <span aria-hidden="true">→</span></a>

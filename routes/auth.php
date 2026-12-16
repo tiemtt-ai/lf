@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     /*
     |--------------------------------------------------------------------------
-    | Tenant Login
+    | Tenant Login: two doors, one mechanism (ADR-0043)
     |--------------------------------------------------------------------------
     */
 
@@ -19,6 +19,11 @@ Route::middleware('guest')->group(function () {
         ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
+
+    // Back office door for customer_admin and teacher (ADR-0043): same mechanism,
+    // back office look. Forms post to the shared login / password routes.
+    Route::get('admin/login', [AuthenticatedSessionController::class, 'create'])
+        ->name('admin.login');
 
     /*
     |--------------------------------------------------------------------------
@@ -35,6 +40,12 @@ Route::middleware('guest')->group(function () {
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
         ->name('password.reset');
+
+    Route::get('admin/forgot-password', [PasswordResetLinkController::class, 'create'])
+        ->name('admin.password.request');
+
+    Route::get('admin/reset-password/{token}', [NewPasswordController::class, 'create'])
+        ->name('admin.password.reset');
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->name('password.store');

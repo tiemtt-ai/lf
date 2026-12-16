@@ -6,7 +6,6 @@ use App\Services\LiveClassAttendanceCheckIn;
 use App\Services\LiveClassAttendanceDevice;
 use App\Services\LiveClassWhiteboardService;
 use App\Support\LiveClassBoardContext;
-use App\Support\LoginExperience;
 use App\Support\TenantContext;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -85,7 +84,7 @@ final class LiveClassAttendanceCheckInController extends Controller
         if (! $user && $pending) {
             $request->session()->put(self::RETURN_TO, $page);
 
-            return redirect()->to(LoginExperience::studentUrl());
+            return redirect()->route('login');
         }
 
         return view('liveclass-attendance.check-in', [

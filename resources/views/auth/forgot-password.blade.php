@@ -1,37 +1,37 @@
-<x-auth-layout>
-    <section class="auth-login-card auth-forgot-card" aria-labelledby="forgot-password-title">
-        <div class="auth-page-heading">
-            <h1 id="forgot-password-title">{{ __('lf.LF_auth_forgot_title') }}</h1>
-        </div>
+@extends('layouts.tenant')
 
-        <p class="auth-help-text">
-            {{ __('lf.LF_auth_forgot_description') }}
-        </p>
+@section('title', __('lf.LF_auth_forgot_title').' | '.__('lf.LF_common_brand_student_name'))
+@section('tenant_page_class', 'student-page--login')
 
-        <x-auth-session-status class="auth-session-status" :status="session('status')" />
+@section('content')
+    <div class="student-login-shell">
+        <section class="student-card student-profile-card" aria-labelledby="student-forgot-title">
+            <header class="student-page-heading">
+                <h1 id="student-forgot-title">{{ __('lf.LF_auth_forgot_title') }}</h1>
+                <p>{{ __('lf.LF_auth_forgot_description') }}</p>
+            </header>
 
-        <form method="POST" action="{{ route('password.email') }}">
-            @csrf
+            <x-auth-session-status class="student-alert is-success" :status="session('status')" />
 
-            <div class="auth-field">
-                <label class="auth-label" for="email">{{ __('lf.LF_common_label_email') }}</label>
-                <input id="email"
-                       class="auth-input"
-                       type="email"
-                       name="email"
-                       value="{{ old('email') }}"
-                       placeholder="{{ __('lf.LF_auth_forgot_email_placeholder') }}"
-                       required
-                       autofocus
-                       autocomplete="email">
-                <x-input-error :messages="$errors->get('email')" class="auth-error" />
+            <form method="POST" action="{{ route('password.email') }}">
+                @csrf
+                <div class="student-form-group">
+                    <label class="student-form-label" for="email">{{ __('lf.LF_common_label_email') }}</label>
+                    <input id="email" class="student-form-control" type="email" name="email"
+                           value="{{ old('email') }}" placeholder="{{ __('lf.LF_auth_forgot_email_placeholder') }}"
+                           required autofocus autocomplete="email"
+                           aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"
+                           @if ($errors->has('email')) aria-describedby="student-forgot-email-error" @endif>
+                    <x-input-error id="student-forgot-email-error" :messages="$errors->get('email')" class="student-alert is-danger" />
+                </div>
+                <div class="student-form-actions">
+                    <button class="student-button student-login-submit" type="submit">{{ __('lf.LF_auth_forgot_send_link') }}</button>
+                </div>
+            </form>
+
+            <div class="student-login-options">
+                <a class="student-login-recovery" href="{{ route('login') }}">{{ __('lf.LF_auth_forgot_back_login') }}</a>
             </div>
-
-            <button class="auth-submit" type="submit">{{ __('lf.LF_auth_forgot_send_link') }}</button>
-        </form>
-
-        <div class="auth-back-row">
-            <a class="auth-forgot-link" href="{{ route('login') }}">{{ __('lf.LF_auth_forgot_back_login') }}</a>
-        </div>
-    </section>
-</x-auth-layout>
+        </section>
+    </div>
+@endsection

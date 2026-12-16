@@ -1191,7 +1191,7 @@ class CourseCategoryManagementTest extends TestCase
         $student = $this->createUser($customerId, 'student');
 
         $this->get('https://tenant-a.localhost/admin/course-categories')
-            ->assertRedirect('https://tenant-a.localhost/login');
+            ->assertRedirect('https://tenant-a.localhost/admin/login');
 
         $this->actingAs($student)
             ->get('https://tenant-a.localhost/admin/course-categories')

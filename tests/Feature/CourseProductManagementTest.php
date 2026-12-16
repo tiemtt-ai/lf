@@ -1054,7 +1054,7 @@ class CourseProductManagementTest extends TestCase
         $productId = $this->createProduct($customerId, 'TOPIK', 'topik');
 
         $this->get('https://tenant-a.localhost/admin/course-products')
-            ->assertRedirect('https://tenant-a.localhost/login');
+            ->assertRedirect('https://tenant-a.localhost/admin/login');
 
         foreach ([$teacher, $student] as $user) {
             $this->actingAs($user)
@@ -1854,11 +1854,11 @@ class CourseProductManagementTest extends TestCase
         $this->post(
             "https://tenant-a.localhost/admin/course-products/{$productId}/items",
             $this->validProductItemData(['version_id' => $versionId])
-        )->assertRedirect('https://tenant-a.localhost/login');
+        )->assertRedirect('https://tenant-a.localhost/admin/login');
 
         $this->delete(
             "https://tenant-a.localhost/admin/course-products/{$productId}/items/{$itemId}"
-        )->assertRedirect('https://tenant-a.localhost/login');
+        )->assertRedirect('https://tenant-a.localhost/admin/login');
 
         foreach ([$teacher, $student] as $user) {
             $this->actingAs($user)
@@ -2172,11 +2172,11 @@ class CourseProductManagementTest extends TestCase
             $this->validProductRelationData([
                 'related_product_id' => $relatedProductId,
             ])
-        )->assertRedirect('https://tenant-a.localhost/login');
+        )->assertRedirect('https://tenant-a.localhost/admin/login');
 
         $this->delete(
             "https://tenant-a.localhost/admin/course-products/{$productId}/relations/{$relationId}"
-        )->assertRedirect('https://tenant-a.localhost/login');
+        )->assertRedirect('https://tenant-a.localhost/admin/login');
 
         foreach ([$teacher, $student] as $user) {
             $this->actingAs($user)

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\LoginDoor;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class PasswordResetLinkController extends Controller
     {
         abort_if(TenantContext::customerId() === null, 404);
 
-        return view($request->query('experience') === 'student' ? 'auth.student-forgot-password' : 'auth.forgot-password');
+        return view(LoginDoor::isBackoffice($request) ? 'auth.backoffice.forgot-password' : 'auth.forgot-password');
     }
 
     /**

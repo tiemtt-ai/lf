@@ -962,12 +962,12 @@ class LiveClassAttendanceCheckInTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         $this->get($url)->assertRedirect($page);
-        $this->get($page)->assertRedirect(self::HOST.'/login?experience=student');
+        $this->get($page)->assertRedirect(self::HOST.'/login');
         $this->assertSame($page, session(LiveClassAttendanceCheckInController::RETURN_TO));
 
         // Signing in takes a few minutes; the code has long expired.
         Carbon::setTestNow(Carbon::now()->addMinutes(3));
-        $this->post(self::HOST.'/login?experience=student', ['email' => $student->email, 'password' => 'password123'])
+        $this->post(self::HOST.'/login', ['email' => $student->email, 'password' => 'password123'])
             ->assertRedirect($page);
         $this->post($page)->assertRedirect($page);
         $this->assertSame('2026-07-04 16:00:00',
@@ -975,7 +975,7 @@ class LiveClassAttendanceCheckInTest extends TestCase
 
         // Without a pending check-in the student sign-in lands on "Khóa học của tôi".
         $this->post(self::HOST.'/logout');
-        $this->post(self::HOST.'/login?experience=student', ['email' => $student->email, 'password' => 'password123'])
+        $this->post(self::HOST.'/login', ['email' => $student->email, 'password' => 'password123'])
             ->assertRedirect(self::HOST.'/my-courses');
     }
 

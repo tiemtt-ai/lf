@@ -96,7 +96,7 @@ class AdminUserPopupTest extends TestCase
         $this->actingAs($admin)->putJson('https://tenant-a.localhost/admin/users/'.$admin->id, ['password_reset' => 1, 'current_password' => 'wrong', 'password' => 'Another-new-pass-88', 'password_confirmation' => 'Another-new-pass-88'])
             ->assertStatus(422)->assertJsonValidationErrors(['current_password']);
         $this->actingAs($admin)->putJson('https://tenant-a.localhost/admin/users/'.$admin->id, ['password_reset' => 1, 'current_password' => 'password123', 'password' => 'Another-new-pass-88', 'password_confirmation' => 'Another-new-pass-88'])
-            ->assertOk()->assertJson(['redirect' => 'https://tenant-a.localhost/login']);
+            ->assertOk()->assertJson(['redirect' => 'https://tenant-a.localhost/admin/login']);
         $this->assertGuest();
     }
 

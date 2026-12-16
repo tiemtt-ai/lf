@@ -165,7 +165,7 @@ class LocaleSwitcherTest extends TestCase
             ->assertRedirect('https://tenant-a.localhost/');
 
         $this->get('https://tenant-a.localhost/my-courses')
-            ->assertRedirect('https://tenant-a.localhost/login?experience=student');
+            ->assertRedirect('https://tenant-a.localhost/login');
     }
 
     private function createTenant(): int

@@ -1,12 +1,12 @@
 # LF-Core-Auth.md
 
-Version: 1.1
+Version: 1.2
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-11-17
+Last Updated: 2026-12-16
 
 Document Path: core/LF-Core-Auth.md
 
@@ -310,33 +310,44 @@ làm nền tảng xác thực.
 
 # Login Endpoint
 
-Duy nhất:
+Hai cửa trên tên miền trung tâm
+([ADR-0043](../adr/ADR-0043-Two-Login-Doors.md)):
 
-```text
-/login
-```
+| Cửa | Dành cho | Giao diện |
+|---|---|---|
+| `/login` | Học viên | Website của trung tâm |
+| `/admin/login` | Quản trị và giáo viên | Màn hình quản trị |
+
+Quên và đặt lại mật khẩu cũng có hai giao diện: `/forgot-password`,
+`/reset-password/{token}` và `/admin/forgot-password`,
+`/admin/reset-password/{token}`. Link trong email chọn theo vai của tài khoản.
 
 ---
 
 # Design Rule
 
-Không sử dụng login endpoint riêng theo role.
+Hai cửa chỉ khác giao diện. Xác định trung tâm, xác thực, giới hạn số lần thử
+(email + IP, một khoá cho cả hai cửa) và phiên đăng nhập dùng chung.
 
-```text
-One Login Endpoint
+Cửa nào cũng nhận mọi vai và chuyển theo vai; không chặn "sai cửa". Sai email
+hoặc mật khẩu báo cùng một câu, không lộ vai.
 
-/login
-```
+Không có cửa thứ ba theo vai (`/admin-login`, `/teacher-login`,
+`/student-login`, `/teacher/login`).
+
+`/login?experience=student` cũ chuyển hẳn (301) về `/login`.
 
 ---
 
-# Why Single Login
+# Why Two Doors
 
-Giảm:
+Học viên là số đông và cần link ngắn nhất trên website của trung tâm. Quản trị
+và giáo viên cần màn hình riêng, không lẫn menu bán khóa học. Một cơ chế chung
+giữ:
 
-* complexity
-* maintenance cost
-* user confusion
+* complexity thấp
+* maintenance cost thấp
+* không ai bị kẹt vì vào nhầm cửa
 
 ---
 
@@ -450,48 +461,26 @@ Responsibilities:
 
 # Redirect Strategy
 
-Sau khi login:
+Sau khi login, ở cửa nào cũng vậy:
 
-```php
-switch ($user->role) {
+| Vai | Đến |
+|---|---|
+| `customer_admin` | `/admin` |
+| `teacher` | `/teacher` |
+| `student` | `/my-courses`, hoặc trang điểm danh QR nếu học viên mở link điểm danh trước khi đăng nhập |
 
-    case 'customer_admin':
-        return redirect('/admin');
+Đăng xuất: học viên về `/login`, quản trị và giáo viên về `/admin/login`.
 
-    case 'teacher':
-        return redirect('/teacher');
-
-    case 'student':
-        return redirect('/');
-
-    default:
-        abort(403);
-}
-```
+Khách chưa đăng nhập mở trang `admin.*` hoặc `teacher.*` về `/admin/login`;
+các trang khác về `/login`.
 
 ---
 
 # Student Authentication Experience
 
-Sau khi login, Student quay về:
+Student đăng nhập ở `/login` trên Tenant Website và học trên Tenant Website.
 
-```text
-/
-```
-
-Website Tenant hiển thị Personalized Student Mode với:
-
-```text
-My Courses
-
-Learning History
-
-AI Tutor
-
-Student Profile
-```
-
-Không tạo login endpoint hoặc portal riêng theo role cho Student.
+Không tạo portal riêng cho Student.
 
 ---
 
@@ -850,7 +839,7 @@ SAML
 
 # Core Authentication Principles
 
-1. One Login System
+1. One Login System (hai cửa, một cơ chế — ADR-0043)
 
 2. Tenant First
 

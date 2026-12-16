@@ -108,7 +108,7 @@ class TenantAuthenticationSecurityTest extends TestCase
 
         $this->actingAs($user->fresh())
             ->post('https://tenant-a.localhost/logout')
-            ->assertRedirect('https://tenant-a.localhost/login');
+            ->assertRedirect('https://tenant-a.localhost/admin/login');
         $this->assertGuest();
     }
 

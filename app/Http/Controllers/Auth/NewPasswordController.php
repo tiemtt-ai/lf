@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\LoginDoor;
 use App\Support\TenantContext;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +26,7 @@ class NewPasswordController extends Controller
         abort_if(TenantContext::customerId() === null, 404);
 
         return view(
-            $request->query('experience') === 'student' ? 'auth.student-reset-password' : 'auth.reset-password',
+            LoginDoor::isBackoffice($request) ? 'auth.backoffice.reset-password' : 'auth.reset-password',
             ['request' => $request]
         );
     }
@@ -47,13 +48,17 @@ class NewPasswordController extends Controller
 
         abort_if($customerId === null, 404);
 
+        $role = null;
+
         $status = Password::reset(
             [
                 ...$request->only('email', 'password', 'password_confirmation', 'token'),
                 'customer_id' => $customerId,
                 'status' => 'active',
             ],
-            function (User $user) use ($request) {
+            function (User $user) use ($request, &$role) {
+                $role = $user->role;
+
                 $user->forceFill([
                     'password' => Hash::make($request->password),
                     'remember_token' => Str::random(60),
@@ -68,7 +73,7 @@ class NewPasswordController extends Controller
         }
 
         return $status == Password::PASSWORD_RESET
-                    ? redirect()->route('login', $request->query('experience') === 'student' ? ['experience' => 'student'] : [])->with('status', __($status))
+                    ? redirect()->to(LoginDoor::urlForRole($role))->with('status', __($status))
                     : back()->withInput($request->only('email'))
                         ->withErrors(['email' => __($status)]);
     }

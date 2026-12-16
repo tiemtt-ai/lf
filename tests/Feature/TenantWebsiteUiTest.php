@@ -83,7 +83,7 @@ class TenantWebsiteUiTest extends TestCase
 
         foreach ($paths as $path) {
             $this->get('https://tenant-a.localhost'.$path)
-                ->assertRedirect('https://tenant-a.localhost/login?experience=student');
+                ->assertRedirect('https://tenant-a.localhost/login');
         }
 
         foreach ($paths as $path) {

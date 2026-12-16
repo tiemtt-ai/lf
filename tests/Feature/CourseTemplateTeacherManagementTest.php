@@ -537,7 +537,7 @@ class CourseTemplateTeacherManagementTest extends TestCase
         $url = $this->assignmentCollectionUrl('admin', $templateId).'/create';
 
         $this->get($url)
-            ->assertRedirect('https://tenant-a.localhost/login');
+            ->assertRedirect('https://tenant-a.localhost/admin/login');
         $this->actingAs($student)
             ->get($url)
             ->assertForbidden();

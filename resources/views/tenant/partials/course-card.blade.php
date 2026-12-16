@@ -76,7 +76,7 @@
                 @endif
 
                 @guest
-                    <a class="sb2b-course-view sb2b-course-register" href="{{ route('login', ['experience' => 'student']) }}">{{ __('lf.LF_course_card_guest_login_register_purchase') }}</a>
+                    <a class="sb2b-course-view sb2b-course-register" href="{{ route('login') }}">{{ __('lf.LF_course_card_guest_login_register_purchase') }}</a>
                 @else
                     @if ($state === 'expired')
                         <button type="button" class="sb2b-course-view sb2b-course-reregister" data-coming-soon aria-disabled="true">{{ __('lf.LF_my_learning_reregister') }}</button>

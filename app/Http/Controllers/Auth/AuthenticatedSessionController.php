@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\LiveClassAttendanceCheckInController;
 use App\Http\Requests\Auth\LoginRequest;
-use App\Support\LoginExperience;
+use App\Support\LoginDoor;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,13 +14,18 @@ use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
 {
-    public function create(Request $request): View
+    public function create(Request $request): View|RedirectResponse
     {
         if (TenantContext::customerId() === null) {
             abort(404);
         }
 
-        return view(LoginExperience::isStudent($request) ? 'auth.student-login' : 'auth.login');
+        // The old learner link `/login?experience=student` moved to plain `/login` (ADR-0043 D6).
+        if ($request->query->has('experience')) {
+            return redirect()->route(LoginDoor::isBackoffice($request) ? 'admin.login' : 'login', [], 301);
+        }
+
+        return view(LoginDoor::isBackoffice($request) ? 'auth.backoffice.login' : 'auth.login');
     }
 
     public function store(LoginRequest $request): RedirectResponse
@@ -62,24 +67,7 @@ class AuthenticatedSessionController extends Controller
             abort(403, 'You do not have permission to access this application.');
         }
 
-        if (! LoginExperience::acceptsRole($request, $user->role)) {
-            $studentExperience = LoginExperience::isStudent($request);
-
-            Auth::logout();
-
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            // Credentials were valid, so this is guidance rather than a field error.
-            return redirect()
-                ->to($studentExperience ? LoginExperience::studentUrl() : route('login'))
-                ->withInput($request->only('email'))
-                ->with('login_role_notice', [
-                    'account' => $user->role === 'student' ? 'student' : 'backoffice',
-                    'url' => LoginExperience::urlForRole($user->role),
-                ]);
-        }
-
+        // Either door accepts every role and redirects by role (ADR-0043 D3).
         return match ($user->role) {
             'customer_admin' => redirect()->route('admin.dashboard'),
             'teacher' => redirect()->route('teacher.dashboard'),
@@ -108,7 +96,7 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerateToken();
 
         if (TenantContext::customerId() !== null) {
-            return redirect()->to(LoginExperience::urlForRole($role));
+            return redirect()->to(LoginDoor::urlForRole($role));
         }
 
         return redirect()->route('public.home');

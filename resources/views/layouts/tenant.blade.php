@@ -162,7 +162,7 @@
 
                     {{-- The sign-in pages already are the login; no second button in the header. --}}
                     @unless ($studentMode || request()->routeIs('login', 'password.request', 'password.reset'))
-                        <a class="sb2b-login" href="{{ route('login', ['experience' => 'student']) }}">{{ __('lf.LF_navigation_menu_guest_login') }}</a>
+                        <a class="sb2b-login" href="{{ route('login') }}">{{ __('lf.LF_navigation_menu_guest_login') }}</a>
                     @endunless
 
                     <details class="sb2b-mobile-menu">

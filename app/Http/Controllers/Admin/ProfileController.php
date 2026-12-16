@@ -131,11 +131,11 @@ class ProfileController extends Controller
             $message = __('lf.LF_auth_message_password_changed_login_again');
             session()->flash('status', $message);
 
-            return response()->json(['message' => $message, 'redirect' => route('login')]);
+            return response()->json(['message' => $message, 'redirect' => route('admin.login')]);
         }
 
         return redirect()
-            ->route('login')
+            ->route('admin.login')
             ->with('status', __('lf.LF_auth_message_password_changed_login_again'));
     }
 

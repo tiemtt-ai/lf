@@ -315,7 +315,7 @@ class MediaCategoryManagementTest extends TestCase
         $teacher = $this->createUser($customerId, 'teacher');
 
         $this->get('https://tenant-a.localhost/admin/media-categories')
-            ->assertRedirect('https://tenant-a.localhost/login');
+            ->assertRedirect('https://tenant-a.localhost/admin/login');
 
         $this->actingAs($student)
             ->get('https://tenant-a.localhost/admin/media-categories')

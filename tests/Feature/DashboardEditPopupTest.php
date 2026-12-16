@@ -111,7 +111,7 @@ class DashboardEditPopupTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors(['current_password']);
 
         $this->actingAs($teacher)->patchJson('https://tenant-a.localhost/teacher/profile/password', ['current_password' => 'password123', 'password' => 'new-password-456', 'password_confirmation' => 'new-password-456'])
-            ->assertOk()->assertJson(['redirect' => 'https://tenant-a.localhost/login', 'message' => __('lf.LF_auth_message_password_changed_login_again')]);
+            ->assertOk()->assertJson(['redirect' => 'https://tenant-a.localhost/admin/login', 'message' => __('lf.LF_auth_message_password_changed_login_again')]);
         $this->assertGuest();
         $this->assertTrue(Hash::check('new-password-456', $teacher->fresh()->password));
     }

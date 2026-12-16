@@ -42,10 +42,10 @@ class AuthFlowTest extends TestCase
             $destinationUrl = 'https://tenant-a.localhost'.$destination;
 
             $loginUrl = $role === 'student'
-                ? 'https://tenant-a.localhost/login?experience=student'
-                : 'https://tenant-a.localhost/login';
+                ? 'https://tenant-a.localhost/login'
+                : 'https://tenant-a.localhost/admin/login';
 
-            $this->post($loginUrl, [
+            $this->post('https://tenant-a.localhost/login', [
                 'email' => $user->email,
                 'password' => 'password123',
             ])->assertRedirect($destinationUrl);
@@ -58,34 +58,36 @@ class AuthFlowTest extends TestCase
         }
     }
 
-    public function test_student_entry_uses_public_login_without_changing_backoffice_login(): void
+    public function test_learner_door_uses_tenant_website_and_backoffice_door_keeps_its_look(): void
     {
         $this->createTenant();
 
-        $this->get('https://tenant-a.localhost/login?experience=student')
+        $this->get('https://tenant-a.localhost/login')
             ->assertOk()
-            ->assertViewIs('auth.student-login')
-            ->assertSee('student-login-title', false)
+            ->assertViewIs('auth.login')
+            ->assertSee('id="login-title"', false)
             ->assertSee('sb2b-header', false)
             ->assertSee('sb2b-footer', false)
             ->assertDontSee('auth-header-top', false)
             ->assertDontSee('lf-login-header', false);
 
-        $this->get('https://tenant-a.localhost/login')
+        $this->get('https://tenant-a.localhost/admin/login')
             ->assertOk()
-            ->assertViewIs('auth.login')
+            ->assertViewIs('auth.backoffice.login')
             ->assertSee('lf-login-header', false);
 
         $this->get('https://tenant-a.localhost/')
             ->assertOk()
-            ->assertSee('/login?experience=student', false);
+            ->assertSee('href="https://tenant-a.localhost/login"', false)
+            ->assertDontSee('experience=student', false)
+            ->assertDontSee('/admin/login', false);
 
-        $this->from('https://tenant-a.localhost/login?experience=student')
-            ->post('https://tenant-a.localhost/login?experience=student', [
+        $this->from('https://tenant-a.localhost/login')
+            ->post('https://tenant-a.localhost/login', [
                 'email' => 'missing@example.test',
                 'password' => 'wrong-password',
             ])
-            ->assertRedirect('https://tenant-a.localhost/login?experience=student')
+            ->assertRedirect('https://tenant-a.localhost/login')
             ->assertSessionHasErrors('email');
         $this->assertGuest();
     }
@@ -140,13 +142,13 @@ class AuthFlowTest extends TestCase
     public function test_student_password_recovery_reuses_tenant_shell_and_preserves_context(): void
     {
         $this->createTenant();
-        $url = 'https://tenant-a.localhost/forgot-password?experience=student';
+        $url = 'https://tenant-a.localhost/forgot-password';
 
         $this->get($url)->assertOk()
-            ->assertViewIs('auth.student-forgot-password')
+            ->assertViewIs('auth.forgot-password')
             ->assertSee('sb2b-header', false)
             ->assertSee('sb2b-footer', false)
-            ->assertSee('/login?experience=student', false)
+            ->assertSee('href="https://tenant-a.localhost/login"', false)
             ->assertDontSee('auth-header-top', false);
 
         $this->from($url)->post($url, ['email' => 'invalid'])
@@ -155,10 +157,9 @@ class AuthFlowTest extends TestCase
         $this->from($url)->post($url, ['email' => 'unknown@example.test'])
             ->assertRedirect($url)->assertSessionHas('status');
 
-        $this->get('https://tenant-a.localhost/forgot-password')
-            ->assertOk()->assertViewIs('auth.forgot-password')
-            ->assertSee('href="https://tenant-a.localhost/login"', false)
-            ->assertDontSee('class="auth-forgot-link" href="https://tenant-a.localhost/login?experience=student"', false);
+        $this->get('https://tenant-a.localhost/admin/forgot-password')
+            ->assertOk()->assertViewIs('auth.backoffice.forgot-password')
+            ->assertSee('class="auth-forgot-link" href="https://tenant-a.localhost/admin/login"', false);
     }
 
     public function test_student_reset_email_and_form_keep_student_presentation(): void
@@ -167,27 +168,27 @@ class AuthFlowTest extends TestCase
         $customerId = $this->createTenant();
         $user = $this->createUser($customerId, 'student', verified: true);
         $token = Password::createToken($user);
-        $url = 'https://tenant-a.localhost/reset-password/'.$token.'?email='.urlencode($user->email).'&experience=student';
+        $url = 'https://tenant-a.localhost/reset-password/'.$token.'?email='.urlencode($user->email);
 
-        $this->get($url)->assertOk()->assertViewIs('auth.student-reset-password')
+        $this->get($url)->assertOk()->assertViewIs('auth.reset-password')
             ->assertSee('sb2b-header', false)->assertSee('sb2b-footer', false)
             ->assertDontSee('auth-header-top', false);
 
-        $this->from($url)->post('https://tenant-a.localhost/reset-password?experience=student', [
+        $this->from($url)->post('https://tenant-a.localhost/reset-password', [
             'token' => 'invalid', 'email' => $user->email,
             'password' => 'student-new-456', 'password_confirmation' => 'student-new-456',
         ])->assertRedirect($url)->assertSessionHasErrors('email');
         $this->assertTrue(Hash::check('password123', $user->fresh()->password));
 
-        $this->post('https://tenant-a.localhost/reset-password?experience=student', [
+        $this->post('https://tenant-a.localhost/reset-password', [
             'token' => $token, 'email' => $user->email,
             'password' => 'student-new-456', 'password_confirmation' => 'student-new-456',
-        ])->assertRedirect('https://tenant-a.localhost/login?experience=student');
+        ])->assertRedirect('https://tenant-a.localhost/login');
         $this->assertTrue(Hash::check('student-new-456', $user->fresh()->password));
 
         $user->sendPasswordResetNotification('presentation-test-token');
         Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
-            $this->assertStringContainsString('experience=student', $notification->toMail($user)->actionUrl);
+            $this->assertStringStartsWith('https://tenant-a.localhost/reset-password/presentation-test-token?', $notification->toMail($user)->actionUrl);
 
             return true;
         });
@@ -199,9 +200,9 @@ class AuthFlowTest extends TestCase
         $user = $this->createUser($customerId, 'teacher', verified: true);
         $token = Password::createToken($user);
 
-        $this->get('https://tenant-a.localhost/forgot-password')->assertOk();
+        $this->get('https://tenant-a.localhost/admin/forgot-password')->assertOk();
 
-        $this->get('https://tenant-a.localhost/reset-password/'.$token.'?email='.urlencode($user->email))
+        $this->get('https://tenant-a.localhost/admin/reset-password/'.$token.'?email='.urlencode($user->email))
             ->assertOk()
             ->assertSee('class="auth-login-card auth-forgot-card"', false)
             ->assertSee('class="auth-input auth-password-input"', false)
@@ -231,7 +232,7 @@ class AuthFlowTest extends TestCase
             'email' => $user->email,
             'password' => 'new-password-456',
             'password_confirmation' => 'new-password-456',
-        ])->assertRedirect('https://tenant-a.localhost/login');
+        ])->assertRedirect('https://tenant-a.localhost/admin/login');
 
         $this->assertTrue(Hash::check('new-password-456', $user->fresh()->password));
     }

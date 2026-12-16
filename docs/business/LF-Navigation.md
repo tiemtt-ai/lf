@@ -1,12 +1,12 @@
 # LF-Navigation.md
 
-Version: 1.9
+Version: 1.10
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-12-15
+Last Updated: 2026-12-16
 
 Document Path: business/LF-Navigation.md
 
@@ -244,15 +244,26 @@ Authentication
 
 # Pages
 
+Hai cửa đăng nhập, một cơ chế
+([ADR-0043](../adr/ADR-0043-Two-Login-Doors.md)):
+
 ```text
-/login
+/login                          học viên, giao diện website
 
 /forgot-password
 
-/reset-password
+/reset-password/{token}
+
+/admin/login                    quản trị, giáo viên, giao diện quản trị
+
+/admin/forgot-password
+
+/admin/reset-password/{token}
 
 /verify-email
 ```
+
+Website chỉ có link tới `/login`. Cửa nào cũng nhận mọi vai và chuyển theo vai.
 
 ---
 

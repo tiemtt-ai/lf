@@ -2013,7 +2013,7 @@ class CourseTemplateActivityManagementTest extends TestCase
             $lessonId
         ).'/create';
 
-        $this->get($url)->assertRedirect('https://tenant-a.localhost/login');
+        $this->get($url)->assertRedirect('https://tenant-a.localhost/admin/login');
         $this->actingAs($student)->get($url)->assertForbidden();
     }
 

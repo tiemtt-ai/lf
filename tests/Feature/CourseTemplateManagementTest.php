@@ -1755,7 +1755,7 @@ class CourseTemplateManagementTest extends TestCase
         $student = $this->createUser($customerId, 'student');
 
         $this->get('https://tenant-a.localhost/admin/course-templates')
-            ->assertRedirect('https://tenant-a.localhost/login');
+            ->assertRedirect('https://tenant-a.localhost/admin/login');
 
         $this->actingAs($student)
             ->get('https://tenant-a.localhost/admin/course-templates')

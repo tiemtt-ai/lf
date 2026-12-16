@@ -462,7 +462,7 @@ class CourseEnrollmentManagementTest extends TestCase
         $enrollmentId = $this->createEnrollment($customerId, $student->id, $productId, $versionId);
 
         $this->get('https://tenant-a.localhost/admin/course-enrollments')
-            ->assertRedirect('https://tenant-a.localhost/login');
+            ->assertRedirect('https://tenant-a.localhost/admin/login');
 
         foreach ([$teacher, $student] as $user) {
             $this->actingAs($user)

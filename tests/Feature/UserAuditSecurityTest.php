@@ -161,7 +161,7 @@ class UserAuditSecurityTest extends TestCase
                 'password' => 'new-password-456',
                 'password_confirmation' => 'new-password-456',
             ])
-            ->assertRedirect('https://tenant-a.localhost/login')
+            ->assertRedirect('https://tenant-a.localhost/admin/login')
             ->assertSessionHas('status', __('lf.LF_auth_message_password_changed_login_again'));
 
         $this->assertGuest();
@@ -215,7 +215,7 @@ class UserAuditSecurityTest extends TestCase
         $this->assertAuthenticatedAs($admin);
         $this->assertTrue(Hash::check('new-password-456', $target->fresh()->password));
 
-        $this->post('https://tenant-a.localhost/logout')->assertRedirect('https://tenant-a.localhost/login');
+        $this->post('https://tenant-a.localhost/logout')->assertRedirect('https://tenant-a.localhost/admin/login');
         $this->assertGuest();
 
         $this->post('https://tenant-a.localhost/login', [

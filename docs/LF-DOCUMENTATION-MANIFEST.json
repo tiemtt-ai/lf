@@ -5,7 +5,7 @@
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 389,
+  "document_count": 390,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -2152,6 +2152,57 @@
         "database/assessment/core_assessment_questions.md",
         "database/assessment/core_assessment_passages.md",
         "database/assessment/core_assessment_quiz_version_questions.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "adr/ADR-0043-Two-Login-Doors.md",
+      "title": "ADR-0043 — Hai cửa đăng nhập",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "auth",
+        "tenant",
+        "navigation"
+      ],
+      "keywords": {
+        "vi": [
+          "đăng nhập",
+          "cửa đăng nhập",
+          "trang đăng nhập học viên",
+          "đăng nhập quản trị",
+          "giáo viên đăng nhập"
+        ],
+        "en": [
+          "login",
+          "login door",
+          "admin login",
+          "student login",
+          "role redirect"
+        ]
+      },
+      "identifiers": [
+        "ADR-0043",
+        "/login",
+        "/admin/login",
+        "LoginExperience",
+        "experience=student",
+        "AuthenticatedSessionController",
+        "LoginDoor",
+        "LoginDoorsTest"
+      ],
+      "related_documents": [
+        "governance/LF-Architecture-Guardrails.md",
+        "core/LF-Core-Auth.md",
+        "quality/LF-Regression-Audit.md",
+        "adr/ADR-0033-Teacher-Permissions-And-Tenant-Owner.md",
+        "business/LF-Navigation.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

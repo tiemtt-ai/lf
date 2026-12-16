@@ -1,12 +1,12 @@
 # LF-Architecture-Guardrails.md
 
-Version: 1.2
+Version: 1.3
 
 Document Status: Approved
 
 Implementation Status: Not Applicable
 
-Last Updated: 2026-08-09
+Last Updated: 2026-12-16
 
 Document Path: governance/LF-Architecture-Guardrails.md
 
@@ -179,11 +179,17 @@ User Tenant A không được truy cập dữ liệu Tenant B.
 
 ## Rule 1
 
-Chỉ có một màn hình đăng nhập.
+Trên tên miền trung tâm có đúng hai cửa đăng nhập
+([ADR-0043](../adr/ADR-0043-Two-Login-Doors.md)):
 
 ```text
-/login
+/login         học viên, giao diện website của trung tâm
+
+/admin/login   quản trị và giáo viên, giao diện quản trị
 ```
+
+Hai cửa dùng một cơ chế xác thực, một giới hạn số lần thử. Cửa nào cũng nhận
+mọi vai và chuyển theo vai.
 
 ---
 
@@ -197,7 +203,11 @@ Không được tạo:
 /teacher-login
 
 /student-login
+
+/teacher/login
 ```
+
+Không thêm cửa đăng nhập thứ ba theo vai.
 
 ---
 

@@ -79,7 +79,7 @@ class AdminProfileTest extends TestCase
                 'password' => 'new-password-456',
                 'password_confirmation' => 'new-password-456',
             ])
-            ->assertRedirect('https://tenant-a.localhost/login')
+            ->assertRedirect('https://tenant-a.localhost/admin/login')
             ->assertSessionHas('status', __('lf.LF_auth_message_password_changed_login_again'));
 
         $this->assertGuest();

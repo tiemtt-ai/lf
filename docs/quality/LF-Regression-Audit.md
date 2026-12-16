@@ -1,12 +1,12 @@
 # LF-Regression-Audit.md
 
-Version: 1.3
+Version: 1.4
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-08-09
+Last Updated: 2026-12-16
 
 Document Path: quality/LF-Regression-Audit.md
 
@@ -345,7 +345,13 @@ BLOCKED
 ## Login
 
 ```text
-[ ] /login tồn tại
+[ ] /login tồn tại (học viên, giao diện website)
+
+[ ] /admin/login tồn tại (quản trị, giáo viên)
+
+[ ] Cửa nào cũng nhận mọi vai và chuyển theo vai
+
+[ ] Không có /teacher/login
 
 [ ] Không có /admin-login
 
@@ -437,7 +443,7 @@ BLOCKED
 ## Student Redirect
 
 ```text
-[ ] student login -> /
+[ ] student login -> /my-courses
 ```
 
 ---
@@ -648,9 +654,7 @@ Run:
 grep -R "/student" .
 grep -R "Student Portal" .
 grep -R "student portal" .
-grep -R "admin-login" .
-grep -R "teacher-login" .
-grep -R "student-login" .
+php artisan route:list | grep -E "admin-login|teacher-login|student-login|teacher/login"
 ```
 
 ---
