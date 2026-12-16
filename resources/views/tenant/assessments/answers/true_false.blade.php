@@ -1,6 +1,6 @@
 {{-- Đúng / Sai (ADR-0036 D8.1): each statement answered Đúng or Sai; one statement without text is the prompt itself. --}}
 @php $single = count($question->options) === 1 && trim((string) $question->options[0]['text']) === ''; @endphp
-<div class="lf-exam-statements" role="group" aria-label="{{ __('lf.LF_assessment_question_statements') }}">
+<div @class(['lf-exam-statements', 'lf-exam-statements--single' => $single]) role="group" aria-label="{{ __('lf.LF_assessment_question_statements') }}">
     @foreach ($question->options as $statement)
         @php $value = $question->response[(string) $statement['key']] ?? null; @endphp
         <div class="lf-exam-statement">

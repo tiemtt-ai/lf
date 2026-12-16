@@ -220,7 +220,7 @@
                     <col class="ui-asm-col-author">
                     <col class="ui-asm-col-count">
                     <col class="ui-asm-col-status">
-                    <col class="mk-col-action">
+                    <col class="{{ $group ? 'mk-col-action' : 'mk-col-action-wide' }}">
                 </colgroup>
                 <thead>
                     <tr>

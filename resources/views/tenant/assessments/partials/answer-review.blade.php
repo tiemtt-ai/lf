@@ -8,9 +8,13 @@
                 $blank = $part['given'] === null || $part['given'] === '';
                 // Đúng/Sai: a one-word answer, so it sits on the statement's line, as a choice of Trắc nghiệm does.
                 $inline = $question->type === 'true_false' && filled($part['text']);
+                // Đúng/Sai of one statement without text: the prompt is the statement, so no "a" (rà UI 2026-12-16).
+                $single = $question->type === 'true_false' && count($question->review) === 1 && blank($part['text']);
             @endphp
             <li @class(['lf-exam-part', 'is-inline' => $inline, 'is-right' => $question->reveal && $part['right'], 'is-wrong' => $question->reveal && ! $part['right'] && ! $blank, 'is-blank' => $question->reveal && ! $part['right'] && $blank])>
-                <span class="lf-exam-option__label">{{ $part['label'] }}</span>
+                @unless ($single)
+                    <span class="lf-exam-option__label">{{ $part['label'] }}</span>
+                @endunless
                 @if ($inline)
                     <span class="lf-exam-option__text">{{ \App\Services\Assessment\AssessmentMarkup::line($part['text'], $question->format) }}</span>
                     <span class="lf-exam-option__note">{{ collect([

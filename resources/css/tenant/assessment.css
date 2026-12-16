@@ -545,6 +545,11 @@ li.lf-exam-option {
     line-height: 1.6;
 }
 
+/* Under the files of a Tự luận that takes them: a smaller field, for who adds to the photo (rà UI 2026-12-16). */
+.lf-exam-essay.is-extra {
+    min-height: 88px;
+}
+
 .lf-exam-recorder {
     padding: 14px;
     display: grid;
@@ -627,7 +632,7 @@ li.lf-exam-option {
 }
 
 .lf-exam-files {
-    margin-top: 12px;
+    margin-bottom: 12px;
     padding: 14px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1816,6 +1821,18 @@ li.lf-exam-option {
     gap: 8px;
 }
 
+/* One statement is the prompt itself: the two choices sit under it at the left, as the choices of Trắc nghiệm,
+   not at the far right of an empty frame (rà UI 2026-12-16). */
+.lf-exam-statements--single .lf-exam-statement {
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.lf-exam-statements--single .lf-exam-statement__choices {
+    margin-left: 0;
+}
+
 .lf-exam-truth {
     padding: 6px 12px;
     display: inline-flex;
@@ -2006,6 +2023,10 @@ li.lf-exam-option {
 
     .lf-exam-statement__choices {
         margin-left: 40px;
+    }
+
+    .lf-exam-statements--single .lf-exam-statement__choices {
+        margin-left: 0;
     }
 }
 
