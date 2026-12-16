@@ -8,6 +8,7 @@ use App\Services\Assessment\AssessmentAttemptService as Attempts;
 use App\Services\Assessment\AssessmentCompositeService as Composites;
 use App\Services\Assessment\AssessmentGradingService as Grading;
 use App\Services\Assessment\AssessmentInterviewService as Interviews;
+use App\Services\Assessment\AssessmentPaperOrder;
 use App\Services\Assessment\AssessmentQuizPublishService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\MediaService;
@@ -142,7 +143,8 @@ final class AssessmentInterviewController extends Controller
             'booking' => $booking,
             'child' => $child,
             'version' => $version,
-            'questions' => $child ? $this->attempts->versionQuestions($customerId, (int) $child->quiz_version_id) : collect(),
+            // A stage takes the originals (ADR-0042 D6.3).
+            'questions' => $child ? AssessmentPaperOrder::roots($this->attempts->versionQuestions($customerId, (int) $child->quiz_version_id))->values() : collect(),
             'mediaUrls' => $version ? app(AssessmentQuizPublishService::class)->readyMediaIds($customerId, $version)
                 ->mapWithKeys(fn (int $id) => [$id => $this->media->generateSignedUrl($id)])->all() : [],
             'started' => now()->gte($booking->starts_at),

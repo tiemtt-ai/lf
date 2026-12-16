@@ -44,7 +44,8 @@ final class AssessmentStatisticsService
 
         return ['summary' => $this->summary($attempts, $official), 'grades' => $this->grades($customerId, $quizId, $official),
             'questions' => $this->questions($customerId, $quizId, $official->pluck('id')),
-            'draw' => $this->drawLines($customerId, $quizId, $official->pluck('id'))];
+            'draw' => $this->drawLines($customerId, $quizId, $official->pluck('id')),
+            'variants' => $this->variantSlots($customerId, $quizId, $official->pluck('id'))];
     }
 
     /**
@@ -55,6 +56,51 @@ final class AssessmentStatisticsService
      * @param  Collection<int, int>  $attemptIds
      * @return array{version_no: int, lines: list<array{line: int, rule: array<string, mixed>, seen: int, rate: float|null}>}|null
      */
+    /**
+     * Theo vị trí (ADR-0042 D7.1): each position with câu tương đương in the newest version that has them, how many
+     * questions it may show, how often it was answered in the official attempts and how often right, whichever one showed.
+     *
+     * @param  Collection<int, int>  $attemptIds
+     * @return array{version_no: int, positions: list<array{position: int, type: string, candidates: int, seen: int, rate: float|null}>}|null
+     */
+    private function variantSlots(int $customerId, int $quizId, Collection $attemptIds): ?array
+    {
+        $version = DB::table(AssessmentQuizService::VERSIONS_TABLE.' as v')->where('v.customer_id', $customerId)->where('v.quiz_id', $quizId)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE.' as vq')
+                ->whereColumn('vq.quiz_version_id', 'v.id')->where('vq.customer_id', $customerId)->whereNotNull('vq.variant_slot'))
+            ->orderByDesc('v.version_no')->first(['v.id', 'v.version_no']);
+        if (! $version) {
+            return null;
+        }
+        $rows = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)
+            ->where('quiz_version_id', $version->id)->whereNotNull('variant_slot')->orderBy('sort_order')
+            ->get(['id', 'variant_slot', 'sort_order', 'question_type', 'question_snapshot']);
+        $answers = $attemptIds->isEmpty() ? collect() : DB::table(AssessmentAttemptService::ANSWERS_TABLE)
+            ->where('customer_id', $customerId)->whereIn('attempt_id', $attemptIds)->whereIn('quiz_version_question_id', $rows->pluck('id'))
+            ->get(['quiz_version_question_id', 'is_correct', 'score', 'max_score', 'grading_status'])
+            // A question graded by hand counts once graded.
+            ->reject(fn (object $answer) => $answer->grading_status === 'pending')->groupBy('quiz_version_question_id');
+        // Each answer by the share of its points it earned.
+        $rate = fn (Collection $given): ?float => $given->isEmpty() ? null : round($given->sum(fn (object $answer) => (float) $answer->max_score > 0
+            ? (float) $answer->score / (float) $answer->max_score : (float) (bool) $answer->is_correct) / $given->count() * 100, 1);
+
+        return ['version_no' => (int) $version->version_no, 'positions' => $rows->groupBy(fn (object $row) => (int) $row->variant_slot)
+            ->sortKeys()->map(function (Collection $group, int $slot) use ($answers, $rate): array {
+                $given = $group->flatMap(fn (object $row) => $answers->get($row->id, collect()));
+                // D7.5: opening a position shows each of its questions, each on the attempts that showed it.
+                $questions = $group->map(function (object $row) use ($answers, $rate): array {
+                    $snapshot = json_decode((string) $row->question_snapshot, true) ?: [];
+                    $mine = $answers->get($row->id, collect());
+
+                    return ['original' => ! AssessmentPaperOrder::isVariant($row), 'seen' => $mine->count(), 'rate' => $rate($mine),
+                        'prompt' => AssessmentMarkup::plain((string) ($snapshot['prompt'] ?? ''), $snapshot['content_format'] ?? null, $row->question_type === 'fill_blank')];
+                })->sortByDesc('original')->values()->all();
+
+                return ['position' => $slot, 'type' => (string) $group->first()->question_type, 'candidates' => $group->count(),
+                    'seen' => $given->count(), 'rate' => $rate($given), 'questions' => $questions];
+            })->values()->all()];
+    }
+
     private function drawLines(int $customerId, int $quizId, Collection $attemptIds): ?array
     {
         $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
@@ -233,7 +279,8 @@ final class AssessmentStatisticsService
             ->join(AssessmentQuizService::VERSIONS_TABLE.' as v', 'v.id', '=', 'vq.quiz_version_id')
             ->where('vq.customer_id', $customerId)->where('v.customer_id', $customerId)->where('v.quiz_id', $quizId)
             ->orderByDesc('v.version_no')->orderBy('vq.sort_order')
-            ->get(['vq.id', 'vq.question_id', 'vq.question_type', 'vq.scoring_method', 'vq.requires_manual_grading', 'vq.question_snapshot', 'vq.draw_line', 'v.version_no']);
+            ->get(['vq.id', 'vq.question_id', 'vq.question_type', 'vq.scoring_method', 'vq.requires_manual_grading', 'vq.question_snapshot', 'vq.draw_line',
+                'vq.variant_slot', 'vq.sort_order', 'v.version_no']);
 
         $answers = $attemptIds->isEmpty() ? collect() : DB::table(AssessmentAttemptService::ANSWERS_TABLE)
             ->where('customer_id', $customerId)
@@ -255,6 +302,9 @@ final class AssessmentStatisticsService
         return $versionQuestions->groupBy('question_id')
             // A pool question of a version that draws (ADR-0039 D5.3) is listed once it has been met.
             ->reject(fn (Collection $rows, $questionId) => $rows->every(fn (object $vq) => $vq->draw_line !== null)
+                && ! $answersBySource->has($questionId))
+            // So is every question of a position with câu tương đương, its original too (ADR-0042 D7.5).
+            ->reject(fn (Collection $rows, $questionId) => $rows->every(fn (object $vq) => $vq->variant_slot !== null)
                 && ! $answersBySource->has($questionId))
             ->map(function (Collection $rows, $questionId) use ($answersBySource, $newestVersion, $byParts, $answered, $corrected): array {
                 $latest = $rows->first();
@@ -288,6 +338,8 @@ final class AssessmentStatisticsService
                         ? null
                         : ($rate >= self::EASY_AT ? 'easy' : ($rate <= self::HARD_AT ? 'hard' : 'medium')),
                     'in_current' => (int) $latest->version_no === (int) $newestVersion,
+                    // Câu tương đương của vị trí N (ADR-0042 D7.2).
+                    'variant_of_position' => AssessmentPaperOrder::isVariant($latest) ? (int) $latest->variant_slot : null,
                     // The newest frozen question that has answers: the one "Sửa đáp án" opens (rows come newest first).
                     'correctable' => $manual ? null : (($target = $rows->first(fn (object $vq) => $answered->has((int) $vq->id))) ? (int) $target->id : null),
                     'corrected' => $rows->contains(fn (object $vq) => $corrected->has((int) $vq->id)),

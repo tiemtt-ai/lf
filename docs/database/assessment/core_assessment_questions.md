@@ -1,12 +1,12 @@
 # Table: core_assessment_questions
 
-Version: 2.3
+Version: 2.4
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-10
+Last Updated: 2026-12-16
 
 Document Path: database/assessment/core_assessment_questions.md
 
@@ -22,6 +22,8 @@ Document Path: database/assessment/core_assessment_questions.md
 >   ghi âm, form theo bộ khung.
 > * ADR-0036 Amendment 1.2, D10.6, 2026-11-27: giữ nguyên thứ tự lựa chọn.
 > * ADR-0036 Amendment 1.3, D10.9, 2026-11-28: thời gian chuẩn bị trước khi nói.
+> * [ADR-0042](../../adr/ADR-0042-Assessment-Question-Variants.md) D8, 2026-12-16: cột `variant_of_id` (câu tương đương). Migration
+>   `2026_12_16_000100_add_assessment_question_variants`; ràng buộc đã thử trên MariaDB 11.4.
 
 ## Purpose
 
@@ -314,6 +316,47 @@ FOREIGN KEY (shared_by) REFERENCES users(id);
   ngữ liệu dùng được; chỉ **sửa** câu của mình (ADR-0040 D3).
 * Tắt Dùng chung đặt cả ba cột về false / NULL; câu đã nằm trong đề giữ nguyên.
 * Dữ liệu có sẵn: false.
+
+## Amendment 2026-12-16 (ADR-0042 D8.1; Approved — Owner 2026-12-16, sau rà kiến trúc) — câu tương đương
+
+Đã triển khai 2026-12-16. Theo [ADR-0042](../../adr/ADR-0042-Assessment-Question-Variants.md): câu lẻ có thể có câu tương đương cùng dạng;
+mỗi lượt Luyện tập, Bài tập chọn một câu trong nhóm cho vị trí của câu gốc.
+
+| Field | Type | Meaning |
+|---|---|---|
+| variant_of_id | BIGINT UNSIGNED NULL | Câu gốc của câu tương đương này. NULL ở câu gốc và câu thường. |
+
+```sql
+CONSTRAINT chk_asm_question_variant_lone CHECK (variant_of_id IS NULL OR passage_id IS NULL);
+CONSTRAINT chk_asm_question_variant_unshared CHECK (variant_of_id IS NULL OR is_shared = false);
+INDEX idx_asm_questions_variant (customer_id, variant_of_id);
+CONSTRAINT fk_asm_questions_variant FOREIGN KEY (variant_of_id, customer_id)
+    REFERENCES core_assessment_questions(id, customer_id);
+```
+
+* Đặt sau `passage_sort_order`. Dữ liệu có sẵn NULL.
+* Không có CHECK `variant_of_id <> id`: MariaDB 11.4 không cho CHECK dùng cột
+  `AUTO_INCREMENT` (lỗi 1901, đã thử 2026-12-16). Quy tắc một tầng ở ứng dụng chặn
+  cả câu tự trỏ.
+* Khoá ngoại kép giữ câu gốc cùng tenant. Không `ON DELETE`: xoá câu gốc là xoá
+  **cả nhóm** trong một transaction, có câu đã dùng thì chặn (ADR-0042 D9.1); câu tương đương
+  xoá trước câu gốc, bằng câu lệnh riêng: một `DELETE … WHERE id IN (gốc, tương
+  đương)` bị khoá ngoại chặn (lỗi 1451, đã thử trên MariaDB 11.4).
+* Kiểm ở ứng dụng (CHECK không so được hai dòng): câu gốc là câu lẻ, có
+  `variant_of_id` NULL (một tầng); câu tương đương cùng `question_type` với câu
+  gốc; một nhóm tối đa 20 câu (câu gốc + 19); câu gốc có câu tương đương thì không
+  đổi `question_type`.
+* Câu tương đương không có chia sẻ riêng (`is_shared` luôn false, không có dòng
+  [core_assessment_shares](core_assessment_shares.md)): ai dùng được câu gốc thì
+  dùng được cả nhóm; chỉ người sửa được câu gốc mới tạo, gắn, tách, sửa, xoá câu
+  tương đương (ADR-0042 D3.4, D4), như câu con theo ngữ liệu.
+* Gắn câu có sẵn làm câu tương đương: câu đó phải là câu lẻ, không có câu tương
+  đương, không nằm trong bản nháp của đề nào (`core_assessment_quiz_questions`);
+  dòng chia sẻ của nó bị xoá, `is_shared` về false. Tách khỏi nhóm đặt
+  `variant_of_id` về NULL, mức Chỉ mình tôi.
+* Danh sách câu hỏi và các bộ chọn (Thêm câu hỏi, Ghép tự động, kho Bốc câu mỗi
+  lượt) lọc `variant_of_id IS NULL` (ADR-0042 D4.3); chỉ mục
+  `idx_asm_questions_variant` phục vụ đếm và liệt kê nhóm của câu gốc.
 
 ## Sample Data
 

@@ -1,12 +1,12 @@
 # Table: core_assessment_quiz_version_questions
 
-Version: 1.3
+Version: 1.4
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-10
+Last Updated: 2026-12-16
 
 Document Path: database/assessment/core_assessment_quiz_version_questions.md
 
@@ -23,6 +23,8 @@ Document Path: database/assessment/core_assessment_quiz_version_questions.md
 >   tự luận và thời gian ghi âm. Không đổi cột.
 > * ADR-0036 Amendment 1.3, D10.9, 2026-11-28: `question_snapshot` của câu Nói mang
 >   `prepare_seconds`. Không đổi cột.
+> * [ADR-0042](../../adr/ADR-0042-Assessment-Question-Variants.md) D8, 2026-12-16: cột `variant_slot` (vị trí của câu tương đương). Migration
+>   `2026_12_16_000100_add_assessment_question_variants`; ràng buộc đã thử trên MariaDB 11.4.
 
 ## Purpose
 
@@ -225,6 +227,46 @@ CHECK chk_asm_qvq_draw_line (draw_line IS NULL OR draw_line BETWEEN 1 AND 20);
   (`section_key = 1`); không câu ngữ liệu, không câu chấm tay. Tối đa 2.000 câu một phiên bản.
 * Lượt làm chỉ có các câu nằm trong `core_assessment_attempts.paper_order.questions`.
 * Đặt sau `sort_order`. Dữ liệu có sẵn NULL.
+
+## Amendment 2026-12-16 (ADR-0042 D8.3; Approved — Owner 2026-12-16, sau rà kiến trúc) — vị trí của câu tương đương
+
+Đã triển khai 2026-12-16. Theo [ADR-0042](../../adr/ADR-0042-Assessment-Question-Variants.md) D5, D6: phiên bản Luyện tập, Bài tập
+(`core_assessment_quiz_versions.assessment_type` `practice`, `exercise`) của đề câu cố định chụp thêm câu
+tương đương; phiên bản Đề thi (`exam`) không có. Mỗi lượt chọn một câu ở mỗi vị trí.
+
+| Field | Type | Meaning |
+|---|---|---|
+| variant_slot | INT UNSIGNED NULL | Vị trí của câu trong phiên bản có câu tương đương: `sort_order` của câu gốc ở vị trí đó. NULL ở vị trí không có nhóm tương đương và ở phiên bản không có câu tương đương. |
+
+```sql
+CONSTRAINT chk_asm_qvq_variant_slot CHECK (variant_slot IS NULL OR variant_slot BETWEEN 1 AND sort_order);
+CONSTRAINT chk_asm_qvq_variant_or_draw CHECK (variant_slot IS NULL OR draw_line IS NULL);
+INDEX idx_asm_qvq_variant_slot (customer_id, quiz_version_id, variant_slot);
+```
+
+* Đặt sau `draw_line`. Dữ liệu có sẵn NULL.
+* **Câu gốc** của vị trí có nhóm: `variant_slot = sort_order`, các cột khác như
+  hôm nay. **Câu tương đương**: `variant_slot` = `sort_order` của câu gốc tương
+  ứng; `section_key`, `points` của vị trí đó; `sort_order` đánh tiếp sau mọi câu gốc
+  (nên `variant_slot < sort_order` và hai khoá duy nhất có sẵn giữ nguyên).
+* **Ngữ liệu tương đương**: câu con thứ k (theo `passage_sort_order`) mang
+  `variant_slot` của câu con thứ k của ngữ liệu gốc; chỉ chụp câu con ở đúng các
+  vị trí mà đề dùng của ngữ liệu gốc. `passage_id` là ngữ liệu tương đương; ngữ
+  liệu đó vào `core_assessment_quiz_versions.passages_snapshot` như ngữ liệu khác.
+* Câu ở vị trí ngữ liệu được chọn **cả cụm**: mọi câu cùng `passage_id` vào hoặc
+  không vào lượt làm cùng nhau.
+* `question_count`, `total_points` của phiên bản đếm theo vị trí (câu
+  `variant_slot` NULL hoặc `variant_slot = sort_order`), như đề thường.
+* Kho tối đa 2.000 dòng một phiên bản; vượt thì mỗi vị trí giữ câu gốc và một phần
+  câu tương đương theo tỉ lệ (ADR-0042 D5.5).
+* Lượt làm: câu có `variant_slot` khác NULL chỉ thuộc lượt khi có trong
+  `core_assessment_attempts.paper_order.questions`. Lượt không có `paper_order`
+  đọc câu `variant_slot` NULL và câu `variant_slot = sort_order` (câu gốc).
+* Phiên bản bốc câu (`draw_line`) không có câu tương đương.
+* `question_id` của câu tương đương là lineage tới chính câu tương đương trong ngân
+  hàng; "câu đã gặp" tính theo `question_id` như ADR-0039 D4.2.
+* `idx_asm_qvq_variant_slot` phục vụ chọn câu theo vị trí khi tạo lượt làm và
+  bảng Thống kê Theo vị trí.
 
 ## Sample Data
 

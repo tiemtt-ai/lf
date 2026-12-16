@@ -98,6 +98,9 @@
         @if (($stats['draw'] ?? null) !== null)
             @include('assessments.results.partials.draw-statistics')
         @endif
+        @if (($stats['variants'] ?? null) !== null)
+            @include('assessments.results.partials.variant-statistics')
+        @endif
         <section class="mk-section" aria-labelledby="assessment-statistics-questions-title">
             <div class="ui-summary-head">
                 <div>
@@ -140,6 +143,7 @@
                                     <p class="ui-caption">
                                         {{ __('lf.LF_assessment_question_type_'.$row['type']) }}
                                         @unless ($row['in_current']) · {{ __('lf.LF_assessment_statistics_old_version') }} @endunless
+                                        @if ($row['variant_of_position'] ?? null) · {{ __('lf.LF_assessment_variant_of_position', ['position' => $row['variant_of_position']]) }} @endif
                                         @if ($row['corrected']) · <span data-key-corrected>{{ __('lf.LF_assessment_statistics_corrected') }}</span> @endif
                                         {{-- Sửa đáp án (ADR-0036 Amendment 1.8, D9.6): where a question with an odd rate is seen. --}}
                                         @if ($mayCorrect && $row['correctable'])

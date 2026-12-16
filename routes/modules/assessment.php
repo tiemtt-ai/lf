@@ -63,6 +63,11 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::get('/questions/share', [AssessmentQuestionController::class, 'shareDialog'])->name('questions.share.create');
         Route::put('/questions/share', [AssessmentQuestionController::class, 'share'])->name('questions.share.store');
         Route::post('/questions/{id}/copy', [AssessmentQuestionController::class, 'copy'])->whereNumber('id')->name('questions.copy');
+        // Câu tương đương (ADR-0042 D3): create, attach, detach.
+        Route::post('/questions/{id}/variants', [AssessmentQuestionController::class, 'storeVariant'])->whereNumber('id')->name('questions.variants.store');
+        Route::get('/questions/{id}/variants/attach', [AssessmentQuestionController::class, 'attachVariantsDialog'])->whereNumber('id')->name('questions.variants.attach.create');
+        Route::post('/questions/{id}/variants/attach', [AssessmentQuestionController::class, 'attachVariants'])->whereNumber('id')->name('questions.variants.attach');
+        Route::post('/questions/{id}/detach', [AssessmentQuestionController::class, 'detachVariant'])->whereNumber('id')->name('questions.variants.detach');
         // Xem trước văn bản có đánh dấu (ADR-0036 D7) for the question and passage editors: the server renders it once.
         Route::post('/markup-preview', [AssessmentQuestionController::class, 'preview'])->name('markup-preview');
 
@@ -72,6 +77,11 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::delete('/passages', [AssessmentPassageController::class, 'bulkDestroy'])->name('passages.bulk-destroy');
         Route::get('/passages/{id}', [AssessmentPassageController::class, 'show'])->whereNumber('id')->name('passages.show');
         Route::get('/passages/{id}/edit', [AssessmentPassageController::class, 'edit'])->whereNumber('id')->name('passages.edit');
+        // Ngữ liệu tương đương (ADR-0042 D3): create, attach, detach.
+        Route::post('/passages/{id}/variants', [AssessmentPassageController::class, 'storeVariant'])->whereNumber('id')->name('passages.variants.store');
+        Route::get('/passages/{id}/variants/attach', [AssessmentPassageController::class, 'attachVariantsDialog'])->whereNumber('id')->name('passages.variants.attach.create');
+        Route::post('/passages/{id}/variants/attach', [AssessmentPassageController::class, 'attachVariants'])->whereNumber('id')->name('passages.variants.attach');
+        Route::post('/passages/{id}/detach', [AssessmentPassageController::class, 'detachVariant'])->whereNumber('id')->name('passages.variants.detach');
         Route::put('/passages/{id}', [AssessmentPassageController::class, 'update'])->whereNumber('id')->name('passages.update');
         // Xuất Excel of the Ngữ liệu list: passages with their questions, in the import columns (Nhập uses questions.import).
         Route::get('/passages/export', [AssessmentPassageController::class, 'export'])->name('passages.export');

@@ -157,7 +157,7 @@ class AssessmentStudentActionsTest extends TestCase
             ->assertSeeText(__('lf.LF_assessment_learner_answers_at', ['time' => '02/12/2026 11:00']));
 
         // She may start once more; Bình, who missed it, may not.
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()
+        $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()
             ->assertSeeText(__('lf.LF_assessment_learner_closes_at', ['time' => '02/12/2026 10:00']));
         $this->start($registration)->assertSessionHasNoErrors();
         $this->assertSame(2, (int) DB::table('core_assessment_attempts')->max('attempt_no'));

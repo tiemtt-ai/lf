@@ -291,6 +291,12 @@
             <div>
                 <h2 id="assessment-quiz-questions-title" class="ui-passage-section-title">{{ __('lf.LF_assessment_quiz_questions') }}</h2>
                 <p class="ui-caption" data-ui-live-region="totals">{{ trans_choice('lf.LF_assessment_quiz_totals', $itemCount, ['count' => $itemCount, 'points' => $trim($totalPoints)]) }}</p>
+                {{-- Câu tương đương (ADR-0042 D10): how many positions change from one attempt to the next. --}}
+                @if ($variantPositions > 0)
+                    <p class="ui-caption" data-ui-live-region="variants" data-quiz-variant-note>{{ $quiz->assessment_type === 'exam'
+                        ? __('lf.LF_assessment_variant_quiz_exam')
+                        : __('lf.LF_assessment_variant_quiz_note', ['count' => $variantPositions, 'total' => $itemCount]) }}</p>
+                @endif
             </div>
             <x-ui-list-toolbar :url="route($routePrefix.'.questions.remove', $quiz->id)" name="ids[]"
                 :label="__('lf.LF_assessment_quiz_remove')"
@@ -555,6 +561,30 @@
                 @if ($drawRules !== null && $quiz->status !== 'archived')
                     {{-- ADR-0039 D3.6: the pool is frozen; questions added to the bank since come in on the next publish. --}}
                     <p class="ui-caption" data-assessment-draw-publish-note>{{ __('lf.LF_assessment_draw_publish_note') }}</p>
+                @endif
+                {{-- Câu tương đương (ADR-0042 D5.3, D5.7): what the version in use holds; the bank reaches it on the next publish. --}}
+                @if ($currentVersion && ($variantsInUse > 0 || $variantPositions > 0))
+                    <p class="ui-caption" data-assessment-variant-publish-note>{{ __('lf.LF_assessment_variant_publish_note', ['count' => $variantsInUse]) }}</p>
+                @endif
+                @if ($variantReport !== [] && $quiz->status !== 'archived')
+                    <div class="ui-variant-report" data-assessment-variant-report>
+                        <p class="ui-caption">{{ __('lf.LF_assessment_variant_report_title') }}</p>
+                        <ul>
+                            @foreach ($variantReport as $line)
+                                @php
+                                    $where = count($line['positions']) > 1
+                                        ? __('lf.LF_assessment_variant_report_positions', ['from' => $line['positions'][0], 'to' => end($line['positions'])])
+                                        : __('lf.LF_assessment_variant_report_position', ['number' => $line['positions'][0]]);
+                                    $skipped = collect($line['skipped'])->map(fn (int $count, string $reason) => __('lf.LF_assessment_variant_skip_'.$reason, ['count' => $count]))->implode('; ');
+                                @endphp
+                                <li data-variant-report-line="{{ $line['positions'][0] }}">
+                                    <strong>{{ $where }}</strong>@if ($line['passage']) · {{ $line['passage'] }}@endif
+                                    · {{ __($line['passage'] !== null ? 'lf.LF_assessment_variant_report_kept_passages' : 'lf.LF_assessment_variant_report_kept', ['count' => $line['kept']]) }}
+                                    @if ($skipped !== '')<span class="ui-variant-report__skipped"> · {{ __('lf.LF_assessment_variant_report_skipped', ['reasons' => $skipped]) }}</span>@endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
                 @endif
             </div>
             @unless ($quiz->status === 'archived')

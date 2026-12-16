@@ -767,8 +767,9 @@ final class AssessmentCompositeAttemptService
             'started_at' => $startedAt ?? $stage->started_at,
             'deadline_at' => $stage->deadline_at,
             'max_score' => $version->total_points,
-            // Each component keeps the shuffle settings of its frozen version (ADR-0036 D10.6.1).
-            'paper_order' => $this->attempts->drawPaperOrder($customerId, $version),
+            // Each component keeps the shuffle settings of its frozen version (ADR-0036 D10.6.1), with its originals
+            // (ADR-0042 D6.3).
+            'paper_order' => $this->attempts->drawPaperOrder($customerId, $version, null, false),
             'created_at' => $now,
             'updated_at' => $now,
         ]);

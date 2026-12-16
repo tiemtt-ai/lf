@@ -31,6 +31,9 @@ final class AssessmentQuestionService
 
     public const CONTENT_LOCALE = 'vi';
 
+    /** Câu tương đương (ADR-0042 D1.4): a group holds the original and at most 19 equivalents. */
+    public const VARIANT_GROUP_MAX = 20;
+
     public function __construct(
         private readonly AssessmentPromptMediaService $media,
         private readonly AssessmentPassageService $passages,
@@ -56,6 +59,11 @@ final class AssessmentQuestionService
         return DB::transaction(function () use ($customerId, $user, $questionId, $data): int {
             $existing = $questionId === null ? null : $this->findForUpdate($customerId, $user, $questionId);
             $type = QuestionTypes::get($data['question_type']);
+            // Câu tương đương (ADR-0042 D1.5): a group keeps one type.
+            if ($existing !== null && $existing->question_type !== $data['question_type']
+                && ($existing->variant_of_id !== null || $this->variantCount($customerId, (int) $existing->id) > 0)) {
+                throw ValidationException::withMessages(['question_type' => __('lf.LF_assessment_variant_error_type')]);
+            }
             $this->assertCategory($customerId, $data['category_id'], $existing?->category_id);
             // Only hand-graded types are graded with a rubric (ADR-0026 D3); other types drop it.
             $rubricId = $type->gradedByHand() ? ($data['rubric_id'] ?? null) : null;
@@ -187,16 +195,118 @@ final class AssessmentQuestionService
         return DB::transaction(function () use ($customerId, $user, $questionId): int {
             $source = $this->usable($customerId, $user)->where('id', $questionId)->whereNull('passage_id')->first();
             abort_if(! $source, 404);
+
+            return $this->duplicate($customerId, $user, $source, ['status' => $source->status === 'archived' ? 'draft' : $source->status]);
+        });
+    }
+
+    /**
+     * Tạo câu tương đương (ADR-0042 D3.1): a Nháp copy of an original the user may change, in its group, to be edited.
+     * The group is locked through its original so two people cannot pass the limit together.
+     */
+    public function createVariant(int $customerId, User $user, int $originalId): int
+    {
+        return DB::transaction(function () use ($customerId, $user, $originalId): int {
+            $original = $this->lockOriginal($customerId, $user, $originalId);
+            if ($this->variantCount($customerId, $originalId) + 1 >= self::VARIANT_GROUP_MAX) {
+                throw ValidationException::withMessages(['variant' => __('lf.LF_assessment_variant_error_full', ['max' => self::VARIANT_GROUP_MAX])]);
+            }
+
+            return $this->duplicate($customerId, $user, $original, ['status' => 'draft', 'variant_of_id' => $originalId]);
+        });
+    }
+
+    /**
+     * Gắn câu có sẵn (ADR-0042 D3.2): lone questions of the same type the user may change, with no group of their own and in
+     * no quiz draft, join the original's group; their own sharing goes, the group follows the original (D4.1).
+     *
+     * @param  list<int>  $ids
+     */
+    public function attachVariants(int $customerId, User $user, int $originalId, array $ids): int
+    {
+        return DB::transaction(function () use ($customerId, $user, $originalId, $ids): int {
+            $original = $this->lockOriginal($customerId, $user, $originalId);
+            $ids = array_values(array_diff(array_unique(array_map('intval', $ids)), [$originalId]));
+            abort_if($ids === [], 404);
+            $rows = $this->scoped($customerId, $user)->whereIn('id', $ids)->whereNull('passage_id')->lockForUpdate()->get(['id', 'question_type', 'variant_of_id']);
+            abort_if($rows->count() !== count($ids), 404);
+            foreach ($rows as $row) {
+                $problem = match (true) {
+                    $row->question_type !== $original->question_type => 'type',
+                    $row->variant_of_id !== null => 'grouped',
+                    $this->variantCount($customerId, (int) $row->id) > 0 => 'grouped',
+                    DB::table('core_assessment_quiz_questions')->where('customer_id', $customerId)->where('question_id', $row->id)->exists() => 'in_quiz',
+                    default => null,
+                };
+                if ($problem !== null) {
+                    throw ValidationException::withMessages(['ids' => __('lf.LF_assessment_variant_error_attach_'.$problem, ['id' => $row->id])]);
+                }
+            }
+            if ($this->variantCount($customerId, $originalId) + count($ids) >= self::VARIANT_GROUP_MAX) {
+                throw ValidationException::withMessages(['ids' => __('lf.LF_assessment_variant_error_full', ['max' => self::VARIANT_GROUP_MAX])]);
+            }
+
+            DB::table(AssessmentSharing::TABLE)->where('customer_id', $customerId)->whereIn('question_id', $ids)->delete();
+            DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn('id', $ids)->update([
+                'variant_of_id' => $originalId, 'is_shared' => false, 'shared_by' => null, 'shared_at' => null,
+                'updated_by' => $user->id, 'updated_at' => now(),
+            ]);
+
+            return count($ids);
+        });
+    }
+
+    /** Tách khỏi nhóm (ADR-0042 D3.3): the equivalent becomes an ordinary lone question, Chỉ mình tôi. */
+    public function detachVariant(int $customerId, User $user, int $questionId): void
+    {
+        DB::transaction(function () use ($customerId, $user, $questionId): void {
+            $question = $this->findForUpdate($customerId, $user, $questionId);
+            abort_if($question->variant_of_id === null, 404);
+            DB::table(self::TABLE)->where('customer_id', $customerId)->where('id', $questionId)
+                ->update(['variant_of_id' => null, 'updated_by' => $user->id, 'updated_at' => now()]);
+        });
+    }
+
+    /** The equivalents of an original (ADR-0042 D1), oldest first. */
+    public function variantIds(int $customerId, int $originalId): Collection
+    {
+        return DB::table(self::TABLE)->where('customer_id', $customerId)->where('variant_of_id', $originalId)
+            ->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id);
+    }
+
+    public function variantCount(int $customerId, int $originalId): int
+    {
+        return DB::table(self::TABLE)->where('customer_id', $customerId)->where('variant_of_id', $originalId)->count();
+    }
+
+    /** An original the user may change: a lone question that is no one's equivalent, locked for its group. */
+    private function lockOriginal(int $customerId, User $user, int $originalId): object
+    {
+        $original = $this->scoped($customerId, $user)->where('id', $originalId)->whereNull('passage_id')->whereNull('variant_of_id')
+            ->lockForUpdate()->first();
+        abort_if(! $original, 404);
+
+        return $original;
+    }
+
+    /**
+     * A new lone question of `$user` from `$source` (Nhân bản câu, Tạo câu tương đương): content, answers, media,
+     * category and attributes; never shared; no group unless `$overrides` gives one.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    public function duplicate(int $customerId, User $user, object $source, array $overrides): int
+    {
+            $questionId = (int) $source->id;
             $now = now();
             $stamps = ['created_at' => $now, 'updated_at' => $now];
             $copyId = DB::table(self::TABLE)->insertGetId(array_merge(array_diff_key((array) $source, ['id' => true]), $stamps, [
-                'status' => $source->status === 'archived' ? 'draft' : $source->status,
-                'is_shared' => false, 'shared_by' => null, 'shared_at' => null,
+                'is_shared' => false, 'shared_by' => null, 'shared_at' => null, 'variant_of_id' => null,
                 'created_by' => $user->id, 'updated_by' => $user->id,
                 // The rubric comes along only when the copier may choose it (ADR-0041 D9.3), as the form would allow.
                 'rubric_id' => $source->rubric_id !== null && $this->rubrics->usable($customerId, $user)
                     ->where('r.id', $source->rubric_id)->where('r.status', 'active')->exists() ? $source->rubric_id : null,
-            ]));
+            ], $overrides));
 
             foreach (['core_assessment_question_contents', 'core_assessment_question_options', AssessmentPromptMediaService::TABLE] as $table) {
                 $rows = DB::table($table)->where('customer_id', $customerId)->where('question_id', $questionId)->orderBy('id')->get();
@@ -213,7 +323,6 @@ final class AssessmentQuestionService
             }
 
             return $copyId;
-        });
     }
 
     /**
@@ -227,6 +336,12 @@ final class AssessmentQuestionService
         return DB::transaction(function () use ($customerId, $user, $ids): ?array {
             $questions = $this->scoped($customerId, $user)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id']);
             abort_if($questions->count() !== count($ids), 404);
+            // Xoá câu gốc là xoá cả nhóm (ADR-0042 D9.1): the equivalents are checked and deleted with it, first, as the
+            // group's foreign key refuses an original that still has them.
+            $variants = DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn('variant_of_id', $ids)
+                ->whereNotIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id')->map(fn ($id) => (int) $id);
+            $questions = $questions->concat($variants->map(fn (int $id) => (object) ['id' => $id]));
+            $ids = array_values(array_unique([...$ids, ...$variants->all()]));
 
             foreach ($questions as $question) {
                 foreach ($this->usageCounts($customerId, (int) $question->id) as $reason => $count) {
@@ -240,6 +355,7 @@ final class AssessmentQuestionService
             foreach ($ids as $id) {
                 $this->media->detachAll('question', $customerId, $id);
             }
+            DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn('id', $ids)->whereNotNull('variant_of_id')->delete();
             DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn('id', $ids)->delete();
 
             return null;
@@ -262,13 +378,15 @@ final class AssessmentQuestionService
     {
         $prefix = $alias === '' ? '' : $alias.'.';
 
-        // A teacher changes their own questions and every child question of their own passages.
+        // A teacher changes their own questions, every child question of their own passages and every equivalent of their own
+        // originals (ADR-0042 D3.4).
         return DB::table(self::TABLE.($alias === '' ? '' : ' as '.$alias))
             ->where($prefix.'customer_id', $customerId)
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
                 ->where($prefix.'created_by', $user->id)
-                ->orWhereIn($prefix.'passage_id', DB::table(AssessmentPassageService::TABLE)->select('id')
-                    ->where('customer_id', $customerId)->where('created_by', $user->id))));
+                ->orWhereIn($prefix.'passage_id', $this->passages->scoped($customerId, $user)->select('id'))
+                ->orWhereIn($prefix.'variant_of_id', DB::table(self::TABLE)->select('id')
+                    ->where('customer_id', $customerId)->where('created_by', $user->id)->whereNull('variant_of_id'))));
     }
 
     /**
@@ -285,7 +403,11 @@ final class AssessmentQuestionService
                 ->where($prefix.'created_by', $user->id)
                 ->orWhere(fn ($lone) => $lone->whereNull($prefix.'passage_id')->where(fn ($shared) => $shared->where($prefix.'is_shared', true)
                     ->orWhereIn($prefix.'id', AssessmentSharing::chosenFor($customerId, $user, 'question_id'))))
-                ->orWhereIn($prefix.'passage_id', $this->passages->usable($customerId, $user)->select('id'))));
+                ->orWhereIn($prefix.'passage_id', $this->passages->usable($customerId, $user)->select('id'))
+                // Câu tương đương follows its original (ADR-0042 D4.1).
+                ->orWhereIn($prefix.'variant_of_id', DB::table(self::TABLE)->select('id')->where('customer_id', $customerId)
+                    ->whereNull('passage_id')->whereNull('variant_of_id')->where(fn ($original) => $original->where('created_by', $user->id)
+                        ->orWhere('is_shared', true)->orWhereIn('id', AssessmentSharing::chosenFor($customerId, $user, 'question_id'))))));
     }
 
     /** Lọc Nguồn (ADR-0040 D3.2) of a list. */
@@ -309,11 +431,15 @@ final class AssessmentQuestionService
         };
     }
 
-    /** Whether `$user` may change the question (ADR-0040 D3): scoped(), from a row with `passage_created_by`. */
+    /**
+     * Whether `$user` may change the question (ADR-0040 D3): scoped(), from a row with `passage_created_by` and, for an
+     * equivalent, `original_created_by` (ADR-0042 D3.4).
+     */
     public static function editableBy(object $question, User $user): bool
     {
         return $user->role === 'customer_admin' || (int) $question->created_by === (int) $user->id
-            || (int) ($question->passage_created_by ?? 0) === (int) $user->id;
+            || (int) ($question->passage_created_by ?? 0) === (int) $user->id
+            || (int) ($question->original_created_by ?? 0) === (int) $user->id;
     }
 
     /** @return array{question: object, content: object|null, options: Collection<int, object>} */

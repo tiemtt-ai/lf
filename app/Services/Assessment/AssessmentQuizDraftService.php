@@ -204,7 +204,8 @@ final class AssessmentQuizDraftService
             }
             $this->section($customerId, $quizId, $sectionId);
 
-            $passageRows = $passageIds === [] ? collect() : $this->passages->usable($customerId, $user)->whereIn('id', $passageIds)->get(['id', 'status']);
+            // Câu, ngữ liệu tương đương (ADR-0042 D4.3) come with their original, never on their own.
+            $passageRows = $passageIds === [] ? collect() : $this->passages->usable($customerId, $user)->whereIn('id', $passageIds)->whereNull('variant_of_id')->get(['id', 'status']);
             abort_if($passageRows->count() !== count($passageIds), 404);
             // As in the picker: only a published passage, whatever the request carries.
             if ($passageRows->contains(fn (object $passage) => $passage->status !== 'published')) {
@@ -213,7 +214,7 @@ final class AssessmentQuizDraftService
             $passages = $passageRows->pluck('id');
             // A section of a template gives its points to what is added (ADR-0036 D11); the author may change them.
             $quotaPoints = $ownPoints ? null : $this->section($customerId, $quizId, $sectionId)->quota_points;
-            $picked = $questionIds === [] ? collect() : $this->questions->usable($customerId, $user, 'q')->whereIn('q.id', $questionIds)
+            $picked = $questionIds === [] ? collect() : $this->questions->usable($customerId, $user, 'q')->whereIn('q.id', $questionIds)->whereNull('q.variant_of_id')
                 ->get(['q.id', 'q.status', 'q.default_points'])
                 // In the order given (the picker list, or the Ghép tự động preview).
                 ->sortBy(fn (object $question) => array_search((int) $question->id, $questionIds, true))->values();
@@ -330,6 +331,7 @@ final class AssessmentQuizDraftService
             })
             ->where('q.status', 'published')
             ->whereNull('q.passage_id')
+            ->whereNull('q.variant_of_id')
             ->whereNotIn('q.id', $this->chosenQuestionIds($customerId, $quizId))
             ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match->where('c.prompt', 'like', $like)->orWhere('cat.name', 'like', $like)))
             // Của tôi / Dùng chung (ADR-0040): the popup filters the rows it has and asks for more of one source.
@@ -386,6 +388,7 @@ final class AssessmentQuizDraftService
                 $query = $this->questions->usable($customerId, $user, 'q')
                     ->where('q.status', 'published')
                     ->whereNull('q.passage_id')
+                    ->whereNull('q.variant_of_id')
                     ->when($questionType !== null, fn ($query) => $query->where('q.question_type', $questionType))
                     ->when($categoryIds !== null, fn ($query) => $query->whereIn('q.category_id', $categoryIds))
                     ->whereNotIn('q.id', $this->chosenQuestionIds($customerId, $quizId));
@@ -435,6 +438,7 @@ final class AssessmentQuizDraftService
                 $join->on('cat.id', '=', 'p.category_id')->on('cat.customer_id', '=', 'p.customer_id');
             })
             ->where('p.status', 'published')
+            ->whereNull('p.variant_of_id')
             ->whereExists(fn ($query) => $readyChildren($query)->selectRaw('1'))
             ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match->where('p.title', 'like', $like)->orWhere('cat.name', 'like', $like)))
             ->when($source === 'mine', fn ($query) => $query->where('p.created_by', $user->id))

@@ -388,10 +388,12 @@ Route::middleware([
     Route::get('/ai-tutor', [TenantWebsiteController::class, 'aiTutor'])
         ->name('student.ai-tutor');
 
-    // Kiểm tra for students: "Đề thi của tôi", self-registration, taking an attempt and its result (ADR-0025).
+    // Kiểm tra for students: self-registration, Lịch sử làm bài, taking an attempt and its result (ADR-0025).
     Route::controller(AssessmentLearnerController::class)->prefix('/assessments')->name('student.assessments.')
         ->whereNumber(['id', 'registrationId', 'questionId', 'mediaId'])->group(function () {
+            // "Bài kiểm tra của tôi" joined "Bài thi của tôi" (/my-courses?tab=exams, rà UI 2026-12-15): old links lead there.
             Route::get('/my', 'mine')->name('mine');
+            Route::get('/registrations/{registrationId}/history', 'history')->name('history');
             Route::post('/{id}/register', 'register')->name('register');
             Route::post('/registrations/{registrationId}/start', 'start')->name('start');
             Route::get('/attempts/{id}', 'show')->name('attempts.show');

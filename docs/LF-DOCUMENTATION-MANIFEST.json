@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0",
-  "generated_or_updated_at": "2026-12-11",
+  "generated_or_updated_at": "2026-12-16",
   "root": "docs",
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 386,
+  "document_count": 389,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -2101,6 +2101,57 @@
         "database/assessment/core_assessment_rubrics.md",
         "adr/ADR-0026-Assessment-Rubric.md",
         "adr/ADR-0036-Assessment-Universal-Platform.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "adr/ADR-0042-Assessment-Question-Variants.md",
+      "title": "ADR-0042 — Câu tương đương",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "practice",
+        "question-bank"
+      ],
+      "keywords": {
+        "vi": [
+          "câu tương đương",
+          "ngữ liệu tương đương",
+          "nhóm tương đương",
+          "giữ khung đề",
+          "luyện tập nhiều lần"
+        ],
+        "en": [
+          "question variants",
+          "item family",
+          "parallel questions",
+          "variant slot"
+        ]
+      },
+      "identifiers": [
+        "ADR-0042",
+        "variant_of_id",
+        "variant_slot",
+        "AssessmentPaperOrder",
+        "AssessmentAttemptService",
+        "AssessmentQuizPublishService"
+      ],
+      "related_documents": [
+        "quality/LF-Assessment-Question-Variants-Proposal.md",
+        "adr/ADR-0039-Assessment-Draw-Rules.md",
+        "adr/ADR-0041-Resource-Sharing-Levels.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "database/assessment/core_assessment_questions.md",
+        "database/assessment/core_assessment_passages.md",
+        "database/assessment/core_assessment_quiz_version_questions.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"
@@ -12534,6 +12585,104 @@
         "core/LF-Core-Assessment.md",
         "quality/LF-Regression-Audit.md",
         "platform/LF-Media.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "quality/LF-Assessment-Question-Variants-Architecture-Review.md",
+      "title": "LF Assessment Question Variants Architecture Review",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Approved",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question-bank",
+        "database"
+      ],
+      "keywords": {
+        "vi": [
+          "rà kiến trúc",
+          "câu tương đương",
+          "ngữ liệu tương đương",
+          "vị trí câu"
+        ],
+        "en": [
+          "architecture review",
+          "question variants",
+          "variant slot",
+          "MariaDB check constraint"
+        ]
+      },
+      "identifiers": [
+        "ADR-0042",
+        "variant_of_id",
+        "variant_slot",
+        "AssessmentPaperOrder",
+        "AssessmentAttemptService",
+        "AssessmentDrawService"
+      ],
+      "related_documents": [
+        "adr/ADR-0042-Assessment-Question-Variants.md",
+        "quality/LF-Assessment-Question-Variants-Proposal.md",
+        "database/assessment/core_assessment_questions.md",
+        "database/assessment/core_assessment_passages.md",
+        "database/assessment/core_assessment_quiz_version_questions.md",
+        "database/assessment/core_assessment_attempts.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "quality/LF-Assessment-Question-Variants-Proposal.md",
+      "title": "LF Assessment Question Variants Proposal",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Approved",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "practice",
+        "question-bank",
+        "ai"
+      ],
+      "keywords": {
+        "vi": [
+          "câu tương đương",
+          "ngữ liệu tương đương",
+          "AI tạo câu tương tự",
+          "luyện tập nhiều lần",
+          "giữ khung đề"
+        ],
+        "en": [
+          "question variants",
+          "item family",
+          "parallel questions",
+          "AI question generation",
+          "practice"
+        ]
+      },
+      "identifiers": [
+        "AssessmentPaperOrder",
+        "AssessmentQuestionService",
+        "AiProviderExecutionGate",
+        "assessment_question_variant"
+      ],
+      "related_documents": [
+        "adr/ADR-0039-Assessment-Draw-Rules.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "adr/ADR-0006-AI-Foundation.md",
+        "adr/ADR-0018-Media-PII-And-External-Processing-Boundary.md",
+        "platform/LF-AI.md",
+        "quality/LF-Assessment-Draw-Rules-Proposal.md",
+        "core/LF-Core-Assessment.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

@@ -37,9 +37,47 @@
 
     @include('assessments.partials.bank-tabs', ['activeTab' => 'questions'])
 
+    {{-- Nhóm câu tương đương (ADR-0042 D4.3): one original and its equivalents, where they are made, attached and detached. --}}
+    @if ($group)
+        <section class="mk-section ui-variant-group" aria-labelledby="assessment-variant-group-title" data-variant-group="{{ $group->id }}">
+            <div class="ui-summary-head">
+                <div>
+                    <p class="ui-variant-group__back">
+                        <a class="ui-link-button cursor-interaction" href="{{ route($routePrefix.'.index') }}">
+                            <x-backend-icon name="arrow-left" class="ui-icon" />{{ __('lf.LF_assessment_variant_back') }}
+                        </a>
+                    </p>
+                    <h2 id="assessment-variant-group-title" class="ui-passage-section-title ui-field__label--tip">
+                        <span>{{ __('lf.LF_assessment_variant_group_title', ['count' => $group->variant_count, 'max' => $groupMax - 1]) }}</span>
+                        <x-info-tip class="lf-info-tip--wide" :text="__('lf.LF_assessment_variant_group_help')" />
+                    </h2>
+                    <p class="ui-caption">{{ __('lf.LF_assessment_question_type_'.$group->question_type) }}</p>
+                </div>
+                @if ($group->can_edit)
+                    <div class="mk-table-top__actions">
+                        <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open data-ui-dialog-form-for="assessment-question-list"
+                                data-url="{{ route($routePrefix.'.variants.attach.create', $group->id) }}" aria-haspopup="dialog" @disabled($group->variant_count >= $groupMax - 1)>
+                            <x-backend-icon name="link" class="ui-icon" />{{ __('lf.LF_assessment_variant_attach') }}
+                        </button>
+                        <button type="button" class="ui-button ui-button--primary cursor-interaction" data-ui-confirm-post data-confirm-tone="primary"
+                                data-url="{{ route($routePrefix.'.variants.store', $group->id) }}"
+                                data-confirm-title="{{ __('lf.LF_assessment_variant_create') }}"
+                                data-confirm-message="{{ __('lf.LF_assessment_variant_create_confirm') }}"
+                                data-confirm-label="{{ __('lf.LF_assessment_variant_create') }}" @disabled($group->variant_count >= $groupMax - 1)>
+                            <x-backend-icon name="copy-plus" class="ui-icon" />{{ __('lf.LF_assessment_variant_create') }}
+                        </button>
+                    </div>
+                @endif
+            </div>
+        </section>
+    @endif
+
     <section class="mk-section" aria-labelledby="admin-page-title">
         <div class="mk-tablebar mk-tablebar--filters">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" role="search" data-ui-live-filter>
+                @if ($group)
+                    <input type="hidden" name="variant_of" value="{{ $group->id }}">
+                @endif
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-question-keyword">{{ __('lf.LF_common_button_search') }}</label>
                     <div class="ui-search">
@@ -136,7 +174,9 @@
                         {{ __('lf.LF_assessment_question_create') }}
                     </button>
                 </x-slot:create>
-                {{-- Dùng chung hàng loạt (ADR-0040 D2.3): the rows checked, or every row of the filters; the popup counts them. --}}
+                {{-- Dùng chung hàng loạt (ADR-0040 D2.3): the rows checked, or every row of the filters; the popup counts them.
+                     A group follows its original (ADR-0042 D4.1): its page has neither sharing nor Excel. --}}
+                @unless ($group)
                 <button type="button" class="ui-button ui-button--outline cursor-interaction"
                         data-ui-bulk-open data-ui-bulk-open-any data-url-base="{{ route($routePrefix.'.share.create', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}"
                         data-url="{{ route($routePrefix.'.share.create', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}"
@@ -166,6 +206,7 @@
                         </span>
                     </span>
                 </x-ui-menu-button>
+                @endunless
             </x-ui-list-toolbar>
         </div>
 
@@ -232,6 +273,14 @@
                                     @if ($question->difficulty_level) · {{ __('lf.LF_assessment_question_level_'.$question->difficulty_level) }} @endif
                                     @if ($question->passage_title) · {{ __('lf.LF_assessment_question_in_passage', ['title' => $question->passage_title]) }} @endif
                                     @if ((int) $question->media_count > 0) · {{ trans_choice('lf.LF_assessment_question_media_count', (int) $question->media_count, ['count' => $question->media_count]) }} @endif
+                                    {{-- Câu tương đương (ADR-0042 D4.3): an original says how many; in its group the equivalents say so. --}}
+                                    @if ($question->variant_of_id)
+                                        · <span data-variant-row>{{ __('lf.LF_assessment_variant_label') }}</span>
+                                    @elseif ($group)
+                                        · <span data-variant-original>{{ __('lf.LF_assessment_variant_original') }}</span>
+                                    @elseif ((int) $question->variant_count > 0)
+                                        · <a class="ui-link-button cursor-interaction" href="{{ route($routePrefix.'.index', ['variant_of' => $question->id]) }}" data-variant-count>{{ trans_choice('lf.LF_assessment_variant_count', (int) $question->variant_count, ['count' => $question->variant_count]) }}</a>
+                                    @endif
                                 </p>
                             </td>
                             <td @class(['mk-text-cell', 'mk-na' => ! $question->category_name]) data-label="{{ __('lf.LF_assessment_question_category') }}">
@@ -260,6 +309,22 @@
                                         <x-backend-icon name="copy" class="ui-icon" />
                                     </button>
                                 @endunless
+                                {{-- Câu tương đương (ADR-0042 D3): the group of a lone original; an equivalent may leave it. --}}
+                                @if (! $question->passage_id && ! $question->variant_of_id && ! $group)
+                                    <a class="ux-row-edit cursor-interaction" href="{{ route($routePrefix.'.index', ['variant_of' => $question->id]) }}"
+                                       aria-label="{{ __('lf.LF_assessment_variant_open') }}: {{ $label }}" data-tooltip="{{ __('lf.LF_assessment_variant_open') }}">
+                                        <x-backend-icon name="layers" class="ui-icon" />
+                                    </a>
+                                @elseif ($question->variant_of_id && $question->can_edit)
+                                    <button type="button" class="ux-row-edit cursor-interaction" data-ui-confirm-post data-confirm-tone="primary"
+                                            data-url="{{ route($routePrefix.'.variants.detach', $question->id) }}"
+                                            data-confirm-title="{{ __('lf.LF_assessment_variant_detach') }}"
+                                            data-confirm-message="{{ __('lf.LF_assessment_variant_detach_confirm') }}"
+                                            data-confirm-label="{{ __('lf.LF_assessment_variant_detach') }}"
+                                            aria-label="{{ __('lf.LF_assessment_variant_detach') }}: {{ $label }}" data-tooltip="{{ __('lf.LF_assessment_variant_detach') }}">
+                                        <x-backend-icon name="unlink" class="ui-icon" />
+                                    </button>
+                                @endif
                             </td>
                         </tr>
                     @empty

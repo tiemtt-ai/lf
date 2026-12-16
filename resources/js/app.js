@@ -822,6 +822,11 @@ if (document.querySelector('[data-exam-attempt]')) {
     import('./tenant-assessment-take.js');
 }
 
+// The question boxes of a Kiểm tra (take and result pages): a click glides to the question.
+if (document.querySelector('.lf-exam-nav')) {
+    import('./tenant-exam-nav-scroll.js');
+}
+
 // A Bài thi tổ hợp in progress (ADR-0036 D5): the running stage's clock and the confirmations.
 if (document.querySelector('[data-exam-composite]')) {
     import('./tenant-assessment-composite.js');

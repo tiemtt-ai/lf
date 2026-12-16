@@ -205,7 +205,8 @@
     color: inherit;
     font-size: 12px;
     font-weight: 800;
-    letter-spacing: .1em;
+    /* Uppercase Vietnamese with its marks read letter by letter at .1em (rà UI 2026-12-15). */
+    letter-spacing: .06em;
     text-transform: uppercase;
 }
 

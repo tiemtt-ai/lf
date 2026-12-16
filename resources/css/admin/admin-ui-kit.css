@@ -4014,6 +4014,19 @@
 .lf-admin-ui .lf-figure--placeholder.lf-figure--small { width: min(100%, 240px); }
 .lf-admin-ui .lf-figure--placeholder.lf-figure--medium { width: min(100%, 420px); }
 .lf-admin-ui .ui-passage-section-title { margin: 0; font-size: 18px; font-weight: 500; }
+/* Câu, ngữ liệu tương đương (ADR-0042): the group card, its empty line and the attach list, taller than a filter list. */
+.lf-admin-ui .ui-variant-group__empty { margin: 0; padding: 14px 22px; }
+.lf-admin-ui .ui-variant-group__back { margin: 0 0 6px; font-size: 13px; }
+.lf-admin-ui .ui-variant-report { margin-top: 8px; }
+.lf-admin-ui .ui-variant-report ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--ui-muted); list-style: disc; }
+.lf-admin-ui .ui-variant-report__skipped { color: var(--ui-danger); }
+.lf-admin-ui .ui-variant-position { margin-top: 4px; }
+.lf-admin-ui .ui-variant-position > summary { font-size: 12px; list-style: none; }
+.lf-admin-ui .ui-variant-position > summary::-webkit-details-marker { display: none; }
+.lf-admin-ui .ui-variant-position ol { margin: 6px 0 0; padding-left: 18px; }
+.lf-admin-ui .ui-variant-position li { margin: 4px 0; }
+.lf-admin-ui .ui-variant-position li .mk-name-text { display: block; }
+.lf-admin-ui .ui-variant-attach-list { max-height: 320px; margin-top: 10px; }
 /* Câu hỏi của ngữ liệu (rà Kiểm tra 2026-12-05): its own card 16px under the info, its head as the info's head. */
 .lf-admin-ui--list > .mk-section + .mk-section.ui-passage-questions { margin-top: 16px; }
 .lf-admin-ui .ui-passage-questions__head { padding: 18px 22px; border-bottom: 1px solid var(--ui-color-e6e8ee); }

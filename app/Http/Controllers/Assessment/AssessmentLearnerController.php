@@ -7,6 +7,7 @@ use App\Services\Assessment\AssessmentAttemptLeaveService;
 use App\Services\Assessment\AssessmentAttemptService as Attempts;
 use App\Services\Assessment\AssessmentCompositeAttemptService as Composites;
 use App\Services\Assessment\AssessmentDrawRules;
+use App\Services\Assessment\AssessmentPaperOrder;
 use App\Services\Assessment\AssessmentInterviewService;
 use App\Services\Assessment\AssessmentLearnerService as Learner;
 use App\Services\Assessment\AssessmentQuizCoverService;
@@ -25,7 +26,6 @@ use DateTimeInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -50,8 +50,6 @@ final class AssessmentLearnerController extends Controller
     ];
 
     /** Cards a page of "Bài kiểm tra của tôi" (rà học viên 2026-12-06). */
-    private const MINE_PER_PAGE = 10;
-
     public function __construct(
         private readonly Learner $learner,
         private readonly Attempts $attempts,
@@ -62,6 +60,17 @@ final class AssessmentLearnerController extends Controller
         private readonly AssessmentAttemptLeaveService $leaves,
         private readonly AssessmentInterviewService $interviews,
     ) {}
+
+    /**
+     * The way back from a result, a Bài thi tổ hợp and Lịch sử làm bài: "Bài thi của tôi", the one list of the learner's
+     * tests since "Bài kiểm tra của tôi" (/assessments/my) joined it (rà UI 2026-12-15).
+     *
+     * @return array{url: string, label: string}
+     */
+    private function listBack(): array
+    {
+        return ['url' => route('student.courses.index', ['tab' => 'exams']), 'label' => __('lf.LF_my_learning_tab_exams')];
+    }
 
     public function index(Request $request): View
     {
@@ -91,49 +100,42 @@ final class AssessmentLearnerController extends Controller
         ]);
     }
 
-    public function mine(Request $request): View
+    /**
+     * "Bài kiểm tra của tôi" joined "Bài thi của tôi" (rà UI 2026-12-15): an old link, a bookmark or an earlier
+     * reminder (?assignment=) opens that list, at the card of its assignment.
+     */
+    public function mine(Request $request): RedirectResponse
+    {
+        $assignment = filter_var($request->query('assignment'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        return redirect()->to(self::examsUrl($assignment ?: null));
+    }
+
+    /** "Bài thi của tôi", at the card of an assignment when one is given (ADR-0037 D4.4). */
+    public static function examsUrl(?int $assignment = null): string
+    {
+        return $assignment === null
+            ? route('student.courses.index', ['tab' => 'exams'])
+            : route('student.courses.index', ['tab' => 'exams', 'assignment' => $assignment]).'#assignment-'.$assignment;
+    }
+
+    /**
+     * Lịch sử làm bài of one test (rà UI 2026-12-15): the test, then every attempt to compare them; reached from its
+     * result. Only the learner's own registration.
+     */
+    public function history(Request $request, int $registrationId): View
     {
         $customerId = $this->customerId();
         $studentId = (int) $request->user()->id;
         $this->learner->closeOverdue($customerId, $studentId);
-        $validated = $request->validate([
-            'page' => ['nullable', 'integer', 'min:1'],
-            'assignment' => ['nullable', 'integer', 'min:1'],
-        ]);
+        $registration = $this->learner->myRegistrations($customerId, $studentId)->firstWhere('id', $registrationId);
+        abort_if($registration === null, 404);
 
-        // Rà học viên 2026-12-06: what can still be taken comes first, the nearest due time first (none last); then
-        // the rest as before. Ten a page, so weekly assignments do not make one long page.
-        $registrations = $this->learner->myRegistrations($customerId, $studentId)->values()
-            ->map(fn (object $registration, int $index) => [$registration, $index])
-            ->sort(function (array $a, array $b): int {
-                [$x, $i] = $a;
-                [$y, $j] = $b;
-                $rank = fn (object $r): int => $r->status === 'active' && $r->assignment_status !== 'cancelled' ? 0 : 1;
-                $due = fn (object $r): int => $rank($r) === 0 && $r->assignment_due_at ? strtotime((string) $r->assignment_due_at) : PHP_INT_MAX;
-
-                return [$rank($x), $due($x), $i] <=> [$rank($y), $due($y), $j];
-            })
-            ->map(fn (array $pair) => $pair[0])->values();
-
-        $perPage = self::MINE_PER_PAGE;
-        $page = (int) ($validated['page'] ?? 1);
-        // A reminder leads to its assignment (ADR-0037 D4.4): open the page that holds it.
-        if (isset($validated['assignment'])) {
-            $at = $registrations->search(fn (object $r) => (int) $r->assignment_id === (int) $validated['assignment']);
-            $page = $at === false ? $page : intdiv((int) $at, $perPage) + 1;
-        }
-        $page = min($page, max(1, (int) ceil($registrations->count() / $perPage)));
-
-        $shown = $registrations->forPage($page, $perPage)->values();
-
-        return view('tenant.assessments.mine', [
+        return view('tenant.assessments.history', [
             'tenant' => TenantContext::customer(),
-            'registrations' => new LengthAwarePaginator($shown, $registrations->count(), $perPage, $page, [
-                'path' => route('student.assessments.mine'),
-                'pageName' => 'page',
-            ]),
-            // Ảnh bìa (ADR-0036 Amendment 1.24, D3.1): quiz id => signed url of a ready cover, for this page's rows.
-            'covers' => app(AssessmentQuizCoverService::class)->urls($customerId, $shown->pluck('quiz_id')->map(fn ($id) => (int) $id)->unique()->values()->all()),
+            'registration' => $registration,
+            'cover' => app(AssessmentQuizCoverService::class)->urls($customerId, [(int) $registration->quiz_id])[(int) $registration->quiz_id] ?? null,
+            'listBack' => $this->listBack(),
         ]);
     }
 
@@ -141,7 +143,7 @@ final class AssessmentLearnerController extends Controller
     {
         $this->learner->register($this->customerId(), $request->user(), $id);
 
-        return redirect()->route('student.assessments.mine')->with('success', __('lf.LF_assessment_learner_registered'));
+        return redirect()->to(self::examsUrl())->with('success', __('lf.LF_assessment_learner_registered'));
     }
 
     public function start(Request $request, int $registrationId): RedirectResponse
@@ -161,7 +163,7 @@ final class AssessmentLearnerController extends Controller
         $customerId = $this->customerId();
         $attempt = $this->learner->attempt($customerId, (int) $request->user()->id, $id);
         if ($this->composites->isComposite($customerId, $attempt)) {
-            return $attempt->status === 'in_progress' ? $this->compositePage($customerId, $attempt) : redirect()->route('student.assessments.attempts.result', $id);
+            return $attempt->status === 'in_progress' ? $this->compositePage($request, $customerId, $attempt) : redirect()->route('student.assessments.attempts.result', $id);
         }
         $composite = $this->composites->parentOf($customerId, $attempt);
         if ($attempt->status !== 'in_progress' || $composite?->stage->interview_due_at !== null) {
@@ -225,9 +227,12 @@ final class AssessmentLearnerController extends Controller
             $version = (object) (['id' => 0, 'quiz_id' => $quiz->id] + $values);
             $questions = collect($rows)->values()->map(fn (array $row, int $i) => (object) (['id' => $i + 1, 'quiz_version_id' => 0, 'key_correction' => null] + $row));
         }
-        // Bốc câu mỗi lượt (ADR-0039 D4.5): each opening draws a sample set from the pool.
-        if (($rules = AssessmentDrawRules::decode($version->draw_rules ?? null)) !== null) {
-            $questions = AssessmentDrawRules::pick($questions, $rules)
+        // Bốc câu mỗi lượt (ADR-0039 D4.5): each opening draws a sample set from the pool; Câu tương đương (ADR-0042
+        // D6.5): each opening (Đổi bộ câu) takes one question for each position.
+        $rules = AssessmentDrawRules::decode($version->draw_rules ?? null);
+        $variantSet = $rules === null && AssessmentPaperOrder::hasVariants($questions);
+        if ($rules !== null || $variantSet) {
+            $questions = ($rules !== null ? AssessmentDrawRules::pick($questions, $rules) : AssessmentPaperOrder::pickVariants($questions))
                 ->map(function (object $question, int $i): object {
                     $question->sort_order = $i + 1;
 
@@ -248,6 +253,7 @@ final class AssessmentLearnerController extends Controller
             'tenant' => TenantContext::customer(),
             'preview' => true,
             'previewPublished' => $published,
+            'previewVariants' => $variantSet,
             'attempt' => $attempt,
             'version' => $version,
             ...$paper,
@@ -286,7 +292,7 @@ final class AssessmentLearnerController extends Controller
     }
 
     /** Bài thi tổ hợp in progress (ADR-0036 D5): its stages, the running one's clock, its quizzes or the choice to make. */
-    private function compositePage(int $customerId, object $attempt): View
+    private function compositePage(Request $request, int $customerId, object $attempt): View
     {
         $stages = $this->composites->stages($customerId, $attempt);
         $running = $stages->firstWhere('status', 'in_progress');
@@ -302,6 +308,7 @@ final class AssessmentLearnerController extends Controller
             'version' => $version,
             // In a course: back to the lesson or the class (ADR-0032 Amendment 1.3).
             'course' => $this->courseContext($customerId, $attempt, $version),
+            'listBack' => $this->listBack(),
             'stages' => $stages,
             // Chặng Nói hẹn giờ (ADR-0038 D3): booked from the start of the exam.
             'interview' => $this->interviews->forAttempt($customerId, $attempt),
@@ -517,7 +524,8 @@ final class AssessmentLearnerController extends Controller
         }
         $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)
             ->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $questionId)->where('question_type', 'speaking')->first();
-        abort_if(! $question, 404);
+        // Only a question of this attempt's paper (ADR-0039 D4.4, ADR-0042 D6.1), before the upload is stored.
+        abort_if(! $question || ! Attempts::onPaper($attempt, $question), 404);
 
         $file = $this->media->upload($request->file('recording'), [
             'file_type' => 'audio',
@@ -761,7 +769,7 @@ final class AssessmentLearnerController extends Controller
 
         $version = $this->version($customerId, $attempt);
         if ($this->composites->isComposite($customerId, $attempt)) {
-            return $this->compositeResult($customerId, $attempt, $version);
+            return $this->compositeResult($request, $customerId, $attempt, $version);
         }
         // A quiz of a stage shows what the Bài thi tổ hợp shows, once the whole exam has ended (ADR-0036 D5).
         $composite = $this->composites->parentOf($customerId, $attempt);
@@ -797,6 +805,7 @@ final class AssessmentLearnerController extends Controller
             'assignmentCancelled' => $registration?->assignment_id
                 && DB::table('core_assessment_quiz_assignments')->where('customer_id', $customerId)->where('id', $registration->assignment_id)->value('status') === 'cancelled',
             'course' => $course,
+            'listBack' => $this->listBack(),
             'composite' => $composite,
             // Điểm từng tiêu chí of the current grading (ADR-0026 D6), shown with the teacher's feedback.
             'rubricScores' => $visible['feedback'] ? DB::table(Attempts::GRADINGS_TABLE)->where('customer_id', $customerId)
@@ -806,7 +815,7 @@ final class AssessmentLearnerController extends Controller
     }
 
     /** The result of a Bài thi tổ hợp: each stage's score and the quizzes taken in it, as its result mode allows. */
-    private function compositeResult(int $customerId, object $attempt, object $version): View
+    private function compositeResult(Request $request, int $customerId, object $attempt, object $version): View
     {
         $registration = $attempt->quiz_registration_id
             ? DB::table('core_assessment_quiz_registrations')->where('customer_id', $customerId)->where('id', $attempt->quiz_registration_id)->first()
@@ -821,6 +830,7 @@ final class AssessmentLearnerController extends Controller
             'visible' => $visible,
             // In a course: the Activity's Đạt / Chưa đạt, back to the lesson or the class, another attempt there (ADR-0032 Amendment 1.3).
             'course' => $this->courseContext($customerId, $attempt, $version, $visible),
+            'listBack' => $this->listBack(),
             'stages' => $this->composites->stages($customerId, $attempt),
             'interview' => $this->interviews->forAttempt($customerId, $attempt),
             'canRetry' => $registration && $this->canStartAgain($customerId, $registration),
@@ -867,6 +877,7 @@ final class AssessmentLearnerController extends Controller
             // A question checked in practice shows its answer at once (ADR-0036 D10.5); the others wait for the end.
             $checked = $answer?->checked_at !== null;
             $show = $reveal || $checked;
+            $answered = $this->answered($question, $answer);
 
             return (object) [
                 'id' => (int) $question->id,
@@ -900,8 +911,14 @@ final class AssessmentLearnerController extends Controller
                 'prepare_left' => $prepare !== null && $answer?->prepare_started_at !== null
                     ? Attempts::prepareLeft($prepare, $answer->prepare_started_at) : null,
                 'checked' => $checked,
-                // How a checked question went, for its verdict and its box in the question list (right, partial, wrong, pending).
-                'verdict' => $checked ? self::verdict($question, $answer) : null,
+                // How a checked question went, for its verdict and its box in the question list (right, partial, wrong, pending);
+                // on the result page every question has one, for the summary of the attempt (rà UI 2026-12-15). Left
+                // blank there it says so, not "graded" or "wrong": a blank Tự luận gets its 0 at submit, from no teacher.
+                'verdict' => match (true) {
+                    $review && ! $answered && $answer?->grading_status !== 'pending' && (float) ($answer?->score ?? 0) == 0.0 => 'blank',
+                    $checked || $review => self::verdict($question, $answer),
+                    default => null,
+                },
                 'checkable' => $practice && Attempts::checkable($question),
                 'options' => array_is_list($frozen) ? collect($frozen)
                     ->map(fn (array $option) => ['key' => (int) $option['key'], 'label' => $option['label'] ?? null, 'text' => $option['text'],
@@ -917,7 +934,7 @@ final class AssessmentLearnerController extends Controller
                     'date' => Carbon::parse($question->key_correction->created_at)->format('d/m/Y'),
                 ],
                 'reveal' => $show,
-                'answered' => $this->answered($question, $answer),
+                'answered' => $answered,
                 'fingerprint' => Attempts::fingerprint($question, $answer),
             ];
         });
@@ -984,7 +1001,7 @@ final class AssessmentLearnerController extends Controller
     {
         $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)
             ->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $questionId)->first();
-        abort_if(! $question || ! Attempts::allowsFiles($question), 404);
+        abort_if(! $question || ! Attempts::allowsFiles($question) || ! Attempts::onPaper($attempt, $question), 404);
 
         return $question;
     }

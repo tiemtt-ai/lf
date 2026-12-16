@@ -112,6 +112,10 @@
     @if ($preview)
         <div class="student-alert lf-exam-preview" role="note">
             <span>{{ __(($previewPublished ?? false) ? 'lf.LF_assessment_preview_note_published' : 'lf.LF_assessment_preview_note') }}@if (($version->draw_rules ?? null) !== null) {{ __('lf.LF_assessment_draw_preview_note') }}@endif</span>
+            {{-- Câu tương đương (ADR-0042 D6.6): each opening takes another set. --}}
+            @if ($previewVariants ?? false)
+                <a class="lf-exam-preview__toggle" href="{{ request()->fullUrl() }}" data-preview-variants>{{ __('lf.LF_assessment_variant_preview_shuffle') }}</a>
+            @endif
             <label class="lf-exam-preview__toggle"><input type="checkbox" data-preview-toggle> {{ __('lf.LF_assessment_preview_show_answers') }}</label>
         </div>
     @endif
@@ -216,7 +220,8 @@
                     <p class="lf-exam-panel__label">{{ __('lf.LF_assessment_learner_time_left') }}</p>
                     <p class="lf-exam-timer" data-exam-timer role="timer" aria-live="off">{{ sprintf('%02d:%02d', intdiv($remainingSeconds, 60), $remainingSeconds % 60) }}</p>
                 @else
-                    <p class="lf-exam-panel__label">{{ __('lf.LF_assessment_learner_fact_untimed') }}</p>
+                    {{-- A row like the count under it: label left, value right (rà UI 2026-12-15). --}}
+                    <p class="lf-exam-panel__label">{{ __('lf.LF_assessment_learner_time') }} <strong>{{ __('lf.LF_assessment_learner_untimed') }}</strong></p>
                 @endif
                 <p class="lf-exam-panel__label lf-exam-panel__progress">
                     {{ __('lf.LF_assessment_learner_progress') }}

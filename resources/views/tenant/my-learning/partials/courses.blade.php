@@ -17,7 +17,8 @@
             $studyDays = $course->access_starts_at && $course->access_ends_at
                 ? max(1, (int) ceil(\Illuminate\Support\Carbon::parse($course->access_starts_at)->diffInMinutes(\Illuminate\Support\Carbon::parse($course->access_ends_at)) / 1440))
                 : null;
-            $category = \App\Services\LearnerMyLearningService::levelLabel($course->level) ?: $course->category;
+            // Danh mục, then the level (rà UI 2026-12-16): the category is what "Lọc" filters by.
+            $level = \App\Services\LearnerMyLearningService::levelLabel($course->level);
             [$statusClass, $statusLabel] = match (true) {
                 $course->group === 'expired' => ['sb2b-course-expired', __('lf.LF_my_learning_status_ended')],
                 in_array($course->status, ['pending', 'suspended'], true) => ['sb2b-course-expired', __('lf.LF_my_learning_status_'.$course->status)],
@@ -42,8 +43,11 @@
             <div class="card-body">
                 <div>
                     <div class="sb2b-course-badges">
-                        @if ($category)
-                            <span class="sb2b-course-category">{{ $category }}</span>
+                        @if ($course->category)
+                            <span class="sb2b-course-category" data-learn-category title="{{ $course->category }}">{{ $course->category }}</span>
+                        @endif
+                        @if ($level)
+                            <span class="sb2b-course-category">{{ $level }}</span>
                         @endif
                         <span class="{{ $statusClass }}">{{ $statusLabel }}</span>
                         @include('tenant.partials.favorite-button', ['productId' => (int) $course->product_id, 'favorite' => $favoriteIds->contains((int) $course->product_id)])

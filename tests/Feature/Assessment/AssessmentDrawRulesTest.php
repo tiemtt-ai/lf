@@ -180,7 +180,8 @@ class AssessmentDrawRulesTest extends TestCase
             $page->assertSee('Câu '.$question->question_id.' ', false);
         }
         $page->assertDontSee('Câu '.$notDrawn->question_id.' ', false);
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()->assertSeeText(__('lf.LF_assessment_draw_learner_note'));
+        $registration = (int) DB::table('core_assessment_attempts')->where('id', $first)->value('quiz_registration_id');
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/registrations/'.$registration.'/history')->assertOk()->assertSeeText(__('lf.LF_assessment_draw_learner_note'));
 
         // A question of the pool outside the set is refused: saved, checked or submitted.
         $this->actingAs($this->student)->postJson(self::SITE.'/assessments/attempts/'.$first.'/answers', ['question' => $notDrawn->id, 'option_keys' => [2]])->assertNotFound();

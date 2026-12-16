@@ -17,6 +17,12 @@
     $graded = $attempt->status === 'graded';
     // Luyện tập shows no score (ADR-0036 Amendment 1.25): each question says right or wrong instead.
     $practice = $version->assessment_type === 'practice';
+    // Over an hour (Luyện tập left open overnight) reads as hours and minutes, not "1342 phút".
+    $duration = fn (int $s) => $s >= 3600
+        ? __('lf.LF_assessment_learner_duration_hours', ['hours' => intdiv($s, 3600), 'minutes' => intdiv($s % 3600, 60)])
+        : __('lf.LF_assessment_learner_duration', ['minutes' => intdiv($s, 60), 'seconds' => $s % 60]);
+    // Each question at a glance (rà UI 2026-12-15): only once the answers may be seen, since it tells right from wrong.
+    $verdicts = $visible['answers'] ? $questions->countBy('verdict') : collect();
 @endphp
     @if ($course)
         <a class="lf-exam-back" href="{{ $course['back'] }}">← {{ $course['back_label'] }}</a>
@@ -24,7 +30,7 @@
         {{-- A quiz of a stage of a Bài thi tổ hợp (ADR-0036 D5): back to the whole exam. --}}
         <a class="lf-exam-back" href="{{ route('student.assessments.attempts.result', $composite->attempt->id) }}">← {{ $composite->version->title }}</a>
     @else
-        <a class="lf-exam-back" href="{{ route('student.assessments.mine') }}">← {{ __('lf.LF_assessment_learner_tab_mine') }}</a>
+        <a class="lf-exam-back" href="{{ $listBack['url'] }}">← {{ $listBack['label'] }}</a>
     @endif
 
     @if (session('success'))
@@ -34,6 +40,7 @@
         <div class="student-alert is-danger" role="alert">{{ $errors->first() }}</div>
     @endif
 
+    <div @class(['lf-exam-result-layout' => $verdicts->isNotEmpty()])>
     <section class="student-card lf-exam-result" aria-labelledby="exam-result-title">
         <div class="lf-exam-result__head">
             <div>
@@ -46,7 +53,7 @@
                 </p>
                 <h1 id="exam-result-title">{{ $version->title }}</h1>
             </div>
-            <span @class(['lf-exam-state', 'is-active' => $graded, 'is-pending' => ! $graded])>
+            <span @class(['lf-exam-state', 'is-active' => $graded, 'is-waiting' => ! $graded])>
                 {{ $graded ? __('lf.LF_assessment_learner_graded') : __('lf.LF_assessment_learner_waiting_grading') }}
             </span>
         </div>
@@ -98,37 +105,55 @@
         <dl class="tenant-detail-grid lf-exam-result__facts">
             <div><dt>{{ __('lf.LF_assessment_result_started_at') }}</dt><dd>{{ $date($attempt->started_at) }}</dd></div>
             <div><dt>{{ __('lf.LF_assessment_result_submitted_at') }}</dt><dd>{{ $date($attempt->submitted_at) }}@if (in_array($attempt->submit_reason, ['timeout', 'enrollment_cancelled', 'registration_cancelled'], true)) · {{ __('lf.LF_assessment_result_reason_'.$attempt->submit_reason) }}@endif@if ($assignmentCancelled ?? false) · {{ __('lf.LF_assessment_assignment_cancelled_label') }}@endif</dd></div>
-            <div><dt>{{ __('lf.LF_assessment_learner_time_spent') }}</dt><dd>{{ __('lf.LF_assessment_learner_duration', ['minutes' => intdiv((int) $attempt->time_spent_seconds, 60), 'seconds' => (int) $attempt->time_spent_seconds % 60]) }}</dd></div>
+            <div><dt>{{ __('lf.LF_assessment_learner_time_spent') }}</dt><dd>{{ $duration((int) $attempt->time_spent_seconds) }}</dd></div>
         </dl>
 
-        <div class="tenant-course-actions">
-            @if ($course)
-                <a class="student-button is-outline" href="{{ $course['back'] }}">{{ $course['back_label'] }}</a>
-                @if ($course['retry'])
-                    <form method="POST" action="{{ $course['retry'] }}">
-                        @csrf
-                        <button class="student-button" type="submit">{{ __('lf.LF_assessment_learner_retry') }}</button>
-                    </form>
-                @endif
-            @else
-                <a class="student-button is-outline" href="{{ route('student.assessments.mine') }}">{{ __('lf.LF_assessment_learner_tab_mine') }}</a>
-            @endif
-            @if ($canRetry)
-                <form method="POST" action="{{ route('student.assessments.start', $attempt->quiz_registration_id) }}">
-                    @csrf
-                    <button class="student-button" type="submit">{{ __('lf.LF_assessment_learner_retry') }}</button>
-                </form>
-            @endif
-        </div>
+        @if ($verdicts->isEmpty())
+            @include('tenant.assessments.partials.result-actions')
+        @endif
     </section>
+
+    {{-- Each question at a glance (rà UI 2026-12-15): beside the review and kept in view while it scrolls, as on the
+         paper; on a small screen under the result card. Only once the answers may be seen. --}}
+    @if ($verdicts->isNotEmpty())
+        <aside class="lf-exam-result-side" aria-label="{{ __('lf.LF_assessment_learner_jump') }}">
+            <div class="student-card lf-exam-summary" data-result-summary>
+                <p class="lf-exam-summary__title">{{ __('lf.LF_assessment_learner_jump') }}</p>
+                <ul class="lf-exam-summary__counts">
+                    {{-- Two columns, right beside wrong; only the number bold, so the boxes stay what the eye goes to. Đúng một
+                         phần amber, Chờ chấm a dashed blue box: not yet a result, not to be read as partly right (rà UI 2026-12-15). --}}
+                    @foreach (['right', 'wrong', 'partial', 'pending', 'blank'] as $kind)
+                        @if ($verdicts->get($kind))
+                            <li><span @class(['lf-exam-legend__dot', 'is-right' => $kind === 'right', 'is-pending' => $kind === 'partial', 'is-waiting' => $kind === 'pending', 'is-wrong' => $kind === 'wrong', 'is-blank' => $kind === 'blank']) aria-hidden="true"></span><span>{!! __('lf.LF_assessment_result_summary_'.$kind, ['count' => '<strong>'.(int) $verdicts->get($kind).'</strong>']) !!}</span></li>
+                        @endif
+                    @endforeach
+                </ul>
+                <nav class="lf-exam-nav lf-exam-nav--result">
+                    @foreach ($questions as $question)
+                        <a href="#result-q-{{ $question->id }}" @class([
+                            'lf-exam-nav__item',
+                            'is-right' => $question->verdict === 'right',
+                            'is-pending' => $question->verdict === 'partial',
+                            'is-waiting' => $question->verdict === 'pending',
+                            'is-wrong' => $question->verdict === 'wrong',
+                        ]) data-result-nav="{{ $question->id }}" title="{{ __('lf.LF_assessment_learner_nav_'.$question->verdict, ['number' => $question->number]) }}">{{ $question->number }}</a>
+                    @endforeach
+                </nav>
+                @include('tenant.assessments.partials.result-actions', ['side' => true])
+            </div>
+        </aside>
+    @endif
 
     @if ($visible['answers'])
         <section class="lf-exam-review" aria-labelledby="exam-review-title">
-            <h2 id="exam-review-title" class="student-section-title">{{ __('lf.LF_assessment_learner_review') }}</h2>
-            {{-- The colour key only means something when a question shows choices to colour. --}}
-            @if ($questions->contains(fn ($question) => $question->options !== []))
-                <p class="student-section-copy">{{ __('lf.LF_assessment_learner_review_help') }}</p>
-            @endif
+            {{-- The heading and its colour key as one block: the review's 16px gap only between it and the cards (rà UI 2026-12-15). --}}
+            <div class="lf-exam-review__head">
+                <h2 id="exam-review-title" class="student-section-title">{{ __('lf.LF_assessment_learner_review') }}</h2>
+                {{-- The colour key only means something when a question shows choices to colour. --}}
+                @if ($questions->contains(fn ($question) => $question->options !== []))
+                    <p class="student-section-copy">{{ __('lf.LF_assessment_learner_review_help') }}</p>
+                @endif
+            </div>
 
             @foreach ($questions as $question)
                 @include('tenant.assessments.partials.passage-and-section', ['showTranscript' => $visible['answers']])
@@ -141,18 +166,24 @@
                     $pending = $answer?->grading_status === 'pending';
                     // Đúng một phần (ADR-0036 D9): some of the points, derived from the score.
                     $partial = ! $pending && ! $question->manual && $answer && (float) $answer->score > 0 && ! $answer->is_correct;
+                    // Nothing given: "Chưa trả lời", grey, neither graded nor wrong (rà UI 2026-12-15).
+                    $blank = $question->verdict === 'blank';
                 @endphp
-                <article class="student-card lf-exam-question" aria-labelledby="review-{{ $question->id }}">
+                <article class="student-card lf-exam-question" id="result-q-{{ $question->id }}" aria-labelledby="review-{{ $question->id }}">
                     <header class="lf-exam-question__head">
                         <h3 id="review-{{ $question->id }}" class="lf-exam-question__number">{{ __('lf.LF_assessment_quiz_question_number', ['number' => $question->number]) }}</h3>
                         <span @class([
                             'lf-exam-state',
-                            'is-pending' => $pending || $partial,
-                            'is-active' => ! $pending && $answer && ($question->manual ? true : (bool) $answer->is_correct),
-                            'is-wrong' => ! $pending && ! $question->manual && ! ($answer?->is_correct) && ! $partial,
+                            // Chờ chấm as in the question list beside: no result yet, not amber like Đúng một phần (rà UI 2026-12-15).
+                            'is-pending' => $partial,
+                            'is-waiting' => $pending,
+                            'is-active' => ! $blank && ! $pending && $answer && ($question->manual ? true : (bool) $answer->is_correct),
+                            'is-wrong' => ! $blank && ! $pending && ! $question->manual && ! ($answer?->is_correct) && ! $partial,
                         ])
                               @if ($partial) title="{{ __('lf.LF_assessment_result_partial') }}" @endif>
-                            @if ($pending)
+                            @if ($blank)
+                                {{ __('lf.LF_assessment_result_part_blank') }}@unless ($practice) · {{ $trim($answer?->score ?? 0) }} / {{ $trim($question->points) }}@endunless
+                            @elseif ($pending)
                                 {{ __('lf.LF_assessment_learner_waiting_grading') }}@unless ($practice) · {{ $trim($question->points) }}@endunless
                             @elseif ($practice)
                                 {{ __($question->manual ? 'lf.LF_assessment_learner_graded' : ($answer?->is_correct ? 'lf.LF_assessment_learner_check_right' : ($partial ? 'lf.LF_assessment_result_partial' : 'lf.LF_assessment_learner_check_wrong'))) }}
@@ -193,4 +224,5 @@
             @endforeach
         </section>
     @endif
+    </div>
 @endsection

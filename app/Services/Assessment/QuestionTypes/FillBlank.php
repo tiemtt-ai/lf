@@ -259,6 +259,13 @@ final class FillBlank extends StructuredType
         $given = self::given($answer);
         $marks = self::marks($versionQuestion, $answer);
         $rows = [];
+        // Several accepted spellings read "1 600 (hoặc 1600, 1.600)", not the raw "1 600 | 1600 | 1.600" (rà UI 2026-12-15).
+        $accepted = function (array $answers): string {
+            $answers = array_values($answers);
+
+            return count($answers) < 2 ? (string) ($answers[0] ?? '')
+                : __('lf.LF_assessment_result_part_expected_or', ['first' => $answers[0], 'others' => implode(', ', array_slice($answers, 1))]);
+        };
         foreach (self::frozenBlanks($versionQuestion) as $no => $blank) {
             $value = $given[$no] ?? null;
             $choice = fn ($key) => collect($blank['choices'] ?? [])->firstWhere('key', (int) $key)['text'] ?? null;
@@ -267,7 +274,7 @@ final class FillBlank extends StructuredType
                 'label' => '('.$no.')',
                 'text' => null,
                 'given' => $value === null ? null : ($blank['kind'] === self::KIND_SELECT ? $choice($value) : (string) $value),
-                'expected' => ! $reveal ? null : ($blank['kind'] === self::KIND_SELECT ? $choice($expected['key'] ?? null) : implode(' | ', $expected['accepted'] ?? [])),
+                'expected' => ! $reveal ? null : ($blank['kind'] === self::KIND_SELECT ? $choice($expected['key'] ?? null) : $accepted((array) ($expected['accepted'] ?? []))),
                 'right' => $marks[$no] ?? false,
             ];
         }

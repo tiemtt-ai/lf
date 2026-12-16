@@ -206,6 +206,8 @@
                                         $passage->skill_type ? __('lf.LF_assessment_question_skill_'.$passage->skill_type) : null,
                                         $passage->difficulty_level ? __('lf.LF_assessment_question_level_'.$passage->difficulty_level) : null,
                                         (int) $passage->media_count > 0 ? trans_choice('lf.LF_assessment_question_media_count', (int) $passage->media_count, ['count' => $passage->media_count]) : null,
+                                        // Ngữ liệu tương đương (ADR-0042 D4.3), listed on the passage's page.
+                                        (int) $passage->variant_count > 0 ? trans_choice('lf.LF_assessment_variant_passage_count', (int) $passage->variant_count, ['count' => $passage->variant_count]) : null,
                                     ]);
                                 @endphp
                                 @if ($meta !== [])

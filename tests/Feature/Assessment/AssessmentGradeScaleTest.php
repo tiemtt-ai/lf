@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Js;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -108,7 +109,7 @@ class AssessmentGradeScaleTest extends TestCase
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz)->assertOk()
             ->assertSeeText(__('lf.LF_assessment_grade_scale_row', ['label' => 'Kém', 'from' => '0']).' · '.__('lf.LF_assessment_grade_scale_row', ['label' => 'Khá', 'from' => '5']));
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/edit', self::AJAX)->assertOk()
-            ->assertSee('name="grade_scale"', false)->assertSee('rows: '.\Illuminate\Support\Js::from([['from' => '0', 'label' => 'Kém'], ['from' => '5', 'label' => 'Khá']]), false)->assertSee('points: 10', false);
+            ->assertSee('name="grade_scale"', false)->assertSee('rows: '.Js::from([['from' => '0', 'label' => 'Kém'], ['from' => '5', 'label' => 'Khá']]), false)->assertSee('points: 10', false);
 
         // Another quiz offers this one's scale to copy; the quiz itself does not offer its own; a new quiz starts without one.
         [$other] = $this->quiz([], publish: false);
@@ -165,7 +166,7 @@ class AssessmentGradeScaleTest extends TestCase
         // The student reads it beside the score.
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
             ->assertSee('data-exam-grade', false)->assertSeeText('Trung bình');
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()->assertSee('data-attempt-grade', false);
+        $this->actingAs($this->student)->get($this->history($attempt))->assertOk()->assertSee('data-attempt-grade', false);
 
         // A new scale on the next version leaves the attempt's label as it was.
         $this->actingAs($this->admin)->putJson(self::ADMIN.'/quizzes/'.$quiz, $this->settings(['grade_scale' => "0\tChưa đạt\n5\tĐạt", 'show_result_mode' => 'after_grading']), self::AJAX)->assertOk();
@@ -182,7 +183,7 @@ class AssessmentGradeScaleTest extends TestCase
         $this->assertSame('Trung bình', DB::table('core_assessment_attempts')->where('id', $attempt)->value('grade_label'));
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
             ->assertDontSee('data-exam-grade', false)->assertDontSeeText('Trung bình');
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()->assertDontSee('data-attempt-grade', false);
+        $this->actingAs($this->student)->get($this->history($attempt))->assertOk()->assertDontSee('data-attempt-grade', false);
 
         [$plain] = $this->quiz(['title' => 'Đề không xếp loại']);
         $other = $this->finishedAttempt($this->register($plain));
@@ -330,5 +331,11 @@ class AssessmentGradeScaleTest extends TestCase
             'status' => 'active',
             'email_verified_at' => now(),
         ]);
+    }
+
+    /** Lịch sử làm bài of the attempt's test (rà UI 2026-12-15). */
+    private function history(int $attempt): string
+    {
+        return self::SITE.'/assessments/registrations/'.(int) DB::table('core_assessment_attempts')->where('id', $attempt)->value('quiz_registration_id').'/history';
     }
 }

@@ -1,12 +1,12 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.18
+Version: 1.19
 
 Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-15
+Last Updated: 2026-12-16
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -84,6 +84,9 @@ Bản 1.12 (2026-12-10, ADR-0039): Luyện tập và Bài tập **Bốc câu m�
 lượt một bộ câu mới bốc từ ngân hàng theo luật ([mục 7.4](#74-trang-đề)); Thống kê
 theo dòng luật ([mục 12.2](#122-quản-trị-và-giáo-viên)).
 
+Bản 1.19 (2026-12-16, ADR-0042): **Câu tương đương** — Luyện tập, Bài tập giữ
+khung đề, mỗi lượt đổi câu ở từng vị trí sang câu cùng dạng ([mục 7.4](#74-trang-đề)).
+
 ---
 
 # 2. Tổng quan
@@ -140,6 +143,7 @@ một vế "Dùng cho …".
 | Luyện tập | Tự ôn, bấm Kiểm tra từng câu để biết đúng sai ngay; không tính vào Kết quả học tập | Ôn từ vựng, luyện dạng bài, đề ôn trước kỳ thi |
 | Bài tập | Bài về nhà, bài sau buổi học; có hạn nộp, làm nhiều lượt | Bài tập về nhà tiểu học, bài tập chương, bài viết nộp ảnh hoặc tệp |
 | Bốc câu mỗi lượt (cách lấy câu của Luyện tập, Bài tập) | Mỗi lượt là một bộ câu mới bốc từ ngân hàng theo luật (bao nhiêu câu, danh mục, độ khó, kỹ năng nào); không dùng cho Đề thi, Bài thi tổ hợp | Luyện từ vựng không lặp, bài tập về nhà mỗi em một đề, đề luyện ngắn mỗi ngày |
+| Câu tương đương (Luyện tập, Bài tập câu cố định) | Giữ số câu, thứ tự dạng câu và điểm từng câu; mỗi lượt đổi câu ở từng vị trí sang một câu cùng dạng (đổi con số, ngữ cảnh, lời văn). Khác Bốc câu mỗi lượt: khung đề không đổi | Ôn thi nhiều lần với đề cùng cấu trúc đề thật, Toán đổi số, đọc hiểu đổi bài đọc |
 | Đề thi | Bài kiểm tra một môn hoặc một kỹ năng, có giờ làm, khung giờ mở – đóng, trộn câu, ghi lại số lần rời trang | Kiểm tra 15 phút, 1 tiết, giữa kỳ, cuối kỳ, thi thử một môn |
 | Bài thi tổ hợp | Kỳ thi nhiều phần làm liền trong một buổi, mỗi phần có giờ riêng; có phần tự chọn, giờ nghỉ, thi Nói theo ca với giám khảo | Thi thử THPT nhiều môn, đánh giá năng lực, thi thử 4 kỹ năng ngoại ngữ |
 | Quiz trong khoá học | Kiểm tra cuối bài, cuối chương; đặt điều kiện Đạt để qua bài | Bài kiểm tra sau mỗi chương của khoá tự học hoặc lớp |
@@ -232,8 +236,11 @@ Khu quản trị và khu giáo viên có mục **Kiểm tra** trên menu trái:
 | Kết quả & Chấm bài | Ba tab **Tất cả bài làm**, **Chờ chấm**, **Thống kê**. |
 | Lịch hỏi thi | Các ca thi Nói hẹn giờ. Chỉ hiện khi trung tâm đã có bài thi tổ hợp có chặng Nói hẹn giờ (kể cả bản nháp) hoặc đã có ca hỏi thi. |
 
-Học viên dùng mục **Bài thi** trên website của trung tâm, có hai tab **Tất cả
-đề** và **Bài kiểm tra của tôi** (gồm cả Bài tập, Đề thi, Luyện tập). Thông báo hiện ở chuông trên đầu trang.
+Học viên dùng mục **Bài thi** trên website của trung tâm để xem và đăng ký đề,
+và tab **Bài thi của tôi** (/my-courses?tab=exams) cho đề đã đăng ký hoặc được
+giao (gồm cả Bài tập, Đề thi, Luyện tập). Từ 2026-12-15 trang "Bài kiểm tra của
+tôi" (/assessments/my) gộp vào tab này; địa chỉ cũ dẫn sang đó. Thông báo hiện ở
+chuông trên đầu trang.
 
 ---
 
@@ -538,7 +545,7 @@ mở đầu giống vậy (Tên đề và Danh mục; Giới thiệu), rồi S�
   đa của đề.
 * **Ảnh bìa** (không bắt buộc, cả đề đơn và Bài thi tổ hợp, từ 2026-12-14): một
   ảnh, tải lên hoặc chọn từ Thư viện Media, nằm dưới Giới thiệu. Thẻ đề ở trang
-  Bài thi, tab Bài thi của tôi và hàng đề ở Bài kiểm tra của tôi của học viên hiện ảnh này thay cho biểu tượng chung.
+  Bài thi, tab Bài thi của tôi và trang Lịch sử làm bài của học viên hiện ảnh này thay cho biểu tượng chung.
   Ảnh không thuộc phiên bản: đổi hay bỏ thì học viên thấy ngay, không cần xuất bản
   lại. Xoá đề gỡ ảnh (tệp vẫn ở Thư viện); nhân bản đề mang ảnh theo nếu người
   nhân bản dùng được tệp đó.
@@ -595,6 +602,34 @@ hết câu / dòng trước; ô bị khoá ghi rõ lý do.
   Điểm tối đa của mọi lượt bằng nhau (tổng số câu × điểm mỗi câu).
 * Xem thử bốc một bộ mẫu từ bản nháp. Đề bốc câu không chọn được làm chặng của
   Bài thi tổ hợp.
+
+**Câu tương đương** ([ADR-0042](../adr/ADR-0042-Assessment-Question-Variants.md)):
+dành cho đề câu cố định muốn học viên làm nhiều lần, mỗi lần cùng khung đề nhưng
+câu khác.
+
+* Ở Ngân hàng, cột thao tác của câu lẻ có nút **Câu tương đương** (biểu tượng
+  lớp): mở nhóm của câu đó. **Tạo câu tương đương** chép câu gốc thành câu Nháp
+  trong nhóm để sửa con số, ngữ cảnh, lời văn; **Gắn câu có sẵn** đưa câu lẻ cùng
+  dạng của bạn (chưa có nhóm, chưa nằm trong bản nháp đề nào) vào nhóm; **Tách
+  khỏi nhóm** trả câu về câu lẻ thường. Một nhóm tối đa 20 câu, cùng một dạng câu.
+* Danh sách Câu hỏi và hộp Thêm câu hỏi chỉ có câu gốc, ghi "N câu tương đương".
+  Chia sẻ đặt ở câu gốc; người được chia sẻ dùng cả nhóm, không sửa được.
+* Ngữ liệu: trang ngữ liệu có khối **Ngữ liệu tương đương** (Tạo, Gắn). Ngữ liệu
+  tương đương phải **khớp**: các câu con Sẵn sàng cùng số câu, cùng dạng theo thứ
+  tự; chưa khớp thì trang ghi "Chưa khớp với ngữ liệu gốc" kèm chỗ lệch (ví dụ
+  "câu con thứ 2 là Tự luận, ngữ liệu gốc là Trắc nghiệm một đáp án") và không vào đề.
+* Tab Câu hỏi của đề ghi "N/M vị trí có câu tương đương". Chỉ câu tương đương Sẵn
+  sàng, đáp án hợp lệ vào đề khi **xuất bản**; câu thêm hay sửa sau đó chỉ vào đề
+  khi xuất bản lại. **Đề thi luôn dùng câu gốc.** Tab Xuất bản ghi **Nếu xuất bản bây
+  giờ**: mỗi vị trí bao nhiêu câu tương đương vào đề, bao nhiêu bị bỏ và vì sao (chưa
+  Sẵn sàng, đáp án chưa hợp lệ, tệp chưa sẵn sàng, chưa khớp ngữ liệu gốc, vượt 2.000
+  câu).
+* Mỗi lượt làm lấy một câu ở mỗi vị trí, **ưu tiên câu học viên chưa gặp**; gặp hết
+  thì lấy câu gặp lâu nhất. Tải lại vẫn là bộ cũ. Mọi lượt cùng số câu, cùng điểm
+  tối đa. Thẻ đề của học viên ghi "Mỗi lần làm, câu hỏi đổi nhưng cùng dạng và
+  cùng cấu trúc đề". Xem thử có nút **Đổi bộ câu**.
+* Xoá câu gốc là xoá cả nhóm; nếu một câu trong nhóm đã dùng trong đề thì không
+  xoá được, hãy chuyển Lưu trữ.
 
 Câu cố định:
 
@@ -743,7 +778,7 @@ danh khoá học, hoặc chặng của một Bài thi tổ hợp.
 ## 9.1 Tự đăng ký
 
 * Học viên vào **Bài thi** → Tất cả đề, bấm **Đăng ký miễn phí** ở đề đang mở.
-  Đề vào tab Bài kiểm tra của tôi với đủ số lượt của đề.
+  Đề vào tab Bài thi của tôi với đủ số lượt của đề.
 * Mỗi học viên tự đăng ký một đề **một lần**. Hết lượt hoặc bị huỷ thì không
   đăng ký lại được; muốn làm lại thì giáo viên giao bằng một Lượt giao.
 
@@ -775,7 +810,7 @@ Quy tắc theo chế độ:
 Giao cho lớp:
 
 * Học viên đang học trong lớp nhận bài ngay. Người vào lớp sau nhận bài khi mở
-  trang Bài kiểm tra của tôi, nếu lượt giao còn hiệu lực và chưa đóng: chưa qua
+  tab Bài thi của tôi, nếu lượt giao còn hiệu lực và chưa đóng: chưa qua
   hạn, hoặc đã qua hạn nhưng là Bài tập không khoá (nộp muộn như cả lớp, được
   tính và được nhắc như cả lớp). Đề thi đã qua giờ đóng và Bài tập khoá khi hết
   hạn thì không nhận; người giao dùng **Cho làm lại** nếu muốn cho làm.
@@ -855,7 +890,7 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   chọn được Luyện tập). Giáo viên chỉ thấy đề mình tạo.
 * Xuất bản khoá chốt phiên bản của đề. Đề xuất bản lại không đổi khoá đã xuất
   bản.
-* Quyền làm bài đến từ ghi danh khoá học; bài này không hiện ở Bài kiểm tra của tôi.
+* Quyền làm bài đến từ ghi danh khoá học; bài này không hiện ở Bài thi của tôi.
 * Khoá học tự quyết hoạt động đã hoàn thành hay chưa từ lượt đã chấm có điểm
   phần trăm cao nhất, so với ngưỡng đặt ở hoạt động.
 * Bài đang làm dở luôn làm tiếp được, kể cả khi bài học hay hoạt động vừa bị
@@ -866,9 +901,10 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
 
 # 10. Học viên làm bài
 
-* **Bài kiểm tra của tôi** hiện đề đã đăng ký hoặc được giao, số lượt còn lại, hạn /
-  giờ đóng, kết quả từng lần, điểm chính thức (khi đã nộp từ 2 lượt) và lý do
-  chưa làm được (chưa mở, đã đóng, lượt giao bị huỷ, đã rời lớp).
+* **Bài thi của tôi** hiện đề đã đăng ký hoặc được giao, số lượt còn lại, hạn /
+  giờ đóng, điểm chính thức và lý do chưa làm được (chưa mở, đã đóng, lượt giao
+  bị huỷ, đã rời lớp). Đề còn làm được đứng trước, hạn gần nhất trước. Kết quả
+  từng lần nằm ở trang **Lịch sử làm bài** của đề, mở từ trang kết quả.
 * Đề còn làm được đứng đầu, đề có hạn gần nhất trước, đề không có hạn sau cùng;
   đề đã hết lượt hoặc bị huỷ ở dưới. Mỗi trang 10 đề. Bấm thông báo lượt giao
   thì mở đúng trang có đề đó.
@@ -887,6 +923,41 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
     để mở hoặc đóng ô số câu.
   * Lựa chọn trắc nghiệm được đánh dấu bằng ô chữ cái A, B, C…, không có vòng
     tròn chọn riêng.
+  * Số câu (Câu 1, Câu 2…) nằm trong nhãn bo tròn nền xanh nhạt, ở cả trang làm
+    bài và trang kết quả, để dễ thấy chỗ bắt đầu mỗi câu.
+* **Trang kết quả** (rà giao diện 2026-12-15):
+  * Khi học viên được xem đáp án, khung bên phải (đứng yên khi cuộn, như trang
+    làm bài) có dòng đếm hai cột (Đúng, Chưa đúng, Đúng một phần, Chờ chấm,
+    Chưa trả lời) và ô số câu tô màu: Đúng xanh lá, Chưa đúng đỏ, Đúng một phần
+    vàng, Chờ chấm xanh nhạt viền nét đứt, Chưa trả lời trắng; bấm ô để tới câu
+    đó, ô câu đang xem được viền đậm. Nhãn trên mỗi thẻ câu và nhãn Chờ chấm của
+    cả lượt dùng cùng màu đó. Dưới đường kẻ mảnh là nút Làm lại và nút Lịch sử
+    làm bài. Điểm và thời gian ở khung bên
+    trái. Trên điện thoại khung này nằm dưới khung kết quả, không đứng yên; Bắt
+    đầu, Nộp lúc, Thời gian làm bài gộp thành một khung nhỏ, mỗi mục một dòng. Đề
+    chưa cho xem đáp án thì không có khung phải; hai nút nằm trong khung kết
+    quả.
+  * Link quay lại trên cùng về Bài thi của tôi; bài trong khoá học về bài học
+    hoặc lớp.
+  * Câu Đúng/Sai: mỗi ý một dòng, bên phải ghi "Bạn chọn: Đúng · Đáp án: Sai"
+    (hoặc "Chưa trả lời · …") như câu Trắc nghiệm. Chỗ trống nhận nhiều cách
+    viết ghi "Đáp án: 1 600 (hoặc 1600, 1.600)".
+  * Nút **Lịch sử làm bài** mở /assessments/registrations/{id}/history: đầu trang là
+    đề (ảnh bìa nhỏ, tên, dạng, số câu, thời gian, số lượt) và nút Làm tiếp hoặc
+    Làm lại; dưới là các lần làm, mới nhất ở trên. Mỗi lần một dòng bấm được cả
+    dòng: điểm (hoặc "Đúng x/y câu") kèm thanh tỉ lệ, so với lần trước (▲/▼ số
+    câu hoặc số điểm), thời gian làm bài; lần tốt nhất có nhãn Điểm chính thức
+    (đề có điểm) hoặc Cao nhất (Luyện tập); lượt đang làm mở Làm tiếp. Link
+    quay lại trên cùng về Bài thi của tôi. Lần làm Luyện tập (không hiện điểm) ghi "Đúng x/y câu" thay cho
+    "Đã nộp".
+  * Câu học viên không trả lời gì ghi "Chưa trả lời", ô số câu xám, không đếm
+    vào Sai. Câu Tự luận bỏ trống được 0 điểm ngay khi nộp, không vào hàng Chờ
+    chấm, nên trang không ghi "Đã chấm" cho câu đó.
+  * Ở cả trang làm bài và trang kết quả, bấm ô số câu thì trang cuộn từ từ tới
+    câu đó (dưới một giây); máy đặt chế độ giảm chuyển động thì nhảy ngay.
+  * Ý bỏ trống (Đúng / Sai, Điền chỗ trống, Nối cặp, Sắp xếp) hiện khung xám
+    "Chưa trả lời"; khung đỏ chỉ dành cho ý đã trả lời mà sai. Điểm không đổi.
+  * Thời gian làm bài từ một giờ trở lên ghi theo giờ và phút.
   * Câu trắc nghiệm không ghi tên dạng câu. Các dạng khác vẫn ghi để học viên
     biết cách trả lời. Nút Kiểm tra mờ đi khi câu chưa có câu trả lời.
   * Trang không có nút nổi AI Speak và nút cuộn lên đầu trang.
@@ -913,7 +984,7 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   kết quả chỉ áp dụng cho trang kết quả sau khi nộp (form ghi chú điều này). Số
   lượt làm của Luyện tập để trống là không giới hạn, nhập số thì giới hạn đúng
   số đó. Học viên **không thấy điểm** ở Luyện tập: trang làm bài, Kiểm tra, trang
-  kết quả, thẻ đề và Bài kiểm tra của tôi chỉ ghi Đúng / Chưa đúng / Đúng một
+  kết quả, thẻ đề và Lịch sử làm bài chỉ ghi Đúng / Chưa đúng / Đúng một
   phần / Chờ chấm / Đã chấm. Bài vẫn được chấm, giáo viên vẫn thấy điểm. Lượt đã
   mở trước khi đề đổi sang Luyện tập giữ cách hiện cũ (ADR-0036 Amendment 1.25).
 * **Rời trang khi thi** (chỉ Đề thi): mỗi lần học viên chuyển tab hoặc cửa sổ
@@ -1011,7 +1082,7 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
   được hiện.
 * **Điểm chính thức** khi làm nhiều lượt: lượt cao nhất (theo %) trong các lượt
   đã chấm xong; bằng điểm thì lượt nộp trước; chưa có lượt chấm xong thì "Chờ
-  chấm". Dùng thống nhất ở Bài kiểm tra của tôi, trang lượt giao, tiến độ khoá
+  chấm". Dùng thống nhất ở Bài thi của tôi, Lịch sử làm bài, trang lượt giao, tiến độ khoá
   học, Thống kê và điểm trung bình của Kết quả học tập. Học viên chỉ thấy điểm
   theo cài đặt Hiện kết quả của đề. Luyện tập không có điểm chính thức.
 
@@ -1042,6 +1113,10 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
   trên số lượt gặp nó; thêm bảng **Theo dòng luật** (phiên bản bốc câu mới nhất):
   mỗi dòng có số lần gặp và tỉ lệ đúng, để biết phần nào học viên còn yếu. Trang
   bài làm ghi đây là bộ câu riêng của lượt đó.
+* Đề có **Câu tương đương**: thêm bảng **Theo vị trí** (số câu trong nhóm, số lần
+  trả lời, tỉ lệ đúng của mỗi vị trí, câu nào hiện cũng tính); bấm **Xem N câu** ở
+  một vị trí để thấy từng câu, mỗi câu tính trên số lần nó được trả lời; bảng từng câu chỉ
+  có câu đã xuất hiện, câu tương đương ghi "Câu tương đương của vị trí N".
 * Thống kê của Bài thi tổ hợp gồm phân bố điểm và số liệu từng chặng (điểm
   trung bình, số bài bỏ chặng, số người chọn từng đề ở chặng tự chọn).
 * Trang bài làm hiện câu trả lời theo thứ tự học viên đã thấy, lịch sử chấm, số

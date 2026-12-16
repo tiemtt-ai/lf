@@ -1,12 +1,12 @@
 # Table: core_assessment_passages
 
-Version: 1.2
+Version: 1.3
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-10
+Last Updated: 2026-12-16
 
 Document Path: database/assessment/core_assessment_passages.md
 
@@ -21,6 +21,8 @@ Document Path: database/assessment/core_assessment_passages.md
 >   xen giữa chữ ([core_assessment_question_contents](core_assessment_question_contents.md));
 >   ngữ liệu có tối đa 5 ảnh ([core_assessment_question_media](core_assessment_question_media.md)).
 >   Không đổi cột.
+> * [ADR-0042](../../adr/ADR-0042-Assessment-Question-Variants.md) D8, 2026-12-16: cột `variant_of_id` (ngữ liệu tương đương). Migration
+>   `2026_12_16_000100_add_assessment_question_variants`; ràng buộc đã thử trên MariaDB 11.4.
 
 ## Purpose
 
@@ -150,6 +152,34 @@ FOREIGN KEY (shared_by) REFERENCES users(id);
   (ADR-0040 D3).
 * Tắt Dùng chung đặt cả ba cột về false / NULL; câu đã nằm trong đề giữ nguyên.
 * Dữ liệu có sẵn: false.
+
+## Amendment 2026-12-16 (ADR-0042 D8.2; Approved — Owner 2026-12-16, sau rà kiến trúc) — ngữ liệu tương đương
+
+Đã triển khai 2026-12-16. Theo [ADR-0042](../../adr/ADR-0042-Assessment-Question-Variants.md) D2: ngữ liệu có thể có ngữ liệu tương đương;
+mỗi lượt Luyện tập, Bài tập chọn một ngữ liệu trong nhóm cùng các câu con tương ứng.
+
+| Field | Type | Meaning |
+|---|---|---|
+| variant_of_id | BIGINT UNSIGNED NULL | Ngữ liệu gốc của ngữ liệu tương đương này. NULL ở ngữ liệu gốc và ngữ liệu thường. |
+
+```sql
+CONSTRAINT chk_asm_passage_variant_unshared CHECK (variant_of_id IS NULL OR is_shared = false);
+INDEX idx_asm_passages_variant (customer_id, variant_of_id);
+CONSTRAINT fk_asm_passages_variant FOREIGN KEY (variant_of_id, customer_id)
+    REFERENCES core_assessment_passages(id, customer_id);
+```
+
+* Đặt sau `status`. Dữ liệu có sẵn NULL. Không có CHECK "không tự trỏ" (lý do như
+  ở bảng câu hỏi); ngữ liệu tương đương xoá trước ngữ liệu gốc.
+* Kiểm ở ứng dụng: một tầng; tối đa 20 ngữ liệu một nhóm; chia sẻ, quyền sửa,
+  xoá, lưu trữ theo ngữ liệu gốc như câu tương đương
+  ([core_assessment_questions](core_assessment_questions.md), Amendment
+  2026-12-16).
+* **Khớp** (ADR-0042 D2.3) không lưu thành cột: tính lúc hiện và lúc xuất bản, so
+  các câu con `published` theo `passage_sort_order` của hai ngữ liệu (cùng số câu,
+  cùng `question_type` theo thứ tự). Ngữ liệu không khớp vẫn lưu được nhưng không
+  vào kho khi xuất bản.
+* Câu con của ngữ liệu luôn có `variant_of_id` NULL.
 
 ## Sample Data
 

@@ -35,6 +35,8 @@ final class AssessmentDrawService
             $ids = $this->questions->usable($customerId, $user, 'q')
                 ->where('q.status', 'published')
                 ->whereNull('q.passage_id')
+                // Câu tương đương (ADR-0042 D4.3) is no pool question of Bốc câu mỗi lượt.
+                ->whereNull('q.variant_of_id')
                 ->whereIn('q.question_type', AssessmentDrawRules::types())
                 ->when($categoryIds !== null, fn ($query) => $query->whereIn('q.category_id', $categoryIds))
                 ->when($line['difficulty'] !== null, fn ($query) => $query->where('q.difficulty_level', $line['difficulty']))
@@ -125,25 +127,47 @@ final class AssessmentDrawService
     }
 
     /**
-     * Source questions this learner met in earlier attempts of the quiz, any version (D4.2): read from each attempt's
-     * set; an attempt of a fixed version (no set kept) met its version's questions.
+     * Source questions this learner met in earlier attempts of the quiz, any version (D4.2), with the start of the last
+     * attempt that met each (ADR-0042 D6.2): read from each attempt's set; an attempt of a fixed version (no set kept)
+     * met its version's originals.
      *
-     * @return array<int, true>
+     * @return array<int, string> bank question id => started_at
      */
     public function seenQuestionIds(int $customerId, int $quizId, int $userId): array
     {
         $attempts = DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)
-            ->where('quiz_id', $quizId)->where('user_id', $userId)->get(['quiz_version_id', 'paper_order']);
+            ->where('quiz_id', $quizId)->where('user_id', $userId)->get(['quiz_version_id', 'paper_order', 'started_at', 'created_at']);
         if ($attempts->isEmpty()) {
             return [];
         }
-        $versionQuestionIds = $attempts->flatMap(fn (object $attempt) => (json_decode((string) $attempt->paper_order, true) ?: [])['questions'] ?? [])
-            ->map(fn ($id) => (int) $id)->unique()->values();
-        $fixedVersions = $attempts->filter(fn (object $attempt) => $attempt->paper_order === null)->pluck('quiz_version_id')->unique()->values();
+        $byRow = [];
+        $byVersion = [];
+        foreach ($attempts as $attempt) {
+            $at = (string) ($attempt->started_at ?? $attempt->created_at);
+            $paper = $attempt->paper_order === null ? null : json_decode((string) $attempt->paper_order, true);
+            if (! is_array($paper)) {
+                $byVersion[(int) $attempt->quiz_version_id] = max($byVersion[(int) $attempt->quiz_version_id] ?? '', $at);
 
-        return DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)
-            ->where(fn ($query) => $query->whereIn('id', $versionQuestionIds->all() ?: [0])
-                ->orWhereIn('quiz_version_id', $fixedVersions->all() ?: [0]))
-            ->pluck('question_id')->mapWithKeys(fn ($id) => [(int) $id => true])->all();
+                continue;
+            }
+            foreach ($paper['questions'] ?? [] as $id) {
+                $byRow[(int) $id] = max($byRow[(int) $id] ?? '', $at);
+            }
+        }
+
+        $seen = [];
+        DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)
+            ->where(fn ($query) => $query->whereIn('id', array_keys($byRow) ?: [0])
+                ->orWhere(fn ($fixed) => $fixed->whereIn('quiz_version_id', array_keys($byVersion) ?: [0])
+                    ->where(fn ($root) => $root->whereNull('variant_slot')->orWhereColumn('variant_slot', 'sort_order'))))
+            ->get(['id', 'quiz_version_id', 'question_id'])
+            ->each(function (object $row) use (&$seen, $byRow, $byVersion): void {
+                $at = max($byRow[(int) $row->id] ?? '', $byVersion[(int) $row->quiz_version_id] ?? '');
+                if ($at !== '') {
+                    $seen[(int) $row->question_id] = max($seen[(int) $row->question_id] ?? '', $at);
+                }
+            });
+
+        return $seen;
     }
 }

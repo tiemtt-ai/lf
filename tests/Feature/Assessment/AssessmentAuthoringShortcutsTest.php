@@ -89,11 +89,13 @@ class AssessmentAuthoringShortcutsTest extends TestCase
             ->assertSeeText('thi thử THPT nhiều môn, HSA, TSA');
     }
 
-    public function test_the_student_page_is_called_bai_kiem_tra_cua_toi(): void
+    public function test_the_old_student_page_leads_to_bai_thi_cua_toi(): void
     {
+        // "Bài kiểm tra của tôi" joined "Bài thi của tôi" (rà UI 2026-12-15): its address leads there.
         $student = $this->createUser('student');
-        $this->actingAs($student)->get(self::SITE.'/assessments/my')->assertOk()
-            ->assertSeeText('Bài kiểm tra của tôi')->assertDontSeeText('Đề thi của tôi');
+        $this->actingAs($student)->get(self::SITE.'/assessments/my')->assertRedirect(route('student.courses.index', ['tab' => 'exams']));
+        $this->actingAs($student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()
+            ->assertSeeText('Bài thi của tôi')->assertDontSeeText('Đề thi của tôi');
         $this->assertSame('Được giao (trước Lượt giao)', __('lf.LF_assessment_registration_source_granted'));
     }
 

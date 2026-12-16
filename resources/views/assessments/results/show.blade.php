@@ -257,6 +257,9 @@
                     <h3 id="result-question-{{ $question->id }}">
                         {{ __('lf.LF_assessment_quiz_question_number', ['number' => $question->sort_order]) }}
                         <span class="ui-caption">· {{ __('lf.LF_assessment_question_type_'.$question->question_type) }}</span>
+                        @if ($question->variant_of_position ?? null)
+                            <span class="ui-caption" data-variant-of-position>· {{ __('lf.LF_assessment_variant_of_position', ['position' => $question->variant_of_position]) }}</span>
+                        @endif
                     </h3>
                     <div class="ui-result-question__tools">
                     {{-- Sửa đáp án sits by the score it changes (rà UI 2026-12-03), not between the head and the prompt. --}}

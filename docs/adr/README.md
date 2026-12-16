@@ -89,6 +89,7 @@ Số ADR không được tái sử dụng hoặc đổi để lấp khoảng tr�
 | [ADR-0039](ADR-0039-Assessment-Draw-Rules.md) | Bốc câu mỗi lượt cho Luyện tập và Bài tập: bảng luật "lấy bao nhiêu câu, từ đâu", kho câu chụp khi xuất bản, mỗi lượt một bộ câu, ưu tiên câu chưa gặp | Approved |
 | [ADR-0040](ADR-0040-Assessment-Shared-Bank.md) | Ngân hàng chung của trung tâm: công tắc Dùng chung trên câu hỏi, ngữ liệu; giáo viên dùng để ra đề, không sửa; nhân bản câu và đề chung | Approved; mở rộng bởi ADR-0041 |
 | [ADR-0041](ADR-0041-Resource-Sharing-Levels.md) | Chia sẻ tài nguyên ba mức: Chỉ mình tôi / Người được chọn / Cả trung tâm; chỉ chọn giáo viên; thu hồi luôn được, nơi đang dùng giữ nguyên (thay ADR-0021 D7); Đợt 1 câu hỏi, ngữ liệu, Media; Đợt 2 (Amendment 1.1, 1.2) đề, Bài thi tổ hợp, tiêu chí chấm; 1.3 chỉ chia sẻ ở danh sách | Approved |
+| [ADR-0042](ADR-0042-Assessment-Question-Variants.md) | Câu tương đương: nhóm câu cùng dạng (và ngữ liệu tương đương) ở ngân hàng; mỗi lượt Luyện tập, Bài tập đổi câu ở từng vị trí, giữ khung đề; Đề thi dùng câu gốc | Approved |
 
 ---
 

@@ -41,10 +41,19 @@ final class AssessmentLearnerService
             ->select('z.id', 'z.quiz_kind', 'v.title', 'v.description', 'v.assessment_type', 'v.duration_minutes', 'v.max_attempts',
                 'v.question_count', 'v.total_points', 'v.pass_score_percentage', 'v.draw_rules', 'c.name as category_name')
             ->selectSub($this->stageCount(), 'stage_count')
+            ->selectSub($this->hasVariants(), 'has_variants')
             ->orderBy('v.title');
     }
 
     /** The stages of the version `v` (Bài thi tổ hợp, ADR-0036 D5); 0 for a single quiz. */
+    /** Câu tương đương (ADR-0042 D10): whether the version `v` changes questions from one attempt to the next. */
+    private function hasVariants(): \Closure
+    {
+        return fn ($query) => $query->from(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE.' as vv')->selectRaw('count(*) > 0')
+            ->whereColumn('vv.quiz_version_id', 'v.id')->whereColumn('vv.customer_id', 'v.customer_id')
+            ->whereNotNull('vv.variant_slot')->whereColumn('vv.variant_slot', '<>', 'vv.sort_order');
+    }
+
     private function stageCount(): \Closure
     {
         return fn ($query) => $query->from(AssessmentCompositeService::VERSION_STAGES_TABLE.' as vs')->selectRaw('count(*)')
@@ -156,10 +165,15 @@ final class AssessmentLearnerService
             ->leftJoin(AssessmentQuizService::VERSIONS_TABLE.' as v', function ($join): void {
                 $join->on('v.id', '=', DB::raw('COALESCE(qa.quiz_version_id, z.current_version_id)'))->on('v.customer_id', '=', 'z.customer_id');
             })
+            // Its Danh mục, for "Lọc" of "Bài thi của tôi".
+            ->leftJoin(AssessmentCategoryService::TABLE.' as cat', function ($join): void {
+                $join->on('cat.id', '=', 'z.category_id')->on('cat.customer_id', '=', 'z.customer_id');
+            })
             ->where('r.customer_id', $customerId)
             ->where('r.student_id', $studentId)
             ->selectSub($this->stageCount(), 'stage_count')
-            ->addSelect('r.*', 'z.status as quiz_status', 'z.registration_open', 'z.quiz_kind', 'v.title', 'v.assessment_type',
+            ->selectSub($this->hasVariants(), 'has_variants')
+            ->addSelect('r.*', 'cat.name as category_name', 'z.status as quiz_status', 'z.registration_open', 'z.quiz_kind', 'v.title', 'v.assessment_type',
                 'v.duration_minutes', 'v.max_attempts', 'v.question_count', 'v.total_points', 'v.draw_rules',
                 'qa.status as assignment_status', 'qa.target_type as assignment_target', 'qa.cohort_id as assignment_cohort_id',
                 'qa.opens_at as assignment_opens_at', 'qa.due_at as assignment_due_at', 'qa.lock_after_due as assignment_lock')
@@ -172,7 +186,11 @@ final class AssessmentLearnerService
             ->join(AssessmentQuizService::VERSIONS_TABLE.' as v', 'v.id', '=', 'a.quiz_version_id')
             ->where('a.customer_id', $customerId)->where('a.user_id', $studentId)
             ->whereIn('a.quiz_registration_id', $registrations->pluck('id'))->orderBy('a.attempt_no')
-            ->get(['a.*', 'v.show_result_mode', 'v.assessment_type'])
+            // Luyện tập shows no score (ADR-0036 Amendment 1.25): its attempts compare by questions right (rà UI 2026-12-15).
+            ->selectSub(DB::table(AssessmentAttemptService::ANSWERS_TABLE.' as ans')->selectRaw('count(*)')->whereColumn('ans.attempt_id', 'a.id')
+                ->where('ans.is_correct', true), 'right_count')
+            ->addSelect(['a.*', 'v.show_result_mode', 'v.assessment_type', 'v.question_count'])
+            ->get()
             ->each(fn (object $attempt) => $attempt->visible = $this->visibility($attempt, $attempt))
             ->groupBy('quiz_registration_id');
 

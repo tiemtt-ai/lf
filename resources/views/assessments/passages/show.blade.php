@@ -54,9 +54,27 @@
                 @unless ($canEdit)
                     <p class="ui-caption">{{ __('lf.LF_assessment_passage_view_shared', ['name' => $authorName]) }}</p>
                 @endunless
+                {{-- Ngữ liệu tương đương (ADR-0042 D2.3): whose equivalent, and whether it matches. --}}
+                @if ($original)
+                    <p class="ui-caption" data-variant-of>
+                        <a class="ui-link-button cursor-interaction" href="{{ route($routePrefix.'.show', $original->id) }}">{{ __('lf.LF_assessment_variant_passage_of', ['title' => $original->title]) }}</a>
+                        · <span @class(['ui-status', 'ui-status--active' => $matchesOriginal, 'ui-status--draft' => ! $matchesOriginal])>{{ __($matchesOriginal ? 'lf.LF_assessment_variant_passage_match' : 'lf.LF_assessment_variant_passage_mismatch') }}</span>
+                        @if ($mismatch) <span data-variant-mismatch>{{ $mismatch }}</span> @endif
+                    </p>
+                @endif
             </div>
             @if ($canEdit)
                 <div class="mk-table-top__actions">
+                    @if ($original)
+                        <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-confirm-post data-confirm-tone="primary"
+                                data-url="{{ route($routePrefix.'.variants.detach', $passage->id) }}"
+                                data-confirm-title="{{ __('lf.LF_assessment_variant_detach') }}"
+                                data-confirm-message="{{ __('lf.LF_assessment_variant_passage_detach_confirm') }}"
+                                data-confirm-label="{{ __('lf.LF_assessment_variant_detach') }}">
+                            <x-backend-icon name="unlink" class="ui-icon" />
+                            {{ __('lf.LF_assessment_variant_detach') }}
+                        </button>
+                    @endif
                     <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open
                             data-ui-dialog-form-for="assessment-passage-page"
                             data-url="{{ route($routePrefix.'.edit', $passage->id) }}" aria-haspopup="dialog">
@@ -114,6 +132,63 @@
             @endforeach
         </dl>
     </section>
+
+    {{-- Ngữ liệu tương đương (ADR-0042 D2, D3): the original's group, each with whether it matches (D2.3). --}}
+    @unless ($original)
+        <section class="mk-section ui-variant-group" aria-labelledby="assessment-passage-variants-title" data-passage-variants>
+            <div class="ui-summary-head">
+                <div>
+                    <h2 id="assessment-passage-variants-title" class="ui-field__label--tip">
+                        <span>{{ __('lf.LF_assessment_variant_passage_title', ['count' => $equivalents->count(), 'max' => $groupMax - 1]) }}</span>
+                        <x-info-tip class="lf-info-tip--wide" :text="__('lf.LF_assessment_variant_passage_help')" />
+                    </h2>
+                </div>
+                @if ($canEdit)
+                    <div class="mk-table-top__actions">
+                        <button type="button" class="ui-button ui-button--outline cursor-interaction" data-ui-dialog-form-open data-ui-dialog-form-for="assessment-passage-page"
+                                data-url="{{ route($routePrefix.'.variants.attach.create', $passage->id) }}" aria-haspopup="dialog" @disabled($equivalents->count() >= $groupMax - 1)>
+                            <x-backend-icon name="link" class="ui-icon" />{{ __('lf.LF_assessment_variant_passage_attach') }}
+                        </button>
+                        <button type="button" class="ui-button ui-button--primary cursor-interaction" data-ui-confirm-post data-confirm-tone="primary"
+                                data-url="{{ route($routePrefix.'.variants.store', $passage->id) }}"
+                                data-confirm-title="{{ __('lf.LF_assessment_variant_passage_create') }}"
+                                data-confirm-message="{{ __('lf.LF_assessment_variant_passage_create_confirm') }}"
+                                data-confirm-label="{{ __('lf.LF_assessment_variant_passage_create') }}" @disabled($equivalents->count() >= $groupMax - 1)>
+                            <x-backend-icon name="copy-plus" class="ui-icon" />{{ __('lf.LF_assessment_variant_passage_create') }}
+                        </button>
+                    </div>
+                @endif
+            </div>
+            @if ($equivalents->isEmpty())
+                <p class="ui-caption ui-variant-group__empty">{{ __('lf.LF_assessment_variant_passage_empty') }}</p>
+            @else
+                <div class="mk-table-scroll" role="region" aria-labelledby="assessment-passage-variants-title" tabindex="0">
+                    <table class="ui-asm-table">
+                        <tbody>
+                            @foreach ($equivalents as $equivalent)
+                                <tr data-passage-variant="{{ $equivalent->id }}">
+                                    <td class="mk-sequence">{{ $loop->iteration }}</td>
+                                    <td class="mk-text-cell">
+                                        <a class="mk-name-text" href="{{ route($routePrefix.'.show', $equivalent->id) }}">{{ $equivalent->title }}</a>
+                                        <p class="ui-caption">{{ trans_choice('lf.LF_assessment_quiz_picker_ready_count', $equivalent->question_count, ['count' => $equivalent->question_count]) }}</p>
+                                    </td>
+                                    <td class="ux-action-cell">
+                                        <span @class(['ui-status', 'ui-status--active' => $equivalent->matches, 'ui-status--draft' => ! $equivalent->matches])>{{ __($equivalent->matches ? 'lf.LF_assessment_variant_passage_match' : 'lf.LF_assessment_variant_passage_mismatch') }}</span>
+                                        @if ($equivalent->mismatch)
+                                            <p class="ui-caption" data-variant-mismatch>{{ $equivalent->mismatch }}</p>
+                                        @endif
+                                    </td>
+                                    <td class="ux-action-cell">
+                                        <span class="ui-status {{ $statusClass[$equivalent->status] ?? '' }}">{{ __('lf.LF_assessment_question_status_'.$equivalent->status) }}</span>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+    @endunless
 
     {{-- rà Kiểm tra 2026-12-05: its own card under the info (16px apart, same head), the order hint in ⓘ, a warning when a child
          is not Sẵn sàng (a passage brings only its ready children into a quiz, and with none it is not offered at all), and

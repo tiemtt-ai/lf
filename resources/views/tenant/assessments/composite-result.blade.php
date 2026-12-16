@@ -20,7 +20,7 @@
     // Điểm liệt (ADR-0036 Amendment 1.20, D5.13): the stages that fail the exam, named beside Chưa đạt.
     $eliminatedStages = $stages->filter(fn ($stage) => (int) $stage->is_eliminated === 1)->pluck('stage_no')->implode(', ');
 @endphp
-    <a class="lf-exam-back" href="{{ $course['back'] ?? route('student.assessments.mine') }}">← {{ $course['back_label'] ?? __('lf.LF_assessment_learner_tab_mine') }}</a>
+    <a class="lf-exam-back" href="{{ $course['back'] ?? $listBack['url'] }}">← {{ $course['back_label'] ?? $listBack['label'] }}</a>
 
     @if (session('success'))
         <div class="student-alert is-success" role="status">{{ session('success') }}</div>
@@ -78,7 +78,7 @@
         <dl class="tenant-detail-grid lf-exam-result__facts">
             <div><dt>{{ __('lf.LF_assessment_result_started_at') }}</dt><dd>{{ $date($attempt->started_at) }}</dd></div>
             <div><dt>{{ __('lf.LF_assessment_result_submitted_at') }}</dt><dd>{{ $date($attempt->submitted_at) }}@if (in_array($attempt->submit_reason, ['timeout', 'enrollment_cancelled', 'registration_cancelled'], true)) · {{ __('lf.LF_assessment_result_reason_'.$attempt->submit_reason) }}@endif</dd></div>
-            <div><dt>{{ __('lf.LF_assessment_learner_time_spent') }}</dt><dd>{{ __('lf.LF_assessment_learner_duration', ['minutes' => intdiv((int) $attempt->time_spent_seconds, 60), 'seconds' => (int) $attempt->time_spent_seconds % 60]) }}</dd></div>
+            <div><dt>{{ __('lf.LF_assessment_learner_time_spent') }}</dt><dd>{{ ($s = (int) $attempt->time_spent_seconds) >= 3600 ? __('lf.LF_assessment_learner_duration_hours', ['hours' => intdiv($s, 3600), 'minutes' => intdiv($s % 3600, 60)]) : __('lf.LF_assessment_learner_duration', ['minutes' => intdiv($s, 60), 'seconds' => $s % 60]) }}</dd></div>
         </dl>
 
         <div class="tenant-course-actions">
@@ -91,7 +91,7 @@
                     </form>
                 @endif
             @else
-                <a class="student-button is-outline" href="{{ route('student.assessments.mine') }}">{{ __('lf.LF_assessment_learner_tab_mine') }}</a>
+                <a class="student-button is-outline" href="{{ $listBack['url'] }}">{{ $listBack['label'] }}</a>
             @endif
             @if ($canRetry)
                 <form method="POST" action="{{ route('student.assessments.start', $attempt->quiz_registration_id) }}">

@@ -21,6 +21,9 @@ final class AssessmentPassageService
 
     public const STATUSES = ['draft', 'published', 'archived'];
 
+    /** Ngữ liệu tương đương (ADR-0042 D2.1): a group holds the original and at most 19 equivalents. */
+    public const VARIANT_GROUP_MAX = 20;
+
     public function __construct(private readonly AssessmentPromptMediaService $media) {}
 
     /**
@@ -63,14 +66,20 @@ final class AssessmentPassageService
         });
     }
 
-    /** Passages this user may change: all of the tenant for an admin, only their own for a teacher. */
+    /**
+     * Passages this user may change: all of the tenant for an admin; for a teacher their own and every equivalent of their
+     * own originals (ADR-0042 D3.4).
+     */
     public function scoped(int $customerId, User $user, string $alias = ''): Builder
     {
         $prefix = $alias === '' ? '' : $alias.'.';
 
         return DB::table(self::TABLE.($alias === '' ? '' : ' as '.$alias))
             ->where($prefix.'customer_id', $customerId)
-            ->when($user->role !== 'customer_admin', fn ($query) => $query->where($prefix.'created_by', $user->id));
+            ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
+                ->where($prefix.'created_by', $user->id)
+                ->orWhereIn($prefix.'variant_of_id', DB::table(self::TABLE)->select('id')
+                    ->where('customer_id', $customerId)->where('created_by', $user->id)->whereNull('variant_of_id'))));
     }
 
     /**
@@ -85,7 +94,11 @@ final class AssessmentPassageService
             ->where($prefix.'customer_id', $customerId)
             ->when($user->role !== 'customer_admin', fn ($query) => $query->where(fn ($query) => $query
                 ->where($prefix.'created_by', $user->id)->orWhere($prefix.'is_shared', true)
-                ->orWhereIn($prefix.'id', AssessmentSharing::chosenFor($customerId, $user, 'passage_id'))));
+                ->orWhereIn($prefix.'id', AssessmentSharing::chosenFor($customerId, $user, 'passage_id'))
+                // Ngữ liệu tương đương follows its original (ADR-0042 D4.1).
+                ->orWhereIn($prefix.'variant_of_id', DB::table(self::TABLE)->select('id')->where('customer_id', $customerId)
+                    ->whereNull('variant_of_id')->where(fn ($original) => $original->where('created_by', $user->id)->orWhere('is_shared', true)
+                        ->orWhereIn('id', AssessmentSharing::chosenFor($customerId, $user, 'passage_id'))))));
     }
 
     public function findUsable(int $customerId, User $user, int $passageId): object
@@ -163,6 +176,11 @@ final class AssessmentPassageService
         return DB::transaction(function () use ($customerId, $user, $ids): ?array {
             $passages = $this->scoped($customerId, $user)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id', 'title']);
             abort_if($passages->count() !== count($ids), 404);
+            // Xoá ngữ liệu gốc là xoá cả nhóm (ADR-0042 D9.4): its equivalents are checked and deleted with it, first.
+            $variants = DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn('variant_of_id', $ids)->whereNotIn('id', $ids)
+                ->orderBy('id')->lockForUpdate()->get(['id', 'title']);
+            $passages = $passages->concat($variants);
+            $ids = array_values(array_unique([...$ids, ...$variants->pluck('id')->map(fn ($id) => (int) $id)->all()]));
 
             foreach ($passages as $passage) {
                 foreach ($this->usageCounts($customerId, (int) $passage->id) as $reason => $count) {
@@ -182,6 +200,7 @@ final class AssessmentPassageService
             foreach ($ids as $id) {
                 $this->media->detachAll('passage', $customerId, $id);
             }
+            DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn('id', $ids)->whereNotNull('variant_of_id')->delete();
             DB::table(self::TABLE)->where('customer_id', $customerId)->whereIn('id', $ids)->delete();
 
             return null;

@@ -416,6 +416,7 @@ docs/adr/
 | [ADR-0040](adr/ADR-0040-Assessment-Shared-Bank.md) | Approved (Owner 2026-12-10), Implemented 2026-12-10: Ngân hàng chung của trung tâm — `is_shared` trên câu hỏi, ngữ liệu; phạm vi dùng tách phạm vi sửa của giáo viên; nhân bản câu và đề chung |
 | [ADR-0041](adr/ADR-0041-Resource-Sharing-Levels.md) | Approved (Owner 2026-12-11), Implemented: Chia sẻ tài nguyên ba mức — Chỉ mình tôi / Người được chọn / Cả trung tâm; bảng `core_assessment_shares` (migration `2026_12_11_000100`); thu hồi luôn được, thay ADR-0021 D7. Đợt 1 (câu hỏi, ngữ liệu, Media) và Đợt 2 (Amendment 1.1: đề đơn, tiêu chí chấm; Amendment 1.2: Bài thi tổ hợp) đã code; Amendment 1.3: chỉ đặt mức ở nút Chia sẻ của danh sách, form không có |
 | [ADR-0039](adr/ADR-0039-Assessment-Draw-Rules.md) | Approved (Owner 2026-12-10): Bốc câu mỗi lượt cho Luyện tập và Bài tập — bảng luật `draw_rules` của đề và phiên bản, kho câu (`draw_line`), bộ câu của lượt làm trong `paper_order`, ưu tiên câu chưa gặp |
+| [ADR-0042](adr/ADR-0042-Assessment-Question-Variants.md) | Approved (Owner 2026-12-16), Implemented 2026-12-16 (xoá nhóm có câu đã dùng bị chặn, Owner chốt): Câu tương đương — `variant_of_id` trên câu hỏi và ngữ liệu, `variant_slot` trên câu chụp của phiên bản; mỗi lượt Luyện tập, Bài tập chọn một câu mỗi vị trí, ưu tiên câu chưa gặp; Đề thi, Bài thi tổ hợp dùng câu gốc |
 
 ---
 
@@ -453,6 +454,8 @@ docs/quality/
 | [quality/LF-Assessment-Exam-Integrity-Proposal.md](quality/LF-Assessment-Exam-Integrity-Proposal.md) | Đề xuất ba quy tắc cho kỳ thi thật (đáp án Đề thi hiện sau giờ đóng, tự đăng ký một lần, sửa đáp án và chấm lại); Owner duyệt 2026-11-30, nguồn của ADR-0036 Amendment 1.7 và 1.8 (đã làm) |
 | [quality/LF-Assessment-Grade-Scale-Proposal.md](quality/LF-Assessment-Grade-Scale-Proposal.md) | Đề xuất Xếp loại cho đề và Bài thi tổ hợp (Giỏi/Khá, bậc VSTEP, đầu vào); Owner duyệt 2026-12-10, nguồn của ADR-0036 Amendment 1.22 (đã làm) |
 | [quality/LF-Assessment-Draw-Rules-Proposal.md](quality/LF-Assessment-Draw-Rules-Proposal.md) | Đề xuất Bốc câu mỗi lượt cho Luyện tập và Bài tập (mỗi lượt một bộ câu theo luật); Owner duyệt 2026-12-10, nguồn của ADR-0039 |
+| [quality/LF-Assessment-Question-Variants-Proposal.md](quality/LF-Assessment-Question-Variants-Proposal.md) | Đề xuất Câu tương đương (giữ khung đề, mỗi lượt đổi câu cùng dạng ở từng vị trí) và AI tạo câu tương tự; Owner duyệt cả 6 điểm 2026-12-16; nhà cung cấp AI chưa chọn |
+| [quality/LF-Assessment-Question-Variants-Architecture-Review.md](quality/LF-Assessment-Question-Variants-Architecture-Review.md) | Rà ADR-0042 (Câu tương đương) và database docs trước migration; thử DDL trên MariaDB 11.4; PASS sau khi sửa 4 điểm, 11 điểm bắt buộc khi triển khai; Owner duyệt 2026-12-16 |
 | [quality/LF-Assessment-Shared-Bank-Proposal.md](quality/LF-Assessment-Shared-Bank-Proposal.md) | Đề xuất Ngân hàng chung của trung tâm: giáo viên dùng câu hỏi, ngữ liệu được đánh dấu Dùng chung; Owner duyệt 2026-12-10, nguồn của ADR-0040 |
 | [quality/LF-Resource-Sharing-Proposal.md](quality/LF-Resource-Sharing-Proposal.md) | Đề xuất chia sẻ tài nguyên ba mức (Chỉ mình tôi / Người được chọn / Cả trung tâm) cho câu hỏi, ngữ liệu, tiêu chí chấm, đề, Media; Owner duyệt cả 6 điểm 2026-12-11, nguồn của ADR-0041 |
 | [quality/LF-Assessment-Full-Excel-Import-Proposal.md](quality/LF-Assessment-Full-Excel-Import-Proposal.md) | Đề xuất Nhập Excel đủ dạng câu: Nối cặp, Sắp xếp, ngữ liệu, ảnh và âm thanh qua .zip; Owner duyệt 2026-12-10, nguồn của ADR-0036 Amendment 1.23 |
@@ -759,6 +762,9 @@ Read:
 * quality/LF-Assessment-Exam-Integrity-Proposal.md (Approved 2026-11-30; nguồn của ADR-0036 Amendment 1.7, 1.8)
 * quality/LF-Assessment-Grade-Scale-Proposal.md (Approved 2026-12-10; nguồn của ADR-0036 Amendment 1.22)
 * quality/LF-Assessment-Draw-Rules-Proposal.md (Approved 2026-12-10; nguồn của ADR-0039)
+* quality/LF-Assessment-Question-Variants-Proposal.md (Approved 2026-12-16; Câu tương đương và AI tạo câu tương tự)
+* adr/ADR-0042-Assessment-Question-Variants.md (Approved 2026-12-16, Implemented; Câu tương đương)
+* quality/LF-Assessment-Question-Variants-Architecture-Review.md (Approved 2026-12-16; rà ADR-0042 trước migration)
 * quality/LF-Assessment-Shared-Bank-Proposal.md (Approved 2026-12-10; nguồn của ADR-0040)
 * adr/ADR-0041-Resource-Sharing-Levels.md (Approved 2026-12-11; chia sẻ tài nguyên ba mức)
 * quality/LF-Resource-Sharing-Proposal.md (Approved 2026-12-11; nguồn của ADR-0041)

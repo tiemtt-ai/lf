@@ -1,12 +1,12 @@
 # LF-Core-Assessment.md
 
-Version: 1.26
+Version: 1.27
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-12-14
+Last Updated: 2026-12-16
 
 Document Path: core/LF-Core-Assessment.md
 
@@ -699,6 +699,40 @@ mã dạng. Thêm dạng mới là thêm một lớp và một partial. Kỹ nă
   đổi cách, lưu luật), `AssessmentQuizPublishService::draftSnapshot`,
   `AssessmentAttemptService::drawPaperOrder`, `AssessmentPaperOrder::apply`.
 
+## Câu tương đương ([ADR-0042](../adr/ADR-0042-Assessment-Question-Variants.md))
+
+* Câu lẻ có thể có **câu tương đương** cùng dạng (`variant_of_id`); ngữ liệu có
+  **ngữ liệu tương đương**. Một tầng, tối đa 20 một nhóm. Danh sách Câu hỏi, Ngữ
+  liệu và mọi bộ chọn (Thêm câu hỏi, Ghép tự động, kho Bốc câu, Xuất Excel, Dùng
+  chung) chỉ có câu gốc; nhóm mở ở `questions?variant_of=<id>` và khối Ngữ liệu
+  tương đương trên trang ngữ liệu.
+* Tạo (bản sao Nháp), Gắn câu có sẵn (câu lẻ cùng dạng của mình, chưa có nhóm,
+  chưa ở bản nháp đề nào; chia sẻ riêng bị bỏ), Tách khỏi nhóm. Quyền sửa và
+  chia sẻ theo câu gốc. Nhóm giữ một dạng câu. Xoá câu gốc là xoá cả nhóm (câu
+  tương đương trước); nhóm có câu đã dùng thì bị chặn kèm lý do.
+* Xuất bản phiên bản Luyện tập, Bài tập của đề câu cố định chụp thêm câu tương
+  đương Sẵn sàng, đáp án hợp lệ, tệp sẵn sàng (ngữ liệu: Sẵn sàng và **khớp** —
+  cùng số câu con Sẵn sàng và cùng dạng theo thứ tự) sau mọi câu gốc, với
+  `variant_slot` = vị trí; câu gốc của vị trí có nhóm cũng có `variant_slot`. Tối
+  đa 2.000 dòng. Câu không đủ điều kiện bị bỏ, không chặn; tab Xuất bản ghi "Nếu
+  xuất bản bây giờ" từng vị trí: số câu vào đề, số câu bỏ theo lý do. Ngữ liệu chưa
+  khớp ghi lệch ở đâu. Phiên bản Đề thi không chụp câu tương đương.
+  `question_count`, `total_points` tính theo vị trí.
+* Bắt đầu lượt: mỗi vị trí lấy một câu (ngữ liệu: một ngữ liệu cho mọi vị trí của
+  nó), ưu tiên câu học viên chưa gặp, gặp hết thì câu gặp lâu nhất; bộ câu ở
+  `paper_order.questions`; trộn áp dụng sau. Chặng Bài thi tổ hợp, Phỏng vấn,
+  Nhân bản đề đọc câu gốc; lượt không có `paper_order` đọc câu gốc. Lưu, Kiểm
+  tra, ghi âm, chuẩn bị, tệp, lượt nghe chỉ nhận câu trong bộ.
+* Thống kê có bảng **Theo vị trí**, mỗi vị trí mở ra từng câu (số lần trả lời, tỉ
+  lệ); bảng theo câu chỉ liệt kê câu đã gặp ở vị trí
+  có nhóm. Trang bài làm ghi "Câu tương đương của vị trí N". Tab Câu hỏi ghi số vị
+  trí có câu tương đương; thẻ đề học viên ghi câu đổi mỗi lần; Xem thử có **Đổi
+  bộ câu**.
+* Mã: `AssessmentQuestionService` (`createVariant`, `attachVariants`,
+  `detachVariant`), `AssessmentPassageVariantService`,
+  `AssessmentQuizPublishService::variantItems`, `AssessmentPaperOrder::pickVariants`,
+  `roots`, `isVariant`, `AssessmentStatisticsService::variantSlots`.
+
 ---
 
 # Registration, Attempt And Answer
@@ -1003,14 +1037,14 @@ Answer Files (ghi âm)
   mới. Trang chi tiết lượt giao có nút **Nhắc học viên** gửi người chưa nộp, tối
   đa một lần mỗi 12 giờ, tắt khi lượt giao đã huỷ, chưa mở, đã đóng hoặc không
   còn ai. Học viên xem ở chuông trên header site học viên; bấm thông báo mở thẻ
-  bài ở trang Bài kiểm tra của tôi (mở đúng trang chứa thẻ, rà 2026-12-06). Lượt giao cho lớp không gửi (và nút Nhắc
+  bài ở tab Bài thi của tôi (`/my-courses?tab=exams&assignment={id}`, từ 2026-12-15). Lượt giao cho lớp không gửi (và nút Nhắc
   không đếm) thành viên lớp có ghi danh của lượt giao đã bị huỷ riêng ở trang
   Ghi danh, vì người đó không làm được bài (sửa 2026-12-02).
 * Lượt giao chốt phiên bản hiện hành của đề lúc giao; lượt làm, số lượt và điểm
   theo phiên bản đó. Xuất bản lại không đổi lượt giao, không chuyển ghi danh của
   lượt giao sang `exhausted`.
 * Giao cho lớp: thành viên `active` nhận ghi danh ngay; người vào lớp sau nhận
-  khi mở "Bài kiểm tra của tôi" hoặc trang Học tập của tôi, nếu lượt giao còn hiệu lực
+  khi mở trang Học tập của tôi (tab Bài thi), nếu lượt giao còn hiệu lực
   và chưa đóng: chưa qua hạn, hoặc là Bài tập / Luyện tập không khoá khi hết hạn
   (nộp muộn như cả lớp; sửa 2026-12-02, Owner chốt, trước đó bị đếm và nhắc mà
   không nhận được bài). Đề thi qua giờ đóng, Bài tập khoá: không nhận, người giao
@@ -1260,9 +1294,10 @@ nó. Học viên dùng mục **Assessments** trên website tenant; không có po
 viên riêng.
 
 "Bài kiểm tra của tôi" (trước 2026-12-02 là "Đề thi của tôi"; ADR-0036 Amendment
-1.11, D12.3) là **tab** trong trang Assessments (`/assessments/my`), không
-phải mục menu: menu học viên giữ nguyên 8 mục theo Guardrails. Hai tab "Tất cả
-đề" và "Bài kiểm tra của tôi" chỉ hiện với học viên đã đăng nhập. Trang làm bài và kết
+1.11, D12.3) gộp vào tab **Bài thi của tôi** (`/my-courses?tab=exams`) từ
+2026-12-15; `/assessments/my` chuyển hướng sang đó. Kết quả từng lượt của một đề
+ở Lịch sử làm bài (`/assessments/registrations/{id}/history`). Menu học viên giữ
+nguyên 8 mục theo Guardrails. Trang làm bài và kết
 quả nằm dưới `/assessments/attempts/{id}`; mục Assessments trên menu vẫn được
 đánh dấu đang chọn.
 
@@ -1523,6 +1558,7 @@ Cập nhật 2026-11-30.
 | Ngân hàng chung (ADR-0040): câu hỏi lẻ, ngữ liệu Dùng chung với giáo viên; phạm vi dùng `usable()` tách phạm vi sửa `scoped()`; bật/tắt hàng loạt theo dòng chọn hoặc bộ lọc; nhân bản câu; nhân bản đề chung | Đã làm 2026-12-10 (`is_shared`, `shared_by`, `shared_at` ở `core_assessment_questions`, `core_assessment_passages`; migration `2026_12_10_000300_add_assessment_shared_bank`, kiểm trên MariaDB 11.4; test `AssessmentSharedBankTest`) |
 | Chia sẻ ba mức (ADR-0041 Đợt 1): Chỉ mình tôi / Người được chọn / Cả trung tâm cho câu hỏi lẻ, ngữ liệu và Media; thu hồi Media luôn được (thay ADR-0021 D7) | Đã làm 2026-12-11 (`core_assessment_shares`, migration `2026_12_11_000100_create_assessment_shares`, kiểm trên MariaDB 11.4; test `AssessmentSharedBankTest`, `MediaSharingTest`). Đợt 2 (ADR-0041 D9: đề, tiêu chí chấm) đã làm 2026-12-11, migration `2026_12_11_000200_add_quiz_rubric_sharing` (đề đơn đã xuất bản và tiêu chí của quản trị nhận Cả trung tâm); Bài thi tổ hợp theo Amendment 1.2, migration `2026_12_11_000300_share_composite_quizzes`; kiểm trên MariaDB 11.4 |
 | Bốc câu mỗi lượt (ADR-0039): Luyện tập, Bài tập lấy câu theo luật Danh mục · Độ khó · Kỹ năng · Số câu · Điểm/câu; kho chụp khi xuất bản, mỗi lượt một bộ ưu tiên câu chưa gặp; Thống kê theo dòng luật | Đã làm 2026-12-10 (`draw_rules` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `draw_line` ở `core_assessment_quiz_version_questions`; migration `2026_12_10_000200_add_assessment_draw_rules`, kiểm trên MariaDB 11.4; test `AssessmentDrawRulesTest`) |
+| Câu tương đương (ADR-0042): nhóm câu, ngữ liệu cùng dạng ở ngân hàng; phiên bản Luyện tập, Bài tập chụp nhóm, mỗi lượt một câu mỗi vị trí ưu tiên câu chưa gặp; Đề thi dùng câu gốc; Thống kê theo vị trí | Đã làm 2026-12-16 (`variant_of_id` ở `core_assessment_questions`, `core_assessment_passages`; `variant_slot` ở `core_assessment_quiz_version_questions`; migration `2026_12_16_000100_add_assessment_question_variants`, kiểm trên MariaDB 11.4; test `AssessmentQuestionVariantsTest`; xoá nhóm có câu đã dùng bị chặn, Owner chốt D9.1) |
 | Mọi mục "Không có" ở Phạm vi giai đoạn 1 | Chưa làm |
 
 Kiểm chứng: [LF-Assessment-Learner-Regression-Audit](../quality/LF-Assessment-Learner-Regression-Audit.md).

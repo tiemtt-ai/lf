@@ -765,7 +765,13 @@ Trong "Khóa học của tôi": Đăng ký lại khóa hết hạn, Tư vấn 1:
 nút ♡ của Lớp học / Bài thi đều khóa. Ô và mục menu "Kết quả học tập" mở
 `/my-courses?tab=results` từ 2026-11-11 (ADR-0031). Quan tâm của Khóa học dùng
 được từ 2026-11-11 (ADR-0030 D4). "Lọc" tìm theo tên và danh mục
-trong nhóm đang xem; số đếm ở tab không đổi theo bộ lọc.
+trong nhóm đang xem; số đếm ở tab không đổi theo bộ lọc. Ô Danh mục có ở cả
+Khóa học, Lớp học và Bài thi, chỉ liệt kê danh mục của các mục trong nhóm đang
+xem: danh mục khóa học của Khóa học / Lớp học (không phải cấp độ), danh mục
+Kiểm tra của Bài thi; không có mục nào có danh mục thì ẩn ô (2026-12-16).
+Thẻ Bài thi hiện danh mục của đề bằng một chip xám, như trang Bài thi công khai.
+Thẻ Khóa học và Lớp học (cả ở trang Khóa học công khai) hiện danh mục rồi đến cấp
+độ, mỗi thứ một nhãn, như trang chi tiết khóa học.
 
 ---
 
@@ -800,7 +806,7 @@ hiển thị theo LF). Chỉ đọc; không ghi tiến độ, không mở nội 
 /my-courses?tab=classes   Lớp học của tôi: Cohort seat đang active
                           Đang học / Đã kết thúc (Cohort completed hoặc archived)
 /my-courses?tab=exams     Bài thi của tôi: Quiz registration
-                          Còn hiệu lực / Hết lượt hoặc đã hủy
+                          Còn hiệu lực / Đã kết thúc (hết lượt hoặc đã hủy)
 /my-courses/{enrollment}          chi tiết khóa: mục lục Version, trạng thái mở
                                   của từng Lesson theo VersionLessonAccessService
 /my-courses/classes/{cohort}      chi tiết lớp: lịch Session, điểm danh của học viên
@@ -830,9 +836,14 @@ Quy tắc:
   `no_show`, `draft`). Giờ Session đọc theo `timezone` của chính dòng đó. Từ 2026-11-18
   "đã diễn ra" là Session `completed`; buổi `live` và buổi `scheduled` đã qua giờ chưa tính
   (ADR-0031 Amendment 1.1).
-* "Đề thi của tôi" (`/assessments/my`) vẫn giữ lịch sử từng lượt làm.
-* Thẻ đề ở tab Bài thi (2026-12-15): tiêu đề và ảnh bìa không phải liên kết, không dẫn sang
-  `/assessments/my`. Học viên dùng các nút của thẻ (Bắt đầu, Làm tiếp, Kết quả).
+* Từ 2026-12-15 tab Bài thi là danh sách đề duy nhất của học viên: "Bài kiểm tra
+  của tôi" (`/assessments/my`) gộp vào, địa chỉ cũ chuyển sang
+  `/my-courses?tab=exams` (`?assignment={id}` mở đúng thẻ, `#assignment-{id}`).
+  Đề còn làm được đứng trước, hạn gần nhất trước.
+* `/assessments/registrations/{id}/history` là Lịch sử làm bài của một đề (mọi
+  lượt, so sánh các lượt), mở từ nút trên trang kết quả.
+* Thẻ đề ở tab Bài thi (2026-12-15): tiêu đề và ảnh bìa không phải liên kết. Học
+  viên dùng các nút của thẻ (Bắt đầu, Làm tiếp, Kết quả).
 * Đợt 2 (ADR-0030): `/my-courses/{enrollment}/lessons/{lesson}` là trang bài học
   (Activity theo thứ tự lớp, phát video / âm thanh / video nhúng, mở tài liệu ở tab mới,
   bài trước / bài tiếp); chi tiết khóa có nút "Học tiếp" và liên kết tới bài đang mở.

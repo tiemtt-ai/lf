@@ -255,7 +255,7 @@ final class AssessmentAttemptService
         return DB::transaction(function () use ($customerId, $attemptId, $mediaFileId): ?int {
             $attempt = $this->lockOpen($customerId, $attemptId);
             $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $attempt->quiz_version_id)->first();
-            abort_unless(in_array($mediaFileId, $this->audioIds($customerId, $version), true), 404);
+            abort_unless(in_array($mediaFileId, $this->audioIds($customerId, $version, $attempt), true), 404);
             if ($version->listen_limit === null) {
                 return null;
             }
@@ -284,18 +284,24 @@ final class AssessmentAttemptService
         $version = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $attempt->quiz_version_id)->first();
         $played = DB::table(self::PLAYS_TABLE)->where('customer_id', $customerId)->where('attempt_id', $attemptId)->pluck('play_count', 'media_file_id');
 
-        return collect($this->audioIds($customerId, $version))
+        return collect($this->audioIds($customerId, $version, $attempt))
             ->mapWithKeys(fn (int $id) => [$id => max(0, $limit - (int) ($played[$id] ?? 0))])->all();
     }
 
-    /** @return list<int> the audio prompts of a version: its questions' and its passages' (video and images do not count) */
-    private function audioIds(int $customerId, object $version): array
+    /**
+     * @return list<int> the audio prompts of the attempt's paper: its questions' and their passages' (video and images do
+     *     not count); a drawn set or a set of câu tương đương (ADR-0042 D6.1) only its own
+     */
+    private function audioIds(int $customerId, object $version, object $attempt): array
     {
         $audio = fn (array $media) => collect($media)->where('media_role', 'prompt_audio')->pluck('media_file_id');
+        $questions = $this->paperQuestions($customerId, $attempt);
+        $passages = collect(json_decode((string) $version->passages_snapshot, true) ?: [])
+            ->only($questions->pluck('passage_id')->filter()->map(fn ($id) => (string) $id)->unique()->all());
 
-        return $this->versionQuestions($customerId, (int) $version->id)
+        return $questions
             ->flatMap(fn (object $question) => $audio(json_decode((string) $question->question_snapshot, true)['media'] ?? []))
-            ->merge(collect(json_decode((string) $version->passages_snapshot, true) ?: [])->flatMap(fn (array $passage) => $audio($passage['media'] ?? [])))
+            ->merge($passages->flatMap(fn (array $passage) => $audio($passage['media'] ?? [])))
             ->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
@@ -353,7 +359,7 @@ final class AssessmentAttemptService
             $attempt = $this->lockOpen($customerId, $attemptId);
             $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
                 ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
-            $seconds = $question ? self::prepareSeconds($question) : null;
+            $seconds = $question && self::onPaper($attempt, $question) ? self::prepareSeconds($question) : null;
             abort_if($seconds === null, 404);
 
             $answer = $this->storedAnswer($customerId, $attemptId, $versionQuestionId);
@@ -402,7 +408,7 @@ final class AssessmentAttemptService
             $attempt = $this->lockOpen($customerId, $attemptId);
             $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
                 ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
-            abort_if(! $question || $question->question_type !== 'speaking', 404);
+            abort_if(! $question || $question->question_type !== 'speaking' || ! self::onPaper($attempt, $question), 404);
 
             $answerId = (int) DB::table(self::ANSWERS_TABLE)->where('customer_id', $customerId)
                 ->where('attempt_id', $attemptId)->where('quiz_version_question_id', $versionQuestionId)->value('id');
@@ -524,7 +530,7 @@ final class AssessmentAttemptService
     {
         $question = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)
             ->where('customer_id', $customerId)->where('quiz_version_id', $attempt->quiz_version_id)->where('id', $versionQuestionId)->first();
-        abort_if(! $question || ! self::allowsFiles($question), 404);
+        abort_if(! $question || ! self::allowsFiles($question) || ! self::onPaper($attempt, $question), 404);
         // A Tự luận checked in practice is locked with its files (ADR-0036 Amendment 1.26).
         if ($this->storedAnswer($customerId, (int) $attempt->id, (int) $question->id)?->checked_at !== null) {
             throw ValidationException::withMessages(['file' => __('lf.LF_assessment_learner_check_error_checked')]);
@@ -986,7 +992,7 @@ final class AssessmentAttemptService
      * version that draws (ADR-0039 D4) always gets one: the set drawn from its pool by the rules, the questions this
      * learner has not met first, in that order unless the version shuffles.
      */
-    public function drawPaperOrder(int $customerId, object $version, ?int $userId = null): ?string
+    public function drawPaperOrder(int $customerId, object $version, ?int $userId = null, bool $variants = true): ?string
     {
         $rules = AssessmentDrawRules::decode($version->draw_rules ?? null);
         if ($rules !== null) {
@@ -994,20 +1000,34 @@ final class AssessmentAttemptService
 
             return AssessmentPaperOrder::draw($version, AssessmentDrawRules::pick($this->versionQuestions($customerId, (int) $version->id), $rules, $seen), true);
         }
+        $questions = $this->versionQuestions($customerId, (int) $version->id);
+        // Câu tương đương (ADR-0042 D6.1): one question for each position, kept like a drawn set. A stage of Bài thi tổ
+        // hợp takes the originals (D6.3), as a version without equivalents does.
+        if ($variants && AssessmentPaperOrder::hasVariants($questions)) {
+            $seen = $userId === null ? [] : app(AssessmentDrawService::class)->seenQuestionIds($customerId, (int) $version->quiz_id, $userId);
+
+            return AssessmentPaperOrder::draw($version, AssessmentPaperOrder::pickVariants($questions, $seen), true);
+        }
         if (! ($version->shuffle_questions ?? false) && ! ($version->shuffle_options ?? false)) {
             return null;
         }
 
-        return AssessmentPaperOrder::draw($version, $this->versionQuestions($customerId, (int) $version->id));
+        return AssessmentPaperOrder::draw($version, AssessmentPaperOrder::roots($questions)->values());
     }
 
-    /** A question of a version that draws belongs to the attempt only when it is in the attempt's set (ADR-0039 D4.4). */
+    /**
+     * A question of a version that draws belongs to the attempt only when it is in the attempt's set (ADR-0039 D4.4);
+     * so does a question of a position with câu tương đương (ADR-0042 D6.1). Without a kept order, the originals.
+     */
     public static function onPaper(object $attempt, object $versionQuestion): bool
     {
-        if (($versionQuestion->draw_line ?? null) === null) {
+        if (($versionQuestion->draw_line ?? null) === null && ($versionQuestion->variant_slot ?? null) === null) {
             return true;
         }
         $paper = json_decode((string) ($attempt->paper_order ?? ''), true);
+        if (! is_array($paper)) {
+            return ($versionQuestion->draw_line ?? null) === null && ! AssessmentPaperOrder::isVariant($versionQuestion);
+        }
 
         return in_array((int) $versionQuestion->id, array_map('intval', $paper['questions'] ?? []), true);
     }

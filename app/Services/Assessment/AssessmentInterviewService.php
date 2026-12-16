@@ -505,7 +505,8 @@ final class AssessmentInterviewService
             if (! $child || $booking->stage_status !== 'in_progress' || $child->status !== 'in_progress') {
                 throw ValidationException::withMessages(['scores' => __('lf.LF_assessment_interview_error_state')]);
             }
-            $questions = $this->attempts->versionQuestions($customerId, (int) $child->quiz_version_id);
+            // A stage takes the originals (ADR-0042 D6.3).
+            $questions = AssessmentPaperOrder::roots($this->attempts->versionQuestions($customerId, (int) $child->quiz_version_id));
             foreach ($questions as $question) {
                 $given = $scores[$question->id] ?? [];
                 $rubric = json_decode((string) $question->rubric_snapshot, true);

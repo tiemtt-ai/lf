@@ -9,13 +9,14 @@
                 {{-- Enrolled in a class course, no class yet: nothing to open until the academy places the learner. --}}
                 @php
                     $title = $class->product_title ?: $class->version_title;
-                    $category = \App\Services\LearnerMyLearningService::levelLabel($class->level) ?: $class->category;
+                    $level = \App\Services\LearnerMyLearningService::levelLabel($class->level);
                 @endphp
                 <article class="my-course-card" data-learn-awaiting="{{ $class->enrollment_id }}">
                     <span class="my-course-thumb my-course-thumb--letter" aria-hidden="true"><span>{{ mb_strtoupper(mb_substr(trim($title), 0, 1)) }}</span></span>
                     <div class="my-course-content">
                         <div class="my-course-tags">
-                            @if ($category)<span>{{ $category }}</span>@endif
+                            @if ($class->category)<span data-learn-category>{{ $class->category }}</span>@endif
+                            @if ($level)<span>{{ $level }}</span>@endif
                             <span>{{ __('lf.LF_my_learning_class_awaiting') }}</span>
                         </div>
                         <h3>{{ $title }}</h3>
@@ -34,7 +35,7 @@
             @php
                 $title = $class->product_title ?: $class->version_title;
                 $url = route('student.courses.classes.show', $class->cohort_id);
-                $category = \App\Services\LearnerMyLearningService::levelLabel($class->level) ?: $class->category;
+                $level = \App\Services\LearnerMyLearningService::levelLabel($class->level);
                 $notStarted = $class->group === 'current' && $class->session_held === 0;
                 // An Enrollment that ran out or is suspended: labelled, no way in, no next Session (display only).
                 $hold = $class->access_hold ?? null;
@@ -45,7 +46,8 @@
                 </a>
                 <div class="my-course-content">
                     <div class="my-course-tags">
-                        @if ($category)<span>{{ $category }}</span>@endif
+                        @if ($class->category)<span data-learn-category>{{ $class->category }}</span>@endif
+                        @if ($level)<span>{{ $level }}</span>@endif
                         @foreach ($class->delivery_modes as $mode)
                             <span>{{ __('lf.LF_course_cohort_session_mode_'.$mode) }}</span>
                         @endforeach

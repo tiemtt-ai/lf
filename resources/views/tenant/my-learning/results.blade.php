@@ -184,7 +184,7 @@
             </div>
             @if ($view === 'exams')
                 <p class="student-products__description student-results__more">
-                    <a class="sb2b-learn-browse" href="{{ route('student.assessments.mine') }}">{{ __('lf.LF_my_learning_results_history') }} <span aria-hidden="true">→</span></a>
+                    <a class="sb2b-learn-browse" href="{{ route('student.courses.index', ['tab' => 'exams']) }}">{{ __('lf.LF_my_learning_results_history') }} <span aria-hidden="true">→</span></a>
                 </p>
             @endif
         @endif

@@ -287,7 +287,10 @@ final class AssessmentQuizService
             'quota_question_count' => null, 'quota_question_type' => null, 'quota_points' => null, 'quota_scoring_method' => null,
         ]);
         $items = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)->where('quiz_version_id', $version->id)
-            ->whereNull('draw_line')->orderBy('sort_order')->get(['question_id', 'section_key', 'points']);
+            ->whereNull('draw_line')
+            // Câu tương đương (ADR-0042 D5.3) stay in their group; the copy takes the originals.
+            ->where(fn ($query) => $query->whereNull('variant_slot')->orWhereColumn('variant_slot', 'sort_order'))
+            ->orderBy('sort_order')->get(['question_id', 'section_key', 'points']);
 
         return ['settings' => $version, 'sections' => $sections, 'items' => $items];
     }

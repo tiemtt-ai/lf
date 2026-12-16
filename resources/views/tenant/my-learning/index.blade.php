@@ -13,6 +13,10 @@
     <section class="student-products student-products--{{ $variant }}">
         @include('tenant.my-learning.partials.hub-nav', ['tab' => $tab])
         @include('tenant.my-learning.partials.learn-notice')
+        {{-- "Đã đăng ký" after registering for a test, which leads here (rà UI 2026-12-15). --}}
+        @if (session('success'))
+            <div class="student-alert is-success" role="status">{{ session('success') }}</div>
+        @endif
 
         @include('tenant.my-learning.partials.live-sessions-block')
 

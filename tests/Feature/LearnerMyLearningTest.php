@@ -108,6 +108,46 @@ class LearnerMyLearningTest extends TestCase
         $this->assertSame(1, $locked(__('lf.LF_my_learning_view_favorite'), $exams));
     }
 
+    public function test_the_filter_offers_the_categories_of_the_group_shown_not_levels(): void
+    {
+        [$math, $mathVersion] = $this->course($this->customer, 'Toán 7 tự học', 'self_paced');
+        [$english, $englishVersion] = $this->course($this->customer, 'Tiếng Anh 7 tự học', 'self_paced');
+        [$done, $doneVersion] = $this->course($this->customer, 'Ngữ văn 7 tự học', 'self_paced');
+        DB::table('core_course_template_versions')->where('id', $mathVersion)->update(['category_name_snapshot' => 'Toán 7', 'difficulty_level_snapshot' => 'beginner']);
+        DB::table('core_course_template_versions')->where('id', $englishVersion)->update(['category_name_snapshot' => 'Tiếng Anh 7']);
+        DB::table('core_course_template_versions')->where('id', $doneVersion)->update(['category_name_snapshot' => 'Ngữ văn 7']);
+        $window = ['access_starts_at' => '2026-07-01 00:00:00', 'access_ends_at' => '2026-07-21 00:00:00'];
+        $first = $this->enroll($this->student, $math, $mathVersion, $window);
+        $second = $this->enroll($this->student, $english, $englishVersion, $window);
+        $this->enroll($this->student, $done, $doneVersion, ['status' => 'completed', 'completed_at' => '2026-07-05 00:00:00']);
+
+        $html = $this->actingAs($this->student)->get(self::HOST.'/my-courses')->assertOk()->getContent();
+        preg_match('#<select id="learn-filter-category".*?</select>#s', $html, $select);
+        // The categories of the cards below, by name; a level is no category, another group's category is not offered.
+        preg_match_all('#<option value="([^"]*)"#', $select[0] ?? '', $options);
+        $this->assertSame(['', 'Tiếng Anh 7', 'Toán 7'], $options[1]);
+        $this->assertStringNotContainsString(__('lf.LF_course_template_common_beginner'), $select[0]);
+        // Each card names its category; the level stays as a badge of its own.
+        preg_match_all('#data-learn-category title="[^"]*">([^<]*)<#', $html, $chips);
+        $this->assertEqualsCanonicalizing(['Toán 7', 'Tiếng Anh 7'], $chips[1]);
+        $this->assertStringContainsString('<span class="sb2b-course-category">'.__('lf.LF_course_template_common_beginner').'</span>', $html);
+
+        // A class card does the same.
+        [$class, $classVersion] = $this->course($this->customer, 'Toán 7 theo lớp', 'scheduled');
+        DB::table('core_course_template_versions')->where('id', $classVersion)->update(['category_name_snapshot' => 'Toán 7', 'difficulty_level_snapshot' => 'advanced']);
+        $seat = $this->enroll($this->student, $class, $classVersion);
+        $this->seat($this->cohort($class, $classVersion, 'Lớp Toán 7A', 'active'), $seat, $this->student, $class);
+        $this->actingAs($this->student)->get(self::HOST.'/my-courses?tab=classes')->assertOk()
+            ->assertSee('<span data-learn-category>Toán 7</span>', false)
+            ->assertSee('<span>'.__('lf.LF_course_template_common_advanced').'</span>', false);
+
+        $html = $this->actingAs($this->student)->get(self::HOST.'/my-courses?category='.rawurlencode('Toán 7'))->assertOk()->getContent();
+        $this->assertSame([$first], $this->ids($html, 'data-learn-course'));
+        $this->assertStringContainsString(__('lf.LF_my_learning_filter_count', ['count' => 1]), $html);
+        $this->assertSame([$second, $first], $this->ids($this->actingAs($this->student)
+            ->get(self::HOST.'/my-courses?category='.rawurlencode('Ngữ văn 7'))->getContent(), 'data-learn-course'));
+    }
+
     public function test_course_detail_shows_each_lesson_with_its_runtime_access_decision(): void
     {
         [$product, $version] = $this->course($this->customer, 'Sơ cấp tự học', 'self_paced');

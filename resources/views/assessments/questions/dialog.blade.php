@@ -3,6 +3,8 @@
     $service = \App\Services\Assessment\AssessmentQuestionService::class;
     $types = \App\Services\Assessment\QuestionTypes\QuestionTypes::class;
     $selectedType = $question?->question_type ?? 'single_choice';
+    // Câu tương đương (ADR-0042 D1.5): a group keeps one type, so neither an equivalent nor an original with some changes it.
+    $typeLocked = $question !== null && (($question->variant_of_id ?? null) !== null || (int) ($question->variant_count ?? 0) > 0);
     // A new question starts Sẵn sàng, the state a quiz takes; one saved unfinished is chosen Nháp (rà UI 2026-12-03).
     $selectedStatus = $question?->status ?? 'published';
     // Tạo câu mới from a quiz (ADR-0036 Amendment 1.11, D12.5): saved Sẵn sàng in the quiz's category, then added to a section.
@@ -195,6 +197,11 @@
             @if ($usedIn > 0)
                 <p class="ui-caption ui-caption--warning">{{ trans_choice('lf.LF_assessment_question_used_in_quizzes', $usedIn, ['count' => $usedIn]) }}</p>
             @endif
+            @if (($question->variant_original ?? null) !== null)
+                <p class="ui-caption" data-variant-of>{{ __('lf.LF_assessment_variant_of', ['id' => $question->variant_of_id]) }}</p>
+            @elseif ((int) ($question->variant_count ?? 0) > 0)
+                <p class="ui-caption" data-variant-count>{{ trans_choice('lf.LF_assessment_variant_count', (int) $question->variant_count, ['count' => $question->variant_count]) }}</p>
+            @endif
         </div>
         <button class="ui-modal__close cursor-interaction" type="button" data-ui-dialog-form-cancel
                 aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
@@ -227,7 +234,7 @@
                         </button>
                     </div>
                     <select id="assessment-question-form-type" name="question_type" data-ui-kit-select required x-model="type" {!! $selectLabels !!}>
-                        @foreach ($types::keys() as $type)
+                        @foreach ($typeLocked ? [$selectedType] : $types::keys() as $type)
                             <option value="{{ $type }}" @selected($selectedType === $type)>{{ __('lf.LF_assessment_question_type_'.$type) }}</option>
                         @endforeach
                     </select>

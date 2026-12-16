@@ -91,11 +91,12 @@ final class AssessmentPaperOrder
     {
         $paper = $paperOrder === null ? null : json_decode($paperOrder, true);
         if (! is_array($paper)) {
-            return $questions->values();
+            // Without an order a version with câu tương đương shows its originals (ADR-0042 D6.4).
+            return self::roots($questions)->values();
         }
 
         $position = array_flip(array_map('intval', $paper['questions'] ?? []));
-        if ($questions->contains(fn (object $question) => ($question->draw_line ?? null) !== null)) {
+        if ($questions->contains(fn (object $question) => ($question->draw_line ?? null) !== null || self::isVariant($question))) {
             $questions = $questions->filter(fn (object $question) => isset($position[(int) $question->id]))->values();
         }
         $sections = $questions->pluck('section_key')->map(fn ($key) => (int) $key)->unique()->values()->flip();
@@ -109,6 +110,8 @@ final class AssessmentPaperOrder
 
         return $ordered->map(function (object $question, int $i) use ($options): object {
             $copy = clone $question;
+            // Câu tương đương của vị trí N (ADR-0042 D7.3), told before the number becomes the one on the paper.
+            $copy->variant_of_position = self::isVariant($question) ? (int) $question->variant_slot : null;
             $copy->sort_order = $i + 1;
             $keys = $options[(string) $question->id] ?? null;
             if (is_array($keys) && self::shufflesOptions($question)) {
@@ -119,6 +122,63 @@ final class AssessmentPaperOrder
 
             return $copy;
         });
+    }
+
+    /**
+     * Câu tương đương (ADR-0042 D6): the version rows one attempt meets, one per position. A position with equivalents
+     * takes one the learner has not met, at random, or else the one met longest ago; the questions of a passage go
+     * together, one passage for all its positions. `$lastSeen` gives, for each bank question, when the learner last met it.
+     *
+     * @param  Collection<int, object>  $questions  the version questions, in version order
+     * @param  array<int, string|true>  $lastSeen  bank question id => the start of the last attempt that met it
+     * @return Collection<int, object> the chosen rows, in the positions' order
+     */
+    public static function pickVariants(Collection $questions, array $lastSeen = []): Collection
+    {
+        $roots = self::roots($questions)->values();
+        $bySortOrder = $roots->keyBy(fn (object $question) => (int) $question->sort_order);
+        // A unit is one position of a lone question or every position of one passage; a candidate is the original or an
+        // equivalent (question, or passage with its children).
+        $unitOf = fn (object $root) => $root->passage_id === null ? 'q'.$root->sort_order : 'p'.$root->passage_id;
+        $candidates = [];
+        foreach ($questions as $question) {
+            $root = self::isVariant($question) ? $bySortOrder->get((int) $question->variant_slot) : $question;
+            if ($root === null || ($question->variant_slot ?? null) === null) {
+                continue;
+            }
+            $key = $question->passage_id === null ? 'q'.$question->id : 'p'.$question->passage_id;
+            $candidates[$unitOf($root)][$key][(int) $root->sort_order] = $question;
+        }
+
+        $chosen = [];
+        foreach ($candidates as $unit => $options) {
+            $when = collect($options)->map(fn (array $rows) => collect($rows)->map(fn (object $row) => $lastSeen[(int) $row->question_id] ?? null)
+                ->filter()->map(fn ($at) => $at === true ? '' : (string) $at)->max());
+            $fresh = $when->filter(fn ($at) => $at === null)->keys();
+            $pick = $fresh->isNotEmpty() ? $fresh->random() : $when->sort()->keys()->first();
+            foreach ($options[$pick] as $sortOrder => $row) {
+                $chosen[$sortOrder] = $row;
+            }
+        }
+
+        return $roots->map(fn (object $root) => $chosen[(int) $root->sort_order] ?? $root)->values();
+    }
+
+    /** The originals of a version: every row but the câu tương đương frozen after the positions (ADR-0042 D5.3). */
+    public static function roots(Collection $questions): Collection
+    {
+        return $questions->reject(fn (object $question) => self::isVariant($question));
+    }
+
+    /** Whether the version has câu tương đương for some position (ADR-0042 D5). */
+    public static function hasVariants(Collection $questions): bool
+    {
+        return $questions->contains(fn (object $question) => self::isVariant($question));
+    }
+
+    public static function isVariant(object $versionQuestion): bool
+    {
+        return ($versionQuestion->variant_slot ?? null) !== null && (int) $versionQuestion->variant_slot !== (int) $versionQuestion->sort_order;
     }
 
     public static function shufflesOptions(object $versionQuestion): bool

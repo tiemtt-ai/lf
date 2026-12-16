@@ -141,7 +141,7 @@ class AssessmentQuizCoverTest extends TestCase
         $this->actingAs($student)->get(self::SITE.'/assessments')->assertOk()->assertSee('data-quiz-cover', false);
         $this->actingAs($student)->post(self::SITE.'/assessments/'.$quiz.'/register')->assertSessionHasNoErrors();
         $this->actingAs($student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->assertSee('data-quiz-cover', false);
-        $this->actingAs($student)->get(self::SITE.'/assessments/my')->assertOk()->assertSee('data-quiz-cover', false);
+        $this->actingAs($student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->assertSee('data-quiz-cover', false);
 
         // Not ready: the card keeps its icon.
         DB::table('media_files')->where('id', $image)->update(['status' => 'processing']);
@@ -152,8 +152,8 @@ class AssessmentQuizCoverTest extends TestCase
         // Removing it shows at once, without publishing again.
         $this->update($quiz, ['remove_cover_image' => '1', 'title' => 'Ôn tập Khoa học']);
         $this->actingAs($student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->assertDontSee('data-quiz-cover', false);
-        $this->actingAs($student)->get(self::SITE.'/assessments/my')->assertOk()->assertDontSee('data-quiz-cover', false)
-            ->assertSee('lf-exam-row__cover', false);
+        $this->actingAs($student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->assertDontSee('data-quiz-cover', false)
+            ->assertSee('student-exam-placeholder', false);
 
         $this->update($quiz, ['cover_image_library_id' => $image, 'title' => 'Ôn tập Khoa học']);
         // The library's "Dùng ở" (JSON in the page) names the quiz and links to it.

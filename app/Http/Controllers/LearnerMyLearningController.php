@@ -64,14 +64,20 @@ class LearnerMyLearningController extends Controller
             'classes' => $this->learning->classes($customerId, $studentId),
             'exams' => $this->examGroups($customerId, $studentId),
         };
+        // A reminder leads to its assignment (ADR-0037 D4.4): the group that holds its card (rà UI 2026-12-15).
+        $assignment = (int) $request->query('assignment');
+        if ($tab === 'exams' && $assignment > 0 && $request->query('view') === null) {
+            $view = collect($views)->first(fn ($group) => $groups[$group]->contains('assignment_id', $assignment)) ?? $view;
+        }
 
-        // "Lọc": by name and category inside the chosen group; the group counts stay unfiltered.
-        $categories = $tab === 'exams' ? [] : collect($groups)->flatten(1)->map(fn ($item) => $this->category($item))
+        // "Lọc": by name and Danh mục inside the chosen group; the group counts stay unfiltered. The Danh mục list holds
+        // only those of the group's items (rà UI 2026-12-16).
+        $categories = $groups[$view]->map(fn ($item) => $this->category($tab, $item))
             ->filter()->unique()->sort()->values()->all();
         $search = trim((string) $request->query('q', ''));
         $category = in_array($request->query('category'), $categories, true) ? $request->query('category') : '';
         $items = $groups[$view]->filter(fn ($item) => ($search === '' || mb_stripos($this->title($tab, $item), $search) !== false)
-            && ($category === '' || $this->category($item) === $category))->values();
+            && ($category === '' || $this->category($tab, $item) === $category))->values();
 
         return view('tenant.my-learning.index', [
             'tenant' => TenantContext::customer(),
@@ -229,15 +235,23 @@ class LearnerMyLearningController extends Controller
         };
     }
 
-    private function category(object $item): ?string
+    /** The Danh mục "Lọc" offers: a course's or class's category, a test's Kiểm tra category (not its level). */
+    private function category(string $tab, object $item): ?string
     {
-        return LearnerMyLearningService::levelLabel($item->level ?? null) ?: ($item->category ?? null);
+        return ($tab === 'exams' ? ($item->category_name ?? null) : ($item->category ?? null)) ?: null;
     }
 
     private function examGroups(int $customerId, int $studentId): array
     {
         $this->assessments->closeOverdue($customerId, $studentId);
-        $registrations = $this->assessments->myRegistrations($customerId, $studentId);
+        // Rà học viên 2026-12-06, kept when "Bài kiểm tra của tôi" joined this tab (rà UI 2026-12-15): what can still be
+        // taken first, the nearest due time first (none last), then the rest as they were.
+        $rank = fn (object $r): int => $r->status === 'active' && $r->assignment_status !== 'cancelled' ? 0 : 1;
+        $due = fn (object $r): int => $rank($r) === 0 && $r->assignment_due_at ? strtotime((string) $r->assignment_due_at) : PHP_INT_MAX;
+        $registrations = $this->assessments->myRegistrations($customerId, $studentId)->values()
+            ->map(fn (object $registration, int $index) => [$registration, $index])
+            ->sort(fn (array $a, array $b): int => [$rank($a[0]), $due($a[0]), $a[1]] <=> [$rank($b[0]), $due($b[0]), $b[1]])
+            ->map(fn (array $pair) => $pair[0])->values();
 
         return [
             'current' => $registrations->where('status', 'active')->values(),

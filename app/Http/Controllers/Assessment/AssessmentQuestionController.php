@@ -62,8 +62,23 @@ final class AssessmentQuestionController extends Controller
         $count = fn (string $table) => fn ($query) => $query->from($table)->selectRaw('count(*)')
             ->whereColumn($table.'.question_id', 'q.id')->where($table.'.customer_id', $customerId);
 
+        // Câu tương đương (ADR-0042 D4.3): the list shows originals; ?variant_of= shows one original with its group.
+        $group = null;
+        if ($request->filled('variant_of')) {
+            $group = $this->questions->usable($customerId, $user)->where('id', (int) $request->query('variant_of'))
+                ->whereNull('passage_id')->whereNull('variant_of_id')->first();
+            abort_if(! $group, 404);
+            $group->can_edit = Questions::editableBy($group, $user);
+            $group->variant_count = $this->questions->variantCount($customerId, (int) $group->id);
+        }
+
         // Ngân hàng chung (ADR-0040 D3): the list shows what the user may use; each row says whether they may change it.
         $questions = $this->filtered($this->questions->usable($customerId, $user, 'q'), $filters, $user)
+            ->when($group, fn ($query) => $query->where(fn ($inGroup) => $inGroup->where('q.id', $group->id)->orWhere('q.variant_of_id', $group->id))
+                ->orderByRaw('q.variant_of_id is null desc'), fn ($query) => $query->whereNull('q.variant_of_id'))
+            ->leftJoin(Questions::TABLE.' as original', function ($join): void {
+                $join->on('original.id', '=', 'q.variant_of_id')->on('original.customer_id', '=', 'q.customer_id');
+            })
             ->leftJoin('core_assessment_question_contents as c', function ($join) {
                 $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')
                     ->where('c.locale', '=', $this->questions->locale());
@@ -76,7 +91,9 @@ final class AssessmentQuestionController extends Controller
                 $join->on('psg.id', '=', 'q.passage_id')->on('psg.customer_id', '=', 'q.customer_id');
             })
             ->select('q.*', 'c.prompt', 'c.content_format', 'cat.name as category_name', 'author.name as author_name', 'psg.title as passage_title',
-                'psg.created_by as passage_created_by', 'psg.is_shared as passage_shared')
+                'psg.created_by as passage_created_by', 'psg.is_shared as passage_shared', 'original.created_by as original_created_by')
+            ->selectSub(fn ($query) => $query->from(Questions::TABLE.' as eq')->selectRaw('count(*)')
+                ->whereColumn('eq.variant_of_id', 'q.id')->where('eq.customer_id', $customerId), 'variant_count')
             ->selectSub($count('core_assessment_quiz_version_questions'), 'version_count')
             ->selectSub($count('core_assessment_quiz_questions'), 'quiz_count')
             ->selectSub($count(AssessmentPromptMediaService::TABLE), 'media_count')
@@ -117,7 +134,66 @@ final class AssessmentQuestionController extends Controller
             'categories' => $this->categories->options($customerId),
             'routePrefix' => $this->routePrefix($request),
             'isAdmin' => $user->role === 'customer_admin',
+            'group' => $group,
+            'groupMax' => Questions::VARIANT_GROUP_MAX,
         ]);
+    }
+
+    /** Tạo câu tương đương (ADR-0042 D3.1): a Nháp copy in the group, then the group opens on it. */
+    public function storeVariant(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $this->questions->createVariant($this->customerId(), $request->user(), $id);
+        $message = __('lf.LF_assessment_variant_created');
+        $url = route($this->routePrefix($request).'.index', ['variant_of' => $id]);
+
+        return $request->expectsJson() ? response()->json(['message' => $message, 'redirect' => $url], 201) : redirect($url)->with('success', $message);
+    }
+
+    /**
+     * Gắn câu có sẵn (ADR-0042 D3.2): the user's lone questions of the original's type that may join its group (no group
+     * of their own, in no quiz draft), newest first.
+     */
+    public function attachVariantsDialog(Request $request, int $id): View
+    {
+        abort_unless($request->ajax(), 404);
+        $customerId = $this->customerId();
+        $original = $this->questions->scoped($customerId, $request->user())->where('id', $id)->whereNull('passage_id')->whereNull('variant_of_id')->first();
+        abort_if(! $original, 404);
+        $candidates = $this->questions->scoped($customerId, $request->user(), 'q')
+            ->leftJoin('core_assessment_question_contents as c', function ($join) {
+                $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')->where('c.locale', '=', $this->questions->locale());
+            })
+            ->where('q.question_type', $original->question_type)->where('q.id', '<>', $id)
+            ->whereNull('q.passage_id')->whereNull('q.variant_of_id')
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from(Questions::TABLE.' as eq')->whereColumn('eq.variant_of_id', 'q.id')->where('eq.customer_id', $customerId))
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('core_assessment_quiz_questions as qq')->whereColumn('qq.question_id', 'q.id')->where('qq.customer_id', $customerId))
+            ->orderByDesc('q.created_at')->orderByDesc('q.id')->limit(300)
+            ->get(['q.id', 'q.status', 'q.is_shared', 'c.prompt', 'c.content_format']);
+        AssessmentMarkup::plainPrompts($candidates);
+
+        return view('assessments.questions.attach-variants', [
+            'original' => $original,
+            'candidates' => $candidates,
+            'room' => Questions::VARIANT_GROUP_MAX - 1 - $this->questions->variantCount($customerId, $id),
+            'action' => route($this->routePrefix($request).'.variants.attach', $id),
+        ]);
+    }
+
+    public function attachVariants(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:'.Questions::VARIANT_GROUP_MAX], 'ids.*' => ['integer', 'distinct']]);
+        $count = $this->questions->attachVariants($this->customerId(), $request->user(), $id, array_map('intval', $validated['ids']));
+
+        return $this->saved($request, trans_choice('lf.LF_assessment_variant_attached', $count, ['count' => $count]));
+    }
+
+    /** Tách khỏi nhóm (ADR-0042 D3.3). */
+    public function detachVariant(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $this->questions->detachVariant($this->customerId(), $request->user(), $id);
+        $message = __('lf.LF_assessment_variant_detached');
+
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
     }
 
     /** @return array{keyword: string, category_id: int|null, question_type: string|null, cognitive_level: string|null, status: string|null, source: string|null} */
@@ -197,7 +273,8 @@ final class AssessmentQuestionController extends Controller
 
     private function shareable(Request $request, array $filters, string $scope, array $ids): Builder
     {
-        $query = $this->questions->scoped($this->customerId(), $request->user(), 'q')->whereNull('q.passage_id');
+        // An equivalent follows its original (ADR-0042 D4.1) as a child follows its passage.
+        $query = $this->questions->scoped($this->customerId(), $request->user(), 'q')->whereNull('q.passage_id')->whereNull('q.variant_of_id');
 
         return $scope === 'filter' ? $this->filtered($query, $filters, $request->user()) : $query->whereIn('q.id', $ids);
     }
@@ -297,6 +374,12 @@ final class AssessmentQuestionController extends Controller
             : null;
         // Dùng chung của người khác (ADR-0040 D3.2): shown read-only, with Nhân bản for a lone question.
         $question->passage_created_by = $passage?->created_by;
+        // Câu tương đương (ADR-0042 D3.4): changed by whoever may change its original.
+        $original = $question->variant_of_id === null ? null
+            : DB::table(Questions::TABLE)->where('customer_id', $this->customerId())->where('id', $question->variant_of_id)->first();
+        $question->original_created_by = $original?->created_by;
+        $question->variant_original = $original;
+        $question->variant_count = $this->questions->variantCount($this->customerId(), (int) $question->id);
         if (! Questions::editableBy($question, $request->user())) {
             return $this->dialog($request, $question, $content, $options, $passage, readOnlyBy: (string) DB::table('users')
                 ->where('id', $passage?->created_by ?? $question->created_by)->value('name'));

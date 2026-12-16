@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -62,7 +63,7 @@ class AssessmentLearnerTest extends TestCase
         $this->get(self::SITE.'/assessments?keyword=kh%C3%B4ng')->assertOk()->assertDontSeeText('Đề mở đăng ký');
 
         // Student pages need a student login.
-        $this->get(self::SITE.'/assessments/my')->assertRedirect();
+        $this->get(self::SITE.'/my-courses?tab=exams')->assertRedirect();
         $this->post(self::SITE.'/assessments/'.$open.'/register')->assertRedirect();
         $this->actingAs($this->admin)->get(self::SITE.'/assessments')->assertOk()->assertSeeText(__('lf.LF_assessment_learner_students_only'));
         $this->actingAs($this->admin)->post(self::SITE.'/assessments/'.$open.'/register')->assertForbidden();
@@ -74,8 +75,8 @@ class AssessmentLearnerTest extends TestCase
         [$closed] = $this->quiz(['title' => 'Đề đóng'], open: false);
 
         $this->actingAs($this->student)->post(self::SITE.'/assessments/'.$open.'/register')
-            ->assertRedirect(self::SITE.'/assessments/my')->assertSessionHas('success');
-        $this->actingAs($this->student)->post(self::SITE.'/assessments/'.$open.'/register')->assertRedirect(self::SITE.'/assessments/my');
+            ->assertRedirect(self::SITE.'/my-courses?tab=exams')->assertSessionHas('success');
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/'.$open.'/register')->assertRedirect(self::SITE.'/my-courses?tab=exams');
         $this->assertSame(1, DB::table('core_assessment_quiz_registrations')->where('quiz_id', $open)->count());
         $this->assertSame(['self_registered', null], [
             DB::table('core_assessment_quiz_registrations')->value('source'), DB::table('core_assessment_quiz_registrations')->value('granted_by'),
@@ -86,7 +87,9 @@ class AssessmentLearnerTest extends TestCase
 
         $this->actingAs($this->student)->get(self::SITE.'/assessments')->assertOk()
             ->assertSeeText(__('lf.LF_assessment_learner_registered_badge'))->assertSeeText(__('lf.LF_assessment_learner_tab_mine'));
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()
+        $registered = (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $this->student->id)->value('id');
+        $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->assertSeeText('Đề mở đăng ký');
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/registrations/'.$registered.'/history')->assertOk()
             ->assertSeeText('Đề mở đăng ký')->assertSeeText(__('lf.LF_assessment_learner_start'))
             ->assertSeeText(__('lf.LF_assessment_learner_attempts_used', ['used' => 0, 'max' => 1]));
     }
@@ -167,7 +170,8 @@ class AssessmentLearnerTest extends TestCase
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)
             ->assertRedirect(self::SITE.'/assessments/attempts/'.$attempt.'/result');
         $this->actingAs($this->student)->postJson($save, ['question' => $vq[$q['single']]->id, 'option_keys' => [1]], self::AJAX)->assertStatus(409);
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()
+        $registration = (int) DB::table('core_assessment_attempts')->where('id', $attempt)->value('quiz_registration_id');
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/registrations/'.$registration.'/history')->assertOk()
             ->assertSeeText(__('lf.LF_assessment_learner_pending_score', ['max' => '10']))
             ->assertSeeText(__('lf.LF_assessment_registration_status_exhausted'))->assertSeeText(__('lf.LF_assessment_learner_attempts_used_up'))
             ->assertDontSee('/assessments/'.$quiz.'/register', false);
@@ -213,7 +217,7 @@ class AssessmentLearnerTest extends TestCase
         $this->assertSame(['graded', 'timeout'], [
             DB::table('core_assessment_attempts')->value('status'), DB::table('core_assessment_attempts')->value('submit_reason'),
         ]);
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()->assertSeeText(__('lf.LF_assessment_learner_retry'));
+        $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->assertSeeText(__('lf.LF_assessment_learner_retry'));
     }
 
     public function test_overdue_attempts_are_closed_by_the_scheduled_task_at_their_deadline(): void
@@ -282,7 +286,7 @@ class AssessmentLearnerTest extends TestCase
         $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/archive')->assertSessionHasNoErrors();
 
         $this->assertSame('active', DB::table('core_assessment_quiz_registrations')->where('id', $registration)->value('status'));
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()->assertSeeText(__('lf.LF_my_learning_exam_quiz_archived'));
+        $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->assertSeeText(__('lf.LF_my_learning_exam_quiz_archived'));
         $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->assertSeeText(__('lf.LF_my_learning_exam_quiz_archived'));
     }
 
@@ -446,7 +450,7 @@ class AssessmentLearnerTest extends TestCase
         $this->assertStringContainsString('Đề trong khóa của tôi', $current);
         $this->assertStringContainsString(route('student.assessments.start', $registration), $current);
         // Neither title nor cover leads elsewhere (Owner 2026-12-15): the card's buttons are its actions.
-        $this->assertStringNotContainsString('href="'.route('student.assessments.mine').'"', $current);
+        $this->assertStringNotContainsString('href="'.route('student.assessments.history', $registration).'"', $current);
 
         $attempt = $this->finishedAttempt($registration);
         // One attempt allowed: the registration is used up and moves to the second view, with its result.
@@ -461,6 +465,35 @@ class AssessmentLearnerTest extends TestCase
         $other = $this->createUser($this->customerId, 'student');
         $this->actingAs($other)->get(self::SITE.'/my-courses?tab=exams&view=ended')->assertOk()
             ->assertDontSee('data-learn-exam="'.$registration.'"', false);
+    }
+
+    public function test_the_exams_filter_offers_the_categories_of_the_tests_shown(): void
+    {
+        $category = fn (string $name): int => DB::table('core_assessment_categories')->insertGetId([
+            'customer_id' => $this->customerId, 'name' => $name, 'slug' => Str::slug($name), 'sort_order' => 1,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        [$math] = $this->quiz(['title' => 'Đề Toán']);
+        [$english] = $this->quiz(['title' => 'Đề Tiếng Anh']);
+        [$loose] = $this->quiz(['title' => 'Đề chưa xếp danh mục']);
+        DB::table('core_assessment_quizzes')->where('id', $math)->update(['category_id' => $category('Toán 7')]);
+        DB::table('core_assessment_quizzes')->where('id', $english)->update(['category_id' => $category('Tiếng Anh 7')]);
+        $category('Danh mục không có đề');
+        $mathRegistration = $this->register($math);
+        $this->register($english);
+        $this->register($loose);
+
+        $html = $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->getContent();
+        preg_match('#<select id="learn-filter-category".*?</select>#s', $html, $select);
+        preg_match_all('#<option value="([^"]*)"#', $select[0] ?? '', $options);
+        $this->assertSame(['', 'Tiếng Anh 7', 'Toán 7'], $options[1]);
+        // Each card names its Danh mục; a test without one shows none.
+        preg_match_all('#data-learn-exam-category title="([^"]*)"#', $html, $chips);
+        $this->assertEqualsCanonicalizing(['Toán 7', 'Tiếng Anh 7'], $chips[1]);
+
+        $html = $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams&category='.rawurlencode('Toán 7'))->assertOk()->getContent();
+        preg_match_all('#data-learn-exam="(\d+)"#', $html, $cards);
+        $this->assertSame([(string) $mathRegistration], array_values(array_unique($cards[1])));
     }
 
     // ---- fixtures ----

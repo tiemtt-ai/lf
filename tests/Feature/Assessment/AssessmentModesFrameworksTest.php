@@ -72,7 +72,7 @@ class AssessmentModesFrameworksTest extends TestCase
             $attempts->submit($this->customerId, (int) $attempt->id);
         }
         $this->assertSame(4, DB::table('core_assessment_attempts')->where('quiz_registration_id', $registration)->count());
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()->assertSeeText(__('lf.LF_assessment_quiz_type_practice'));
+        $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->assertSeeText(__('lf.LF_assessment_quiz_type_practice'));
     }
 
     public function test_practice_checks_a_question_once_and_submit_keeps_that_grade(): void
@@ -127,7 +127,42 @@ class AssessmentModesFrameworksTest extends TestCase
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
             ->assertDontSee('lf-exam-score', false)->assertSeeText(__('lf.LF_assessment_learner_check_wrong'))
             ->assertDontSeeText('0 / ')->assertDontSeeText(__('lf.LF_assessment_learner_result_after_grading'));
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()->assertDontSeeText('0 / ');
+        // Each question at a glance, a box per question to jump to it (rà UI 2026-12-15); the way back stays beside Làm lại.
+        $result = $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()->getContent();
+        $this->assertStringContainsString(__('lf.LF_assessment_result_summary_wrong', ['count' => '<strong>1</strong>']), $result);
+        // The essay left blank got its 0 at submit, from no teacher: "Chưa trả lời", a grey box, not Sai nor Đã chấm.
+        $this->assertStringContainsString(__('lf.LF_assessment_result_summary_blank', ['count' => '<strong>1</strong>']), $result);
+        $this->assertMatchesRegularExpression('#href="\#result-q-'.$vq['essay'].'" class="lf-exam-nav__item" data-result-nav="'.$vq['essay'].'" title="'.preg_quote(e(__('lf.LF_assessment_learner_nav_blank', ['number' => 2])), '#').'"#', $result);
+        $this->assertMatchesRegularExpression('#id="result-q-'.$vq['essay'].'".*?<span class="lf-exam-state"\s*>\s*'.preg_quote(__('lf.LF_assessment_result_part_blank'), '#').'\s*</span>#su', $result);
+        $this->assertMatchesRegularExpression('#href="\#result-q-'.$vq['single_choice'].'" class="lf-exam-nav__item is-wrong"#', $result);
+        $this->assertStringContainsString('id="result-q-'.$vq['single_choice'].'"', $result);
+        // Beside the review, kept in view while it scrolls (rà UI 2026-12-15).
+        $this->assertStringContainsString('<div class="lf-exam-result-layout">', $result);
+        $this->assertStringContainsString('<aside class="lf-exam-result-side"', $result);
+        // Its buttons under the list, not in the result card too.
+        $this->assertSame(1, substr_count($result, 'lf-exam-result-actions'));
+        $this->assertStringContainsString('class="tenant-course-actions lf-exam-result-actions is-side"', $result);
+        $this->assertStringContainsString(__('lf.LF_assessment_learner_history'), $result);
+        $this->assertStringContainsString(__('lf.LF_assessment_learner_retry'), $result);
+        // Back to "Bài thi của tôi", the one list of tests; Lịch sử làm bài beside Làm lại (rà UI 2026-12-15).
+        $exams = route('student.courses.index', ['tab' => 'exams']);
+        $registration = (int) DB::table('core_assessment_attempts')->where('id', $attempt)->value('quiz_registration_id');
+        $history = route('student.assessments.history', $registration);
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
+            ->assertSee('class="lf-exam-back" href="'.e($exams).'"', false)
+            ->assertSee('class="student-button is-outline" href="'.e($history).'"', false);
+        // Lịch sử làm bài of this test: its attempts alone, Luyện tập by questions right; the way back kept.
+        $this->actingAs($this->student)->get($history)->assertOk()
+            ->assertSee('class="lf-exam-back" href="'.e($exams).'"', false)
+            ->assertSeeText(__('lf.LF_assessment_learner_right_count', ['right' => 0, 'total' => 2]))
+            ->assertDontSeeText(__('lf.LF_assessment_learner_submitted_short'))
+            ->assertSee('href="'.route('student.assessments.attempts.result', $attempt).'" data-history-attempt="'.$attempt.'"', false)
+            ->assertSeeText(__('lf.LF_assessment_history_attempts', ['count' => 1]))
+            // It lights "Bài thi" in the menu, as the other test pages do.
+            ->assertSee('class="is-active" href="'.self::SITE.'/assessments"', false);
+        // Another learner's registration is not theirs to see.
+        $this->actingAs($this->createUser('student'))->get($history)->assertNotFound();
+        $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->assertDontSeeText('0 / ');
 
         // Not practice: no check, and the paper gives its points.
         $exam = $this->quiz([$this->choiceQuestion()]);

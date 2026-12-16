@@ -24,6 +24,9 @@ final class AssessmentQuizPublishService
 
     private const MEDIA_USAGE = ['prompt_image' => 'image', 'prompt_audio' => 'audio', 'prompt_video' => 'video', 'option_image' => 'image'];
 
+    /** Câu tương đương (ADR-0042 D5.5): a version holds at most this many question rows, equivalents included. */
+    public const VARIANT_MAX_ROWS = 2000;
+
     public function __construct(
         private readonly AssessmentQuizService $quizzes,
         private readonly AssessmentQuizDraftService $drafts,
@@ -32,6 +35,7 @@ final class AssessmentQuizPublishService
         private readonly AssessmentRubricService $rubrics,
         private readonly AssessmentCompositeService $composites,
         private readonly AssessmentDrawService $draws,
+        private readonly AssessmentPassageVariantService $passageVariants,
     ) {}
 
     /** @return int the new version id */
@@ -149,6 +153,20 @@ final class AssessmentQuizPublishService
             }
         }
         $total = $rules !== null ? AssessmentDrawRules::points($rules) : (float) $items->sum(fn (object $item) => (float) $item->points);
+        $positions = $items->count();
+        // Câu tương đương (ADR-0042 D5): a practice or exercise version of a fixed quiz freezes, after the positions, the
+        // ready equivalents of each one; an exam keeps its originals only (D5.1). The positions are checked, never them.
+        $variants = $rules === null && $quiz->assessment_type !== 'exam' ? $this->variantItems($customerId, $items, $locale) : collect();
+        $items = $items->values()->each(function (object $item, int $i) use ($variants): void {
+            $item->snapshot_order = $i + 1;
+            $item->variant_slot = $variants->contains('root_position', $i) ? $i + 1 : null;
+        });
+        $variants->values()->each(function (object $item, int $j) use ($positions): void {
+            $item->snapshot_order = $positions + $j + 1;
+            $item->variant_slot = $item->root_position + 1;
+        });
+        $checked = $items;
+        $items = $items->concat($variants)->values();
 
         $questionIds = $items->pluck('question_id')->map(fn ($id) => (int) $id)->all();
         $contents = DB::table('core_assessment_question_contents')->where('customer_id', $customerId)
@@ -170,7 +188,10 @@ final class AssessmentQuizPublishService
             ->map(fn (object $option) => (object) ['question_id' => $option->question_id, 'passage_id' => null,
                 'media_file_id' => $option->media_file_id, 'media_role' => 'option_image'])->values();
         if ($check) {
-            $this->assertMediaReady($customerId, $items, $media->concat($optionMedia));
+            // The equivalents' files were checked when they were chosen (variantItems).
+            $this->assertMediaReady($customerId, $checked, $media->concat($optionMedia)
+                ->filter(fn (object $row) => $row->question_id === null ? in_array((int) $row->passage_id, $checked->pluck('passage_id')->filter()->map(fn ($id) => (int) $id)->all(), true)
+                    : $checked->contains('question_id', $row->question_id)));
         }
         // A pass mark on a quiz worth nothing could never be reached: every attempt would read Chưa đạt.
         if ($check && $quiz->pass_score_percentage !== null && $total <= 0) {
@@ -207,7 +228,7 @@ final class AssessmentQuizPublishService
             'grade_scale' => $quiz->grade_scale,
             'draw_rules' => $rules === null ? null : AssessmentDrawRules::encode($rules),
             'total_points' => number_format($total, 2, '.', ''),
-            'question_count' => $rules !== null ? AssessmentDrawRules::count($rules) : $items->count(),
+            'question_count' => $rules !== null ? AssessmentDrawRules::count($rules) : $positions,
             'sections_snapshot' => json_encode($sections->map(fn (object $section, int $i) => [
                 'key' => $i + 1,
                 'title' => $section->title,
@@ -217,7 +238,7 @@ final class AssessmentQuizPublishService
             'passages_snapshot' => $passages->isEmpty() ? null : json_encode($passages->all(), JSON_UNESCAPED_UNICODE),
         ];
 
-        $rows = $items->values()->map(function (object $item, int $i) use (
+        $rows = $items->map(function (object $item) use (
             $sectionKeys, $questions, $contents, $options, $media, $rubrics
         ): array {
             $question = $questions->get($item->question_id);
@@ -232,8 +253,9 @@ final class AssessmentQuizPublishService
                 'question_id' => (int) $question->id,
                 'passage_id' => $question->passage_id,
                 'section_key' => $sectionKeys[(int) $item->quiz_section_id],
-                'sort_order' => $i + 1,
+                'sort_order' => $item->snapshot_order,
                 'draw_line' => $item->draw_line ?? null,
+                'variant_slot' => $item->variant_slot ?? null,
                 'question_type' => $type->key(),
                 'skill_type' => $question->skill_type,
                 'points' => $item->points,
@@ -537,6 +559,158 @@ final class AssessmentQuizPublishService
         if ($errors !== []) {
             throw ValidationException::withMessages(['publish' => array_values(array_unique($errors))]);
         }
+    }
+
+    /**
+     * Câu tương đương khi xuất bản (ADR-0042 D5.3): what publishing the draft now would freeze for each position with
+     * equivalents, and what it would leave out and why. Nothing for an exam or a quiz that draws (D5.1, D5.8).
+     *
+     * @return list<array{positions: list<int>, passage: string|null, kept: int, skipped: array<string, int>}>
+     */
+    public function variantReport(int $customerId, object $quiz, ?Collection $items = null): array
+    {
+        if (($quiz->draw_rules ?? null) !== null || $quiz->assessment_type === 'exam' || $quiz->quiz_kind === 'composite') {
+            return [];
+        }
+        $items ??= $this->drafts->items($customerId, (int) $quiz->id, $this->questions->locale());
+        if ($items->isEmpty()) {
+            return [];
+        }
+        $report = [];
+        $this->variantItems($customerId, $items, $this->questions->locale(), $report);
+
+        return array_values($report);
+    }
+
+    /**
+     * Câu, ngữ liệu tương đương of a fixed quiz's positions (ADR-0042 D5.2, D5.5): for a lone question its ready equivalents
+     * of the same type; for the children of a passage, the matching child of each ready equivalent passage that matches it
+     * (D2.3). An equivalent with an answer that breaks its rules or a file not ready is left out, a passage with all its
+     * children. Past VARIANT_MAX_ROWS rows, each position (a passage counting as one) keeps a random share. `$report`
+     * receives, for each position with equivalents, how many are kept and how many left out for each reason
+     * (not_ready, answer, media, mismatch, trimmed).
+     *
+     * @param  Collection<int, object>  $items  the positions, as AssessmentQuizDraftService::items() gives them
+     * @return Collection<int, object> items with `root_position` (0-based) and the position's section and points
+     */
+    private function variantItems(int $customerId, Collection $items, string $locale, ?array &$report = null): Collection
+    {
+        $items = $items->values();
+        $report = [];
+        $skip = function (string $unit, string $reason) use (&$report): void {
+            $report[$unit]['skipped'][$reason] = ($report[$unit]['skipped'][$reason] ?? 0) + 1;
+        };
+        $lone = $items->filter(fn (object $item) => $item->passage_id === null);
+        $units = [];
+        $types = DB::table(AssessmentQuestionService::TABLE)->where('customer_id', $customerId)
+            ->whereIn('id', $lone->pluck('question_id')->all() ?: [0])->pluck('question_type', 'id');
+        $equivalents = DB::table(AssessmentQuestionService::TABLE)->where('customer_id', $customerId)
+            ->whereIn('variant_of_id', $lone->pluck('question_id')->all() ?: [0])->whereNull('passage_id')
+            ->orderBy('id')->get(['id', 'variant_of_id', 'question_type', 'status'])->groupBy('variant_of_id');
+        foreach ($lone as $position => $item) {
+            foreach ($equivalents->get($item->question_id, collect()) as $equivalent) {
+                $report['q'.$position] ??= ['positions' => [$position + 1], 'passage' => null, 'kept' => 0, 'skipped' => []];
+                if ($equivalent->status !== 'published' || $equivalent->question_type !== ($types[$item->question_id] ?? null)) {
+                    $skip('q'.$position, 'not_ready');
+
+                    continue;
+                }
+                $units['q'.$position][] = [[$position, (int) $equivalent->id, null]];
+            }
+        }
+
+        $passageIds = $items->pluck('passage_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+        if ($passageIds !== []) {
+            $equivalentPassages = DB::table(AssessmentPassageService::TABLE)->where('customer_id', $customerId)
+                ->whereIn('variant_of_id', $passageIds)->orderBy('id')->get(['id', 'variant_of_id', 'status']);
+            $all = [...$passageIds, ...$equivalentPassages->pluck('id')->map(fn ($id) => (int) $id)->all()];
+            $shapes = $this->passageVariants->shapes($customerId, $all);
+            $children = DB::table(AssessmentQuestionService::TABLE)->where('customer_id', $customerId)->whereIn('passage_id', $all)
+                ->where('status', 'published')->orderBy('passage_sort_order')->get(['id', 'passage_id'])->groupBy('passage_id')
+                ->map(fn (Collection $rows) => $rows->pluck('id')->map(fn ($id) => (int) $id)->values()->all());
+            $mediaNotReady = DB::table(AssessmentPromptMediaService::TABLE.' as m')
+                ->leftJoin('media_files as f', fn ($join) => $join->on('f.id', '=', 'm.media_file_id')->where('f.status', '=', 'ready'))
+                ->where('m.customer_id', $customerId)->whereIn('m.passage_id', $all)->whereNull('f.id')->pluck('m.passage_id')
+                ->map(fn ($id) => (int) $id)->flip();
+            foreach ($equivalentPassages as $passage) {
+                $original = (int) $passage->variant_of_id;
+                $key = 'p'.$original;
+                $report[$key] ??= ['positions' => $items->keys()->filter(fn (int $i) => (int) $items[$i]->passage_id === $original)->map(fn (int $i) => $i + 1)->values()->all(),
+                    'passage' => (string) ($items->firstWhere('passage_id', $original)->passage_title ?? ''), 'kept' => 0, 'skipped' => []];
+                $reason = match (true) {
+                    $passage->status !== 'published' => 'not_ready',
+                    $shapes[$original] === [] || $shapes[$original] !== $shapes[(int) $passage->id] => 'mismatch',
+                    $mediaNotReady->has((int) $passage->id) => 'media',
+                    default => null,
+                };
+                if ($reason !== null) {
+                    $skip($key, $reason);
+
+                    continue;
+                }
+                $unit = [];
+                foreach ($items as $position => $item) {
+                    $rank = (int) $item->passage_id === $original ? array_search((int) $item->question_id, $children[$original] ?? [], true) : false;
+                    if ($rank !== false) {
+                        $unit[] = [$position, $children[(int) $passage->id][$rank], (int) $passage->id];
+                    }
+                }
+                if ($unit !== []) {
+                    $units[$key][] = $unit;
+                }
+            }
+        }
+
+        // A unit with an answer that breaks its rules or a file not ready goes whole.
+        $ids = collect($units)->flatten(1)->flatMap(fn (array $unit) => array_column($unit, 1))->all();
+        $badAnswer = $this->answerProblems($customerId, $ids, $locale);
+        $badMedia = $this->mediaNotReady($customerId, $ids);
+        foreach ($units as $key => $group) {
+            $units[$key] = array_values(array_filter($group, function (array $unit) use ($key, $badAnswer, $badMedia, $skip): bool {
+                $reason = match (true) {
+                    collect($unit)->contains(fn (array $row) => isset($badAnswer[$row[1]])) => 'answer',
+                    collect($unit)->contains(fn (array $row) => isset($badMedia[$row[1]])) => 'media',
+                    default => null,
+                };
+                if ($reason !== null) {
+                    $skip($key, $reason);
+                }
+
+                return $reason === null;
+            }));
+        }
+        $units = array_filter($units);
+
+        $size = collect($units)->sum(fn (array $group) => collect($group)->sum(fn (array $unit) => count($unit)));
+        $budget = self::VARIANT_MAX_ROWS - $items->count();
+        if ($size > $budget) {
+            foreach ($units as $key => $group) {
+                $share = (int) floor(max(0, $budget) * collect($group)->sum(fn (array $unit) => count($unit)) / $size);
+                $kept = [];
+                $taken = 0;
+                foreach (collect($group)->shuffle()->all() as $unit) {
+                    if ($taken + count($unit) <= $share) {
+                        $kept[] = $unit;
+                        $taken += count($unit);
+                    } else {
+                        $skip($key, 'trimmed');
+                    }
+                }
+                $units[$key] = $kept;
+            }
+        }
+        foreach ($units as $key => $group) {
+            $report[$key]['kept'] = count($group);
+        }
+        uasort($report, fn (array $a, array $b) => $a['positions'][0] <=> $b['positions'][0]);
+
+        return collect($units)->flatten(1)->flatMap(fn (array $unit) => array_map(fn (array $row) => (object) [
+            'question_id' => $row[1],
+            'passage_id' => $row[2],
+            'quiz_section_id' => $items[$row[0]]->quiz_section_id,
+            'points' => $items[$row[0]]->points,
+            'root_position' => $row[0],
+        ], $unit))->sortBy('root_position')->values();
     }
 
     /**

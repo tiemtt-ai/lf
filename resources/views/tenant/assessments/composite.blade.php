@@ -15,7 +15,7 @@
     $lastTimedId = (int) $stages->whereNull('interview_due_at')->last()?->id;
     $hasInterview = $stages->whereNotNull('interview_due_at')->isNotEmpty();
 @endphp
-<a class="lf-exam-back" href="{{ $course['back'] ?? route('student.assessments.mine') }}">← {{ $course['back_label'] ?? __('lf.LF_assessment_learner_tab_mine') }}</a>
+<a class="lf-exam-back" href="{{ $course['back'] ?? $listBack['url'] }}">← {{ $course['back_label'] ?? $listBack['label'] }}</a>
 
 {{-- Bài thi tổ hợp (ADR-0036 D5): stages one after the other, each on its own clock. --}}
 <div class="lf-exam-composite" data-exam-composite data-remaining="{{ $remainingSeconds ?? '' }}"

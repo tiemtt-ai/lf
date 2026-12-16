@@ -39,7 +39,7 @@
                 <a @class(['is-active' => $filters['category_id'] === (int) $category->id]) href="{{ $chip((int) $category->id) }}">{{ $category->name }}</a>
             @endforeach
             @if ($isStudent)
-                <a class="sb2b-category-chips__mine" href="{{ route('student.assessments.mine') }}">{{ __('lf.LF_assessment_learner_tab_mine') }} <span aria-hidden="true">→</span></a>
+                <a class="sb2b-category-chips__mine" href="{{ route('student.courses.index', ['tab' => 'exams']) }}">{{ __('lf.LF_my_learning_tab_exams') }} <span aria-hidden="true">→</span></a>
             @endif
         </nav>
 
@@ -101,6 +101,12 @@
                                         {!! $factIcon('shuffle') !!}
                                         <span>{{ __('lf.LF_assessment_draw_learner_note') }}</span>
                                     </li>
+                                @elseif ($quiz->has_variants ?? false)
+                                    {{-- Câu tương đương (ADR-0042 D10). --}}
+                                    <li data-variant-note>
+                                        {!! $factIcon('shuffle') !!}
+                                        <span>{{ __('lf.LF_assessment_variant_learner_note') }}</span>
+                                    </li>
                                 @endif
                             </ul>
                             @if (filled($quiz->description))
@@ -112,7 +118,7 @@
                                     <a class="lf-my-exam__btn lf-my-exam__btn--primary" href="{{ route('login', ['experience' => 'student']) }}">{{ __('lf.LF_assessment_learner_login_to_register') }}</a>
                                 @else
                                     @if ($isRegistered)
-                                        <a class="lf-my-exam__btn" href="{{ route('student.assessments.mine') }}">{{ __('lf.LF_assessment_learner_go_mine') }} <span aria-hidden="true">→</span></a>
+                                        <a class="lf-my-exam__btn" href="{{ route('student.courses.index', ['tab' => 'exams']) }}">{{ __('lf.LF_assessment_learner_go_mine') }} <span aria-hidden="true">→</span></a>
                                     @elseif ($isStudent && $spent->contains((int) $quiz->id))
                                         {{-- Registered once (ADR-0036 D4.9): more attempts come from the teacher. --}}
                                         <p class="lf-my-exam__note">{{ __('lf.LF_assessment_learner_attempts_used_up') }}</p>

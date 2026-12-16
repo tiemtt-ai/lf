@@ -182,6 +182,12 @@
     background: var(--student-orange-soft);
 }
 
+.lf-exam-state.is-waiting {
+    border: 1px dashed var(--student-primary);
+    color: var(--student-primary-dark);
+    background: var(--student-primary-soft);
+}
+
 .lf-exam-state.is-wrong,
 .lf-exam-state.is-cancelled {
     color: var(--student-danger-text);
@@ -285,6 +291,11 @@
     line-height: 1.7;
 }
 
+/* Tall formulas (fractions, powers) of two lines would touch: a little room above and below each (rà UI 2026-12-16). */
+.lf-exam-text .katex .base {
+    margin-block: 3px;
+}
+
 .lf-exam-question {
     min-width: 0;
     margin: 0;
@@ -310,16 +321,34 @@
     clear: both;
 }
 
+/* Focused by its box in the question list (keyboard users go on from there): no ring around the whole card. */
+.lf-exam-question:focus {
+    outline: none;
+}
+
+/* Câu n as a soft pill: it marks where a question starts without weighing on the page (rà UI 2026-12-15). */
 .lf-exam-question__number {
     margin: 0;
+    padding: 4px 12px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
     color: var(--student-primary-dark);
+    background: var(--student-primary-soft);
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 700;
+    line-height: 1.4;
 }
 
 .lf-exam-question__meta {
     color: var(--student-text-soft);
     font-size: 12px;
+}
+
+/* The verdict is what a card is read for: larger than the 11px tag of a list (rà UI 2026-12-15). */
+.lf-exam-question__head .lf-exam-state {
+    padding: 5px 11px;
+    font-size: 13px;
 }
 
 .lf-exam-question__prompt {
@@ -724,9 +753,9 @@ li.lf-exam-option {
 }
 
 .lf-exam-panel__card {
-    padding: 18px;
+    padding: 20px;
     display: grid;
-    gap: 10px;
+    gap: 12px;
 }
 
 /* The small screen's bar opens the question list with it; a wide screen shows the list always. */
@@ -739,7 +768,8 @@ li.lf-exam-option {
     margin-top: -4px;
     overflow: hidden;
     border-radius: 999px;
-    background: var(--student-surface-soft);
+    /* The track shows at 0 too: the lighter one vanished on white (rà UI 2026-12-15). */
+    background: var(--student-border);
 }
 
 .lf-exam-progressbar > span {
@@ -753,6 +783,7 @@ li.lf-exam-option {
 .lf-exam-panel__label {
     margin: 0;
     display: flex;
+    align-items: baseline;
     justify-content: space-between;
     gap: 8px;
     color: var(--student-text-soft);
@@ -765,8 +796,10 @@ li.lf-exam-option {
 }
 
 .lf-exam-timer {
-    margin: -6px 0 0;
+    /* Tight to its label; the count below starts a group of its own, 16px down (rà UI 2026-12-15). */
+    margin: -4px 0 4px;
     font-size: 32px;
+    line-height: 1.1;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     letter-spacing: -.02em;
@@ -779,7 +812,12 @@ li.lf-exam-option {
 .lf-exam-nav {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
-    gap: 6px;
+    gap: 8px;
+}
+
+/* Three groups in the panel: time and count, the questions with their key, then Submit (rà UI 2026-12-15). */
+.lf-exam-panel .lf-exam-nav {
+    margin-top: 6px;
 }
 
 .lf-exam-nav__item {
@@ -819,25 +857,36 @@ li.lf-exam-option {
     background: var(--student-danger-text);
 }
 
+/* Chờ chấm on the result: no result yet, so no fill colour of a verdict (rà UI 2026-12-15). */
+.lf-exam-nav__item.is-waiting {
+    border-style: dashed;
+    border-color: var(--student-primary);
+    color: var(--student-primary-dark);
+    background: var(--student-primary-soft);
+}
+
 /* Chú thích màu: one dot per colour of the boxes. */
 .lf-exam-legend {
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
+    display: grid;
+    /* Two columns as the counts of the result page, so no key is left alone on a line (rà UI 2026-12-15). */
+    grid-template-columns: repeat(2, max-content);
+    gap: 6px 14px;
     list-style: none;
     color: var(--student-text-soft);
     font-size: 12px;
+    white-space: nowrap;
 }
 
 .lf-exam-legend li {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
 }
 
 .lf-exam-legend__dot {
+    flex: none;
     width: 10px;
     height: 10px;
     border-radius: 3px;
@@ -847,11 +896,19 @@ li.lf-exam-option {
 .lf-exam-legend__dot.is-pending { background: var(--student-accent); }
 .lf-exam-legend__dot.is-wrong { background: var(--student-danger-text); }
 .lf-exam-legend__dot.is-answered { background: var(--student-primary); }
+.lf-exam-legend__dot.is-waiting { border: 1px dashed var(--student-primary); background: var(--student-primary-soft); }
+/* The same grey border as an unanswered box; the lighter one vanished on white (rà UI 2026-12-15). */
+.lf-exam-legend__dot.is-blank { border: 1px solid var(--student-text-muted); background: var(--student-surface); }
 
-/* The question being read. */
+/* The question being read: a ring inside the box, so it neither grows nor reaches into the gap (rà UI 2026-12-15).
+   A filled box keeps its colour, with a white line inside the dark ring. */
 .lf-exam-nav__item.is-current {
-    outline: 2px solid var(--student-primary-dark);
-    outline-offset: 2px;
+    border-color: var(--student-primary-dark);
+    box-shadow: inset 0 0 0 1px var(--student-primary-dark);
+}
+
+.lf-exam-nav__item.is-current:is(.is-answered, .is-right, .is-pending, .is-wrong) {
+    box-shadow: 0 0 0 1px var(--student-primary-dark), inset 0 0 0 2px var(--student-surface);
 }
 
 .lf-exam-save {
@@ -870,6 +927,16 @@ li.lf-exam-option {
 
 .lf-exam-submit {
     width: 100%;
+}
+
+/* A hairline parts the questions (with their key, if any) from Submit, as on the result page. */
+.lf-exam-panel :is(.lf-exam-legend, .lf-exam-nav:not(:has(+ .lf-exam-legend))) {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--student-border);
+}
+
+.lf-exam-panel .lf-exam-submit {
+    margin-top: 4px;
 }
 
 .lf-exam-dialog {
@@ -929,7 +996,8 @@ li.lf-exam-option {
 .lf-exam-result__head h1 {
     margin: 4px 0 0;
     font-size: clamp(24px, 3.4vw, 32px);
-    letter-spacing: -.03em;
+    /* Tighter than -.01em packs the Vietnamese marks together ("lý lớp"), rà UI 2026-12-15. */
+    letter-spacing: -.01em;
 }
 
 .lf-exam-score {
@@ -977,6 +1045,118 @@ li.lf-exam-option {
     margin: 22px 0 0;
 }
 
+/* The result page with its question list: the result and the review on the left, the list on the right and kept in
+   view while the review scrolls, as on the paper (rà UI 2026-12-15). */
+.lf-exam-result-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-areas: "result side" "review side";
+    column-gap: 24px;
+    align-items: start;
+}
+
+.lf-exam-result-layout > .lf-exam-result { grid-area: result; }
+.lf-exam-result-layout > .lf-exam-review { grid-area: review; }
+
+.lf-exam-result-side {
+    grid-area: side;
+    position: sticky;
+    top: 92px;
+}
+
+/* Counts by colour, then a box per question to jump to it. */
+.lf-exam-summary {
+    /* The same card as the take page's panel (rà UI 2026-12-15). */
+    padding: 20px;
+    display: grid;
+    gap: 12px;
+}
+
+/* The title leads, the counts under it quiet with only the number strong (rà UI 2026-12-15). */
+.lf-exam-summary__title {
+    margin: 0;
+    color: var(--student-text);
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.lf-exam-summary__counts {
+    margin: 0;
+    padding: 0;
+    display: grid;
+    /* Each column as wide as its longest label, so "Đúng một phần: 1" keeps to one line in the 280px column. */
+    grid-template-columns: repeat(2, max-content);
+    gap: 6px 14px;
+    list-style: none;
+    color: var(--student-text-soft);
+    font-size: 12px;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.lf-exam-summary__counts li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.lf-exam-summary__counts li .lf-exam-legend__dot {
+    flex: none;
+}
+
+.lf-exam-summary__counts strong {
+    color: var(--student-text);
+    font-weight: 800;
+}
+
+.lf-exam-nav--result .lf-exam-nav__item {
+    text-decoration: none;
+}
+
+/* Under the question list: Làm lại first and full width, the way back under it; a hairline parts finding a question
+   from acting on the attempt (rà UI 2026-12-15). */
+.lf-exam-result-actions.is-side {
+    /* 16px either side of the hairline, as above Submit on the take page. */
+    margin-top: 4px;
+    padding-top: 16px;
+    border-top: 1px solid var(--student-border);
+    display: grid;
+    gap: 8px;
+}
+
+.lf-exam-result-actions.is-side > * {
+    width: 100%;
+}
+
+.lf-exam-result-actions.is-side form {
+    order: -1;
+}
+
+.lf-exam-result-actions.is-side .student-button {
+    width: 100%;
+    justify-content: center;
+}
+
+/* A small screen: the list under the result card, in the flow; a bar kept in view would cover the review. */
+@media (max-width: 992px) {
+    .lf-exam-result-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "result" "side" "review";
+    }
+
+    .lf-exam-result-side {
+        position: static;
+        margin-top: 16px;
+    }
+
+    .lf-exam-summary__counts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+    }
+}
+
 .lf-exam-result__facts dt {
     color: var(--student-text-soft);
     font-size: 12px;
@@ -987,10 +1167,49 @@ li.lf-exam-option {
     font-weight: 700;
 }
 
+/* A phone: the three facts in one small box, a line each, label left and value right (rà UI 2026-12-15), so the
+   question list and Làm lại come up on the first screen. */
+@media (max-width: 768px) {
+    .lf-exam-result__facts {
+        margin-top: 18px;
+        padding: 4px 16px;
+        gap: 0;
+        border-radius: var(--student-radius-sm);
+        background: var(--student-surface-soft);
+    }
+
+    .lf-exam-result__facts div {
+        padding: 10px 0;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        border-radius: 0;
+        background: none;
+    }
+
+    .lf-exam-result__facts div + div {
+        border-top: 1px solid var(--student-border);
+    }
+
+    .lf-exam-result__facts dt {
+        font-size: 13px;
+    }
+
+    .lf-exam-result__facts dd {
+        text-align: right;
+        font-size: 15px;
+    }
+}
+
 .lf-exam-review {
     margin-top: 28px;
     display: grid;
     gap: 16px;
+}
+
+.lf-exam-review__head .student-section-title {
+    letter-spacing: -.01em;
 }
 
 .lf-exam-answer,
@@ -1036,18 +1255,49 @@ li.lf-exam-option {
     font-weight: 700;
 }
 
+/* Giải thích, Lời thoại: a plain line under the answer, like a link with a chevron; opened, the text sits on a light
+   ground so it reads apart from the choices without looking like one (rà UI 2026-12-16). */
 .lf-exam-details summary {
-    /* Taller than its text so a finger finds it; the row stays the same size. */
-    padding: 10px 0;
-    margin: -10px 0;
+    /* Taller than its text so a finger finds it. */
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    list-style: none;
     color: var(--student-primary-dark);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     cursor: pointer;
 }
 
-.lf-exam-details p {
-    margin-top: 8px;
+.lf-exam-details summary::-webkit-details-marker {
+    display: none;
+}
+
+/* A chevron like the page's own, turned down when open. */
+.lf-exam-details summary::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+}
+
+.lf-exam-details[open] summary::before {
+    transform: rotate(45deg) translate(-2px, -2px);
+}
+
+.lf-exam-details > .lf-exam-text {
+    margin-top: 6px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: var(--student-surface-tint);
+    color: var(--student-text);
+    font-size: 13px;
+    line-height: 1.6;
 }
 
 /* Luyện tập (ADR-0036 D10.5): the check button, then the question's result in place of its answer fields. */
@@ -1097,42 +1347,21 @@ li.lf-exam-option {
     font-size: 14px;
 }
 
-/* Đáp án mẫu in a box of its own, beside the learner's answer box so the two compare. */
+/* Đáp án mẫu in a green box of its own, beside the learner's answer box so the two compare. */
 .lf-exam-details--model {
-    padding: 12px 14px;
+    padding: 8px 14px 12px;
     border-radius: 12px;
     background: var(--student-green-soft);
 }
 
 .lf-exam-details--model summary {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    list-style: none;
     color: var(--student-green-text);
 }
 
-.lf-exam-details--model summary::-webkit-details-marker {
-    display: none;
-}
-
-/* A chevron like the page's own, turned down when open. */
-.lf-exam-details--model summary::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    transform: rotate(-45deg);
-    transition: transform 0.15s ease;
-}
-
-.lf-exam-details--model[open] summary::before {
-    transform: rotate(45deg) translate(-2px, -2px);
-}
-
-.lf-exam-details--model .lf-exam-text {
-    margin-top: 10px;
+.lf-exam-details--model > .lf-exam-text {
+    margin-top: 4px;
+    padding: 0;
+    background: none;
 }
 
 /* Số lần nghe (D10.1) and giới hạn độ dài (D10.3). */
@@ -1362,6 +1591,15 @@ li.lf-exam-option {
         gap: 2px 16px;
     }
 
+    /* No timer: the count starts at the edge, not after an empty column and its gap (rà UI 2026-12-15). */
+    .lf-exam-panel__card:not(:has(.lf-exam-timer)) {
+        grid-template-areas:
+            "progress progress submit"
+            "save save submit"
+            "nav nav nav"
+            "legend legend legend";
+    }
+
     .lf-exam-panel .lf-exam-nav,
     .lf-exam-panel .lf-exam-panel__label:not(.lf-exam-panel__progress) {
         display: none;
@@ -1423,13 +1661,15 @@ li.lf-exam-option {
         grid-area: legend;
         margin-top: 8px;
         display: flex;
+        flex-wrap: wrap;
     }
 
     .lf-exam-panel.is-nav-open .lf-exam-nav {
         grid-area: nav;
         max-height: 40vh;
-        margin-top: 10px;
-        padding: 4px;
+        /* Room for the ring of the box in view; the boxes line up with the key under them. */
+        margin: 10px -2px 0;
+        padding: 2px;
         display: grid;
         overflow-y: auto;
     }
@@ -1464,6 +1704,15 @@ li.lf-exam-option {
 
     .lf-exam-submit {
         width: auto;
+    }
+
+    .lf-exam-panel .lf-exam-submit {
+        margin-top: 0;
+    }
+
+    .lf-exam-panel :is(.lf-exam-legend, .lf-exam-nav:not(:has(+ .lf-exam-legend))) {
+        padding-bottom: 4px;
+        border-bottom: 0;
     }
 
     /* A question or field brought into view (focus, the browser's own scroll) lands below the header and the panel. */
@@ -1707,6 +1956,43 @@ li.lf-exam-option {
     background: var(--student-danger-soft);
 }
 
+.lf-exam-part.is-blank {
+    background: var(--student-surface-soft);
+}
+
+.lf-exam-part__given.is-blank {
+    color: var(--student-text-soft);
+    font-weight: 400;
+}
+
+/* Đúng/Sai on one line, what was chosen and the answer on the right, as a choice of Trắc nghiệm (rà UI 2026-12-15). */
+.lf-exam-part.is-inline .lf-exam-option__text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.lf-exam-part.is-inline .lf-exam-option__note {
+    flex: none;
+    margin-left: auto;
+    text-align: right;
+}
+
+@media (max-width: 640px) {
+    .lf-exam-part.is-inline {
+        flex-wrap: wrap;
+    }
+
+    .lf-exam-part.is-inline .lf-exam-option__text {
+        flex-basis: calc(100% - 40px);
+    }
+
+    .lf-exam-part.is-inline .lf-exam-option__note {
+        flex-basis: 100%;
+        padding-left: 40px;
+        text-align: left;
+    }
+}
+
 .lf-blank-ref {
     font-weight: 700;
     white-space: nowrap;
@@ -1747,4 +2033,259 @@ li.lf-exam-option {
 
 .lf-exam-take:has([data-preview-toggle]:checked) .lf-exam-preview__answer {
     display: block;
+}
+
+/* Lịch sử làm bài of one test (rà UI 2026-12-15): the test once, compact, then a row per attempt to compare. */
+.lf-history-head {
+    margin-top: 12px;
+    padding: 20px;
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr) auto;
+    gap: 20px;
+    align-items: center;
+}
+
+.lf-history-head__cover {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--student-surface-soft);
+}
+
+.lf-history-head__cover img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+.lf-history-head__main {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.lf-history-head__main .student-eyebrow {
+    margin: 0;
+}
+
+.lf-history-head__title {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.3;
+}
+
+.lf-history-head__main .lf-exam-facts {
+    align-items: center;
+    font-size: 13px;
+}
+
+.lf-history {
+    margin-top: 28px;
+    display: grid;
+    gap: 14px;
+}
+
+.lf-history__list {
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+    list-style: none;
+}
+
+/* A row: the attempt and when, its result with a bar, the change from the one before, the time it took, the way in. */
+.lf-history__row {
+    padding: 16px 20px;
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr) 120px 150px 120px;
+    gap: 16px;
+    align-items: center;
+    border: 1px solid var(--student-border);
+    border-radius: 14px;
+    color: var(--student-text);
+    background: var(--student-surface);
+    text-decoration: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.lf-history__row:hover,
+.lf-history__row:focus-visible {
+    border-color: var(--student-primary);
+    box-shadow: 0 6px 18px rgb(65 87 200 / 10%);
+    outline: none;
+}
+
+.lf-history__row.is-best {
+    border-color: var(--student-green-start, var(--student-border));
+}
+
+.lf-history__row.is-running {
+    border-style: dashed;
+}
+
+.lf-history__no {
+    display: grid;
+    gap: 2px;
+}
+
+.lf-history__date,
+.lf-history__time-label {
+    color: var(--student-text-soft);
+    font-size: 12px;
+}
+
+.lf-history__result {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.lf-history__value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    font-weight: 700;
+}
+
+.lf-history__bar {
+    height: 6px;
+    max-width: 320px;
+    overflow: hidden;
+    border-radius: 999px;
+    /* The same track as the take page's progress bar (rà UI 2026-12-15). */
+    background: var(--student-border);
+}
+
+.lf-history__bar > span {
+    height: 100%;
+    display: block;
+    border-radius: inherit;
+    background: var(--student-primary);
+}
+
+.lf-history__row.is-best .lf-history__bar > span {
+    background: var(--student-green-dark);
+}
+
+.lf-history__delta {
+    display: grid;
+    gap: 2px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--student-text-soft);
+}
+
+/* Small and quiet, as the time's label beside it. */
+.lf-history__delta-label {
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.lf-history__delta .is-up {
+    color: var(--student-green-dark);
+}
+
+.lf-history__delta .is-down {
+    color: var(--student-danger-text);
+}
+
+.lf-history__time {
+    display: grid;
+    gap: 2px;
+    font-size: 14px;
+}
+
+.lf-history__go {
+    justify-self: end;
+    color: var(--student-primary-dark);
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+@media (max-width: 992px) {
+    .lf-history__row {
+        grid-template-columns: 150px minmax(0, 1fr) 100px 120px;
+    }
+
+    .lf-history__go {
+        display: none;
+    }
+}
+
+/* A phone: the test above its action; each attempt a small card, the result and the change on top, when and how long under. */
+@media (max-width: 640px) {
+    .lf-history-head {
+        padding: 16px;
+        grid-template-columns: 96px minmax(0, 1fr);
+        gap: 14px;
+        align-items: start;
+    }
+
+    .lf-history-head__title {
+        font-size: 19px;
+    }
+
+    .lf-history-head__actions {
+        grid-column: 1 / -1;
+    }
+
+    .lf-history-head__actions .student-button,
+    .lf-history-head__actions form {
+        width: 100%;
+    }
+
+    .lf-history__row {
+        padding: 14px 16px;
+        grid-template-columns: minmax(0, 1fr) auto;
+        /* The way in stays on a phone too, at the foot of the card: the card is the link (rà UI 2026-12-15). */
+        grid-template-areas: "no delta" "result result" "time go";
+        gap: 10px 12px;
+    }
+
+    .lf-history__go {
+        grid-area: go;
+        display: inline;
+        font-size: 13px;
+    }
+
+    /* An attempt being taken has no time or change yet: Làm tiếp beside "Đang làm", no empty line. */
+    .lf-history__row.is-running {
+        grid-template-areas: "no no" "result go";
+    }
+
+    .lf-history__row.is-running :is(.lf-history__time, .lf-history__delta) {
+        display: none;
+    }
+
+    .lf-history__delta {
+        justify-items: end;
+        text-align: right;
+    }
+
+    .lf-history__bar {
+        max-width: none;
+    }
+
+    .lf-history__no { grid-area: no; }
+    .lf-history__delta { grid-area: delta; justify-self: end; }
+    .lf-history__result { grid-area: result; }
+
+    .lf-history__time {
+        grid-area: time;
+        display: flex;
+        gap: 4px;
+        color: var(--student-text-soft);
+        font-size: 13px;
+    }
+
+    .lf-history__time-label {
+        font-size: 13px;
+    }
+
+    .lf-history__time-label::after {
+        content: ":";
+    }
 }

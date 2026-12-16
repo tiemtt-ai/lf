@@ -3,20 +3,21 @@
 namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\Assessment\AssessmentCategoryService;
 use App\Services\Assessment\AssessmentMarkup;
 use App\Services\Assessment\AssessmentPassageService as Passages;
+use App\Services\Assessment\AssessmentPassageVariantService;
 use App\Services\Assessment\AssessmentPromptMediaService;
 use App\Services\Assessment\AssessmentQuestionImportService;
 use App\Services\Assessment\AssessmentQuestionService as Questions;
 use App\Services\Assessment\AssessmentSharing;
-use App\Models\User;
-use Illuminate\Database\Query\Builder;
 use App\Services\MediaService;
 use App\Services\MediaThumbnailPresenter;
 use App\Support\TenantContext;
 use App\Support\UploadLimit;
 use App\Support\XlsxDownload;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,7 +51,8 @@ final class AssessmentPassageController extends Controller
             ->where('child.customer_id', $customerId);
 
         // Ngân hàng chung (ADR-0040 D3): the list shows what the user may use; each row says whether they may change it.
-        $passages = $this->filtered($this->passages->usable($customerId, $user, 'p'), $filters, $user)
+        // Ngữ liệu tương đương (ADR-0042 D4.3) shows on its original's page, not in the list.
+        $passages = $this->filtered($this->passages->usable($customerId, $user, 'p')->whereNull('p.variant_of_id'), $filters, $user)
             ->leftJoin(AssessmentCategoryService::TABLE.' as cat', function ($join): void {
                 $join->on('cat.id', '=', 'p.category_id')->on('cat.customer_id', '=', 'p.customer_id');
             })
@@ -60,6 +62,8 @@ final class AssessmentPassageController extends Controller
             ->selectSub(fn ($query) => $query->from(AssessmentPromptMediaService::TABLE.' as pm')->selectRaw('count(*)')
                 ->whereColumn('pm.passage_id', 'p.id')->where('pm.customer_id', $customerId), 'media_count')
             ->selectSub(AssessmentSharing::peopleCount($customerId, 'passage_id', 'p.id'), 'share_people')
+            ->selectSub(fn ($query) => $query->from(Passages::TABLE.' as ep')->selectRaw('count(*)')
+                ->whereColumn('ep.variant_of_id', 'p.id')->where('ep.customer_id', $customerId), 'variant_count')
             ->orderByDesc('p.created_at')
             ->orderByDesc('p.id')
             ->paginate(10)
@@ -89,7 +93,7 @@ final class AssessmentPassageController extends Controller
     {
         $customerId = $this->customerId();
         $user = $request->user();
-        $ids = $this->filtered($this->passages->scoped($customerId, $user, 'p'), $this->filters($request), $user)
+        $ids = $this->filtered($this->passages->scoped($customerId, $user, 'p')->whereNull('p.variant_of_id'), $this->filters($request), $user)
             ->orderByDesc('p.created_at')
             ->orderByDesc('p.id')
             ->limit(AssessmentQuestionImportService::EXPORT_MAX_ROWS)
@@ -196,7 +200,8 @@ final class AssessmentPassageController extends Controller
 
     private function shareable(Request $request, array $filters, string $scope, array $ids): Builder
     {
-        $query = $this->passages->scoped($this->customerId(), $request->user(), 'p');
+        // An equivalent follows its original (ADR-0042 D4.1).
+        $query = $this->passages->scoped($this->customerId(), $request->user(), 'p')->whereNull('p.variant_of_id');
 
         return $scope === 'filter' ? $this->filtered($query, $filters, $request->user()) : $query->whereIn('p.id', $ids);
     }
@@ -259,7 +264,20 @@ final class AssessmentPassageController extends Controller
         $customerId = $this->customerId();
         // Dùng chung của người khác (ADR-0040 D3.2): the page is read-only, without adding, ordering or editing.
         $passage = $this->passages->findUsable($customerId, $request->user(), $id);
-        $canEdit = $request->user()->role === 'customer_admin' || (int) $passage->created_by === (int) $request->user()->id;
+        // Ngữ liệu tương đương (ADR-0042 D3.4): changed by whoever may change its original.
+        $original = $passage->variant_of_id === null ? null
+            : DB::table(Passages::TABLE)->where('customer_id', $customerId)->where('id', $passage->variant_of_id)->first();
+        $canEdit = $request->user()->role === 'customer_admin' || (int) $passage->created_by === (int) $request->user()->id
+            || (int) ($original?->created_by ?? 0) === (int) $request->user()->id;
+        $variants = app(AssessmentPassageVariantService::class);
+        $equivalents = $original === null ? $variants->variants($customerId, $id) : collect();
+        $shapes = $variants->shapes($customerId, [$original?->id ?? $id, ...$equivalents->pluck('id')->map(fn ($v) => (int) $v)->all(), $id]);
+        $root = $shapes[(int) ($original?->id ?? $id)];
+        $equivalents->each(function (object $equivalent) use ($shapes, $root): void {
+            $equivalent->mismatch = AssessmentPassageVariantService::mismatch($root, $shapes[(int) $equivalent->id]);
+            $equivalent->matches = $equivalent->mismatch === null;
+            $equivalent->question_count = count($shapes[(int) $equivalent->id]);
+        });
 
         return view('assessments.passages.show', [
             'passage' => $passage,
@@ -276,7 +294,64 @@ final class AssessmentPassageController extends Controller
                 ?? __('lf.LF_share_level_private'),
             'authorName' => $canEdit ? null : (string) DB::table('users')->where('id', $passage->created_by)->value('name'),
             'questionRoute' => str_replace('passages', 'questions', $this->routePrefix($request)),
+            'original' => $original,
+            'mismatch' => $original !== null ? AssessmentPassageVariantService::mismatch($root, $shapes[$id]) : null,
+            'matchesOriginal' => $original !== null && AssessmentPassageVariantService::mismatch($root, $shapes[$id]) === null,
+            'equivalents' => $equivalents,
+            'groupMax' => Passages::VARIANT_GROUP_MAX,
         ]);
+    }
+
+    /** Tạo ngữ liệu tương đương (ADR-0042 D3.1): a Nháp copy with its questions, then its page opens. */
+    public function storeVariant(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $copyId = app(AssessmentPassageVariantService::class)->create($this->customerId(), $request->user(), $id);
+        $message = __('lf.LF_assessment_variant_passage_created');
+        $url = route($this->routePrefix($request).'.show', $copyId);
+
+        return $request->expectsJson() ? response()->json(['message' => $message, 'redirect' => $url], 201) : redirect($url)->with('success', $message);
+    }
+
+    /** Gắn ngữ liệu có sẵn (ADR-0042 D3.2): the user's passages with no group and no child in a quiz draft. */
+    public function attachVariantsDialog(Request $request, int $id): View
+    {
+        abort_unless($request->ajax(), 404);
+        $customerId = $this->customerId();
+        $original = $this->passages->scoped($customerId, $request->user())->where('id', $id)->whereNull('variant_of_id')->first();
+        abort_if(! $original, 404);
+        $candidates = $this->passages->scoped($customerId, $request->user(), 'p')->where('p.id', '<>', $id)->whereNull('p.variant_of_id')
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from(Passages::TABLE.' as ep')->whereColumn('ep.variant_of_id', 'p.id')->where('ep.customer_id', $customerId))
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('core_assessment_quiz_questions as qq')
+                ->join(Questions::TABLE.' as child', fn ($join) => $join->on('child.id', '=', 'qq.question_id')->on('child.customer_id', '=', 'qq.customer_id'))
+                ->whereColumn('child.passage_id', 'p.id')->where('qq.customer_id', $customerId))
+            ->orderByDesc('p.created_at')->orderByDesc('p.id')->limit(300)->get(['p.id', 'p.title as prompt', 'p.status']);
+
+        return view('assessments.questions.attach-variants', [
+            'original' => $original,
+            'candidates' => $candidates,
+            'room' => Passages::VARIANT_GROUP_MAX - 1 - app(AssessmentPassageVariantService::class)->count($customerId, $id),
+            'action' => route($this->routePrefix($request).'.variants.attach', $id),
+            'kind' => 'passage',
+        ]);
+    }
+
+    public function attachVariants(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:'.Passages::VARIANT_GROUP_MAX], 'ids.*' => ['integer', 'distinct']]);
+        $count = app(AssessmentPassageVariantService::class)->attach($this->customerId(), $request->user(), $id, array_map('intval', $validated['ids']));
+        $message = trans_choice('lf.LF_assessment_variant_passage_attached', $count, ['count' => $count]);
+
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
+    }
+
+    /** Tách khỏi nhóm (ADR-0042 D3.3). */
+    public function detachVariant(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        app(AssessmentPassageVariantService::class)->detach($this->customerId(), $request->user(), $id);
+        $message = __('lf.LF_assessment_variant_detached');
+
+        return $request->expectsJson() ? response()->json(['message' => $message, 'redirect' => route($this->routePrefix($request).'.show', $id)])
+            : back()->with('success', $message);
     }
 
     public function moveQuestion(Request $request, int $id, int $questionId): JsonResponse|RedirectResponse

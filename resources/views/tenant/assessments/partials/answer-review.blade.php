@@ -3,17 +3,35 @@
     {{-- Answered part by part (ADR-0036 D8): each statement, blank, pair or position with what was given. --}}
     <ul class="lf-exam-parts">
         @foreach ($question->review as $part)
-            <li @class(['lf-exam-part', 'is-right' => $question->reveal && $part['right'], 'is-wrong' => $question->reveal && ! $part['right']])>
+            {{-- A part left blank is grey, not red: red is for an answer given and wrong (rà UI 2026-12-15). --}}
+            @php
+                $blank = $part['given'] === null || $part['given'] === '';
+                // Đúng/Sai: a one-word answer, so it sits on the statement's line, as a choice of Trắc nghiệm does.
+                $inline = $question->type === 'true_false' && filled($part['text']);
+            @endphp
+            <li @class(['lf-exam-part', 'is-inline' => $inline, 'is-right' => $question->reveal && $part['right'], 'is-wrong' => $question->reveal && ! $part['right'] && ! $blank, 'is-blank' => $question->reveal && ! $part['right'] && $blank])>
                 <span class="lf-exam-option__label">{{ $part['label'] }}</span>
+                @if ($inline)
+                    <span class="lf-exam-option__text">{{ \App\Services\Assessment\AssessmentMarkup::line($part['text'], $question->format) }}</span>
+                    <span class="lf-exam-option__note">{{ collect([
+                        $blank ? __('lf.LF_assessment_result_part_blank') : __('lf.LF_assessment_learner_your_choice').': '.$part['given'],
+                        $part['expected'] !== null ? __('lf.LF_assessment_result_part_expected').': '.$part['expected'] : null,
+                    ])->filter()->implode(' · ') }}</span>
+                @else
                 <span class="lf-exam-part__body">
                     @if (filled($part['text']))
                         <span class="lf-exam-option__text">{{ \App\Services\Assessment\AssessmentMarkup::line($part['text'], $question->format) }}</span>
                     @endif
-                    <span class="lf-exam-part__given">{{ __('lf.LF_assessment_result_part_given') }}: {{ $part['given'] ?? __('lf.LF_assessment_result_part_blank') }}</span>
+                    @if ($blank)
+                        <span class="lf-exam-part__given is-blank">{{ __('lf.LF_assessment_result_part_blank') }}</span>
+                    @else
+                        <span class="lf-exam-part__given">{{ __('lf.LF_assessment_result_part_given') }}: {{ $part['given'] }}</span>
+                    @endif
                     @if ($part['expected'] !== null)
                         <span class="lf-exam-option__note">{{ __('lf.LF_assessment_result_part_expected') }}: {{ $part['expected'] }}</span>
                     @endif
                 </span>
+                @endif
             </li>
         @endforeach
     </ul>

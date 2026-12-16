@@ -21,8 +21,12 @@
     <div class="card-body">
         <div>
             <div class="sb2b-course-badges">
-                @if ($course->level || $course->category)
-                    <span class="sb2b-course-category">{{ $course->level ?: $course->category }}</span>
+                {{-- Danh mục, then the level, as the course page shows them (rà UI 2026-12-16). --}}
+                @if ($course->category)
+                    <span class="sb2b-course-category" data-learn-category title="{{ $course->category }}">{{ $course->category }}</span>
+                @endif
+                @if ($course->level)
+                    <span class="sb2b-course-category">{{ $course->level }}</span>
                 @endif
                 @if ($statusLabel)
                     <span class="{{ $statusClass }}">{{ $statusLabel }}</span>

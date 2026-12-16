@@ -81,14 +81,14 @@ class AssessmentAssignmentNotificationTest extends TestCase
 
         // The bell: count in the page, the sentence, opening it marks it read and leads to the card.
         $title = DB::table('core_assessment_quiz_versions')->where('quiz_id', $quiz)->value('title');
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk()
+        $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()
             ->assertSee('data-notification-bell', false)->assertSee('id="assignment-'.$assignment.'"', false)
             ->assertSee(__('lf.LF_notification_unread', ['count' => 1]));
         $list = $this->actingAs($this->student)->getJson(self::SITE.'/notifications', self::AJAX)->assertOk()
             ->assertJson(['unread' => 1, 'items' => [['text' => __('lf.LF_notification_assignment_opened_due', ['quiz' => $title, 'time' => '05/12/2026 17:00']), 'icon' => 'open', 'read' => false]]]);
         $id = $list->json('items.0.id');
         $this->actingAs($this->student)->postJson(self::SITE.'/notifications/'.$id.'/open', [], self::AJAX)->assertOk()
-            ->assertJson(['url' => route('student.assessments.mine', ['assignment' => $assignment]).'#assignment-'.$assignment, 'unread' => 0]);
+            ->assertJson(['url' => route('student.courses.index', ['tab' => 'exams', 'assignment' => $assignment]).'#assignment-'.$assignment, 'unread' => 0]);
         $this->actingAs($this->student)->getJson(self::SITE.'/notifications/count', self::AJAX)->assertExactJson(['unread' => 0]);
 
         // Nobody opens another person's row.
@@ -233,7 +233,7 @@ class AssessmentAssignmentNotificationTest extends TestCase
         $this->give($exam, $cohort, ['opens_at' => '2026-12-01T08:00', 'due_at' => '2026-12-01T12:00'])->assertCreated();
         $assignment = (int) DB::table(self::ASSIGNMENTS)->max('id');
         $this->assertSame(2, $this->runNotifier());
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/my')->assertOk();
+        $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk();
         $registration = (int) DB::table('core_assessment_quiz_registrations')->where('student_id', $this->student->id)->value('id');
         $start = fn () => $this->actingAs($this->student)->post(self::SITE.'/assessments/registrations/'.$registration.'/start')->assertSessionHasNoErrors();
         $submit = function () use ($registration): void {

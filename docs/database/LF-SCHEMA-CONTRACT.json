@@ -8024,6 +8024,15 @@
           "generated": null
         },
         {
+          "name": "variant_of_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "metadata",
           "type": "json",
           "nullable": true,
@@ -8116,6 +8125,14 @@
           ],
           "unique": true,
           "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "variant_of_id"
+          ],
+          "unique": false,
+          "type": "btree"
         }
       ],
       "foreign_keys": [
@@ -8164,6 +8181,19 @@
           ],
           "on_update": "restrict",
           "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "variant_of_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_passages",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
         }
       ],
       "checks": [
@@ -8181,6 +8211,9 @@
         },
         {
           "expression": "`content_format` in ('plain','markup')"
+        },
+        {
+          "expression": "`variant_of_id` is null or `is_shared` = 0"
         }
       ],
       "triggers": [],
@@ -8919,6 +8952,15 @@
           "generated": null
         },
         {
+          "name": "variant_of_id",
+          "type": "bigint",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
+        },
+        {
           "name": "created_by",
           "type": "bigint",
           "nullable": false,
@@ -9223,6 +9265,14 @@
           ],
           "unique": true,
           "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "variant_of_id"
+          ],
+          "unique": false,
+          "type": "btree"
         }
       ],
       "foreign_keys": [
@@ -9297,6 +9347,19 @@
           ],
           "on_update": "restrict",
           "on_delete": "restrict"
+        },
+        {
+          "columns": [
+            "variant_of_id",
+            "customer_id"
+          ],
+          "foreign_table": "core_assessment_questions",
+          "foreign_columns": [
+            "id",
+            "customer_id"
+          ],
+          "on_update": "restrict",
+          "on_delete": "restrict"
         }
       ],
       "checks": [
@@ -9368,6 +9431,12 @@
         },
         {
           "expression": "`prepare_seconds` is null or `prepare_seconds` between 5 and 600 and `question_type` = 'speaking'"
+        },
+        {
+          "expression": "`variant_of_id` is null or `passage_id` is null"
+        },
+        {
+          "expression": "`variant_of_id` is null or `is_shared` = 0"
         }
       ],
       "triggers": [],
@@ -11170,6 +11239,15 @@
           "unsigned": false,
           "auto_increment": false,
           "generated": null
+        },
+        {
+          "name": "variant_slot",
+          "type": "int",
+          "nullable": true,
+          "default": "NULL",
+          "unsigned": true,
+          "auto_increment": false,
+          "generated": null
         }
       ],
       "primary_key": [
@@ -11240,6 +11318,15 @@
             "customer_id"
           ],
           "unique": true,
+          "type": "btree"
+        },
+        {
+          "columns": [
+            "customer_id",
+            "quiz_version_id",
+            "variant_slot"
+          ],
+          "unique": false,
           "type": "btree"
         }
       ],
@@ -11328,6 +11415,12 @@
         },
         {
           "expression": "`scoring_method` <> 'thpt_true_false' or `question_type` = 'true_false'"
+        },
+        {
+          "expression": "`variant_slot` is null or `variant_slot` between 1 and `sort_order`"
+        },
+        {
+          "expression": "`variant_slot` is null or `draw_line` is null"
         }
       ],
       "triggers": [],

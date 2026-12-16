@@ -194,7 +194,8 @@ final class AssessmentQuestionImportService
     {
         $locale = $this->questions->locale();
 
-        return $this->questions->scoped($customerId, $user, 'q')
+        // Câu tương đương (ADR-0042, Ngoài phạm vi): Excel does not carry groups yet, so equivalents stay out of the file.
+        return $this->questions->scoped($customerId, $user, 'q')->whereNull('q.variant_of_id')
             ->leftJoin('core_assessment_question_contents as c', function ($join) use ($locale): void {
                 $join->on('c.question_id', '=', 'q.id')->on('c.customer_id', '=', 'q.customer_id')->where('c.locale', '=', $locale);
             });

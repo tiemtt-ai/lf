@@ -98,9 +98,8 @@ class CourseQuizActivityTest extends TestCase
         $this->assertSame(2, DB::table('core_assessment_attempts')->count());
         $this->actingAs($this->student)->get(self::HOST.'/assessments/attempts/'.$second->id.'/result')->assertOk()->assertDontSee($start, false);
 
-        // "Bài thi của tôi" lists registrations only (and lights the menu); "Kết quả học tập" shows the course quiz with its course.
-        $this->actingAs($this->student)->get(self::HOST.'/assessments/my')->assertOk()->assertDontSeeText('Kiểm tra bài 1')
-            ->assertSee('class="is-active" href="'.self::HOST.'/assessments"', false);
+        // "Bài thi của tôi" lists registrations only; "Kết quả học tập" shows the course quiz with its course.
+        $this->actingAs($this->student)->get(self::HOST.'/my-courses?tab=exams')->assertOk()->assertDontSeeText('Kiểm tra bài 1');
         $this->actingAs($this->student)->get(self::HOST.'/my-courses?tab=results&view=exams')->assertOk()
             ->assertSee('data-results-row="course-'.$enrollment.'-'.$activity.'"', false)
             ->assertSeeText('Sơ cấp tự học')->assertSeeText(__('lf.LF_my_learning_results_in_course'));

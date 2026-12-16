@@ -1,12 +1,12 @@
 # Table: core_assessment_attempts
 
-Version: 2.6
+Version: 2.7
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-10
+Last Updated: 2026-12-16
 
 Document Path: database/assessment/core_assessment_attempts.md
 
@@ -22,6 +22,8 @@ Document Path: database/assessment/core_assessment_attempts.md
 >   migration `2026_11_27_000600_create_assessment_composite_exams`.
 > * ADR-0036 Amendment 1.2, D10.6–D10.7, 2026-11-27: cột `paper_order`, rời trang
 >   khi thi, migration `2026_11_27_000700_add_assessment_shuffle_and_leaves`.
+> * [ADR-0042](../../adr/ADR-0042-Assessment-Question-Variants.md) D8, 2026-12-16: đọc `paper_order` ở phiên bản có câu tương đương; không đổi cột. Migration
+>   `2026_12_16_000100_add_assessment_question_variants`; ràng buộc đã thử trên MariaDB 11.4.
 
 ## Purpose
 
@@ -396,3 +398,23 @@ Không đổi cột. Ở phiên bản bốc câu (`core_assessment_quiz_versions
   hợp có chặng liệt vẫn có nhãn.
 * Nhãn là chuỗi chép từ phiên bản (không khoá ngoại); đổi thang của đề không đổi nhãn lượt làm cũ.
 * Không thêm chỉ mục: lọc theo nhãn luôn đi kèm lọc một đề (chỉ mục sẵn có theo `quiz_id`).
+
+## Amendment 2026-12-16 (ADR-0042 D6, D8.4; Approved — Owner 2026-12-16, sau rà kiến trúc) — câu tương đương trong lượt làm
+
+Đã triển khai 2026-12-16. Không đổi cột. Ở phiên bản có câu tương đương (có câu
+`core_assessment_quiz_version_questions.variant_slot` khác NULL):
+
+* Lượt làm của phiên bản đó (chỉ phiên bản Luyện tập, Bài tập có câu tương đương),
+  trừ lượt con của chặng (xem dưới): `paper_order`
+  luôn có giá trị, ghi lúc tạo lượt làm. `questions` gồm câu `variant_slot` NULL và
+  đúng **một** câu (hoặc một cụm câu con của một ngữ liệu) ở mỗi vị trí, theo thứ
+  tự học viên thấy (trộn câu, trộn lựa chọn của D10.6 áp dụng sau khi chọn).
+* Câu có `variant_slot` khác NULL mà không có trong `questions` không thuộc lượt
+  làm: không hiện, không lưu, không Kiểm tra, không chấm (như ADR-0039 D7).
+* Lượt con của chặng Bài thi tổ hợp (`attempt_stage_id` khác NULL): chỉ câu gốc
+  (`variant_slot` NULL hoặc `= sort_order`); `paper_order` theo D10.6 như hôm nay.
+  Chế độ là `core_assessment_quiz_versions.assessment_type` (ADR-0036 D5.1).
+* Ưu tiên câu chưa gặp: theo `question_id` của các câu trong `paper_order` của
+  lượt trước của cùng `user_id` trên cùng `quiz_id` (mọi phiên bản); gặp hết thì
+  chọn câu có lần gặp gần nhất cách xa nhất. Không thêm cột, không thêm chỉ mục.
+* Câu trả lời chỉ có cho câu trong bộ; `max_score` = `total_points` của phiên bản.
