@@ -77,20 +77,33 @@
                         : __('lf.LF_assessment_learner_score_provisional', ['score' => $trim($attempt->score)]) }}
                 </p>
             @elseif ($visible['score'])
-                <p class="lf-exam-score__value">{{ $trim($attempt->score) }}<span> / {{ $trim($attempt->max_score) }}</span></p>
-                <p class="lf-exam-score__meta">
-                    {{ $trim($attempt->score_percentage) }}%
-                    @php
-                        // In a course the Activity's threshold decides (ADR-0032 Amendment 1.1); a standalone exam keeps its own.
-                        // A quiz of a stage has no verdict of its own: the Bài thi tổ hợp has.
-                        $verdict = $course !== null ? ($course['verdict'] ?? null)
-                            : ($attempt->passed !== null && ! $composite ? ['passed' => (bool) $attempt->passed, 'threshold' => $version->pass_score_percentage] : null);
-                    @endphp
-                    @if ($verdict !== null)
-                        · <strong @class(['is-pass' => $verdict['passed'], 'is-fail' => ! $verdict['passed']]) data-exam-verdict="{{ $verdict['passed'] ? 'passed' : 'failed' }}">{{ $verdict['passed'] ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}</strong>
+                {{-- The score left; its rate, labelled, in the room on the right of the same row, not a bare line under it
+                     (rà UI 2026-12-17). --}}
+                <div class="lf-exam-score__row">
+                    {{-- Labelled as the rate beside it is (rà UI 2026-12-17). --}}
+                    <div class="lf-exam-score__main">
+                        <span class="lf-exam-score__rate-label" data-exam-score-label>{{ __('lf.LF_assessment_result_score') }}</span>
+                        <p class="lf-exam-score__value">{{ $trim($attempt->score) }}<span> / {{ $trim($attempt->max_score) }}</span></p>
+                    </div>
+                    <div class="lf-exam-score__rate" data-exam-score-rate>
+                        <span class="lf-exam-score__rate-label">{{ __('lf.LF_assessment_learner_score_rate_label') }}
+                            <x-info-tip :text="__('lf.LF_assessment_learner_score_rate_help')" /></span>
+                        <strong class="lf-exam-score__rate-value">{{ $trim($attempt->score_percentage) }}%</strong>
+                        <span class="lf-exam-score__rate-bar" aria-hidden="true"><span style="width: {{ max(0, min(100, (float) $attempt->score_percentage)) }}%"></span></span>
+                    </div>
+                </div>
+                @php
+                    // In a course the Activity's threshold decides (ADR-0032 Amendment 1.1); a standalone exam keeps its own.
+                    // A quiz of a stage has no verdict of its own: the Bài thi tổ hợp has.
+                    $verdict = $course !== null ? ($course['verdict'] ?? null)
+                        : ($attempt->passed !== null && ! $composite ? ['passed' => (bool) $attempt->passed, 'threshold' => $version->pass_score_percentage] : null);
+                @endphp
+                @if ($verdict !== null)
+                    <p class="lf-exam-score__meta">
+                        <strong @class(['is-pass' => $verdict['passed'], 'is-fail' => ! $verdict['passed']]) data-exam-verdict="{{ $verdict['passed'] ? 'passed' : 'failed' }}">{{ $verdict['passed'] ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}</strong>
                         ({{ __('lf.LF_assessment_result_pass_mark', ['mark' => $trim($verdict['threshold'])]) }})
-                    @endif
-                </p>
+                    </p>
+                @endif
                 @if ($attempt->grade_label !== null)
                     {{-- Xếp loại (ADR-0036 Amendment 1.22, D9.8.10): beside the score, only where the score is shown. --}}
                     <p class="lf-exam-score__grade" data-exam-grade>{{ __('lf.LF_assessment_grade_label') }}: <strong>{{ $attempt->grade_label }}</strong></p>
@@ -165,6 +178,8 @@
                 @php
                     $lastSection = $question->section_key;
                     $lastPassage = $question->passage_id;
+                    // The last question of its passage closes the passage's block.
+                    $groupEnds = $question->passage_id && $questions->values()->get($loop->index + 1)?->passage_id !== $question->passage_id;
                     $answer = $answers->get($question->id);
                     $chosen = collect(json_decode((string) ($answer?->selected_option_keys ?? '[]'), true) ?: [])->map(fn ($k) => (int) $k);
                     $right = collect($question->correct['option_keys'] ?? [])->map(fn ($k) => (int) $k);
@@ -226,6 +241,9 @@
                     @endif
                     @include('tenant.assessments.partials.answer-explain')
                 </article>
+                @if ($groupEnds)
+                    </div>
+                @endif
             @endforeach
         </section>
     @endif

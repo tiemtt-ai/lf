@@ -12,7 +12,9 @@
 
 @section('content')
 @php
-    $percent = fn ($value) => $value === null ? '—' : rtrim(rtrim(number_format((float) $value, 1, '.', ''), '0'), '.').'%';
+    // Decimal mark of the language, as elsewhere (16,7% in Vietnamese; rà UI 2026-12-17).
+    $percent = fn ($value) => $value === null ? '—' : \App\Support\ScoreNumber::format($value, 1).'%';
+    $trim = \App\Support\ScoreNumber::format(...);
     $levelClass = ['easy' => 'ui-status--active', 'medium' => '', 'hard' => 'ui-status--danger'];
     $summary = $stats['summary'] ?? null;
 @endphp
@@ -63,7 +65,14 @@
                     <div class="ui-summary__item">
                         <dt>{{ __('lf.LF_assessment_statistics_average') }}</dt>
                         <dd>
-                            {{ $percent($summary['average']) }}
+                            {{-- In the test's points, the rate under it, labelled (rà UI 2026-12-17). --}}
+                            @if ($summary['average_points'] !== null)
+                                {{ $trim($summary['average_points']) }} / {{ $trim($summary['max']) }}
+                                <span class="ui-caption ui-stat-rate" data-stat-rate>{{ __('lf.LF_assessment_learner_score_rate_label') }} {{ $percent($summary['average']) }}
+                                    <x-info-tip :text="__('lf.LF_assessment_learner_score_rate_help')" /></span>
+                            @else
+                                {{ $percent($summary['average']) }}
+                            @endif
                             @if ($summary['graded'] === 0)
                                 <span class="ui-caption">{{ __('lf.LF_assessment_statistics_none_graded') }}</span>
                             @elseif ($summary['pending'] > 0)
@@ -73,7 +82,14 @@
                     </div>
                     <div class="ui-summary__item">
                         <dt>{{ __('lf.LF_assessment_statistics_range') }}</dt>
-                        <dd>{{ $percent($summary['lowest']) }} – {{ $percent($summary['highest']) }}</dd>
+                        <dd>
+                            @if ($summary['lowest_points'] !== null)
+                                {{ $trim($summary['lowest_points']) }} – {{ $trim($summary['highest_points']) }} / {{ $trim($summary['max']) }}
+                                <span class="ui-caption ui-stat-rate">{{ __('lf.LF_assessment_learner_score_rate_label') }} {{ $percent($summary['lowest']) }} – {{ $percent($summary['highest']) }}</span>
+                            @else
+                                {{ $percent($summary['lowest']) }} – {{ $percent($summary['highest']) }}
+                            @endif
+                        </dd>
                     </div>
                     <div class="ui-summary__item">
                         <dt>{{ __('lf.LF_assessment_statistics_pass_rate') }}</dt>

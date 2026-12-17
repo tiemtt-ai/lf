@@ -39,10 +39,10 @@ final class AssessmentStatisticsService
             ->whereIn('a.status', ['submitted', 'graded'])
             // Not the attempts of a Bài thi tổ hợp's stages: another clock (ADR-0036 D5, Owner 2026-11-27).
             ->whereNull('a.attempt_stage_id')
-            ->get(['a.id', 'a.user_id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed', 'a.grade_label', 'a.submitted_at']);
+            ->get(['a.id', 'a.user_id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.max_score', 'a.passed', 'a.grade_label', 'a.submitted_at']);
         $official = $this->officials($attempts);
 
-        return ['summary' => $this->summary($attempts, $official), 'grades' => $this->grades($customerId, $quizId, $official),
+        return ['summary' => $this->summary($attempts, $official, $this->scaleMax($customerId, $quizId, $official)), 'grades' => $this->grades($customerId, $quizId, $official),
             'questions' => $this->questions($customerId, $quizId, $official->pluck('id')),
             'draw' => $this->drawLines($customerId, $quizId, $official->pluck('id')),
             'variants' => $this->variantSlots($customerId, $quizId, $official->pluck('id'))];
@@ -138,7 +138,7 @@ final class AssessmentStatisticsService
     {
         $attempts = $this->grading->scoped($customerId, $user)
             ->where('a.quiz_id', $quizId)->whereIn('a.status', ['submitted', 'graded'])->whereNull('a.attempt_stage_id')
-            ->get(['a.id', 'a.user_id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.passed', 'a.grade_label', 'a.submitted_at']);
+            ->get(['a.id', 'a.user_id', 'a.status', 'a.grading_status', 'a.score_percentage', 'a.max_score', 'a.passed', 'a.grade_label', 'a.submitted_at']);
         $official = $this->officials($attempts);
 
         $distribution = array_fill(0, self::BANDS, 0);
@@ -146,7 +146,7 @@ final class AssessmentStatisticsService
             $distribution[min(self::BANDS - 1, (int) floor((float) $attempt->score_percentage / (100 / self::BANDS)))]++;
         }
 
-        return ['summary' => $this->summary($attempts, $official), 'distribution' => $distribution, 'grades' => $this->grades($customerId, $quizId, $official),
+        return ['summary' => $this->summary($attempts, $official, $this->scaleMax($customerId, $quizId, $official)), 'distribution' => $distribution, 'grades' => $this->grades($customerId, $quizId, $official),
             'stages' => $this->stages($customerId, $quizId, $official->pluck('id'))];
     }
 
@@ -192,11 +192,13 @@ final class AssessmentStatisticsService
      * @param  Collection<int, object>  $final  the official attempts
      * @return array<string, int|float|null>
      */
-    private function summary(Collection $attempts, Collection $final): array
+    private function summary(Collection $attempts, Collection $final, ?float $max = null): array
     {
         $percentages = $final->pluck('score_percentage')->map(fn ($value) => (float) $value);
         $judged = $final->filter(fn ($attempt) => $attempt->passed !== null);
         $students = $attempts->pluck('user_id')->unique()->count();
+        // The same figures in the test's own points (rà UI 2026-12-17): a rate of the scale `max`.
+        $points = fn (float $rate): ?float => $max === null ? null : round($rate * $max / 100, 2);
 
         return [
             'submitted' => $students,
@@ -206,8 +208,30 @@ final class AssessmentStatisticsService
             'average' => $final->isEmpty() ? null : round($percentages->avg(), 1),
             'highest' => $final->isEmpty() ? null : round($percentages->max(), 1),
             'lowest' => $final->isEmpty() ? null : round($percentages->min(), 1),
+            'max' => $final->isEmpty() ? null : $max,
+            'average_points' => $final->isEmpty() ? null : $points($percentages->avg()),
+            'highest_points' => $final->isEmpty() ? null : $points($percentages->max()),
+            'lowest_points' => $final->isEmpty() ? null : $points($percentages->min()),
             'pass_rate' => $judged->isEmpty() ? null : round($judged->filter(fn ($a) => (bool) $a->passed)->count() / $judged->count() * 100, 1),
         ];
+    }
+
+    /**
+     * The scale the points of the summary are on: the official attempts' maximum when they share one, else the newest
+     * version's total (versions of other totals are put on it by their rate).
+     *
+     * @param  Collection<int, object>  $official
+     */
+    private function scaleMax(int $customerId, int $quizId, Collection $official): ?float
+    {
+        $maxes = $official->pluck('max_score')->filter(fn ($value) => $value !== null)->map(fn ($value) => (float) $value)->unique();
+        if ($maxes->count() === 1) {
+            return $maxes->first() > 0 ? $maxes->first() : null;
+        }
+        $total = DB::table(AssessmentQuizService::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
+            ->orderByDesc('version_no')->value('total_points');
+
+        return $total !== null && (float) $total > 0 ? (float) $total : null;
     }
 
     /**

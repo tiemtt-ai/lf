@@ -54,9 +54,8 @@
             </li>
         @endforeach
     </ul>
-    @if ($chosen->isEmpty())
-        <p class="student-section-copy">{{ __('lf.LF_assessment_result_no_answer') }}</p>
-    @endif
+    {{-- Nothing chosen: the card's head already says "Chưa trả lời", so no line under the choices repeats it (rà UI
+         2026-12-17). --}}
 @elseif ($question->type === 'speaking')
     <div class="lf-exam-answer">
         <p class="lf-exam-answer__label">{{ __('lf.LF_assessment_learner_your_answer') }}</p>

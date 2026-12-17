@@ -21,7 +21,7 @@
            'mine' => __('lf.LF_assessment_grader_filter_mine'), 'unassigned' => __('lf.LF_assessment_grader_filter_unassigned')];
     // Xếp loại (ADR-0036 Amendment 1.22, D9.8.10): a column once a row has a label or the chosen quiz has a scale.
     $gradeShown = $gradeOptions !== [] || $attempts->getCollection()->contains(fn ($attempt) => $attempt->grade_label !== null);
-    $columns = $gradeShown ? 9 : 8;
+    $columns = $gradeShown ? 10 : 9;
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_filters')).'"';
     // Decimal comma in Vietnamese, as on the student's pages (rà Kết quả 2026-12-09).
     $trim = \App\Support\ScoreNumber::format(...);
@@ -128,6 +128,7 @@
                     <col>
                     <col class="ui-asm-col-date">
                     <col class="ui-asm-col-score">
+                    <col class="ui-result-col-rate">
                     @if ($gradeShown)
                         <col class="ui-result-col-grade">
                     @endif
@@ -142,6 +143,8 @@
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_registration_quiz') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_result_submitted_at') }}</th>
                         <th scope="col" class="mk-count-cell">{{ __('lf.LF_assessment_result_score') }}</th>
+                        {{-- Its own column, labelled, not a bare caption under the score (rà UI 2026-12-17). --}}
+                        <th scope="col" class="mk-count-cell"><span class="ui-field__label--tip">{{ __('lf.LF_assessment_learner_score_rate_label') }} <x-info-tip :text="__('lf.LF_assessment_learner_score_rate_help')" align="end" /></span></th>
                         @if ($gradeShown)
                             <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_grade_label') }}</th>
                         @endif
@@ -192,17 +195,24 @@
                             </td>
                             <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_result_score') }}">
                                 @if ($showScore)
-                                    {{-- Always two lines: the score, then "15,79% · Tạm tính" or the verdict (rà Kết quả 2026-12-09). --}}
+                                    {{-- The score, then the verdict or "Tạm tính"; the rate has its own column (rà UI 2026-12-17). --}}
                                     <strong class="ui-result-score">{{ $trim($attempt->score) }} / {{ $trim($attempt->max_score) }}</strong>
+                                    @if ($attempt->passed !== null || $attempt->grading_status === 'pending')
                                     <span class="ui-result-score-meta">
-                                        <span class="ui-caption">{{ $trim($attempt->score_percentage) }}%</span>
                                         @if ($attempt->passed !== null)
                                             <span @class(['ui-status', 'ui-result-verdict', 'ui-status--active' => $attempt->passed, 'ui-status--danger' => ! $attempt->passed])>{{ $attempt->passed ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}</span>
-                                        @elseif ($attempt->grading_status === 'pending')
-                                            <span class="ui-caption" aria-hidden="true">·</span>
+                                        @else
                                             <span class="ui-caption ui-result-provisional ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_assessment_result_score_provisional') }}" aria-description="{{ __('lf.LF_assessment_result_score_provisional') }}">{{ __('lf.LF_assessment_result_provisional_short') }}</span>
                                         @endif
                                     </span>
+                                    @endif
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_learner_score_rate_label') }}" data-result-rate>
+                                @if ($showScore)
+                                    <strong class="ui-result-score">{{ $trim($attempt->score_percentage) }}%</strong>
                                 @else
                                     —
                                 @endif

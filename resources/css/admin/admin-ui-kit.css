@@ -4226,7 +4226,11 @@
 .lf-admin-ui .ui-result-table td .ui-status { min-height: 0; padding: 1px 8px; font-size: 12px; white-space: nowrap; }
 .lf-admin-ui .ui-result-quiz-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .lf-admin-ui .ui-result-course { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lf-admin-ui .ui-result-table.ui-asm-table--wide { min-width: 950px; }
+/* Tỉ lệ điểm has its own column (Owner 2026-12-17, taking ~100px from the quiz column): the table still fits 1280px with the menu open. */
+.lf-admin-ui .ui-result-col-rate { width: 104px; }
+/* Thống kê: the points first, then "Tỉ lệ điểm 16,7%" with its tip on the line under them (rà UI 2026-12-17). */
+.lf-admin-ui .ui-stat-rate { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.lf-admin-ui .ui-result-table.ui-asm-table--wide { min-width: 960px; }
 /* The four filters share one row from ~900px; under 520px each takes its own row (UI Kit list rule). */
 .lf-admin-ui .ui-result-filterbar .mk-search { flex: 1 1 170px; max-width: 240px; }
 .lf-admin-ui .ui-result-filterbar .mk-search:first-child { flex: 1 1 240px; max-width: 360px; }
@@ -4258,6 +4262,27 @@
 .lf-admin-ui .ui-result-passage { display: grid; gap: 10px; margin: 16px 22px 0; padding: 14px 16px; border-left: 3px solid var(--ui-primary); border-radius: 8px; background: var(--ui-color-eef0fb); }
 .lf-admin-ui .ui-result-passage__title { margin: 0; font-weight: 600; }
 .lf-admin-ui .ui-result-question { display: grid; gap: 10px; margin: 16px 22px 0; padding: 16px 18px; border: 1px solid var(--ui-color-e6e8ee); border-radius: 10px; scroll-margin-top: 80px; }
+/* A passage and its questions as one block (rà UI 2026-12-17), as on the learner's pages: the passage is shown whole
+   in its place; once it has scrolled up, a short copy (about 15% of the screen) is held at the top under the bar
+   while they scroll by, with Xem thêm to open it all. The copy hangs from a holder of no height, so showing it never
+   moves the page; assessment-passage.js shows and measures it. `clip` keeps the round corners without making the
+   section a scroll box, which would stop the copy from staying at the top. */
+.lf-admin-ui .mk-section.ui-result-questions { overflow: clip; --ui-result-sticky-top: 76px; --ui-result-pin-cut: max(60px, calc(15vh - 20px)); }
+.lf-admin-ui .ui-result-pin { position: sticky; top: var(--ui-result-sticky-top); z-index: 3; height: 0; margin: 0 22px; }
+.lf-admin-ui .ui-result-pin__panel { position: absolute; inset: 0 0 auto; display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px 10px 16px; border-left: 3px solid var(--ui-primary); border-radius: 8px; background: var(--ui-color-eef0fb); box-shadow: 0 8px 20px rgba(19, 38, 78, .14); visibility: hidden; opacity: 0; transition: opacity .15s ease, visibility 0s linear .15s; }
+.lf-admin-ui .ui-result-pin.is-shown .ui-result-pin__panel { visibility: visible; opacity: 1; transition: opacity .15s ease; }
+.lf-admin-ui .ui-result-pin__body { flex: 1; min-width: 0; max-height: var(--ui-result-pin-cut); overflow: hidden; display: grid; gap: 2px; align-content: start; }
+.lf-admin-ui .ui-result-pin.is-cut .ui-result-pin__body { -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, black calc(100% - 22px), transparent); }
+.lf-admin-ui .ui-result-pin.is-expanded .ui-result-pin__body { max-height: none; }
+.lf-admin-ui .ui-result-pin__more { flex: none; padding: 2px 0; display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--ui-primary); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.lf-admin-ui .ui-result-pin__more[hidden] { display: none; }
+.lf-admin-ui .ui-result-pin__more::after { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s ease; }
+.lf-admin-ui .ui-result-pin__more[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+/* A question of the block brought into view (the pending link, a hash) lands below the copy, not under it. */
+.lf-admin-ui .ui-result-group .ui-result-question { scroll-margin-top: calc(var(--ui-result-sticky-top) + var(--lf-exam-passage-h, 0px) + 12px); }
+@media (max-width: 767px) {
+    .lf-admin-ui .mk-section.ui-result-questions { --ui-result-sticky-top: 61px; }
+}
 .lf-admin-ui .ui-result-question__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lf-admin-ui .ui-result-question__head h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .lf-admin-ui .ui-result-question__prompt { margin: 0; font-size: 15px; color: var(--ui-text); }

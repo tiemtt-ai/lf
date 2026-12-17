@@ -364,6 +364,11 @@ class AssessmentCompositeExamTest extends TestCase
         $stats = app(AssessmentStatisticsService::class)->forComposite($this->customerId, $this->admin, $exam);
         $this->assertSame([2, 2, 50.0, 100.0, 0.0], [$stats['summary']['submitted'], $stats['summary']['graded'], $stats['summary']['average'],
             $stats['summary']['highest'], $stats['summary']['lowest']]);
+        // The same figures on the exam's own scale, the maximum its attempts share (rà UI 2026-12-17).
+        $max = (float) DB::table('core_assessment_attempts')->where('id', $attempt)->value('max_score');
+        $this->assertGreaterThan(0, $max);
+        $this->assertSame([$max, round($max / 2, 2), $max, 0.0], [$stats['summary']['max'], $stats['summary']['average_points'],
+            $stats['summary']['highest_points'], $stats['summary']['lowest_points']]);
         $this->assertSame([1, 0, 0, 0, 0, 0, 0, 0, 0, 1], $stats['distribution']);
         $this->assertSame([['Toán', 2.0, 2, 1.0, 1], ['Xã hội', 8.0, 2, 4.0, 1]], array_map(fn ($stage) => [$stage['title'], $stage['max'],
             $stage['count'], $stage['average'], $stage['skipped']], $stats['stages']));

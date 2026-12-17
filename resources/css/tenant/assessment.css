@@ -1080,6 +1080,121 @@ li.lf-exam-option {
     font-weight: 700;
 }
 
+/* The score left and its rate on the right of the same row, labelled, with a bar (rà UI 2026-12-17): the room right
+   of the score was empty, and a bare "5,5%" line under it read poorly. */
+.lf-exam-score__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px 24px;
+}
+
+/* "Điểm" before the number on its line, not over it: no extra height (rà UI 2026-12-17). */
+.lf-exam-score__main {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.lf-exam-score__rate {
+    width: min(100%, 240px);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 6px 12px;
+    padding-bottom: 6px;
+}
+
+.lf-exam-score__rate-label {
+    color: var(--student-text-soft);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* The shared "i" tip (x-info-tip) by the label; its styles live in the admin sheet, so the learner's copy is here. */
+.lf-exam-score__rate-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.lf-exam-score__rate .lf-info-tip {
+    position: relative;
+    display: inline-flex;
+}
+
+.lf-exam-score__rate .lf-info-tip__button {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #94a3b8;
+    border-radius: 50%;
+    background: var(--student-surface);
+    color: var(--student-text-soft);
+    font: italic 600 11px/1 Georgia, serif;
+    cursor: help;
+}
+
+.lf-exam-score__rate .lf-info-tip__button:hover,
+.lf-exam-score__rate .lf-info-tip__button:focus-visible {
+    border-color: var(--student-primary);
+    color: var(--student-primary);
+}
+
+.lf-exam-score__rate .lf-info-tip__bubble {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 40;
+    width: max-content;
+    max-width: min(300px, 80vw);
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--student-text);
+    color: var(--student-surface);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 20%);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.5;
+    display: none;
+}
+
+.lf-exam-score__rate .lf-info-tip__para {
+    display: block;
+}
+
+.lf-exam-score__rate .lf-info-tip:hover .lf-info-tip__bubble,
+.lf-exam-score__rate .lf-info-tip:focus-within .lf-info-tip__bubble,
+.lf-exam-score__rate .lf-info-tip.is-open .lf-info-tip__bubble {
+    display: block;
+}
+
+.lf-exam-score__rate-value {
+    color: var(--student-text);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -.01em;
+}
+
+.lf-exam-score__rate-bar {
+    grid-column: 1 / -1;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--student-border);
+}
+
+.lf-exam-score__rate-bar > span {
+    height: 100%;
+    display: block;
+    border-radius: inherit;
+    background: var(--student-primary);
+}
+
 .lf-exam-score__meta,
 .lf-exam-score__hidden {
     margin: 4px 0 0;
@@ -2271,6 +2386,27 @@ li.lf-exam-option {
     background: var(--student-green-dark);
 }
 
+/* The bar with its rate written after it (rà UI 2026-12-17). */
+.lf-history__rate {
+    max-width: 380px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.lf-history__rate .lf-history__bar {
+    flex: 1;
+}
+
+.lf-history__rate-value {
+    flex: none;
+    min-width: 44px;
+    color: var(--student-text-soft);
+    font-size: 13px;
+    font-weight: 700;
+    text-align: right;
+}
+
 .lf-history__delta {
     display: grid;
     gap: 2px;
@@ -2367,7 +2503,8 @@ li.lf-exam-option {
         text-align: right;
     }
 
-    .lf-history__bar {
+    .lf-history__bar,
+    .lf-history__rate {
         max-width: none;
     }
 
@@ -2390,4 +2527,140 @@ li.lf-exam-option {
     .lf-history__time-label::after {
         content: ":";
     }
+}
+
+/* A passage and the questions that use it, as one block (rà UI 2026-12-17). The passage is shown whole in its place.
+   Once it has scrolled up, a short copy of it (about 15% of the screen) is held at the top under the site header (on
+   a small screen's take page, under the panel's bar too) while its questions scroll by; Xem thêm opens it all. The
+   copy hangs from a holder of no height, so showing it never moves the page. assessment-passage.js shows it and
+   measures it. */
+.lf-exam-take__layout,
+.lf-exam-review {
+    --lf-exam-sticky-top: 92px;
+    /* The whole copy, its padding included, about 15% of the screen (Owner 2026-12-17). */
+    --lf-exam-pin-cut: max(64px, calc(15vh - 20px));
+}
+
+.lf-exam-group {
+    min-width: 0;
+    display: grid;
+    gap: 16px;
+}
+
+.lf-exam-pin {
+    position: sticky;
+    top: var(--lf-exam-sticky-top);
+    z-index: 3;
+    height: 0;
+    /* No row of its own: the group's gap after it is taken back. */
+    margin-bottom: -16px;
+}
+
+.lf-exam-pin__panel {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: 10px 16px 10px 18px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    border-left: 4px solid var(--student-primary);
+    border-radius: var(--student-radius-sm);
+    background: var(--student-surface-tint);
+    box-shadow: 0 10px 24px rgba(19, 38, 78, .14);
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity .15s ease, visibility 0s linear .15s;
+}
+
+.lf-exam-pin.is-shown .lf-exam-pin__panel {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity .15s ease;
+}
+
+.lf-exam-pin__body {
+    flex: 1;
+    min-width: 0;
+    max-height: var(--lf-exam-pin-cut);
+    overflow: hidden;
+    font-size: 14px;
+}
+
+.lf-exam-pin__body .lf-exam-passage__title {
+    margin: 0 0 2px;
+}
+
+.lf-exam-pin__body .lf-exam-text {
+    line-height: 1.6;
+}
+
+/* Cut: the last line fades out. */
+.lf-exam-pin.is-cut .lf-exam-pin__body {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+}
+
+.lf-exam-pin.is-expanded .lf-exam-pin__body {
+    max-height: none;
+}
+
+/* Xem thêm / Thu gọn: a plain line like Lời thoại and Giải thích, with a chevron down (up when opened). */
+.lf-exam-pin__more {
+    flex: none;
+    padding: 2px 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    background: none;
+    color: var(--student-primary-dark);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.lf-exam-pin__more[hidden] {
+    display: none;
+}
+
+.lf-exam-pin__more::after {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform .15s ease;
+}
+
+.lf-exam-pin__more[aria-expanded="true"]::after {
+    transform: translateY(2px) rotate(-135deg);
+}
+
+@media (max-width: 992px) {
+    .lf-exam-take__layout {
+        --lf-exam-sticky-top: calc(72px + var(--lf-exam-bar-h, 0px) + 8px);
+    }
+
+    .lf-exam-review {
+        --lf-exam-sticky-top: 80px;
+    }
+
+    .lf-exam-pin__panel {
+        padding: 8px 12px 8px 14px;
+    }
+
+    .lf-exam-take__layout,
+    .lf-exam-review {
+        --lf-exam-pin-cut: max(64px, calc(15vh - 16px));
+    }
+}
+
+/* A question of the block brought into view (the question list, focus) lands below the copy at the top, not under
+   it. After the rules above with the same weight, so it wins. */
+.lf-exam-group :is(fieldset, article, input, textarea, [id]) {
+    scroll-margin-top: calc(var(--lf-exam-sticky-top) + var(--lf-exam-passage-h, 0px) + 12px);
 }

@@ -6,7 +6,7 @@ Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-16
+Last Updated: 2026-12-17
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -243,7 +243,11 @@ Học viên dùng mục **Bài thi** trên website của trung tâm để xem v�
 và tab **Bài thi của tôi** (/my-courses?tab=exams) cho đề đã đăng ký hoặc được
 giao (gồm cả Bài tập, Đề thi, Luyện tập). Từ 2026-12-15 trang "Bài kiểm tra của
 tôi" (/assessments/my) gộp vào tab này; địa chỉ cũ dẫn sang đó. Thông báo hiện ở
-chuông trên đầu trang.
+chuông trên đầu trang. Mục **Đã kết thúc** gồm đề đã hết lượt và đăng ký đã huỷ;
+đăng ký huỷ chưa làm lượt nào bị ẩn khi đề đó còn hiện ở chỗ khác (lượt giao huỷ
+rồi giao lại), đề chỉ còn bản huỷ thì giữ một bản mới nhất. Trên thẻ đề, trạng
+thái (Đang làm dở, Lượt giao đã huỷ, Hết lượt…) nằm trong ô màu riêng ngay trên
+hai nút, không cắt chữ (rà giao diện 2026-12-17).
 
 ---
 
@@ -948,7 +952,8 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   * Nút **Lịch sử làm bài** mở /assessments/registrations/{id}/history: đầu trang là
     đề (ảnh bìa nhỏ, tên, dạng, số câu, thời gian, số lượt) và nút Làm tiếp hoặc
     Làm lại; dưới là các lần làm, mới nhất ở trên. Mỗi lần một dòng bấm được cả
-    dòng: điểm (hoặc "Đúng x/y câu") kèm thanh tỉ lệ, so với lần trước (▲/▼ số
+    dòng: điểm (hoặc "Đúng x/y câu") kèm thanh tỉ lệ và
+    con số % ngay sau thanh (tỉ lệ điểm, hoặc tỉ lệ câu đúng với Luyện tập), so với lần trước (▲/▼ số
     câu hoặc số điểm), thời gian làm bài; lần tốt nhất có nhãn Điểm chính thức
     (đề có điểm) hoặc Cao nhất (Luyện tập); lượt đang làm mở Làm tiếp. Link
     quay lại trên cùng về Bài thi của tôi. Lần làm Luyện tập (không hiện điểm) ghi "Đúng x/y câu" thay cho
@@ -958,6 +963,15 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
     chấm, nên trang không ghi "Đã chấm" cho câu đó.
   * Ở cả trang làm bài và trang kết quả, bấm ô số câu thì trang cuộn từ từ tới
     câu đó (dưới một giây); máy đặt chế độ giảm chuyển động thì nhảy ngay.
+  * Ngữ liệu dùng chung cho một nhóm câu (bài đọc, bài nghe) hiện đầy đủ ở chỗ
+    của nó. Khi cuộn qua, một khung gọn (tên và phần đầu bài, khoảng 15% chiều
+    cao màn hình, cuối mờ dần) đứng yên trên cùng, ngay dưới thanh menu (trên
+    điện thoại dưới cả thanh "Đã trả lời" của trang làm bài), trong lúc cuộn qua
+    các câu của nhóm; qua câu cuối thì khung ẩn. Khung không có thanh cuộn
+    riêng. Bấm **Xem thêm** thì khung mở hết bài ngay tại chỗ, có **Thu gọn**;
+    bài dài hơn chỗ trống trên màn hình, hoặc bài có ảnh (khung không chép
+    ảnh, âm thanh, video), thì trang cuộn lên bài đầy đủ. Bấm ô số câu thì câu
+    hiện ngay dưới khung, không bị che (rà giao diện 2026-12-17).
   * Ý bỏ trống (Đúng / Sai, Điền chỗ trống, Nối cặp, Sắp xếp) hiện khung xám
     "Chưa trả lời"; khung đỏ chỉ dành cho ý đã trả lời mà sai. Điểm không đổi.
   * Thời gian làm bài từ một giờ trở lên ghi theo giờ và phút.
@@ -1072,7 +1086,10 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
 
 * Trang kết quả hiện theo cài đặt **Hiện kết quả** của đề: điểm, Đạt / Chưa
   đạt, đáp án, giải thích, lời thoại, nhận xét, điểm từng tiêu chí, nhãn "Đúng
-  một phần".
+  một phần". Số điểm có nhãn **Điểm** đứng trước, cùng dòng; bên phải là nhãn **Tỉ lệ điểm** (ⓘ giải thích: điểm ÷ điểm
+  tối đa, so với Điểm đạt) kèm % và thanh tỉ lệ (điện thoại: xuống dưới điểm); Đạt / Chưa đạt ở dòng dưới. Câu trắc nghiệm bỏ trống
+  chỉ ghi "Chưa trả lời" ở đầu câu, không thêm dòng "Không trả lời." dưới các
+  lựa chọn (rà giao diện 2026-12-17).
 * Bài còn câu chờ chấm hiện điểm "— / tổng điểm" và dòng "Tạm tính X điểm từ
   câu đã chấm; còn N câu chờ giáo viên chấm"; điểm và Đạt / Chưa đạt có khi giáo
   viên chấm xong.
@@ -1094,13 +1111,17 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
 ## 12.2 Quản trị và giáo viên
 
 * **Tất cả bài làm**: tìm theo từ khoá, lọc theo đề, trạng thái, người chấm; nhãn
-  Nộp muộn, Lượt giao đã huỷ; vẫn liệt kê mọi lượt. **Xuất Excel** theo bộ lọc,
+  Nộp muộn, Lượt giao đã huỷ; vẫn liệt kê mọi lượt. Cột **Điểm** có Đạt / Chưa
+  đạt hoặc Tạm tính dưới điểm; cột **Tỉ lệ điểm** (kèm ⓘ) đứng riêng cạnh nó (rà
+  giao diện 2026-12-17). **Xuất Excel** theo bộ lọc,
   có cột **Tính điểm** đánh dấu lượt chính thức và cột **Xếp loại**. Có bài mang
   nhãn thì danh sách có cột **Xếp loại**; chọn một đề có thang thì có thêm ô lọc
   Xếp loại. Bài thi tổ hợp hiện một dòng;
   lượt làm con chỉ hiện ở tab Chờ chấm.
 * **Thống kê** theo một đề, **mỗi học viên một lượt** (lượt chính thức): số học
-  viên đã nộp kèm tổng số lượt, điểm trung bình, thấp nhất – cao nhất, tỉ lệ
+  viên đã nộp kèm tổng số lượt, điểm trung bình, thấp nhất – cao nhất (theo
+  thang điểm của đề, vd 1,67 / 10, dòng dưới ghi Tỉ lệ điểm kèm ⓘ; các lượt khác
+  tổng điểm thì quy về tổng điểm phiên bản mới nhất), tỉ lệ
   đạt; từng câu có tỉ lệ làm đúng (hoặc điểm trung bình với câu chấm tay) và
   nhãn Dễ (từ 85%) / Khó (từ 30% trở xuống) khi có từ 5 bài trở lên. Học viên
   chưa có lượt chấm xong chỉ vào số "Chờ chấm"; khi còn người chờ chấm, bảng
@@ -1125,7 +1146,11 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
 * Thống kê của Bài thi tổ hợp gồm phân bố điểm và số liệu từng chặng (điểm
   trung bình, số bài bỏ chặng, số người chọn từng đề ở chặng tự chọn).
 * Trang bài làm hiện câu trả lời theo thứ tự học viên đã thấy, lịch sử chấm, số
-  lần rời trang.
+  lần rời trang. Ngữ liệu của một nhóm câu hiện đầy đủ; khi cuộn qua, khung
+  gọn của nó đứng yên dưới thanh trên cùng, kèm Xem thêm, như trang của học viên
+  (mục 10; rà giao diện 2026-12-17). Phần Tóm tắt có ô **Tỉ lệ điểm** riêng cạnh
+  ô Điểm, kèm ⓘ giải thích. Câu trắc nghiệm bỏ trống ghi "Chưa trả lời" ở ô điểm
+  của câu, không thêm dòng dưới các lựa chọn.
 
 ---
 

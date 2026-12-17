@@ -104,6 +104,9 @@
                         $running = $attempt->status === 'in_progress';
                         $href = $running ? route('student.assessments.attempts.show', $attempt->id) : route('student.assessments.attempts.result', $attempt->id);
                         $pct = $measure ? max(0, min(100, round($measure['value'] / $measure['max'] * 100))) : null;
+                        // The rate written after the bar (rà UI 2026-12-17): of the score, or of the questions right for
+                        // Luyện tập.
+                        $rate = $measure ? $trim($measure['unit'] === 'questions' ? round($measure['value'] / $measure['max'] * 100, 1) : $attempt->score_percentage).'%' : null;
                     @endphp
                     <li>
                         <a @class(['lf-history__row', 'is-running' => $running, 'is-best' => $attempt->id === $bestId]) href="{{ $href }}" data-history-attempt="{{ $attempt->id }}">
@@ -133,7 +136,10 @@
                                     @endif
                                 </span>
                                 @if ($pct !== null)
-                                    <span class="lf-history__bar" aria-hidden="true"><span style="width: {{ $pct }}%"></span></span>
+                                    <span class="lf-history__rate" data-history-rate>
+                                        <span class="lf-history__bar" aria-hidden="true"><span style="width: {{ $pct }}%"></span></span>
+                                        <span class="lf-history__rate-value">{{ $rate }}</span>
+                                    </span>
                                 @endif
                             </span>
 

@@ -697,6 +697,13 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .lf-my-exam__facts li.lf-my-exam__score{margin-top:2px;padding:8px 10px;border-radius:9px;background:#edf7e5;color:#477a13}
 .standard-b2b-site .lf-my-exam__facts li.lf-my-exam__score svg{stroke:#5b9a1c}
 .standard-b2b-site .lf-my-exam__score strong{color:#2f5a08;font-weight:700}
+/* The card's state over its buttons (rà UI 2026-12-17): a box of the state's colour with a dot, the text whole. */
+.standard-b2b-site .student-products--exam .student-products__body p.lf-my-exam__state{display:flex;align-items:flex-start;gap:8px;margin:0;padding:8px 10px;border-radius:9px;font-size:13px;font-weight:600;line-height:1.45;text-align:left;overflow-wrap:anywhere}
+.standard-b2b-site .lf-my-exam__state-dot{width:8px;height:8px;margin-top:5px;flex-shrink:0;border-radius:50%;background:currentColor}
+.standard-b2b-site .student-products--exam .student-products__body p.lf-my-exam__state--progress{background:#fff1d6;color:#9a5a06}
+.standard-b2b-site .student-products--exam .student-products__body p.lf-my-exam__state--warn{background:#ffe9da;color:#a54b13}
+.standard-b2b-site .student-products--exam .student-products__body p.lf-my-exam__state--muted{background:#e9edf3;color:#56637a}
+.standard-b2b-site .student-products--exam .student-products__body p.lf-my-exam__state--done{background:#e5f3d9;color:#3f6f1f}
 .standard-b2b-site .lf-my-exam__actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:auto;padding-top:14px;border-top:1px solid #e9edf3}
 .standard-b2b-site .lf-my-exam__actions--pair{grid-template-columns:repeat(2,minmax(0,1fr))}
 .standard-b2b-site .lf-my-exam__actions form{display:contents}
@@ -715,6 +722,6 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__body{display:contents}
 .standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__chips,.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] h2.lf-my-exam__title{grid-column:2}
 .standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] h2.lf-my-exam__title{align-self:start;font-size:16px}
-.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__facts,.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__actions{grid-column:1/-1}
+.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__facts,.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__state,.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__actions{grid-column:1/-1}
 .standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__actions{margin-top:2px}
 }

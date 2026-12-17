@@ -1,6 +1,6 @@
 {{-- Test cards of "Bài thi của tôi" (student-exam-card of the standard B2B site), the one list of the learner's tests;
      every attempt of a test is on its Lịch sử làm bài, from its result (rà UI 2026-12-15). The card states only what differs from "can start now":
-     the type chip always, a state chip (in progress, used up, closed…) only when there is one. --}}
+     the type chip always, a state box over the buttons (in progress, used up, closed…) only when there is one. --}}
 @php
     $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
     $factIcon = fn (string $name) => \App\Support\LearnerHubIcon::svg($name, 17);
@@ -43,10 +43,7 @@
             <div class="student-products__body lf-my-exam__body">
                 <div class="lf-my-exam__chips">
                     <span class="lf-my-exam__chip lf-my-exam__chip--type">{{ __('lf.LF_assessment_quiz_type_'.($registration->assessment_type ?? 'exam')) }}</span>
-                    @if ($state)
-                        <span class="lf-my-exam__chip lf-my-exam__chip--{{ $tone }}" data-learn-exam-state title="{{ $state }}">{{ $state }}</span>
-                    @endif
-                    {{-- Its Danh mục, the one "Lọc" offers (rà UI 2026-12-16); cut short before the state when space runs out. --}}
+                    {{-- Its Danh mục, the one "Lọc" offers (rà UI 2026-12-16), cut short when space runs out. --}}
                     @if ($registration->category_name)
                         <span class="lf-my-exam__chip lf-my-exam__chip--muted lf-my-exam__chip--category" data-learn-exam-category title="{{ $registration->category_name }}">{{ $registration->category_name }}</span>
                     @endif
@@ -75,6 +72,11 @@
                         </li>
                     @endif
                 </ul>
+                {{-- The state in a box of its own colour over the buttons, whole, not a chip cut short in the top row
+                     (rà UI 2026-12-17). --}}
+                @if ($state)
+                    <p class="lf-my-exam__state lf-my-exam__state--{{ $tone }}" data-learn-exam-state><span class="lf-my-exam__state-dot" aria-hidden="true"></span>{{ $state }}</p>
+                @endif
                 {{-- Always the pair: the main action on the left, Kết quả on the right (locked until an attempt is handed in). --}}
                 <div class="lf-my-exam__actions lf-my-exam__actions--pair">
                     @if ($open)

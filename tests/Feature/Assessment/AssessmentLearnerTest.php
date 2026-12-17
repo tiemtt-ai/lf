@@ -470,6 +470,39 @@ class AssessmentLearnerTest extends TestCase
             ->assertDontSee('data-learn-exam="'.$registration.'"', false);
     }
 
+    public function test_ended_tests_leave_out_cancelled_copies_of_a_test_shown_elsewhere(): void
+    {
+        [$quiz] = $this->quiz(['title' => 'Đề giao lại']);
+        $registration = $this->register($quiz);
+        // Two cancelled copies never taken, as an assignment cancelled and given again leaves them.
+        $row = (array) DB::table('core_assessment_quiz_registrations')->find($registration);
+        $copy = function (array $changes) use ($row): int {
+            unset($row['id'], $row['active_flag'], $row['assignment_key']);
+
+            return (int) DB::table('core_assessment_quiz_registrations')->insertGetId(array_merge($row, ['status' => 'cancelled'], $changes));
+        };
+        $older = $copy(['registered_at' => now()->subDays(2)]);
+        $newer = $copy(['registered_at' => now()->subDay()]);
+        $ended = fn () => $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams&view=ended')->assertOk()->getContent();
+
+        // The test is still open: no cancelled copy of it in Đã kết thúc (rà UI 2026-12-17).
+        $page = $ended();
+        $this->assertStringNotContainsString('data-learn-exam="'.$older.'"', $page);
+        $this->assertStringNotContainsString('data-learn-exam="'.$newer.'"', $page);
+
+        // Every registration cancelled: the newest blank one stays, so the learner sees it was cancelled.
+        DB::table('core_assessment_quiz_registrations')->where('id', $registration)->update(['status' => 'cancelled', 'registered_at' => now()->subDays(3)]);
+        $page = $ended();
+        $this->assertSame(1, substr_count($page, 'data-learn-exam="'));
+        $this->assertStringContainsString('data-learn-exam="'.$newer.'"', $page);
+
+        // A cancelled one that was taken keeps its results and stands for the test: the blank copy goes.
+        DB::table('core_assessment_quiz_registrations')->where('id', $older)->update(['attempts_used' => 1]);
+        $page = $ended();
+        $this->assertStringContainsString('data-learn-exam="'.$older.'"', $page);
+        $this->assertStringNotContainsString('data-learn-exam="'.$newer.'"', $page);
+    }
+
     public function test_the_exams_filter_offers_the_categories_of_the_tests_shown(): void
     {
         $category = fn (string $name): int => DB::table('core_assessment_categories')->insertGetId([

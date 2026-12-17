@@ -132,6 +132,8 @@
                 @php
                     $lastSection = $question->section_key;
                     $lastPassage = $question->passage_id;
+                    // The last question of its passage closes the passage's block.
+                    $groupEnds = $question->passage_id && $questions->values()->get($loop->index + 1)?->passage_id !== $question->passage_id;
                     $answer = $answers->get($question->id);
                     $chosen = collect(json_decode((string) ($answer?->selected_option_keys ?? '[]'), true) ?: [])->map(fn ($k) => (int) $k);
                     $name = 'answers['.$question->id.']';
@@ -211,6 +213,9 @@
                         @endif
                     @endunless
                 </fieldset>
+                @if ($groupEnds)
+                    </div>
+                @endif
             @endforeach
         </form>
 

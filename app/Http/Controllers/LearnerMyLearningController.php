@@ -253,6 +253,24 @@ class LearnerMyLearningController extends Controller
             ->sort(fn (array $a, array $b): int => [$rank($a[0]), $due($a[0]), $a[1]] <=> [$rank($b[0]), $due($b[0]), $b[1]])
             ->map(fn (array $pair) => $pair[0])->values();
 
+        // A cancelled registration never taken is left out when the same test shows elsewhere (rà UI 2026-12-17): an
+        // assignment cancelled and given again would list the test once per cancelled copy. One taken keeps its results,
+        // and the newest of a test cancelled only is kept, so the learner still sees it was cancelled.
+        $shown = $registrations->reject(fn (object $r): bool => $r->status === 'cancelled' && (int) $r->attempts_used === 0)
+            ->pluck('quiz_id')->flip();
+        $keptBlank = [];
+        $registrations = $registrations->filter(function (object $r) use ($shown, &$keptBlank): bool {
+            if ($r->status !== 'cancelled' || (int) $r->attempts_used > 0) {
+                return true;
+            }
+            if ($shown->has($r->quiz_id) || isset($keptBlank[$r->quiz_id])) {
+                return false;
+            }
+            $keptBlank[$r->quiz_id] = true;
+
+            return true;
+        })->values();
+
         return [
             'current' => $registrations->where('status', 'active')->values(),
             'ended' => $registrations->where('status', '!=', 'active')->values(),

@@ -76,7 +76,9 @@ class AssessmentStatisticsTest extends TestCase
         $stats = app(AssessmentStatisticsService::class)->forQuiz($this->customerId, $this->admin, $quiz);
         // Each student once, with their điểm chính thức (ADR-0036 Amendment 1.14, D9.7): students 2 and 3 still wait for
         // grading and have none, so only student 1's 70% counts, in the scores and in the questions.
-        $this->assertSame(['submitted' => 3, 'attempts' => 3, 'pending' => 2, 'graded' => 1, 'average' => 70.0, 'highest' => 70.0, 'lowest' => 70.0, 'pass_rate' => 100.0], $stats['summary']);
+        $this->assertSame(['submitted' => 3, 'attempts' => 3, 'pending' => 2, 'graded' => 1, 'average' => 70.0, 'highest' => 70.0, 'lowest' => 70.0,
+            // The same on the test's 10 points (rà UI 2026-12-17).
+            'max' => 10.0, 'average_points' => 7.0, 'highest_points' => 7.0, 'lowest_points' => 7.0, 'pass_rate' => 100.0], $stats['summary']);
         $rows = $stats['questions']->keyBy('question_id');
         $this->assertSame(['single_choice', 'multiple_choice', 'true_false', 'short_answer', 'essay', 'speaking'], $stats['questions']->pluck('type')->all());
         // One answer is too few for Dễ / Vừa / Khó.

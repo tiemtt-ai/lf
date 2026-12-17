@@ -123,7 +123,7 @@
                 <dt>{{ __('lf.LF_assessment_result_score') }}</dt>
                 <dd>
                     @if ($attempt->score !== null)
-                        <span class="ui-result-summary__score">{{ $trim($attempt->score) }} / {{ $trim($attempt->max_score) }}</span> ({{ $trim($attempt->score_percentage) }}%)
+                        <span class="ui-result-summary__score">{{ $trim($attempt->score) }} / {{ $trim($attempt->max_score) }}</span>
                         <span class="ui-caption ui-framework-description">
                             @if ($attempt->passed !== null)
                                 {{ $attempt->passed ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}
@@ -137,6 +137,13 @@
                     @endif
                 </dd>
             </div>
+            @if ($attempt->score !== null)
+                {{-- The rate as an item of its own, labelled, as on the learner's result page (rà UI 2026-12-17). --}}
+                <div class="ui-summary__item" data-result-rate>
+                    <dt class="ui-field__label--tip">{{ __('lf.LF_assessment_learner_score_rate_label') }} <x-info-tip :text="__('lf.LF_assessment_learner_score_rate_help')" /></dt>
+                    <dd><span class="ui-result-summary__score">{{ $trim($attempt->score_percentage) }}%</span></dd>
+                </div>
+            @endif
             @if ($attempt->grade_label !== null)
                 {{-- Xếp loại (ADR-0036 Amendment 1.22, D9.8): the label the graded total reached. --}}
                 <div class="ui-summary__item">
@@ -221,6 +228,8 @@
                 $type = \App\Services\Assessment\QuestionTypes\QuestionTypes::get($question->question_type);
                 // Answered part by part (ADR-0036 D8), and whether a teacher may change the system's score (D8.5).
                 $review = $type->review($question, $answer, true);
+                // A choice question left blank: grey "Chưa trả lời" by its score, as on the learner's page (rà UI 2026-12-17).
+                $blankChoice = $review === null && $options->isNotEmpty() && $chosen->isEmpty();
                 $overridable = ! $manual && $type->allowsScoreOverride();
                 $partial = ! $manual && $answer && $answer->score !== null && (float) $answer->score > 0 && ! $answer->is_correct;
                 $rubric = json_decode((string) $question->rubric_snapshot, true);
@@ -236,10 +245,27 @@
                 @endif
             @endif
 
+            {{-- A passage opens a block with its questions, closed after the last of them ($groupEnds): the passage is shown
+                 whole in its place; once it has scrolled up, a short copy (about 15% of the screen) is held at the top
+                 while they scroll by, with Xem thêm to open it all, as on the learner's pages (rà UI 2026-12-17). --}}
             @if ($question->passage_id && $question->passage_id !== $lastPassage)
+                <div class="ui-result-group" data-exam-group>
                 @php $passage = $passages->get((string) $question->passage_id); @endphp
                 @if ($passage)
-                    <div class="ui-result-passage">
+                    {{-- A sight aid, hidden from screen readers; no images, audio or video (a passage with images opens in its place). --}}
+                    <div class="ui-result-pin" data-exam-pin aria-hidden="true" @if (\App\Services\Assessment\AssessmentMarkup::figures($passage['media'] ?? [], $mediaUrls) !== []) data-exam-pin-jump @endif>
+                        <div class="ui-result-pin__panel" data-exam-pin-panel>
+                            <div class="ui-result-pin__body" data-exam-pin-body>
+                                <p class="ui-result-passage__title">{{ $passage['title'] }}</p>
+                                @if (filled($passage['content'] ?? null))
+                                    <div class="ui-passage-content">{{ \App\Services\Assessment\AssessmentMarkup::html($passage['content'], $passage['content_format'] ?? 'plain') }}</div>
+                                @endif
+                            </div>
+                            <button type="button" class="ui-result-pin__more" tabindex="-1" data-exam-pin-more
+                                    data-label-more="{{ __('lf.LF_assessment_passage_more') }}" data-label-less="{{ __('lf.LF_assessment_passage_less') }}" hidden>{{ __('lf.LF_assessment_passage_more') }}</button>
+                        </div>
+                    </div>
+                    <div class="ui-result-passage" data-exam-passage>
                         <p class="ui-result-passage__title">{{ $passage['title'] }}</p>
                         @foreach (\App\Services\Assessment\AssessmentMarkup::unplaced($passage['media'] ?? [], $passage['content'] ?? null, $passage['content_format'] ?? 'plain') as $media)
                             @include('assessments.results.partials.media', ['media' => $media, 'url' => $mediaUrls[$media['media_file_id']] ?? null])
@@ -250,7 +276,10 @@
                     </div>
                 @endif
             @endif
-            @php $lastPassage = $question->passage_id; @endphp
+            @php
+                $lastPassage = $question->passage_id;
+                $groupEnds = $question->passage_id && $questions->values()->get($loop->index + 1)?->passage_id !== $question->passage_id;
+            @endphp
 
             <article id="answer-{{ $answer?->id }}" class="ui-result-question" aria-labelledby="result-question-{{ $question->id }}">
                 <header class="ui-result-question__head">
@@ -270,17 +299,21 @@
                     <span @class([
                         'ui-status',
                         'ui-status--active' => ! $manual && $answer?->is_correct,
-                        'ui-status--danger' => ! $manual && $answer && ! $answer->is_correct && ! $partial && $answer->grading_status !== 'pending',
+                        'ui-status--danger' => ! $manual && $answer && ! $answer->is_correct && ! $partial && ! $blankChoice && $answer->grading_status !== 'pending',
                         'ui-status--inactive' => $answer?->grading_status === 'pending' || $partial,
+                        // Grey: blank is neither wrong (red) nor waiting (amber), as on the learner's page.
+                        'ui-status--archived' => $blankChoice && ! $manual,
                         'ui-status--completed' => $manual && $answer?->grading_status === 'graded',
                     ])>
                         @if ($answer?->grading_status === 'pending')
                             {{-- "— / 5", like "3 / 5" once graded: a bare "· 5" read as a score (rà Kết quả 2026-12-06). --}}
-                            {{ __('lf.LF_assessment_result_grading_pending') }} · — / {{ $trim($question->points) }}
+                            {{ __('lf.LF_assessment_result_grading_pending') }} · — / {{ $trim($question->points) }} {{ __('lf.LF_assessment_result_points_unit') }}
                         @elseif ($answer && $answer->score !== null)
-                            {{ $trim($answer->score) }} / {{ $trim($question->points) }}
+                            {{-- Said here, not in a line under the choices; "điểm" after the numbers, as on the learner's page
+                                 (rà UI 2026-12-17). --}}
+                            @if ($blankChoice)<span data-result-blank>{{ __('lf.LF_assessment_result_part_blank') }}</span> · @endif{{ $trim($answer->score) }} / {{ $trim($question->points) }} {{ __('lf.LF_assessment_result_points_unit') }}
                         @else
-                            — / {{ $trim($question->points) }}
+                            — / {{ $trim($question->points) }} {{ __('lf.LF_assessment_result_points_unit') }}
                         @endif
                     </span>
                     </div>
@@ -331,9 +364,6 @@
                             </li>
                         @endforeach
                     </ul>
-                    @if ($chosen->isEmpty())
-                        <p class="ui-caption">{{ __('lf.LF_assessment_result_no_answer') }}</p>
-                    @endif
                 @elseif ($question->question_type === 'speaking')
                     <div class="ui-result-answer">
                         <p class="ui-result-answer__label">{{ __('lf.LF_assessment_result_student_answer') }}</p>
@@ -485,6 +515,9 @@
                     <p class="ui-caption">{{ __('lf.LF_assessment_result_feedback') }}: {{ $answer->feedback }}</p>
                 @endif
             </article>
+            @if ($groupEnds)
+                </div>
+            @endif
         @endforeach
     </section>
 

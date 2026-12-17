@@ -829,6 +829,12 @@ if (document.querySelector('.lf-exam-nav')) {
     import('./tenant-exam-nav-scroll.js');
 }
 
+// A passage and its questions: a short copy held at the top while they scroll by (learner's take and result pages,
+// the teacher's / admin's view of an attempt).
+if (document.querySelector('[data-exam-group]')) {
+    import('./assessment-passage.js');
+}
+
 // A Bài thi tổ hợp in progress (ADR-0036 D5): the running stage's clock and the confirmations.
 if (document.querySelector('[data-exam-composite]')) {
     import('./tenant-assessment-composite.js');
