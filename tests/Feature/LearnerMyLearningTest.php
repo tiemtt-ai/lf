@@ -67,12 +67,24 @@ class LearnerMyLearningTest extends TestCase
         $this->assertSame([$review, $current], $this->ids($page('current'), 'data-learn-course'));
         $this->assertSame([$completed], $this->ids($page('completed'), 'data-learn-course'));
         $this->assertEqualsCanonicalizing([$ended, $expired], $this->ids($page('expired'), 'data-learn-course'));
+        // An expired course leads to its catalogue page too; a current one does not (rà UI 2026-12-17).
+        $slug = (string) DB::table('core_course_products')->where('id', $product)->value('slug');
+        $this->assertSame(2, substr_count($page('expired'), 'href="'.route('tenant.courses.show', $slug).'" data-learn-course-catalogue'));
+        $this->assertStringNotContainsString('data-learn-course-catalogue', $page('current'));
+        // Registering again is on that page: no Đăng ký lại beside it.
+        $this->assertStringNotContainsString(__('lf.LF_my_learning_reregister'), $page('expired'));
+        // A completed one too, beside Xem lại its lessons.
+        $this->assertStringContainsString('href="'.route('tenant.courses.show', $slug).'" data-learn-course-catalogue', $page('completed'));
+        $this->assertStringContainsString(__('lf.LF_my_learning_course_review'), $page('completed'));
 
         $html = $page('current');
         $this->assertStringContainsString('Sơ cấp tự học', $html);
         $this->assertStringContainsString('Cô Thúy', $html);
         $this->assertStringContainsString(__('lf.LF_my_learning_days_left', ['days' => 11]), $html);
         $this->assertStringContainsString(__('lf.LF_my_learning_phase_review'), $html);
+        // Đang sử dụng sits beside the time left of a course in use, not among the top tags (rà UI 2026-12-17).
+        $this->assertSame(2, substr_count($html, 'data-learn-course-in-use'));
+        $this->assertStringNotContainsString('data-learn-course-in-use', $page('expired').$page('completed'));
         foreach ([$cancelled, $classEnrollment, $someoneElse] as $hidden) {
             $this->assertStringNotContainsString('data-learn-course="'.$hidden.'"', $page('current').$page('completed').$page('expired'));
         }
@@ -242,6 +254,13 @@ class LearnerMyLearningTest extends TestCase
         $this->assertStringContainsString(__('lf.LF_my_learning_class_sessions', ['held' => 2, 'total' => 5]), $list);
         $done = $this->actingAs($this->student)->get(self::HOST.'/my-courses?tab=classes&view=completed')->assertOk()->getContent();
         $this->assertSame([$finished], $this->ids($done, 'data-learn-class'));
+        // "Đang học" after the period of a class being learnt only (rà UI 2026-12-17).
+        $this->assertSame(1, substr_count($list, 'data-learn-class-in-use'));
+        $this->assertStringNotContainsString('data-learn-class-in-use', $done);
+        // An ended class leads to its course's catalogue page too; a current one does not (rà UI 2026-12-17).
+        $slug = (string) DB::table('core_course_products')->where('id', $product)->value('slug');
+        $this->assertStringContainsString('href="'.route('tenant.courses.show', $slug).'" class="btn-enter-class btn-view-course" data-learn-class-course', $done);
+        $this->assertStringNotContainsString('data-learn-class-course', $list);
         // Class-based courses are not listed among self-paced courses.
         $this->assertSame([], $this->ids($this->actingAs($this->student)->get(self::HOST.'/my-courses')->getContent(), 'data-learn-course'));
 
@@ -309,6 +328,13 @@ class LearnerMyLearningTest extends TestCase
         $this->assertNotContains($cancelled, $this->ids($html, 'data-learn-awaiting'));
         $this->assertNotContains($foreign, $this->ids($html, 'data-learn-awaiting'));
         $this->assertNotContains($seated, $this->ids($html, 'data-learn-awaiting'));
+        // "Xem khoá học" leads to the course's catalogue page while it is listed there (rà UI 2026-12-17).
+        $slug = (string) DB::table('core_course_products')->where('id', $product)->value('slug');
+        $card = fn (string $page): string => preg_match('#data-learn-awaiting="'.$waiting.'".*?</article>#s', $page, $match) ? $match[0] : '';
+        $this->assertStringContainsString('href="'.route('tenant.courses.show', $slug).'"', $card($html));
+        DB::table('core_course_products')->where('id', $product)->update(['visibility' => 'private']);
+        $hidden = $this->actingAs($this->student)->get(self::HOST.'/my-courses?tab=classes')->assertOk()->getContent();
+        $this->assertStringNotContainsString('data-learn-awaiting-course', $card($hidden));
         $this->actingAs($this->student)->get(self::HOST.'/my-courses?tab=classes&q=t%E1%BB%91i')->assertOk()
             ->assertSee('Lớp tối giao tiếp')->assertDontSee('Lớp sáng chờ mở');
         $this->actingAs($this->student)->get(self::HOST.'/my-courses?tab=courses')->assertOk()->assertDontSee('Lớp tối giao tiếp');

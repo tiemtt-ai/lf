@@ -23,12 +23,16 @@
                         <p>{{ __('lf.LF_my_learning_class_awaiting_help') }}</p>
                         <p>{{ __('lf.LF_course_enrollment_common_enrolled_at') }}: {{ $day($class->enrolled_at) }}</p>
                     </div>
-                    <div class="my-course-actions">
-                        <span class="btn-enter-class" aria-disabled="true">
-                            <span class="btn-enter-icon" aria-hidden="true">⏳</span>
-                            <span class="btn-enter-text">{{ __('lf.LF_my_learning_class_awaiting') }}</span>
-                        </span>
-                    </div>
+                    {{-- No class to open until the learner is placed; the tag above says "Đang chờ xếp lớp". The one way on is the
+                         course's page in the catalogue, while it is listed there (rà UI 2026-12-17). --}}
+                    @if ($class->catalogue_url ?? null)
+                        <div class="my-course-actions">
+                            <a href="{{ $class->catalogue_url }}" class="btn-enter-class" data-learn-awaiting-course>
+                                <span class="btn-enter-icon" aria-hidden="true">📖</span>
+                                <span class="btn-enter-text">{{ __('lf.LF_my_learning_course_details') }}</span>
+                            </a>
+                        </div>
+                    @endif
                 </article>
                 @continue
             @endif
@@ -64,7 +68,13 @@
                             · {{ __('lf.LF_my_learning_class_next') }}: {{ $class->next_session->starts_at->translatedFormat('D d/m') }} {{ $class->next_session->starts_at->format('H:i') }} ~ {{ $class->next_session->ends_at->format('H:i') }}
                         @endif
                     </p>
-                    <p>{{ __('lf.LF_my_learning_class_code') }}: {{ $class->code }} · {{ __('lf.LF_my_learning_class_period') }}: {{ $day($class->start_date) }} ~ {{ $day($class->end_date) }}</p>
+                    <p>
+                        {{ __('lf.LF_my_learning_class_code') }}: {{ $class->code }} · {{ __('lf.LF_my_learning_class_period') }}: {{ $day($class->start_date) }} ~ {{ $day($class->end_date) }}
+                        {{-- A class being learnt: "Đang học" after its period, as "Đang sử dụng" on a course card (rà UI 2026-12-17). --}}
+                        @if ($class->group === 'current' && ! $hold && ! $notStarted)
+                            <span class="my-course-in-use" data-learn-class-in-use>{{ __('lf.LF_my_learning_class_status_active') }}</span>
+                        @endif
+                    </p>
                     <div class="my-progress-bar"><span style="width: {{ $class->schedule_rate }}%"></span></div>
                     <div class="my-progress-info">
                         @if ($class->group === 'completed')
@@ -91,6 +101,13 @@
                             <span class="btn-enter-icon" aria-hidden="true">📚</span>
                             <span class="btn-enter-text">{{ __('lf.LF_my_learning_class_review') }}</span>
                         </a>
+                        {{-- An ended class: its course's catalogue page too, while listed (rà UI 2026-12-17). --}}
+                        @if ($class->group === 'completed' && ($class->catalogue_url ?? null))
+                            <a href="{{ $class->catalogue_url }}" class="btn-enter-class btn-view-course" data-learn-class-course>
+                                <span class="btn-enter-icon" aria-hidden="true">📖</span>
+                                <span class="btn-enter-text">{{ __('lf.LF_my_learning_course_details') }}</span>
+                            </a>
+                        @endif
                     @endif
                 </div>
             </article>

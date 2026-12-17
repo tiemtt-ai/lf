@@ -452,6 +452,13 @@ class AssessmentLearnerTest extends TestCase
         $this->assertStringContainsString('data-learn-exam="'.$registration.'"', $current);
         $this->assertStringContainsString('Đề trong khóa của tôi', $current);
         $this->assertStringContainsString(route('student.assessments.start', $registration), $current);
+        // No label for a test that can just be taken (Owner 2026-12-17).
+        $this->assertStringNotContainsString('data-learn-exam-in-progress', $current);
+        // An attempt in progress: "Đang làm dở" after the attempts, no state box over the buttons.
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/registrations/'.$registration.'/start');
+        $open = $this->actingAs($this->student)->get(self::SITE.'/my-courses?tab=exams')->assertOk()->getContent();
+        $this->assertStringContainsString('data-learn-exam-in-progress>'.__('lf.LF_my_learning_exam_in_progress').'<', $open);
+        $this->assertStringNotContainsString('data-learn-exam-state', $open);
         // Neither title nor cover leads elsewhere (Owner 2026-12-15): the card's buttons are its actions.
         $this->assertStringNotContainsString('href="'.route('student.assessments.history', $registration).'"', $current);
 

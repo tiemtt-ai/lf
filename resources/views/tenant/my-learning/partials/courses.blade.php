@@ -24,7 +24,8 @@
                 in_array($course->status, ['pending', 'suspended'], true) => ['sb2b-course-expired', __('lf.LF_my_learning_status_'.$course->status)],
                 $course->group === 'completed' => ['sb2b-course-enrolled', __('lf.LF_my_learning_status_completed')],
                 $course->phase === 'not_started' => ['sb2b-course-enrolled', __('lf.LF_my_learning_status_not_started')],
-                default => ['sb2b-course-enrolled', __('lf.LF_my_learning_status_in_use')],
+                // In use is shown beside the time left instead (rà UI 2026-12-17): no tag here.
+                default => [null, null],
             };
             $access = match (true) {
                 $course->group === 'expired' => __('lf.LF_my_learning_access_ended'),
@@ -49,7 +50,9 @@
                         @if ($level)
                             <span class="sb2b-course-category">{{ $level }}</span>
                         @endif
-                        <span class="{{ $statusClass }}">{{ $statusLabel }}</span>
+                        @if ($statusLabel)
+                            <span class="{{ $statusClass }}">{{ $statusLabel }}</span>
+                        @endif
                         @include('tenant.partials.favorite-button', ['productId' => (int) $course->product_id, 'favorite' => $favoriteIds->contains((int) $course->product_id)])
                     </div>
                     <a @class(['student-course-card__primary-link' => $course->group === 'current']) href="{{ $url }}">
@@ -85,18 +88,39 @@
                                 @if ($access)
                                     <span class="student-course-card__access-status">{{ $access }}</span>
                                 @endif
+                                {{-- In use: beside the time left, not among the top tags (rà UI 2026-12-17). --}}
+                                @if ($statusLabel === null)
+                                    <span class="sb2b-course-enrolled student-course-card__in-use" data-learn-course-in-use>{{ __('lf.LF_my_learning_status_in_use') }}</span>
+                                @endif
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="card--state">
                     <hr>
-                    <div class="student-course-card__actions">
+                    <div @class(['student-course-card__actions', 'student-course-card__actions--pair' => $course->group === 'completed' && ($course->catalogue_url ?? null)])>
                         <p class="student-course-card__progress-text">{{ __('lf.LF_my_learning_progress') }}: <strong>{{ $course->progress }}%</strong></p>
                         @if ($course->group === 'expired')
-                            <button type="button" class="sb2b-course-view sb2b-course-reregister" data-coming-soon aria-disabled="true">
-                                <span aria-hidden="true">↻</span> {{ __('lf.LF_my_learning_reregister') }}
-                            </button>
+                            {{-- The course's catalogue page, while listed (rà UI 2026-12-17): registering again is done there, so
+                                 no Đăng ký lại beside it; without that page, Đăng ký lại as before. --}}
+                            @if ($course->catalogue_url ?? null)
+                                <a class="sb2b-course-view sb2b-learning-entry sb2b-course-catalogue" href="{{ $course->catalogue_url }}" data-learn-course-catalogue>
+                                    {{ __('lf.LF_my_learning_course_details') }}
+                                </a>
+                            @else
+                                <button type="button" class="sb2b-course-view sb2b-course-reregister" data-coming-soon aria-disabled="true">
+                                    <span aria-hidden="true">↻</span> {{ __('lf.LF_my_learning_reregister') }}
+                                </button>
+                            @endif
+                        @elseif ($course->group === 'completed' && ($course->catalogue_url ?? null))
+                            {{-- A completed course (rà UI 2026-12-17): Xem lại its lessons, and Xem khóa học its catalogue page while
+                                 listed; the first was "Xem khóa học" before the second came. --}}
+                            <a class="sb2b-course-view sb2b-learning-entry" href="{{ $url }}">
+                                {{ __('lf.LF_my_learning_course_review') }} <span aria-hidden="true">→</span>
+                            </a>
+                            <a class="sb2b-course-view sb2b-course-reregister sb2b-course-catalogue" href="{{ $course->catalogue_url }}" data-learn-course-catalogue>
+                                {{ __('lf.LF_my_learning_course_details') }} <span aria-hidden="true">→</span>
+                            </a>
                         @else
                             <a class="sb2b-course-view sb2b-learning-entry" href="{{ $url }}">
                                 {{ $course->group === 'current' ? __('lf.LF_my_learning_enter_course') : __('lf.LF_my_learning_view_course') }}

@@ -228,6 +228,9 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .student-course-card__access time{white-space:nowrap}
 .standard-b2b-site .student-course-card__access .student-course-card__access-status{display:block;margin-top:4px;padding:0;background:none;font-size:13px;color:#477b24;line-height:1.5}
 .standard-b2b-site .student-course-card__access.is-expired .student-course-card__access-status{color:#718096}
+/* "Đang sử dụng" after "Còn N ngày", on its line or the next one when it does not fit (rà UI 2026-12-17). */
+.standard-b2b-site .student-course-card__access .student-course-card__access-status:has(+ .student-course-card__in-use){display:inline-block;margin-right:8px}
+.standard-b2b-site .student-course-card__access .student-course-card__in-use{display:inline-flex;align-items:center;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:12px;line-height:1.4;vertical-align:baseline}
 
 .standard-b2b-site .student-course-card__access{margin-top:8px;padding-top:10px;border-top:1px solid #e3e9f2}
 .standard-b2b-site .student-course-card .sb2b-course-facts{padding:12px}
@@ -317,6 +320,13 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .student-course-card p.student-course-card__progress-text{margin:0;color:#7c889b;font-size:14px;line-height:1.5}
 .standard-b2b-site .student-course-card__progress-text strong{color:#477b24;font-weight:700}
 .standard-b2b-site .student-course-card__actions>a{margin-left:auto;flex-shrink:0}
+/* An expired course (rà UI 2026-12-17): Tiến độ and Chi tiết khóa học on one line, the button kept compact to fit. */
+.standard-b2b-site .student-course-card__actions:not(.student-course-card__actions--pair)>a.sb2b-course-catalogue{padding-inline:12px;white-space:nowrap}
+/* A completed course with Xem lại and Xem chi tiết khóa học (rà UI 2026-12-17): the progress on its line, the two buttons
+   side by side under it, one under the other when the card is too narrow for both on one line. */
+.standard-b2b-site .student-course-card__actions--pair{gap:10px}
+.standard-b2b-site .student-course-card__actions--pair .student-course-card__progress-text{flex-basis:100%}
+.standard-b2b-site .student-course-card__actions--pair>a,.standard-b2b-site .sb2b-course-card .student-course-card__actions--pair button.sb2b-course-reregister{flex:1 1 140px;margin-left:0;padding-inline:12px;white-space:nowrap}
 
 .standard-b2b-site .student-course-card__actions .sb2b-course-pending{margin-left:auto}
 .standard-b2b-site .student-course-card__actions .sb2b-course-register,.standard-b2b-site .student-course-card__actions .sb2b-course-pending{position:relative;z-index:2;flex-shrink:0}
@@ -334,6 +344,8 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .my-course-content h3{ color: var(--text-main, #0f172a); font-size: 18px; font-weight: 800; line-height: 1.35; margin: 0 0 8px; }
 .standard-b2b-site .my-course-content p{ color: var(--text-sub, #64748b); font-size: 14px; line-height: 1.45; word-spacing: normal; margin: 0 0 14px; }
 .standard-b2b-site .my-course-content p:not(:last-of-type){ margin-bottom: 8px; }
+/* "Đang học" after a class's period (rà UI 2026-12-17), coloured as "Đang sử dụng" on a course card. */
+.standard-b2b-site .my-course-content .my-course-in-use{ display: inline-flex; align-items: center; margin-left: 6px; padding: 2px 8px; border-radius: 6px; background: #edf7e7; color: #477b14; font-size: 12px; line-height: 1.4; white-space: nowrap; vertical-align: 1px; }
 .standard-b2b-site .my-progress-bar{ height: 8px; border-radius: 999px; background: #f1f5f9; overflow: hidden; margin-top: 14px; }
 .standard-b2b-site .my-progress-bar span{ display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary, #1e5fbe), #ff5600); }
 .standard-b2b-site .my-progress-info{ display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; }
@@ -356,6 +368,9 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .my-course-actions{ display: flex; flex-direction: column; justify-content: center; gap: 12px; height: 100%; }
 .standard-b2b-site .my-course-actions .btn-enter-class,.standard-b2b-site .my-course-actions .btn-ask-teacher,.standard-b2b-site .my-course-unfavorite-form .btn-ask-teacher{ width: 100%; border: 0; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; line-height: 1; }
 .standard-b2b-site .my-course-actions .btn-enter-class{ min-height: 54px; padding: 14px 18px; gap: 10px; border-radius: 13px; background: #1e5fbe; color: #fff !important; box-shadow: var(--edu-shadow-navy); font-size: 16px; font-weight: 900; letter-spacing: -0.3px; }
+/* "Xem khóa học" beside "Xem lại" on an ended class (rà UI 2026-12-17): the second way, outlined. */
+.standard-b2b-site .my-course-actions .btn-enter-class.btn-view-course{ background: #fff; color: #1e5fbe !important; box-shadow: inset 0 0 0 1.5px #b9d0f5; }
+.standard-b2b-site .my-course-actions .btn-enter-class.btn-view-course:hover{ background: #f2f6fd; }
 .standard-b2b-site .my-course-actions .btn-ask-teacher,.standard-b2b-site .my-course-unfavorite-form .btn-ask-teacher{ min-height: 38px; padding: 9px 12px; gap: 8px; border-radius: 11px; background: var(--edu-yellow) !important; color: var(--edu-navy) !important; box-shadow: var(--edu-shadow-yellow); font-size: 14px; font-weight: 900; letter-spacing: -0.25px; }
 .standard-b2b-site .my-course-actions .btn-enter-icon{ display: inline-block; position: relative; }
 .standard-b2b-site .btn-live-class .btn-enter-icon::before{ content: ""; width: 21px; height: 21px; flex: 0 0 21px; display: inline-block; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='21' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4'/%3E%3Cpath d='M10 17l5-5-5-5'/%3E%3Cpath d='M15 12H3'/%3E%3C/svg%3E") center / 21px 21px no-repeat; }
@@ -693,6 +708,10 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .student-products--exam h2.lf-my-exam__title{margin:0;font-size:17px;line-height:1.45;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:calc(17px * 1.45 * 2)}
 .standard-b2b-site .lf-my-exam__facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:14px;color:#53627a}
 .standard-b2b-site .lf-my-exam__facts li{display:flex;align-items:center;gap:8px;min-width:0}
+/* "Đang làm dở" after the attempts of a test with an attempt in progress (Owner 2026-12-17), shaped as "Đang sử dụng" on a
+   course card, in the amber of the in-progress state. */
+.standard-b2b-site .lf-my-exam__facts .lf-my-exam__open{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:#edf7e7;color:#477b14;font-size:12px;line-height:1.4;white-space:nowrap}
+.standard-b2b-site .lf-my-exam__facts .lf-my-exam__open--progress{background:#fff1d6;color:#9a5a06}
 .standard-b2b-site .lf-my-exam__facts svg{width:17px;height:17px;flex-shrink:0;fill:none;stroke:#8995aa;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .standard-b2b-site .lf-my-exam__facts li.lf-my-exam__score{margin-top:2px;padding:8px 10px;border-radius:9px;background:#edf7e5;color:#477a13}
 .standard-b2b-site .lf-my-exam__facts li.lf-my-exam__score svg{stroke:#5b9a1c}
@@ -713,15 +732,16 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .student-products--exam .lf-my-exam__btn--primary:hover{border-color:#194da9;background:#194da9;color:#fff}
 .standard-b2b-site .student-products--exam .lf-my-exam__btn:disabled,.standard-b2b-site .student-products--exam .lf-my-exam__btn:disabled:hover{border-color:#e5e9f0;background:#f4f6f9;color:#9aa5b5;cursor:default}
 @media(max-width:575px){.standard-b2b-site .student-products--exam h2.lf-my-exam__title{min-height:0}}
-/* "Bài thi của tôi" on a phone (rà UI 2026-12-15): a small cover beside the type and title, the facts and the pair of
-   buttons under them, so a card is about 280px high, not 460px. The catalogue's card (lf-catalog-exam) keeps its own. */
+/* "Bài thi của tôi" on a phone (Owner 2026-12-17): a test with its own cover shows it across the card, whole, as on a
+   computer; one with the default picture keeps it small beside the type and title (rà UI 2026-12-15), the facts and the
+   pair of buttons under them, so the card is about 280px high, not 460px. The catalogue's card (lf-catalog-exam) keeps its own. */
 @media(max-width:575px){
-.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam]{display:grid;grid-template-columns:88px minmax(0,1fr);column-gap:14px;row-gap:12px;padding:14px 16px 16px;align-content:start}
-.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .student-products__image{grid-column:1;grid-row:1/span 2;align-self:start;aspect-ratio:4/3;overflow:hidden;border-radius:10px}
-.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .student-exam-placeholder svg{width:28px;height:28px}
-.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__body{display:contents}
-.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__chips,.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] h2.lf-my-exam__title{grid-column:2}
-.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] h2.lf-my-exam__title{align-self:start;font-size:16px}
-.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__facts,.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__state,.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__actions{grid-column:1/-1}
-.standard-b2b-site .student-products--exam .lf-my-exam[data-learn-exam] .lf-my-exam__actions{margin-top:2px}
+.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam]{display:grid;grid-template-columns:88px minmax(0,1fr);column-gap:14px;row-gap:12px;padding:14px 16px 16px;align-content:start}
+.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam] .student-products__image{grid-column:1;grid-row:1/span 2;align-self:start;aspect-ratio:4/3;overflow:hidden;border-radius:10px}
+.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam] .student-exam-placeholder svg{width:28px;height:28px}
+.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam] .lf-my-exam__body{display:contents}
+.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam] .lf-my-exam__chips,.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam] h2.lf-my-exam__title{grid-column:2}
+.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam] h2.lf-my-exam__title{align-self:start;font-size:16px}
+.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam] .lf-my-exam__facts,.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam] .lf-my-exam__state,.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam] .lf-my-exam__actions{grid-column:1/-1}
+.standard-b2b-site .student-products--exam .lf-my-exam--no-cover[data-learn-exam] .lf-my-exam__actions{margin-top:2px}
 }

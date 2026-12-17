@@ -30,7 +30,7 @@
             };
         @endphp
         {{-- #assignment-{id}: where a reminder of the assignment leads (ADR-0037 D4.4). --}}
-        <article class="student-products__card lf-my-exam" data-learn-exam="{{ $registration->id }}" @if ($registration->assignment_id) id="assignment-{{ $registration->assignment_id }}" @endif>
+        <article @class(['student-products__card', 'lf-my-exam', 'lf-my-exam--no-cover' => ! isset($covers[$registration->quiz_id])]) data-learn-exam="{{ $registration->id }}" @if ($registration->assignment_id) id="assignment-{{ $registration->assignment_id }}" @endif>
             {{-- Thẻ không dẫn tới trang khác (Owner 2026-12-15): học viên dùng các nút của thẻ. --}}
             <div class="student-products__image" aria-hidden="true">
                 @if (isset($covers[$registration->quiz_id]))
@@ -58,6 +58,11 @@
                     <li>
                         {!! $factIcon('attempts') !!}
                         <span>{{ $max === null ? __('lf.LF_my_learning_exam_attempts_short_unlimited', ['used' => $used]) : __('lf.LF_my_learning_exam_attempts_short', ['used' => $used, 'max' => $max]) }}</span>
+                        {{-- An attempt in progress: "Đang làm dở" after the attempts, as "Đang sử dụng" on a course card, not a box
+                             over the buttons (Owner 2026-12-17); a test that can just be taken has no label. --}}
+                        @if ($tone === 'progress')
+                            <span class="lf-my-exam__open lf-my-exam__open--progress" data-learn-exam-in-progress>{{ $state }}</span>
+                        @endif
                     </li>
                     @if ($registration->assignment_id && $registration->assignment_due_at)
                         <li>
@@ -74,7 +79,7 @@
                 </ul>
                 {{-- The state in a box of its own colour over the buttons, whole, not a chip cut short in the top row
                      (rà UI 2026-12-17). --}}
-                @if ($state)
+                @if ($state && $tone !== 'progress')
                     <p class="lf-my-exam__state lf-my-exam__state--{{ $tone }}" data-learn-exam-state><span class="lf-my-exam__state-dot" aria-hidden="true"></span>{{ $state }}</p>
                 @endif
                 {{-- Always the pair: the main action on the left, Kết quả on the right (locked until an attempt is handed in). --}}

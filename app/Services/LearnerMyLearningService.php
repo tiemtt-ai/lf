@@ -30,6 +30,24 @@ class LearnerMyLearningService
         private readonly TrustedVideoUrlService $trustedVideos,
     ) {}
 
+    /** The product columns that say whether the course's catalogue page shows (see catalogueUrl()). */
+    private const CATALOGUE_FIELDS = ['products.slug as product_slug', 'products.status as product_status', 'products.visibility as product_visibility',
+        'products.available_from as product_available_from', 'products.available_until as product_available_until'];
+
+    /**
+     * "Xem khoá học" of a class card waiting for a class or ended, or of an expired or completed course card (rà UI 2026-12-17): the course's catalogue page, only
+     * while the catalogue lists it (as TenantCourseCatalogService::visibleProducts()); null otherwise.
+     */
+    private function catalogueUrl(object $row): ?string
+    {
+        $now = Carbon::now();
+        $listed = ($row->product_slug ?? null) && $row->product_status === 'active' && $row->product_visibility === 'public'
+            && ($row->product_available_from === null || Carbon::parse($row->product_available_from)->lte($now))
+            && ($row->product_available_until === null || Carbon::parse($row->product_available_until)->gt($now));
+
+        return $listed ? route('tenant.courses.show', $row->product_slug) : null;
+    }
+
     /** The Version difficulty as the learner reads it; unknown values are shown as stored. */
     public static function levelLabel(?string $level): ?string
     {
@@ -45,6 +63,7 @@ class LearnerMyLearningService
     {
         $rows = $this->enrollmentQuery($customerId, $studentId)
             ->where('versions.course_type_snapshot', CourseType::SELF_PACED)
+            ->addSelect(...self::CATALOGUE_FIELDS)
             ->orderByDesc('enrollments.enrolled_at')->orderByDesc('enrollments.id')
             ->limit(200)
             ->get();
@@ -69,6 +88,7 @@ class LearnerMyLearningService
                 $row->status === 'expired', $row->phase === 'ended' => 'expired',
                 default => 'current',
             };
+            $row->catalogue_url = $this->catalogueUrl($row);
         });
 
         return [
@@ -291,6 +311,7 @@ class LearnerMyLearningService
     public function classes(int $customerId, int $studentId): array
     {
         $rows = $this->seatQuery($customerId, $studentId)
+            ->addSelect(...self::CATALOGUE_FIELDS)
             ->orderByDesc('cohorts.start_date')->orderByDesc('cohorts.id')
             ->limit(200)
             ->get();
@@ -306,6 +327,7 @@ class LearnerMyLearningService
             $row->teachers = $teachers->get($row->cohort_id, collect())->all();
             $this->summarizeSessions($customerId, $row, $sessions->get($row->cohort_id, collect()), $attended[$row->enrollment_id] ?? [], $now);
             $row->group = in_array($row->cohort_status, ['completed', 'archived'], true) ? 'completed' : 'current';
+            $row->catalogue_url = $this->catalogueUrl($row);
         });
 
         return [
@@ -333,10 +355,12 @@ class LearnerMyLearningService
                 ->where('seats.customer_id', $customerId)
                 ->where('seats.status', 'active')->whereNull('seats.left_at')
                 ->where('cohorts.status', '!=', 'draft'))
+            ->addSelect(...self::CATALOGUE_FIELDS)
             ->orderByDesc('enrollments.enrolled_at')->orderByDesc('enrollments.id')
             ->limit(50)
             ->get()
             ->each(function (object $row): void {
+                $row->catalogue_url = $this->catalogueUrl($row);
                 $row->awaiting_class = true;
                 $row->enrollment_id = $row->id;
                 $row->name = null;

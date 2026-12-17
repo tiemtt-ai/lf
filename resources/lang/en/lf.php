@@ -6318,6 +6318,8 @@ return [
     'LF_my_learning_teacher' => 'Teacher',
     'LF_my_learning_progress' => 'Progress',
     'LF_my_learning_enter_course' => 'Start learning',
+    'LF_my_learning_course_review' => 'Review',
+    'LF_my_learning_course_details' => 'Details',
     'LF_my_learning_view_course' => 'View course',
     'LF_my_learning_enter_class' => 'Open class',
     'LF_my_learning_phase_open' => 'In progress',

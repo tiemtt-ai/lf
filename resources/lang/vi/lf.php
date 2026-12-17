@@ -6318,6 +6318,8 @@ return [
     'LF_my_learning_teacher' => 'Giáo viên',
     'LF_my_learning_progress' => 'Tiến độ',
     'LF_my_learning_enter_course' => 'Vào học',
+    'LF_my_learning_course_review' => 'Xem lại',
+    'LF_my_learning_course_details' => 'Chi tiết khóa học',
     'LF_my_learning_view_course' => 'Xem khóa học',
     'LF_my_learning_enter_class' => 'Vào lớp học',
     'LF_my_learning_phase_open' => 'Đang học',
