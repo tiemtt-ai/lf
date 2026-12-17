@@ -91,6 +91,7 @@ Số ADR không được tái sử dụng hoặc đổi để lấp khoảng tr�
 | [ADR-0041](ADR-0041-Resource-Sharing-Levels.md) | Chia sẻ tài nguyên ba mức: Chỉ mình tôi / Người được chọn / Cả trung tâm; chỉ chọn giáo viên; thu hồi luôn được, nơi đang dùng giữ nguyên (thay ADR-0021 D7); Đợt 1 câu hỏi, ngữ liệu, Media; Đợt 2 (Amendment 1.1, 1.2) đề, Bài thi tổ hợp, tiêu chí chấm; 1.3 chỉ chia sẻ ở danh sách | Approved |
 | [ADR-0042](ADR-0042-Assessment-Question-Variants.md) | Câu tương đương: nhóm câu cùng dạng (và ngữ liệu tương đương) ở ngân hàng; mỗi lượt Luyện tập, Bài tập đổi câu ở từng vị trí, giữ khung đề; Đề thi dùng câu gốc | Approved |
 | [ADR-0043](ADR-0043-Two-Login-Doors.md) | Hai cửa đăng nhập trên tên miền trung tâm: `/login` cho học viên, `/admin/login` cho quản trị và giáo viên; một cơ chế xác thực, cửa nào cũng nhận mọi vai và chuyển theo vai; sửa Guardrails Authentication Rule 1, Rule 2 | Approved; đã triển khai 2026-12-16 |
+| [ADR-0044](ADR-0044-User-Avatar.md) | Ảnh đại diện người dùng: một ảnh mỗi tài khoản, lưu bằng Media không đổi schema, chỉ tải lên, riêng tư; trang hồ sơ ba vai có Đổi ảnh / Gỡ ảnh, bấm xem ảnh lớn; nút tài khoản trên thanh đầu trang hiện ảnh | Approved 2026-12-16; Implemented 2026-12-16 |
 
 ---
 

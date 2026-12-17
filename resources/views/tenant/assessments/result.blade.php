@@ -34,7 +34,7 @@
     @endif
 
     @if (session('success'))
-        <div class="student-alert is-success" role="status">{{ session('success') }}</div>
+        <div class="student-alert is-success lf-exam-flash" role="status">{{ session('success') }}</div>
     @endif
     @if ($errors->any())
         <div class="student-alert is-danger" role="alert">{{ $errors->first() }}</div>
@@ -53,16 +53,21 @@
                 </p>
                 <h1 id="exam-result-title">{{ $version->title }}</h1>
             </div>
-            <span @class(['lf-exam-state', 'is-active' => $graded, 'is-waiting' => ! $graded])>
-                {{ $graded ? __('lf.LF_assessment_learner_graded') : __('lf.LF_assessment_learner_waiting_grading') }}
-            </span>
+            {{-- Rà UI 2026-12-16: when the score block already says "Chờ chấm" in large type, the badge would repeat it. --}}
+            @unless (! $graded && ! $practice && $visible['score'])
+                <span @class(['lf-exam-state', 'is-active' => $graded, 'is-waiting' => ! $graded])>
+                    {{ $graded ? __('lf.LF_assessment_learner_graded') : __('lf.LF_assessment_learner_waiting_grading') }}
+                </span>
+            @endunless
         </div>
 
         @unless ($practice)
         <div class="lf-exam-score">
             @if ($visible['score'] && ! $graded)
-                {{-- Rà học viên 2026-12-06: a big "0 / 15" read as the final mark; the mark stays open until graded. --}}
-                <p class="lf-exam-score__value" data-exam-score-pending>—<span> / {{ $trim($attempt->max_score) }}</span></p>
+                {{-- Rà học viên 2026-12-06: a big "0 / 15" read as the final mark; the mark stays open until graded. Said in
+                     words, not a "—" that read as nothing (rà UI 2026-12-16). --}}
+                <p class="lf-exam-score__value is-pending" data-exam-score-pending>{{ __('lf.LF_assessment_learner_waiting_grading') }}</p>
+                <p class="lf-exam-score__out-of">{{ __('lf.LF_assessment_learner_score_out_of', ['max' => $trim($attempt->max_score)]) }}</p>
                 <p class="lf-exam-score__meta">
                     @php
                         $waiting = $answers->where('grading_status', 'pending')->count();
@@ -181,14 +186,14 @@
                             'is-wrong' => ! $blank && ! $pending && ! $question->manual && ! ($answer?->is_correct) && ! $partial,
                         ])
                               @if ($partial) title="{{ __('lf.LF_assessment_result_partial') }}" @endif>
+                            {{-- The verdict in words, then the points with their unit: a bare "0,3 / 0,3" said nothing on its own
+                                 (rà UI 2026-12-16). Luyện tập shows no points (ADR-0036 Amendment 1.25). --}}
                             @if ($blank)
-                                {{ __('lf.LF_assessment_result_part_blank') }}@unless ($practice) · {{ $trim($answer?->score ?? 0) }} / {{ $trim($question->points) }}@endunless
+                                {{ __('lf.LF_assessment_result_part_blank') }}@unless ($practice) <span class="lf-exam-state__points">{{ __('lf.LF_assessment_result_points', ['score' => $trim($answer?->score ?? 0), 'max' => $trim($question->points)]) }}</span>@endunless
                             @elseif ($pending)
-                                {{ __('lf.LF_assessment_learner_waiting_grading') }}@unless ($practice) · {{ $trim($question->points) }}@endunless
-                            @elseif ($practice)
-                                {{ __($question->manual ? 'lf.LF_assessment_learner_graded' : ($answer?->is_correct ? 'lf.LF_assessment_learner_check_right' : ($partial ? 'lf.LF_assessment_result_partial' : 'lf.LF_assessment_learner_check_wrong'))) }}
+                                {{ __('lf.LF_assessment_learner_waiting_grading') }}@unless ($practice) <span class="lf-exam-state__points">{{ __('lf.LF_assessment_quiz_points_value', ['points' => $trim($question->points)]) }}</span>@endunless
                             @else
-                                {{ $trim($answer?->score ?? 0) }} / {{ $trim($question->points) }}
+                                {{ __($question->manual ? 'lf.LF_assessment_learner_graded' : ($answer?->is_correct ? 'lf.LF_assessment_learner_check_right' : ($partial ? 'lf.LF_assessment_result_partial' : 'lf.LF_assessment_learner_check_wrong'))) }}@unless ($practice) <span class="lf-exam-state__points">{{ __('lf.LF_assessment_result_points', ['score' => $trim($answer?->score ?? 0), 'max' => $trim($question->points)]) }}</span>@endunless
                             @endif
                         </span>
                     </header>

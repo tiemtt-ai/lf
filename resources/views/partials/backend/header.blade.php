@@ -50,7 +50,8 @@
                     x-bind:aria-expanded="(open === 'account').toString()"
                     x-on:click="open = open === 'account' ? null : 'account'"
                     aria-label="{{ __('lf.LF_common_navigation_common_account_menu') }}">
-                <span class="admin-avatar" aria-hidden="true"><x-backend-icon name="user" class="admin-icon" /></span>
+                @php($headerAvatarUrl = app(\App\Services\UserAvatarService::class)->url((int) \App\Support\TenantContext::customerId(), (int) $portalUser->id))
+                <span @class(['admin-avatar', 'has-photo' => $headerAvatarUrl]) aria-hidden="true">@if ($headerAvatarUrl)<img src="{{ $headerAvatarUrl }}" alt="">@else<x-backend-icon name="user" class="admin-icon" />@endif</span>
                 <span class="admin-account-name">{{ $portalUser->name }}</span>
                 <x-backend-icon name="chevron-down" class="admin-chevron" />
             </button>

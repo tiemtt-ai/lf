@@ -20,6 +20,7 @@ use App\Services\Ai\UnavailableEmbeddingProvider;
 use App\Services\Ai\UnavailableVectorStore;
 use App\Services\Ai\UnavailableVisionInterpretationProvider;
 use App\Services\TeacherPermissions;
+use App\Services\UserAvatarService;
 use App\Support\LoginDoor;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -39,6 +40,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // One per request: the header and the profile page ask for the same avatar link (ADR-0044).
+        $this->app->scoped(UserAvatarService::class);
+
         // AI provider execution gate — LF-AI § "Provider execution gate".
         //
         // These read Commercial and Tenant state that is still documented but

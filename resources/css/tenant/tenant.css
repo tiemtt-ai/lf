@@ -864,6 +864,65 @@
     gap: 20px;
 }
 
+.student-profile-avatar {
+    margin-bottom: 24px;
+    padding-bottom: 22px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    border-bottom: 1px solid var(--student-border);
+}
+
+.student-profile-avatar__photo {
+    width: 96px;
+    height: 96px;
+    color: var(--student-primary-dark);
+    background: var(--student-primary-soft);
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.student-profile-avatar__body {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.student-profile-avatar__body .student-form-label {
+    margin: 0;
+}
+
+.lf-avatar-controls--student .lf-avatar-controls__button {
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 12px;
+}
+
+.lf-avatar-controls--student .lf-avatar-controls__button.is-danger {
+    color: var(--student-danger-text);
+}
+
+.lf-avatar-controls--student .lf-avatar-controls__button.is-danger-solid {
+    color: #fff;
+    background: var(--student-danger-text);
+    box-shadow: none;
+}
+
+.lf-avatar-controls--student .lf-avatar-controls__button:disabled {
+    opacity: .6;
+    cursor: progress;
+    transform: none;
+}
+
+.lf-avatar-controls--student .lf-avatar-controls__help {
+    color: var(--student-text-soft);
+}
+
+.lf-avatar-controls--student .lf-avatar-confirm {
+    color: var(--student-text, #1f2937);
+}
+
 .student-profile-card h2,
 .student-profile-side-card h2 {
     margin: 0;
@@ -1419,6 +1478,16 @@
         align-items: flex-start;
         flex-direction: column;
         gap: 10px;
+    }
+
+    .student-profile-avatar {
+        gap: 16px;
+    }
+
+    .student-profile-avatar__photo {
+        width: 76px;
+        height: 76px;
+        font-size: 24px;
     }
 
     .student-password-modal {

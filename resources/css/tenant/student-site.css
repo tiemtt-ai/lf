@@ -58,6 +58,8 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .sb2b-account > summary:focus-visible{ outline: 2px solid var(--sb-blue); outline-offset: 2px; }
 .standard-b2b-site .sb2b-account__icon{ display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; color: #2765c8; background: #edf4ff; }
 .standard-b2b-site .sb2b-account__icon svg{ display: block; width: 21px; height: 21px; }
+.standard-b2b-site .sb2b-account__icon.has-photo{ overflow: hidden; background: #edf4ff; }
+.standard-b2b-site .sb2b-account__icon img{ display: block; width: 100%; height: 100%; object-fit: cover; }
 .standard-b2b-site .sb2b-account__name{ max-width: 190px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; }
 .standard-b2b-site .sb2b-account > summary .sb2b-chevron{ margin-left: 6px; }
 .standard-b2b-site .sb2b-chevron{ flex: none; width: 8px; height: 8px; margin-left: auto; border-right: 2px solid #62718c; border-bottom: 2px solid #62718c; transform: rotate(45deg) translateY(-2px); }

@@ -11,12 +11,14 @@ import { learnerActivity, learnerCompletion } from './learner-lesson';
 import { installSessionCountdowns } from './learner-session-countdown';
 import { installStudentSite } from './student-site';
 import { installNotificationBell } from './student-notifications';
+import { installAvatarEditors } from './user-avatar';
 
 installDialogInitialFocus(window.HTMLDialogElement);
 installStudentSite(document);
 installNotificationBell(document, window);
 installCoursePopup(document, window);
 installSessionCountdowns(document, window);
+installAvatarEditors(document, window);
 
 // A classroom touch screen is shared: logging out clears every Whiteboard kept in
 // this browser (ADR-0002 § LiveClass Whiteboard Amendment).

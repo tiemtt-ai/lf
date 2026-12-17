@@ -11,5 +11,5 @@
 @endsection
 
 @section('content')
-    @include('partials.account.page', ['user' => $user, 'editUrl' => route('admin.my-account.edit'), 'updateUrl' => route('admin.my-account.update'), 'emailEditable' => false, 'passwordUrl' => route('admin.my-account.password.edit')])
+    @include('partials.account.page', ['user' => $user, 'editUrl' => route('admin.my-account.edit'), 'updateUrl' => route('admin.my-account.update'), 'emailEditable' => false, 'passwordUrl' => route('admin.my-account.password.edit'), 'avatarUpdateUrl' => route('admin.my-account.avatar.update'), 'avatarDestroyUrl' => route('admin.my-account.avatar.destroy')])
 @endsection

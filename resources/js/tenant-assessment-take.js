@@ -673,6 +673,8 @@ if (deadline !== null) {
         const minutes = Math.floor((left % 3600) / 60);
         const seconds = String(left % 60).padStart(2, '0');
         timer.textContent = hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${String(minutes).padStart(2, '0')}:${seconds}`;
+        // Two steps (rà UI 2026-12-16): orange from 10 minutes, red with "Sắp hết giờ" from 5.
+        timer.classList.toggle('is-caution', left <= 600 && left > 300);
         timer.classList.toggle('is-warning', left <= 300);
         if (left === 0 && ! submitting) {
             submitting = true;

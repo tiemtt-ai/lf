@@ -2,6 +2,7 @@
     Account page body for the admin and the teacher: a profile summary with how complete it is, the personal information
     (read-only, edited in place), account security (change-password popup) and the interface language.
     $emailEditable: teachers change their email, admins do not.
+    $avatarUpdateUrl, $avatarDestroyUrl: Đổi ảnh / Gỡ ảnh of the signed-in account (ADR-0044).
 --}}
 @php
     $emailEditable ??= false;
@@ -24,8 +25,6 @@
     $missing = collect($fields)->reject(fn (array $field) => filled($field[2]))
         ->map(fn (array $field) => mb_strtolower($field[1]))->values();
     $completion = (int) round($filled->count() / count($fields) * 100);
-    $initials = collect(preg_split('/\s+/u', trim((string) $user->name)) ?: [])
-        ->filter()->map(fn (string $word) => mb_strtoupper(mb_substr($word, 0, 1)))->take(2)->implode('');
     $locale = app()->getLocale();
 @endphp
 <div class="lf-admin-ui lf-admin-ui--dashboard ui-account" data-ui-dialog-form-scope
@@ -66,8 +65,8 @@
      }">
     <x-ui-list-toasts />
 
-    <section class="ui-account-hero" aria-label="{{ __('lf.LF_account_overview') }}">
-        <span class="ui-account-hero__avatar" aria-hidden="true">{{ $initials ?: '?' }}</span>
+    <section class="ui-account-hero" aria-label="{{ __('lf.LF_account_overview') }}" data-avatar-editor>
+        @include('partials.account.avatar', ['part' => 'photo', 'class' => 'ui-account-hero__avatar'])
         <div class="ui-account-hero__identity">
             <h2>{{ $user->name }}</h2>
             <div class="ui-account-hero__meta">
@@ -76,6 +75,7 @@
                     <span><x-backend-icon name="calendar" class="ui-icon" />{{ __('lf.LF_account_member_since', ['date' => $registered->format('d/m/Y')]) }}</span>
                 @endif
             </div>
+            @include('partials.account.avatar', ['part' => 'controls', 'updateUrl' => $avatarUpdateUrl, 'destroyUrl' => $avatarDestroyUrl])
         </div>
         <div class="ui-account-hero__completion">
             <div class="ui-account-hero__completion-head">

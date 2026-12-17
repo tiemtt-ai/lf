@@ -160,7 +160,10 @@ class AssessmentLearnerTest extends TestCase
         $this->assertSame('4.00', number_format((float) $row->score, 2, '.', ''));
 
         // Immediately: score and answers, explanation, but never the reference answer.
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
+        $pendingResult = $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk();
+        // Rà UI 2026-12-16: the big "Chờ chấm" is the only one; no badge repeats it in the head.
+        $this->assertDoesNotMatchRegularExpression('#lf-exam-result__head.*?lf-exam-state.*?lf-exam-score#s', $pendingResult->getContent());
+        $pendingResult
             // Rà học viên 2026-12-06: the mark stays "— / 10" until graded; the 4 points so far are told as such
             // (the essay and the recorded speaking answer wait for the teacher).
             ->assertSee('data-exam-score-pending', false)->assertDontSeeText('4 / 10')

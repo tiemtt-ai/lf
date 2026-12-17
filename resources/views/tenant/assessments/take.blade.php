@@ -218,7 +218,7 @@
             <div class="student-card lf-exam-panel__card">
                 @if ($remainingSeconds !== null)
                     <p class="lf-exam-panel__label">{{ __('lf.LF_assessment_learner_time_left') }}</p>
-                    <p class="lf-exam-timer" data-exam-timer role="timer" aria-live="off">{{ sprintf('%02d:%02d', intdiv($remainingSeconds, 60), $remainingSeconds % 60) }}</p>
+                    <p class="lf-exam-timer" data-exam-timer data-low-label="{{ __('lf.LF_assessment_learner_time_low') }}" role="timer" aria-live="off">{{ sprintf('%02d:%02d', intdiv($remainingSeconds, 60), $remainingSeconds % 60) }}</p>
                 @else
                     {{-- A row like the count under it: label left, value right (rà UI 2026-12-15). --}}
                     <p class="lf-exam-panel__label">{{ __('lf.LF_assessment_learner_time') }} <strong>{{ __('lf.LF_assessment_learner_untimed') }}</strong></p>

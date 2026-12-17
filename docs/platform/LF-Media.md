@@ -1,12 +1,12 @@
 # LF-Media.md
 
-Version: 1.23
+Version: 1.24
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-10
+Last Updated: 2026-12-16
 
 Document Path: platform/LF-Media.md
 
@@ -1358,6 +1358,18 @@ embedding, summary, recommendation và other intelligence outputs.
 
 Certificate/avatar/marketing assets dùng generic Usage mapping. Media không
 quyết định issuance, identity authorization hoặc marketing lifecycle.
+
+**Ảnh đại diện** ([ADR-0044](../adr/ADR-0044-User-Avatar.md), Approved
+2026-12-16): `owner_type = avatar`, `owner_id = users.id`,
+`usage_type = avatar_image`, tối đa một usage `active` mỗi người dùng. Chỉ tải
+lên (JPG, PNG, WEBP, HEIC, tối đa 5 MB), không chọn từ Thư viện. Tệp ảnh đại diện
+**không hiện trong Thư viện Media** và các bộ chọn của bất kỳ ai. Gỡ hoặc đổi ảnh
+thì **xoá tệp ảnh cũ**: ngoại lệ có chủ ý của quy tắc Media không tự xoá, vì ảnh
+là dữ liệu cá nhân và không dùng ở đâu khác.
+Đã triển khai 2026-12-16: `UserAvatarService::excludeFrom` lọc tệp khỏi danh
+sách, số đếm, bộ lọc và bộ chọn của Thư viện; `MediaShareService::apply` và
+`lockForAttach` từ chối tệp ảnh đại diện. Trước khi tải lên, ảnh được xoay đúng
+chiều, bỏ metadata, HEIC chuyển sang JPEG. Tệp cũ xoá bằng `deleteMediaIfUnused`.
 
 ---
 

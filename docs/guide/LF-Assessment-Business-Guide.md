@@ -1,6 +1,6 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.19
+Version: 1.20
 
 Document Status: Draft
 
@@ -86,6 +86,9 @@ theo dòng luật ([mục 12.2](#122-quản-trị-và-giáo-viên)).
 
 Bản 1.19 (2026-12-16, ADR-0042): **Câu tương đương** — Luyện tập, Bài tập giữ
 khung đề, mỗi lượt đổi câu ở từng vị trí sang câu cùng dạng ([mục 7.4](#74-trang-đề)).
+
+Bản 1.20 (2026-12-16): đồng hồ làm bài cảnh báo hai mức, cam khi còn 10 phút, đỏ kèm
+"Sắp hết giờ" khi còn 5 phút.
 
 ---
 
@@ -968,6 +971,8 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   Cộng giờ). Hết giờ trang tự nộp; đang ghi âm thì dừng và lưu, tệp đang gửi
   (ghi âm, tệp Tự luận) được chờ tối đa 15 giây rồi mới nộp. Học viên vắng mặt thì hệ
   thống tự đóng bài (có 30 giây ân hạn) và chấm từ câu đã lưu.
+  Còn 10 phút thì đồng hồ chuyển màu cam; còn 5 phút thì chuyển đỏ và hiện chữ
+  "Sắp hết giờ". Bài thi tổ hợp cũng vậy, trừ lúc đang đếm giờ nghỉ giữa chặng.
 * **Nghe**: đếm số lần phát theo giới hạn của đề, hiện "Còn n lần nghe".
 * **Nói**: ghi âm trên trình duyệt hoặc tải tệp. Có thể có thời gian chuẩn bị
   (đếm ngược rồi tự ghi, bấm "Nói ngay" để ghi sớm), giới hạn thời gian ghi (hết

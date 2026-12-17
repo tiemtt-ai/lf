@@ -116,7 +116,7 @@ class MediaShareService
     {
         $media = DB::table('media_files')->where('customer_id', $customerId)->where('id', $mediaId)
             ->where('status', '!=', 'deleted')->lockForUpdate()->first();
-        if (! $media || (int) $actor->customer_id !== $customerId) {
+        if (! $media || (int) $actor->customer_id !== $customerId || UserAvatarService::isAvatar($customerId, $mediaId)) {
             return null;
         }
         if ($actor->role !== self::ROLE_TEACHER || (int) $media->uploaded_by === (int) $actor->id) {
@@ -153,7 +153,8 @@ class MediaShareService
         return DB::transaction(function () use ($actor, $customerId, $mediaId, $scope, $teacherIds, $note): array {
             $media = DB::table('media_files')->where('customer_id', $customerId)->where('id', $mediaId)
                 ->where('status', '!=', 'deleted')->lockForUpdate()->first(['id', 'uploaded_by']);
-            abort_if(! $media, 404);
+            // Ảnh đại diện is never shared (ADR-0044 D4): for the library it does not exist.
+            abort_if(! $media || UserAvatarService::isAvatar($customerId, $mediaId), 404);
             abort_unless(
                 (int) $actor->customer_id === $customerId
                 && ($actor->role === 'customer_admin' || (int) $media->uploaded_by === (int) $actor->id),

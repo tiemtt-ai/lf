@@ -17,7 +17,9 @@ if (timer && remaining !== '') {
         const seconds = String(left % 60).padStart(2, '0');
         timer.textContent = hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${String(minutes).padStart(2, '0')}:${seconds}`;
         // A break counting down (data-break) is no warning: the next stage simply starts.
-        timer.classList.toggle('is-warning', left <= 300 && root.dataset.break === undefined);
+        const running = root.dataset.break === undefined;
+        timer.classList.toggle('is-caution', running && left <= 600 && left > 300);
+        timer.classList.toggle('is-warning', running && left <= 300);
         if (left === 0) {
             root.querySelector('[data-exam-time-up]')?.removeAttribute('hidden');
         }

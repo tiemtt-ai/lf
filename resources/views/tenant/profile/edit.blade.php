@@ -23,6 +23,10 @@
             </div>
         @endif
 
+        @if (session('avatar_success'))
+            <div class="student-alert is-success">{{ session('avatar_success') }}</div>
+        @endif
+
         @if (session('password_success'))
             <div class="student-alert is-success">{{ session('password_success') }}</div>
         @endif
@@ -35,6 +39,14 @@
                         <h2>{{ __('lf.LF_profile_title_student_information') }}</h2>
                     </div>
                     <span class="student-profile-status">{{ __('lf.LF_common_status_common_active') }}</span>
+                </div>
+
+                <div class="student-profile-avatar" data-avatar-editor>
+                    @include('partials.account.avatar', ['part' => 'photo', 'variant' => 'student', 'class' => 'student-profile-avatar__photo'])
+                    <div class="student-profile-avatar__body">
+                        <p class="student-form-label">{{ __('lf.LF_avatar_title') }}</p>
+                        @include('partials.account.avatar', ['part' => 'controls', 'variant' => 'student', 'updateUrl' => route('student.profile.avatar.update'), 'destroyUrl' => route('student.profile.avatar.destroy')])
+                    </div>
                 </div>
 
                 <form method="POST" action="{{ route('student.profile.update') }}">

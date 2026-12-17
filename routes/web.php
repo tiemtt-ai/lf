@@ -23,6 +23,7 @@ use App\Http\Controllers\TeacherCohortAttendanceController;
 use App\Http\Controllers\TeacherCohortJudgmentController;
 use App\Http\Controllers\TeacherPermissionGroupController;
 use App\Http\Controllers\TenantWebsiteController;
+use App\Http\Controllers\UserAvatarController;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Routing\Router;
@@ -175,6 +176,10 @@ Route::middleware([
     Route::patch('/my-account/password', [AdminProfileController::class, 'updatePassword'])
         ->name('my-account.password.update');
 
+    // Ảnh đại diện (ADR-0044): the signed-in account's own, nobody else's.
+    Route::post('/my-account/avatar', [UserAvatarController::class, 'update'])->name('my-account.avatar.update');
+    Route::delete('/my-account/avatar', [UserAvatarController::class, 'destroy'])->name('my-account.avatar.destroy');
+
     Route::get('/users', [UserController::class, 'index'])
         ->name('users.index');
 
@@ -249,6 +254,9 @@ Route::middleware([
 
     Route::patch('/profile/password', [RoleProfileController::class, 'updateTeacherPassword'])
         ->name('profile.password.update');
+
+    Route::post('/profile/avatar', [UserAvatarController::class, 'update'])->name('profile.avatar.update');
+    Route::delete('/profile/avatar', [UserAvatarController::class, 'destroy'])->name('profile.avatar.destroy');
 
     // Teacher Judgment surface (Course Scope Amendment, 2026-10-11).
     Route::get('/cohorts', [TeacherCohortJudgmentController::class, 'index'])->name('cohorts.index');
@@ -437,6 +445,9 @@ Route::middleware([
 
     Route::patch('/profile/password', [RoleProfileController::class, 'updateStudentPassword'])
         ->name('student.profile.password.update');
+
+    Route::post('/profile/avatar', [UserAvatarController::class, 'update'])->name('student.profile.avatar.update');
+    Route::delete('/profile/avatar', [UserAvatarController::class, 'destroy'])->name('student.profile.avatar.destroy');
 });
 
 /*

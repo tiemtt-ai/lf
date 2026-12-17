@@ -1,12 +1,12 @@
 # LF-Core-User.md
 
-Version: 1.4
+Version: 1.5
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-11-18
+Last Updated: 2026-12-16
 
 Document Path: core/LF-Core-User.md
 
@@ -416,11 +416,25 @@ gender
 
 ---
 
+## Avatar
+
+Ảnh đại diện theo [ADR-0044](../adr/ADR-0044-User-Avatar.md) (Approved
+2026-12-16): tối đa một ảnh mỗi tài khoản, thuộc tài khoản chứ không thuộc vai.
+Ảnh lưu ở Media bằng `media_file_usages` (`owner_type = avatar`,
+`owner_id = users.id`, `usage_type = avatar_image`); bảng `users` không có cột
+ảnh. Chỉ chính chủ đổi hoặc gỡ ảnh, ở trang hồ sơ của vai mình; ảnh là dữ liệu
+cá nhân, riêng tư, không chia sẻ.
+
+Đã triển khai 2026-12-16 (`UserAvatarService`): Đổi ảnh / Gỡ ảnh ở `/profile`,
+`/teacher/profile`, `/admin/my-account` (route `…/avatar`), ảnh hiện ở trang hồ
+sơ (bấm xem ảnh lớn) và nút tài khoản trên thanh đầu trang. Chưa có ảnh thì trang
+hồ sơ hiện chữ cái đầu của tên, nút tài khoản giữ biểu tượng người.
+
+---
+
 # Future Profile
 
 ```text
-avatar
-
 address
 
 country

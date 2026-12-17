@@ -106,6 +106,10 @@ html { scrollbar-gutter: stable; }
 
 #admin-app .admin-avatar{display:flex;align-items:center;justify-content:center;width:30px;height:30px;background:var(--admin-color-f0f2fa);border-radius:50%;color:var(--admin-color-485cc7);font-size:12px;flex:none}
 
+#admin-app .admin-avatar.has-photo{overflow:hidden}
+
+#admin-app .admin-avatar img{display:block;width:100%;height:100%;object-fit:cover}
+
 #admin-app .admin-user__text{font-size:12px;color:var(--admin-color-566176)}
 
 #admin-app .admin-user__text small{display:block;color:var(--admin-color-9299a6);font-size:11px}

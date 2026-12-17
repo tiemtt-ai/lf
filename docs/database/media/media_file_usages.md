@@ -1,12 +1,12 @@
 # Table: media_file_usages
 
-Version: 1.4
+Version: 1.5
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-14
+Last Updated: 2026-12-16
 
 Document Path: database/media/media_file_usages.md
 
@@ -45,6 +45,10 @@ hay S3.
   `assessment_quiz` (ảnh bìa của đề, chỉ với `usage_type = cover_image`, tối đa
   một usage `active` mỗi đề; không chụp vào phiên bản) được thêm theo
   [ADR-0036 Amendment 1.24](../../adr/ADR-0036-Assessment-Universal-Platform.md), 2026-12-14.
+  `avatar` (ảnh đại diện, `owner_id = users.id`, chỉ với `usage_type =
+  avatar_image`, tối đa một usage `active` mỗi người dùng, cùng `customer_id`
+  với người dùng; gỡ hoặc đổi ảnh thì usage cũ `detached` và tệp ảnh cũ bị xoá)
+  theo [ADR-0044](../../adr/ADR-0044-User-Avatar.md), 2026-12-16.
 * `course_category` occurs in the development database but is named by no
   approved document. It is registered as DOC-CONFLICT-0014 and is deliberately
   absent from the list above until the Media Domain Owner ratifies it. Do not

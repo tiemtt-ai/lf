@@ -171,6 +171,18 @@
     white-space: nowrap;
 }
 
+/* "Đúng · 0,3/0,3 điểm": the points after the verdict, a little lighter and set apart by a dot (rà UI 2026-12-16). */
+.lf-exam-state__points {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.lf-exam-state__points::before {
+    content: "·";
+    margin: 0 6px;
+    opacity: .6;
+}
+
 .lf-exam-state.is-active {
     color: var(--student-green-text);
     background: var(--student-green-soft);
@@ -810,8 +822,41 @@ li.lf-exam-option {
     letter-spacing: -.02em;
 }
 
+.lf-exam-timer {
+    /* Room for the warning wash; the negative margin keeps the digits in line with the label. */
+    width: fit-content;
+    padding: 2px 8px;
+    margin-left: -8px;
+    border-radius: 10px;
+    transition: color .2s ease, background .2s ease;
+}
+
+/* Two steps before time is up (rà UI 2026-12-16): orange from 10 minutes, red from 5 with "Sắp hết giờ" in words,
+   so the state is not told by colour alone. No blinking: it pulls the eye off the last questions. */
+/* The notice above a result, read at the size of the page's text, not the 12px of a form alert (rà UI 2026-12-16). */
+.lf-exam-flash {
+    padding: 14px 18px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.lf-exam-timer.is-caution {
+    color: var(--student-orange-dark);
+    background: var(--student-orange-soft);
+}
+
 .lf-exam-timer.is-warning {
     color: var(--student-danger-text);
+    background: var(--student-danger-soft);
+}
+
+.lf-exam-timer.is-warning::after {
+    content: attr(data-low-label);
+    display: block;
+    font-size: 12px;
+    line-height: 1.4;
+    font-weight: 700;
+    letter-spacing: 0;
 }
 
 .lf-exam-nav {
@@ -1014,6 +1059,19 @@ li.lf-exam-option {
     font-size: 44px;
     font-weight: 800;
     letter-spacing: -.03em;
+}
+
+.lf-exam-score__value.is-pending {
+    color: var(--student-primary-dark);
+    font-size: 36px;
+    letter-spacing: -.02em;
+}
+
+.lf-exam-score__out-of {
+    margin: 2px 0 0;
+    color: var(--student-text);
+    font-size: 16px;
+    font-weight: 700;
 }
 
 .lf-exam-score__value span {
@@ -1431,7 +1489,7 @@ li.lf-exam-option {
 }
 
 .lf-exam-stage__clock .lf-exam-timer {
-    margin: 0;
+    margin: 0 -8px 0 auto;
 }
 
 .lf-exam-stage__quizzes {
@@ -1844,9 +1902,12 @@ li.lf-exam-option {
     font-weight: 700;
 }
 
+/* Chosen: a soft border, not the primary one, which on a small pill read as a focus ring (rà UI 2026-12-16).
+   Keyboard focus keeps its own outline below. */
 .lf-exam-truth:has(input:checked) {
-    border-color: var(--student-primary);
+    border-color: color-mix(in srgb, var(--student-primary) 35%, var(--student-border));
     background: var(--student-primary-soft);
+    color: var(--student-primary);
 }
 
 .lf-exam-truth:has(input:focus-visible) {
@@ -1855,7 +1916,27 @@ li.lf-exam-option {
 }
 
 .lf-exam-truth input {
-    accent-color: var(--student-primary);
+    /* Drawn here, not the browser's radio: its checked state is a thick blue ring that read as focus
+       (rà UI 2026-12-16). Keyboard focus shows as the pill's outline above. */
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex: 0 0 auto;
+    appearance: none;
+    border: 1.5px solid var(--student-text-muted);
+    border-radius: 50%;
+    background: var(--student-surface);
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.lf-exam-truth input:focus {
+    outline: none;
+}
+
+.lf-exam-truth input:checked {
+    border-color: var(--student-primary);
+    box-shadow: inset 0 0 0 3px var(--student-surface);
+    background: var(--student-primary);
 }
 
 /* A field of the editor's preview width (.ui-markup-blank), not the browser's 20 characters: on a phone that

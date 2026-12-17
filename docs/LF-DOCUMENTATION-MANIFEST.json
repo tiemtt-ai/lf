@@ -5,7 +5,7 @@
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 390,
+  "document_count": 391,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -2203,6 +2203,58 @@
         "quality/LF-Regression-Audit.md",
         "adr/ADR-0033-Teacher-Permissions-And-Tenant-Owner.md",
         "business/LF-Navigation.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "adr/ADR-0044-User-Avatar.md",
+      "title": "ADR-0044 — Ảnh đại diện người dùng",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "user",
+        "media",
+        "privacy",
+        "ui"
+      ],
+      "keywords": {
+        "vi": [
+          "ảnh đại diện",
+          "avatar",
+          "hồ sơ cá nhân",
+          "thông tin cá nhân",
+          "xem ảnh lớn"
+        ],
+        "en": [
+          "avatar",
+          "profile photo",
+          "user profile",
+          "avatar upload",
+          "image viewer"
+        ]
+      },
+      "identifiers": [
+        "ADR-0044",
+        "avatar",
+        "avatar_image",
+        "/profile",
+        "/teacher/profile",
+        "/admin/my-account",
+        "RoleProfileController"
+      ],
+      "related_documents": [
+        "core/LF-Core-User.md",
+        "platform/LF-Media.md",
+        "database/media/media_file_usages.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "adr/ADR-0021-Media-Sharing-Within-Tenant.md",
+        "quality/LF-Regression-Audit.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

@@ -70,7 +70,7 @@
                             @if ($isNext)
                                 <p class="student-eyebrow">{{ __('lf.LF_assessment_composite_learner_break') }}</p>
                             @endif
-                            <p class="lf-exam-timer" data-exam-timer role="timer" aria-live="off">{{ sprintf('%02d:%02d', intdiv((int) $remainingSeconds, 60), (int) $remainingSeconds % 60) }}</p>
+                            <p class="lf-exam-timer" data-exam-timer data-low-label="{{ __('lf.LF_assessment_learner_time_low') }}" role="timer" aria-live="off">{{ sprintf('%02d:%02d', intdiv((int) $remainingSeconds, 60), (int) $remainingSeconds % 60) }}</p>
                             <p class="student-section-copy" data-exam-time-up hidden>{{ $isNext ? __('lf.LF_assessment_composite_learner_break_over') : __('lf.LF_assessment_composite_learner_time_up') }}</p>
                         </div>
                     @else

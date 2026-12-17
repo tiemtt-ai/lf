@@ -104,7 +104,8 @@
                         </details>
                         <details class="sb2b-account">
                             <summary aria-label="{{ __('lf.LF_student_site_account') }}">
-                                <span class="sb2b-account__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M4.7 20v-1.4a7.3 7.3 0 0 1 14.6 0V20"/></svg></span>
+                                @php($headerAvatarUrl = app(\App\Services\UserAvatarService::class)->url((int) \App\Support\TenantContext::customerId(), (int) $currentUser->id))
+                                <span @class(['sb2b-account__icon', 'has-photo' => $headerAvatarUrl]) aria-hidden="true">@if ($headerAvatarUrl)<img src="{{ $headerAvatarUrl }}" alt="">@else<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M4.7 20v-1.4a7.3 7.3 0 0 1 14.6 0V20"/></svg>@endif</span>
                                 <span class="sb2b-account__name">{{ $currentUser->name }}</span>
                                 <span class="sb2b-chevron" aria-hidden="true"></span>
                             </summary>
