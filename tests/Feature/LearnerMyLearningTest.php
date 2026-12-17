@@ -155,7 +155,13 @@ class LearnerMyLearningTest extends TestCase
 
         $html = $this->actingAs($this->student)->get(self::HOST.'/my-courses?category='.rawurlencode('Toán 7'))->assertOk()->getContent();
         $this->assertSame([$first], $this->ids($html, 'data-learn-course'));
-        $this->assertStringContainsString(__('lf.LF_my_learning_filter_count', ['count' => 1]), $html);
+        // The filter sits on the tab row, no "Lọc" popup and no "Xóa bộ lọc" (Owner 2026-12-17): the name clears with its own ×.
+        $this->assertStringContainsString('<form class="student-learn-filter"', $html);
+        $named = $this->actingAs($this->student)->get(self::HOST.'/my-courses?q=Toán')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#data-learn-filter-clear-search\s+title="'.preg_quote(__('lf.LF_my_learning_filter_clear_search')).'"#', $named);
+        // Hidden while there is no name (here: filtered by category only).
+        $this->assertMatchesRegularExpression('#data-learn-filter-clear-search[^>]*\shidden\s#', $html);
+        $this->assertDoesNotMatchRegularExpression('#data-learn-filter-clear-search[^>]*\shidden\s#', $named);
         $this->assertSame([$second, $first], $this->ids($this->actingAs($this->student)
             ->get(self::HOST.'/my-courses?category='.rawurlencode('Ngữ văn 7'))->getContent(), 'data-learn-course'));
     }

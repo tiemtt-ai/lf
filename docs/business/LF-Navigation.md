@@ -775,11 +775,16 @@ Nút nổi       AI Speak (khóa), lên đầu trang
 Trong "Khóa học của tôi": Đăng ký lại khóa hết hạn, Tư vấn 1:1 của lớp, tab Quan tâm và
 nút ♡ của Lớp học / Bài thi đều khóa. Ô và mục menu "Kết quả học tập" mở
 `/my-courses?tab=results` từ 2026-11-11 (ADR-0031). Quan tâm của Khóa học dùng
-được từ 2026-11-11 (ADR-0030 D4). "Lọc" tìm theo tên và danh mục
-trong nhóm đang xem; số đếm ở tab không đổi theo bộ lọc. Ô Danh mục có ở cả
+được từ 2026-11-11 (ADR-0030 D4). Bộ lọc tìm theo tên và danh mục
+trong nhóm đang xem; số đếm ở tab không đổi theo bộ lọc. Hai ô nằm ngay trên dòng
+tab, bên phải (không còn nút "Lọc" mở popup, 2026-12-17): chọn danh mục là lọc
+ngay, ô tên lọc khi nhấn Enter; không có nút "Xóa bộ lọc": ô tên có dấu × (chú
+thích "Xóa từ khóa tìm kiếm"), ô danh mục chọn "Tất cả danh mục"; màn hẹp thì hai ô
+thành một dòng trên các tab. Ô Danh mục có ở cả
 Khóa học, Lớp học và Bài thi, chỉ liệt kê danh mục của các mục trong nhóm đang
 xem: danh mục khóa học của Khóa học / Lớp học (không phải cấp độ), danh mục
-Kiểm tra của Bài thi; không có mục nào có danh mục thì ẩn ô (2026-12-16).
+Kiểm tra của Bài thi; không có mục nào có danh mục thì ẩn ô, chỉ một danh mục vẫn
+hiện (2026-12-16, 2026-12-17).
 Thẻ Bài thi hiện danh mục của đề bằng một chip xám, như trang Bài thi công khai.
 Thẻ Khóa học và Lớp học (cả ở trang Khóa học công khai) hiện danh mục rồi đến cấp
 độ, mỗi thứ một nhãn, như trang chi tiết khóa học.

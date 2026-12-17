@@ -8,7 +8,6 @@
     $variant = ['courses' => 'mk', 'classes' => 'mklive', 'exams' => 'exam'][$tab];
     $icon = fn (string $name, int $size = 23) => \App\Support\LearnerHubIcon::svg($name, $size);
     $lock = '<svg class="student-exam-lock" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg>';
-    $clearUrl = route('student.courses.index', ['tab' => $tab, 'view' => $view]);
 @endphp
     <section class="student-products student-products--{{ $variant }}">
         @include('tenant.my-learning.partials.hub-nav', ['tab' => $tab])
@@ -36,32 +35,36 @@
                     <button type="button" data-coming-soon aria-disabled="true">{{ __('lf.LF_my_learning_view_favorite') }} {!! $lock !!}</button>
                 @endunless
             </nav>
-            <div class="student-exam-filter" x-data="{ open: false }" x-on:keydown.escape.window="open = false" x-on:click.outside="open = false">
-                <button type="button" @class(['student-exam-filter__toggle', 'is-active' => $filter['count'] > 0])
-                        x-on:click="open = ! open; if (open) $nextTick(() => $refs.search.focus())" x-bind:aria-expanded="open.toString()" aria-expanded="false" aria-controls="learn-filter-panel">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-                    <span>{{ $filter['count'] ? __('lf.LF_my_learning_filter_count', ['count' => $filter['count']]) : __('lf.LF_my_learning_filter') }}</span>
-                </button>
-                <form id="learn-filter-panel" class="student-exam-filter__panel" method="GET" action="{{ route('student.courses.index') }}" x-show="open" x-cloak data-learn-filter>
-                    <input type="hidden" name="tab" value="{{ $tab }}">
-                    <input type="hidden" name="view" value="{{ $view }}">
-                    <label for="learn-filter-q">{{ __('lf.LF_my_learning_filter_search_'.$tab) }}</label>
-                    <input id="learn-filter-q" type="search" name="q" value="{{ $filter['q'] }}" placeholder="{{ __('lf.LF_my_learning_filter_placeholder') }}" maxlength="120" x-ref="search">
-                    @if ($filter['categories'] !== [])
-                        <label for="learn-filter-category">{{ __('lf.LF_my_learning_filter_category') }}</label>
-                        <select id="learn-filter-category" name="category">
-                            <option value="">{{ __('lf.LF_my_learning_filter_all_categories') }}</option>
-                            @foreach ($filter['categories'] as $category)
-                                <option value="{{ $category }}" @selected($filter['category'] === $category)>{{ $category }}</option>
-                            @endforeach
-                        </select>
-                    @endif
-                    <div class="student-exam-filter__actions">
-                        <a href="{{ $clearUrl }}">{{ __('lf.LF_my_learning_filter_clear') }}</a>
-                        <button type="submit">{{ __('lf.LF_my_learning_filter_apply') }}</button>
-                    </div>
-                </form>
-            </div>
+            {{-- The filter on the tab row itself, not behind a "Lọc" button (Owner 2026-12-17): a category filters at once,
+                 the name on Enter; the category whenever a card below has one, a single category included (Owner 2026-12-17). --}}
+            {{-- No "Xóa bộ lọc" (Owner 2026-12-17): the name clears with its own ×, the category with "Tất cả danh mục". --}}
+            <form class="student-learn-filter" method="GET" action="{{ route('student.courses.index') }}" role="search"
+                  x-data="{ q: '' }" x-init="q = $refs.q.value" data-learn-filter>
+                <input type="hidden" name="tab" value="{{ $tab }}">
+                <input type="hidden" name="view" value="{{ $view }}">
+                <label class="sr-only" for="learn-filter-q">{{ __('lf.LF_my_learning_filter_search_'.$tab) }}</label>
+                <span class="student-learn-filter__field">
+                    <input id="learn-filter-q" class="student-learn-filter__search" type="search" name="q" value="{{ $filter['q'] }}"
+                           placeholder="{{ __('lf.LF_my_learning_filter_placeholder') }}" maxlength="120" x-ref="q" x-model="q">
+                    <button type="button" class="student-learn-filter__clear-search" data-learn-filter-clear-search
+                            title="{{ __('lf.LF_my_learning_filter_clear_search') }}" aria-label="{{ __('lf.LF_my_learning_filter_clear_search') }}"
+                            @if ($filter['q'] === '') hidden @endif x-bind:hidden="q === ''"
+                            x-on:click="q = ''; $nextTick(() => {{ $filter['q'] !== '' ? '$el.form.requestSubmit()' : '$refs.q.focus()' }})">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
+                </span>
+                @if ($filter['categories'] !== [] || $filter['category'] !== '')
+                    <label class="sr-only" for="learn-filter-category">{{ __('lf.LF_my_learning_filter_category') }}</label>
+                    <select id="learn-filter-category" class="student-learn-filter__category" name="category" x-on:change="$el.form.requestSubmit()">
+                        {{-- "Danh mục" on a phone, where "Tất cả danh mục" is cut short (Owner 2026-12-17). --}}
+                        <option value="" x-data="{ phone: window.matchMedia('(max-width: 575px)') }"
+                                x-init="const label = () => $el.textContent = phone.matches ? @js(__('lf.LF_my_learning_filter_all_categories_short')) : @js(__('lf.LF_my_learning_filter_all_categories')); label(); phone.addEventListener('change', label)">{{ __('lf.LF_my_learning_filter_all_categories') }}</option>
+                        @foreach ($filter['categories'] as $category)
+                            <option value="{{ $category }}" @selected($filter['category'] === $category)>{{ $category }}</option>
+                        @endforeach
+                    </select>
+                @endif
+            </form>
         </div>
         @if ($filter['count'])
             <p class="student-products__description" data-learn-found>{{ __('lf.LF_my_learning_found', ['count' => $items->count()]) }}</p>
