@@ -57,12 +57,16 @@
                     </li>
                     <li>
                         {!! $factIcon('attempts') !!}
-                        <span>{{ $max === null ? __('lf.LF_my_learning_exam_attempts_short_unlimited', ['used' => $used]) : __('lf.LF_my_learning_exam_attempts_short', ['used' => $used, 'max' => $max]) }}</span>
+                        <span>{{ $max === null ? __('lf.LF_my_learning_exam_attempts_short_unlimited', ['used' => $used]) : __('lf.LF_my_learning_exam_attempts_short', ['used' => $used, 'max' => $max]) }}
                         {{-- An attempt in progress: "Đang làm dở" after the attempts, as "Đang sử dụng" on a course card, not a box
-                             over the buttons (Owner 2026-12-17); a test that can just be taken has no label. --}}
+                             over the buttons (Owner 2026-12-17); a test that can just be taken has no label. Used up, cancelled
+                             or stopped the same way, in grey (Owner 2026-12-17). Inside the text, so a narrow card moves it to the next line. --}}
                         @if ($tone === 'progress')
                             <span class="lf-my-exam__open lf-my-exam__open--progress" data-learn-exam-in-progress>{{ $state }}</span>
+                        @elseif ($tone === 'muted')
+                            <span class="lf-my-exam__open lf-my-exam__open--muted" data-learn-exam-ended>{{ $state }}</span>
                         @endif
+                        </span>
                     </li>
                     @if ($registration->assignment_id && $registration->assignment_due_at)
                         <li>
@@ -77,9 +81,9 @@
                         </li>
                     @endif
                 </ul>
-                {{-- The state in a box of its own colour over the buttons, whole, not a chip cut short in the top row
+                {{-- A warning, longer, in a box of its own colour over the buttons, whole, not a chip cut short in the top row
                      (rà UI 2026-12-17). --}}
-                @if ($state && $tone !== 'progress')
+                @if ($state && $tone === 'warn')
                     <p class="lf-my-exam__state lf-my-exam__state--{{ $tone }}" data-learn-exam-state><span class="lf-my-exam__state-dot" aria-hidden="true"></span>{{ $state }}</p>
                 @endif
                 {{-- Always the pair: the main action on the left, Kết quả on the right (locked until an attempt is handed in). --}}

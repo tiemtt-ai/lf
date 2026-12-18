@@ -28,6 +28,8 @@
 
     // An Enrollment that has run out or is suspended opens nothing ahead: no next Session, no countdown (display only).
     $hold = $class->access_hold ?? null;
+    // A class that has ended is review only (ADR-0022 Amendment 1.4): nothing can catch progress up, no Session is ahead.
+    $classEnded = $class->cohort_status === 'completed';
 
     // The Session to point at: the one running now, otherwise the next one still ahead.
     $entry = $hold ? null : $class->sessions->first(fn (object $s): bool => ($s->shown_status ?? $s->status) === 'live' && $s->ends_at->gt($now)) ?? $class->next_session;
@@ -75,9 +77,9 @@
                 @if ($class->level || $class->category)
                     <span class="student-tag-primary">{{ $class->category ?: \App\Services\LearnerMyLearningService::levelLabel($class->level) }}</span>
                 @endif
-                @foreach ($class->delivery_modes as $mode)
-                    <span class="student-tag-soft">{{ __('lf.LF_course_cohort_session_mode_'.$mode) }}</span>
-                @endforeach
+                @if ($class->delivery_label)
+                    <span class="student-tag-soft" data-learn-class-mode>{{ $class->delivery_label }}</span>
+                @endif
             </div>
             <h1 class="classroom-course-title" id="learn-class-title">{{ $class->name }}</h1>
             <p class="classroom-course-inst">
@@ -100,7 +102,7 @@
                         <span><i class="dp-dot current"></i>{{ __('lf.LF_my_learning_board_progress_current_legend', ['attended' => $class->session_attended, 'total' => $class->session_total]) }}</span>
                         <span><i class="dp-dot recommended"></i>{{ __('lf.LF_my_learning_board_progress_recommended_legend') }}</span>
                     </div>
-                    @if ($currentProgress < $recommendedProgress)
+                    @if ($currentProgress < $recommendedProgress && ! $classEnded)
                         <div class="dp-warning">⚠️ {{ __('lf.LF_my_learning_board_progress_warning', ['gap' => $recommendedProgress - $currentProgress]) }}</div>
                     @endif
                 </div>
@@ -112,7 +114,7 @@
                                 <span @class(['today-class-entry-badge', 'today-class-entry-badge--ongoing' => $entryLive])>{{ $entryBadge }}</span>
                             </div>
                         @endif
-                        <div class="today-class-entry-title">{{ $entry ? $entry->title : __('lf.LF_my_learning_class_next_none') }}</div>
+                        <div class="today-class-entry-title">{{ $entry ? $entry->title : __($classEnded && ! $hold ? 'lf.LF_my_learning_board_entry_class_ended_title' : 'lf.LF_my_learning_class_next_none') }}</div>
                         @if ($entry)
                             <div class="today-class-entry-time">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
@@ -125,7 +127,11 @@
                                 </a>
                             </div>
                         @else
-                            <div class="today-class-entry-time">{{ __($hold ? 'lf.LF_my_learning_board_entry_access_'.$hold : 'lf.LF_my_learning_board_entry_none_hint') }}</div>
+                            <div class="today-class-entry-time" data-learn-next-hint>{{ __(match (true) {
+                                $hold !== null => 'lf.LF_my_learning_board_entry_access_'.$hold,
+                                $classEnded => 'lf.LF_my_learning_board_entry_class_ended',
+                                default => 'lf.LF_my_learning_board_entry_none_hint',
+                            }) }}</div>
                         @endif
                     </div>
                 </div>

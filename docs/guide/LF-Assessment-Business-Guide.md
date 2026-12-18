@@ -246,9 +246,10 @@ tôi" (/assessments/my) gộp vào tab này; địa chỉ cũ dẫn sang đó. T
 chuông trên đầu trang. Mục **Đã kết thúc** gồm đề đã hết lượt và đăng ký đã huỷ;
 đăng ký huỷ chưa làm lượt nào bị ẩn khi đề đó còn hiện ở chỗ khác (lượt giao huỷ
 rồi giao lại), đề chỉ còn bản huỷ thì giữ một bản mới nhất. Trên thẻ đề, trạng
-thái (Lượt giao đã huỷ, Hết lượt…) nằm trong ô màu riêng ngay trên hai nút, không
-cắt chữ; đề đang làm dở có nhãn cam "Đang làm dở" sau dòng số lượt, đề làm được
-ngay không có nhãn.
+thái nằm thành nhãn nhỏ sau dòng số lượt: cam "Đang làm dở", xám cho "Lượt giao đã
+huỷ", "Hết lượt", "Đề đã ngừng"; thẻ hẹp thì nhãn xuống dòng. Chỉ cảnh báo (ví dụ đề
+chưa mở, đã đóng) còn nằm trong ô màu riêng ngay trên hai nút. Đề làm được ngay
+không có nhãn.
 Trên điện thoại, đề có ảnh bìa hiện ảnh đầy chiều ngang thẻ; đề dùng ảnh mặc định
 giữ ảnh nhỏ bên trái cạnh tên đề cho thẻ gọn (rà giao diện 2026-12-17).
 

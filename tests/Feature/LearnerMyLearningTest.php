@@ -267,6 +267,13 @@ class LearnerMyLearningTest extends TestCase
         $slug = (string) DB::table('core_course_products')->where('id', $product)->value('slug');
         $this->assertStringContainsString('href="'.route('tenant.courses.show', $slug).'" class="btn-enter-class btn-view-course" data-learn-class-course', $done);
         $this->assertStringNotContainsString('data-learn-class-course', $list);
+        // One tag for how the class meets: its one mode, or "Kết hợp" once Sessions mix modes (Owner 2026-12-17).
+        $mode = fn (string $html): array => preg_match_all('#data-learn-class-mode>([^<]*)<#', $html, $m) ? $m[1] : [];
+        $this->assertSame([__('lf.LF_course_cohort_session_mode_offline')], $mode($list));
+        DB::table('core_liveclass_sessions')->where('id', $next)->update(['delivery_mode' => 'online']);
+        $this->assertSame([__('lf.LF_my_learning_class_mode_mixed')], $mode($this->actingAs($this->student)->get(self::HOST.'/my-courses?tab=classes')->getContent()));
+        $this->assertSame([__('lf.LF_my_learning_class_mode_mixed')], $mode($this->actingAs($this->student)->get(self::HOST.'/my-courses/classes/'.$cohort)->getContent()));
+        DB::table('core_liveclass_sessions')->where('id', $next)->update(['delivery_mode' => 'offline']);
         // Class-based courses are not listed among self-paced courses.
         $this->assertSame([], $this->ids($this->actingAs($this->student)->get(self::HOST.'/my-courses')->getContent(), 'data-learn-course'));
 
@@ -929,9 +936,27 @@ class LearnerMyLearningTest extends TestCase
         $this->assertSame($before, (float) DB::table('core_course_progress')->where('enrollment_id', $enrollment)->value('progress_percentage'));
         $this->assertSame('completed', $status($done));
 
-        // A class still running shows no such notice.
+        // Nothing can catch up any more: no "behind the recommended progress" warning, and no "new sessions will come".
+        $page = $this->actingAs($this->student)->get(self::HOST.'/my-courses/classes/'.$cohort)->assertOk();
+        $page->assertDontSee('dp-warning', false)->assertDontSeeText(__('lf.LF_my_learning_board_entry_none_hint'))
+            ->assertSeeText(__('lf.LF_my_learning_board_entry_class_ended_title'))->assertSeeText(__('lf.LF_my_learning_board_entry_class_ended'));
+        // Its card in "Đã kết thúc" says so, as "Đang học" does on a class being learnt.
+        $this->actingAs($this->student)->get(self::HOST.'/my-courses?tab=classes&view=completed')->assertOk()
+            ->assertSee('data-learn-class-ended', false)->assertSeeText(__('lf.LF_my_learning_class_status_completed'))
+            ->assertDontSee('data-learn-class-in-use', false);
+
+        // An archived class is gone for its learners: no card, no page, and the course leads back to the classes tab.
+        DB::table('core_course_cohorts')->where('id', $cohort)->update(['status' => 'archived']);
+        $this->actingAs($this->student)->get(self::HOST.'/my-courses?tab=classes&view=completed')->assertOk()
+            ->assertDontSee('data-learn-class="'.$cohort.'"', false);
+        $this->actingAs($this->student)->get(self::HOST.'/my-courses/classes/'.$cohort)->assertNotFound();
+        $this->actingAs($this->student)->get(self::HOST.'/my-courses/'.$enrollment)
+            ->assertRedirect(route('student.courses.index', ['tab' => 'classes']));
+
+        // A class still running shows no such notice, and warns when the learner is behind.
         DB::table('core_course_cohorts')->where('id', $cohort)->update(['status' => 'active']);
-        $this->actingAs($this->student)->get(self::HOST.'/my-courses/classes/'.$cohort)->assertOk()->assertDontSee('data-learn-review-only', false);
+        $this->actingAs($this->student)->get(self::HOST.'/my-courses/classes/'.$cohort)->assertOk()
+            ->assertDontSee('data-learn-review-only', false)->assertSee('dp-warning', false);
     }
 
     public function test_a_class_whose_enrollment_ran_out_says_so_and_counts_down_to_nothing(): void

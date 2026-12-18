@@ -52,9 +52,7 @@
                     <div class="my-course-tags">
                         @if ($class->category)<span data-learn-category>{{ $class->category }}</span>@endif
                         @if ($level)<span>{{ $level }}</span>@endif
-                        @foreach ($class->delivery_modes as $mode)
-                            <span>{{ __('lf.LF_course_cohort_session_mode_'.$mode) }}</span>
-                        @endforeach
+                        @if ($class->delivery_label)<span data-learn-class-mode>{{ $class->delivery_label }}</span>@endif
                         @if ($hold)
                             <span class="{{ $hold === 'suspended' ? 'is-paused' : 'is-ended' }}" data-learn-access-hold="{{ $hold }}">{{ __('lf.LF_my_learning_class_access_'.$hold) }}</span>
                         @elseif ($class->live_session)
@@ -73,6 +71,9 @@
                         {{-- A class being learnt: "Đang học" after its period, as "Đang sử dụng" on a course card (rà UI 2026-12-17). --}}
                         @if ($class->group === 'current' && ! $hold && ! $notStarted)
                             <span class="my-course-in-use" data-learn-class-in-use>{{ __('lf.LF_my_learning_class_status_active') }}</span>
+                        @elseif ($class->group === 'completed')
+                            {{-- Its counterpart on an ended class (rà luồng lớp kết thúc 2026-12-17). --}}
+                            <span class="my-course-in-use is-ended" data-learn-class-ended>{{ __('lf.LF_my_learning_class_status_completed') }}</span>
                         @endif
                     </p>
                     <div class="my-progress-bar"><span style="width: {{ $class->schedule_rate }}%"></span></div>

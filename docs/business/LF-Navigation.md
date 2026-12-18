@@ -820,7 +820,7 @@ hiển thị theo LF). Chỉ đọc; không ghi tiến độ, không mở nội 
 /my-courses?tab=courses   Khóa học của tôi: Enrollment self_paced
                           Đang học / Đã hoàn thành / Hết hạn
 /my-courses?tab=classes   Lớp học của tôi: Cohort seat đang active
-                          Đang học / Đã kết thúc (Cohort completed hoặc archived)
+                          Đang học / Đã kết thúc (Cohort completed)
 /my-courses?tab=exams     Bài thi của tôi: Quiz registration
                           Còn hiệu lực / Đã kết thúc (hết lượt hoặc đã hủy)
 /my-courses/{enrollment}          chi tiết khóa: mục lục Version, trạng thái mở
@@ -831,7 +831,8 @@ hiển thị theo LF). Chỉ đọc; không ghi tiến độ, không mở nội 
 Quy tắc:
 
 * Chỉ Enrollment và Cohort seat của chính học viên trong tenant hiện tại; còn lại 404.
-* Enrollment `cancelled` không hiện; Cohort `draft` và seat đã rời lớp không hiện. Lớp của
+* Enrollment `cancelled` không hiện; Cohort `draft`, Cohort `archived` (ADR-0022 Amendment 1.4:
+  học viên không còn truy cập, trang lớp 404; sửa 2026-12-17) và seat đã rời lớp không hiện. Lớp của
   Enrollment `cancelled` cũng không hiện ở "Đã kết thúc" hay Kết quả học tập: học viên không xem
   lại lịch và chuyên cần của lớp đó (Owner xác nhận 2026-11-19).
 * Chuyển lớp dời chính seat sang lớp mới (ADR-0034), nên lớp cũ không còn ở Lớp học của học
@@ -848,6 +849,14 @@ Quy tắc:
   báo "Ghi danh của bạn đã hết hạn học từ {ngày}…", các buổi sắp tới không đếm ngược và không
   có nút. Học viên vẫn xem lại lịch và kết quả. Enrollment `suspended` hiện cùng cách với nhãn
   "Tạm dừng học" và dòng báo "Ghi danh của bạn đang tạm dừng… liên hệ trung tâm để học tiếp".
+* Nhãn hình thức học của lớp (thẻ và đầu trang lớp, Owner 2026-12-17): một nhãn duy nhất, là
+  hình thức chung của các buổi (bỏ buổi huỷ, không diễn ra; buổi tự học không có hình thức),
+  hoặc "Kết hợp" khi các buổi khác hình thức.
+* Thẻ lớp ở Đã kết thúc (2026-12-17): nhãn "Đã kết thúc" sau thời gian lớp (đối ứng "Đang học"),
+  thanh "Hoàn thành x%" và "Đã diễn ra {đã dạy}/{tổng} buổi · Chuyên cần y%" (số buổi lớp đã
+  dạy, không phải buổi học viên học; cả tab Đang học), nút "Xem lại lớp học" và "Chi tiết khóa
+  học" khi khóa còn trên catalogue. Trang lớp đã kết thúc không có cảnh báo "Thấp hơn tiến độ
+  khuyến nghị"; ô buổi tới ghi "Lớp học đã kết thúc" thay cho "Chưa có buổi học sắp tới".
 * Chuyên cần = Session có mặt hoặc đi muộn / Session đã diễn ra (bỏ `cancelled`,
   `no_show`, `draft`). Giờ Session đọc theo `timezone` của chính dòng đó. Từ 2026-11-18
   "đã diễn ra" là Session `completed`; buổi `live` và buổi `scheduled` đã qua giờ chưa tính

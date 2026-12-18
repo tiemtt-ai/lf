@@ -471,6 +471,9 @@ class AssessmentLearnerTest extends TestCase
         $this->assertStringContainsString('/assessments/attempts/'.$attempt.'/result', $ended);
         $this->assertStringNotContainsString('data-learn-exam-start', $ended);
         $this->assertStringContainsString('data-learn-exam-result', $ended);
+        // Used up: a grey label after the attempts, as "Đang làm dở", not a box over the buttons (Owner 2026-12-17).
+        $this->assertMatchesRegularExpression('#data-learn-exam-ended>[^<]+<#', $ended);
+        $this->assertStringNotContainsString('data-learn-exam-state', $ended);
 
         $other = $this->createUser($this->customerId, 'student');
         $this->actingAs($other)->get(self::SITE.'/my-courses?tab=exams&view=ended')->assertOk()

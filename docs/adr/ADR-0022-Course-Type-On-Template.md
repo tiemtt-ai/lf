@@ -945,6 +945,14 @@ Triển khai ngày 2026-11-18, không migration:
 * Test: `LearnerMyLearningTest::test_a_class_that_has_ended_is_review_only`,
   `CourseQuizActivityTest::test_a_class_that_has_ended_starts_no_new_attempt_and_adds_no_progress`.
 
+Bổ sung 2026-12-17 (rà luồng lớp kết thúc, Owner "Sửa cả 4"), không migration:
+
+* Lớp `archived` không còn ở Lớp học của học viên và trang lớp trả 404, đúng câu "học viên
+  không còn truy cập" ở trên (trước đó danh sách gộp lớp `archived` vào "Đã kết thúc" mà nội
+  dung đều khóa). `LearnerMyLearningService::seatQuery()` bỏ `archived`.
+* Trang lớp `completed` không còn cảnh báo "Thấp hơn tiến độ khuyến nghị" và ô buổi tới báo lớp
+  đã kết thúc; thẻ có nhãn "Đã kết thúc". Test: như trên.
+
 # Amendment 1.5 — Học viên lớp chỉ học ở trang lớp (Approved 2026-11-19, đã triển khai 2026-11-19)
 
 Owner duyệt ngày 2026-11-19 ("Có, chuyển hướng"; "chú ý ko có trang ẩn, luồng ẩn"; "Có, thêm

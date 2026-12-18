@@ -368,6 +368,7 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .my-course-content p:not(:last-of-type){ margin-bottom: 8px; }
 /* "Đang học" after a class's period (rà UI 2026-12-17), coloured as "Đang sử dụng" on a course card. */
 .standard-b2b-site .my-course-content .my-course-in-use{ display: inline-flex; align-items: center; margin-left: 6px; padding: 2px 8px; border-radius: 6px; background: #edf7e7; color: #477b14; font-size: 12px; line-height: 1.4; white-space: nowrap; vertical-align: 1px; }
+.standard-b2b-site .my-course-content .my-course-in-use.is-ended{ background: #f1f5f9; color: #475569; }
 .standard-b2b-site .my-progress-bar{ height: 8px; border-radius: 999px; background: #f1f5f9; overflow: hidden; margin-top: 14px; }
 .standard-b2b-site .my-progress-bar span{ display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary, #1e5fbe), #ff5600); }
 .standard-b2b-site .my-progress-info{ display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; }
@@ -732,8 +733,9 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .lf-my-exam__facts li{display:flex;align-items:center;gap:8px;min-width:0}
 /* "Đang làm dở" after the attempts of a test with an attempt in progress (Owner 2026-12-17), shaped as "Đang sử dụng" on a
    course card, in the amber of the in-progress state. */
-.standard-b2b-site .lf-my-exam__facts .lf-my-exam__open{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:#edf7e7;color:#477b14;font-size:12px;line-height:1.4;white-space:nowrap}
+.standard-b2b-site .lf-my-exam__facts .lf-my-exam__open{display:inline-flex;align-items:center;margin-left:2px;vertical-align:1px;padding:2px 8px;border-radius:6px;background:#edf7e7;color:#477b14;font-size:12px;line-height:1.4;white-space:nowrap}
 .standard-b2b-site .lf-my-exam__facts .lf-my-exam__open--progress{background:#fff1d6;color:#9a5a06}
+.standard-b2b-site .lf-my-exam__facts .lf-my-exam__open--muted{background:#e9edf3;color:#56637a}
 .standard-b2b-site .lf-my-exam__facts svg{width:17px;height:17px;flex-shrink:0;fill:none;stroke:#8995aa;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .standard-b2b-site .lf-my-exam__facts li.lf-my-exam__score{margin-top:2px;padding:8px 10px;border-radius:9px;background:#edf7e5;color:#477a13}
 .standard-b2b-site .lf-my-exam__facts li.lf-my-exam__score svg{stroke:#5b9a1c}

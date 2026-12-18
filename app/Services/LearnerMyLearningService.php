@@ -326,7 +326,7 @@ class LearnerMyLearningService
             $this->markAccessEnded($row, $now);
             $row->teachers = $teachers->get($row->cohort_id, collect())->all();
             $this->summarizeSessions($customerId, $row, $sessions->get($row->cohort_id, collect()), $attended[$row->enrollment_id] ?? [], $now);
-            $row->group = in_array($row->cohort_status, ['completed', 'archived'], true) ? 'completed' : 'current';
+            $row->group = $row->cohort_status === 'completed' ? 'completed' : 'current';
             $row->catalogue_url = $this->catalogueUrl($row);
         });
 
@@ -531,7 +531,8 @@ class LearnerMyLearningService
             ->where('seats.status', 'active')
             ->whereNull('seats.left_at')
             ->whereNotIn('enrollments.status', self::HIDDEN_ENROLLMENT_STATUSES)
-            ->whereNotIn('cohorts.status', ['draft'])
+            // An archived class is gone for its learners (ADR-0022 Amendment 1.4): no card, no class page.
+            ->whereNotIn('cohorts.status', ['draft', 'archived'])
             ->select('seats.id as seat_id', 'seats.cohort_id', 'seats.enrollment_id', 'seats.joined_at',
                 'cohorts.name', 'cohorts.code', 'cohorts.status as cohort_status', 'cohorts.start_date', 'cohorts.end_date',
                 'cohorts.default_meeting_url', 'products.title as product_title', 'versions.title_snapshot as version_title',
@@ -609,6 +610,12 @@ class LearnerMyLearningService
         $row->next_session = $sessions->first(fn (object $s): bool => $s->status === 'scheduled' && $s->ends_at->gt($now));
         // A self-study Session has no delivery mode.
         $row->delivery_modes = $counted->pluck('delivery_mode')->filter()->unique()->values()->all();
+        // One tag for how the class meets (Owner 2026-12-17): its one mode, or "Kết hợp" when Sessions mix modes.
+        $row->delivery_label = match (count($row->delivery_modes)) {
+            0 => null,
+            1 => __('lf.LF_course_cohort_session_mode_'.$row->delivery_modes[0]),
+            default => __('lf.LF_my_learning_class_mode_mixed'),
+        };
     }
 
     /** @return array<int, array<int, int>> the Sessions each Enrollment was present or late at */
