@@ -1,8 +1,8 @@
 /*
- * UI Kit foldable list filter bar (`.mk-tablebar--fold`, Owner decision 2026-12-12; the enrollment, quiz, question bank and course product lists):
+ * UI Kit foldable list filter bar (`.mk-tablebar--fold`, Owner decision 2026-12-12; every admin and teacher list since 2026-12-21):
  *   row 1  the filter fields that fit on one line, then the more-filters link with the number of folded fields when some do not,
  *          then the clear-filters button;
- *   row 2  the list buttons (`.mk-table-top__actions`), always on their own row (CSS).
+ *   row 2  the list buttons (`.mk-table-top__actions`); they stay on row 1 while no field is folded and they fit (CSS).
  * The link shows the folded fields (they wrap onto more rows) and becomes the fewer-filters link. Hidden fields still filter:
  * they are only out of sight. The bar opens by itself when a hidden field holds a value, and remembers being opened
  * for the page (sessionStorage), so a reload or a pagination link does not fold away a filter in use.
@@ -23,8 +23,8 @@
     const fieldsOf = bar => [...bar.querySelectorAll(FIELD)].filter(field => !field.parentElement?.closest(FIELD));
 
     // A field filters when its value differs from the first choice (the "all" option), its search box is not empty or a
-    // checkbox of its multi-select is ticked.
-    const isActive = field => [...field.querySelectorAll('select, input')].some(input => {
+    // checkbox of its multi-select is ticked. `data-filter-idle` on the field: the server says it holds the list's own default.
+    const isActive = field => !field.hasAttribute?.('data-filter-idle') && [...field.querySelectorAll('select, input')].some(input => {
         if (input.hasAttribute?.('data-ms-search')) return false;
         if (input.tagName === 'SELECT') return input.value !== (input.options?.[0]?.value ?? '');
         if (input.type === 'checkbox' || input.type === 'radio') return Boolean(input.checked);
@@ -73,7 +73,7 @@
         const toggle = bar.querySelector('[data-ui-filter-more]');
         if (!toggle) return null;
         const storage = (() => { try { return win.sessionStorage ?? null; } catch (error) { return null; } })();
-        const remember = value => { try { storage?.setItem(storageKey(win), value ? '1' : '0'); } catch (error) { /* private mode */ } };
+        const remember = value => { try { storage?.setItem(storageKey(win), value ? '1' : '0'); } catch (error) { /* storage blocked by the browser */ } };
 
         const setOpen = value => {
             if (value) bar.setAttribute(OPEN, ''); else bar.removeAttribute(OPEN);

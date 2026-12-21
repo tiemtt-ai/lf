@@ -1989,11 +1989,16 @@
 .lf-admin-ui .mk-filter-form { display: contents; }
 .lf-admin-ui .mk-table-top__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .lf-admin-ui .mk-tablebar[data-wrapped] .mk-table-top__actions { margin-left: 0; }
-/* Foldable filter bar (Owner decision 2026-12-12; the enrollment, quiz, question bank and course product lists): row 1 = the fields that fit on one line, then
-   "Thêm bộ lọc (N)" (<x-ui-filter-more>, admin-ui-kit-filterbar.js folds the rest) and "Xóa bộ lọc"; row 2 = the list buttons, always
-   on their own row, left-aligned. Opened, every field shows (wrapping onto more rows) and the link reads "Thu gọn". */
+/* Foldable filter bar (Owner decision 2026-12-12; every admin and teacher list since 2026-12-21): row 1 = the fields that fit on one line, then
+   "Thêm bộ lọc (N)" (<x-ui-filter-more>, admin-ui-kit-filterbar.js folds the rest) and "Xóa bộ lọc"; row 2 = the list buttons,
+   left-aligned. Opened, every field shows (wrapping onto more rows) and the link reads "Thu gọn". */
 .lf-admin-ui .mk-tablebar--fold > .mk-table-top__actions { order: 3; flex: 1 1 100%; margin-left: 0; }
+/* While no field is folded or opened, the buttons stay on the filter row, at its right, if everything fits (Owner 2026-12-21); `data-wrapped`:
+   they did not fit (admin-ui-kit-row-actions.js). */
+.lf-admin-ui .mk-tablebar--fold:has(.mk-filter-more[hidden]) > .mk-table-top__actions { flex: 0 1 auto; }
+.lf-admin-ui .mk-tablebar--fold:not([data-wrapped]):has(.mk-filter-more[hidden]) > .mk-table-top__actions { margin-left: auto; }
 .lf-admin-ui .mk-tablebar--fold [data-ui-live-region="clear-filters"] > * { order: 2; }
+.lf-admin-ui .mk-tablebar--fold .mk-search[data-filter-overflow] { display: none; }
 .lf-admin-ui .mk-filter-more { order: 1; display: inline-flex; align-items: center; gap: 4px; height: var(--ui-control-height); padding: 0 2px; border: 0; background: none; color: var(--ui-primary); font: 14px/20px var(--ui-font-family); white-space: nowrap; cursor: pointer; }
 .lf-admin-ui .mk-filter-more[hidden] { display: none; }
 .lf-admin-ui .mk-filter-more:hover { text-decoration: underline; }
@@ -4243,6 +4248,8 @@
 /* Thống kê: the points first, then "Tỉ lệ điểm 16,7%" with its tip on the line under them (rà UI 2026-12-17). */
 .lf-admin-ui .ui-stat-rate { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .lf-admin-ui .ui-result-table.ui-asm-table--wide { min-width: 960px; }
+/* With Xếp loại the fixed columns alone take 980px: the quiz column keeps 140px and a narrower card scrolls sideways (2026-12-21). */
+.lf-admin-ui .ui-result-table--grade.ui-asm-table--wide { min-width: 1120px; }
 /* The four filters share one row from ~900px; under 520px each takes its own row (UI Kit list rule). */
 .lf-admin-ui .ui-result-filterbar .mk-search { flex: 1 1 170px; max-width: 240px; }
 .lf-admin-ui .ui-result-filterbar .mk-search:first-child { flex: 1 1 240px; max-width: 360px; }

@@ -51,10 +51,9 @@
 
     <section class="mk-section" aria-labelledby="admin-page-title">
 
-        <div class="mk-tablebar mk-tablebar--filters">
+        {{-- Foldable filter bar, as every list (Owner 2026-12-21); the list buttons stay on that row while they fit. --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold">
             <form class="mk-filter-form" method="GET" action="{{ route('admin.users.index') }}" data-ui-live-filter>
-                <input type="hidden" name="role" value="{{ $role }}">
-
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="keyword">{{ __('lf.LF_admin_user_search_label') }}</label>
                     <div class="ui-search">
@@ -82,6 +81,9 @@
                         </a>
                     @endif
                 </span>
+                <input type="hidden" name="role" value="{{ $role }}">
+
+                <x-ui-filter-more />
             </form>
 
             <div class="mk-table-top__actions" data-ui-live-region="toolbar">

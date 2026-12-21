@@ -39,11 +39,9 @@
     </div>
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters ui-result-filterbar">
+        {{-- Foldable filter bar, as Giao bài (Owner 2026-12-21): the filters and "Xóa bộ lọc" on one row. --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold ui-result-filterbar">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" role="search" data-ui-live-filter>
-                @if ($filters['tab'] === 'pending')
-                    <input type="hidden" name="tab" value="pending">
-                @endif
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-result-keyword">{{ __('lf.LF_common_button_search') }}</label>
                     <div class="ui-search">
@@ -90,7 +88,8 @@
                     </select>
                 </div>
                 @endif
-                <div class="ui-field mk-search">
+                {{-- data-filter-idle: the list's own default (a teacher's pending list) is no filter in use, so it does not open the bar. --}}
+                <div class="ui-field mk-search" @if ($filters['grader'] === $defaultGrader) data-filter-idle @endif>
                     <label class="ui-field__label ui-sr-only" for="assessment-result-grader">{{ __('lf.LF_assessment_grader_column') }}</label>
                     <select id="assessment-result-grader" name="grader" data-ui-kit-select {!! $selectLabels !!}>
                         @foreach ($graderOptions as $value => $label)
@@ -105,10 +104,15 @@
                         </a>
                     @endif
                 </span>
+                @if ($filters['tab'] === 'pending')
+                    <input type="hidden" name="tab" value="pending">
+                @endif
+
+                <x-ui-filter-more />
             </form>
 
             <div class="mk-table-top__actions">
-                {{-- The list buttons under the filters, as on the other lists (UI Kit, rà UI 2026-12-12): Xuất Excel follows the
+                {{-- The list buttons, as on the other lists (UI Kit, rà UI 2026-12-12): Xuất Excel follows the
                      current tab and filters after a live search (live slot). --}}
                 <span class="ui-live-slot" data-ui-live-region="export">
                     <a class="ui-button ui-button--outline cursor-interaction" download
@@ -121,7 +125,7 @@
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ __('lf.LF_navigation_menu_assessment_results') }}" tabindex="0">
-            <table class="ui-asm-table ui-asm-table--wide ui-result-table" aria-labelledby="admin-page-title">
+            <table @class(['ui-asm-table', 'ui-asm-table--wide', 'ui-result-table', 'ui-result-table--grade' => $gradeShown]) aria-labelledby="admin-page-title">
                 <colgroup>
                     <col class="ui-result-col-sequence">
                     <col class="ui-result-col-student">

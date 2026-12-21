@@ -30,7 +30,8 @@
     <x-ui-list-head :title="__('lf.LF_learning_index_title')" :text="__('lf.LF_learning_manual_help')" />
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters">
+        {{-- Foldable filter bar, as every list (Owner 2026-12-21); the list buttons stay on that row while they fit. --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold">
             <form class="mk-filter-form" method="GET" action="{{ route('admin.learning-frameworks.index') }}" role="search" data-ui-live-filter>
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="framework-keyword">{{ __('lf.LF_common_button_search') }}</label>
@@ -48,6 +49,8 @@
                         <a class="ui-button ui-button--text cursor-interaction" href="{{ route('admin.learning-frameworks.index') }}">{{ __('lf.LF_learning_index_clear') }}</a>
                     @endif
                 </span>
+
+                <x-ui-filter-more />
             </form>
 
             <x-ui-list-toolbar :url="route('admin.learning-frameworks.bulk-destroy')" name="ids[]"

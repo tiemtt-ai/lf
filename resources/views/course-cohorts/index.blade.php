@@ -36,7 +36,8 @@
     @include('course-cohorts.partials.tabs', ['activeTab' => 'cohorts'])
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters ui-enroll-filterbar">
+        {{-- Foldable filter bar, as every list (Owner 2026-12-21); the list buttons stay on that row while they fit. --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold ui-enroll-filterbar">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" data-ui-live-filter>
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="keyword">{{ __('lf.LF_course_cohort_common_keyword') }}</label>
@@ -66,6 +67,8 @@
                         <a class="ui-button ui-button--text cursor-interaction" href="{{ route($routePrefix.'.index') }}">{{ __('lf.LF_course_cohort_common_clear_filters') }}</a>
                     @endif
                 </span>
+
+                <x-ui-filter-more />
             </form>
 
             <x-ui-list-toolbar :url="route($routePrefix.'.bulk-destroy')" name="ids[]"

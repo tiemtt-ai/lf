@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import '../../resources/js/admin-ui-kit-filterbar.js';
 
 const { init, layout, isActive } = globalThis.LFUiKitFilterBar;
@@ -130,8 +131,23 @@ test('what counts as a filter in use', () => {
     const select = value => ({ tagName: 'SELECT', value, options: [{ value: '' }, { value: 'x' }], hasAttribute: () => false });
     assert.equal(isActive(field([select('')])), false);
     assert.equal(isActive(field([select('x')])), true);
+    assert.equal(isActive({ ...field([select('x')]), hasAttribute: name => name === 'data-filter-idle' }), false);
     assert.equal(isActive(field([{ tagName: 'INPUT', type: 'search', value: '  ', hasAttribute: () => false }])), false);
     assert.equal(isActive(field([{ tagName: 'INPUT', type: 'search', value: 'abc', hasAttribute: () => false }])), true);
     assert.equal(isActive(field([{ tagName: 'INPUT', type: 'search', value: 'abc', hasAttribute: name => name === 'data-ms-search' }])), false, 'a multi-select panel search is not a filter');
     assert.equal(isActive(field([{ tagName: 'INPUT', type: 'checkbox', checked: true, hasAttribute: () => false }])), true);
+});
+
+// The script only marks the folded fields; the kit CSS takes them out of sight (the rule was once lost in a restyle, 2026-12-21).
+test('the kit CSS hides the fields the script folds', () => {
+    const css = readFileSync(new URL('../../resources/css/admin/admin-ui-kit.css', import.meta.url), 'utf8');
+    assert.match(css, /\.mk-tablebar--fold \.mk-search\[data-filter-overflow\]\s*\{\s*display:\s*none/);
+});
+
+test('every list with "Xóa bộ lọc" uses the foldable bar', () => {
+    const views = new URL('../../resources/views/', import.meta.url);
+    const lists = readdirSync(views, { recursive: true }).filter(name => name.endsWith('.blade.php'))
+        .map(name => [name, readFileSync(new URL(name, views), 'utf8')]).filter(([, html]) => html.includes('data-ui-live-region="clear-filters"'));
+    assert.ok(lists.length >= 17);
+    assert.deepEqual(lists.filter(([, html]) => !html.includes('mk-tablebar--fold') || !html.includes('<x-ui-filter-more />')).map(([name]) => name), []);
 });

@@ -37,7 +37,8 @@
     <x-ui-list-head :title="__('lf.LF_course_category_index_heading')" :text="__('lf.LF_course_category_index_description')" />
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters">
+        {{-- Foldable filter bar, as every list (Owner 2026-12-21); the list buttons stay on that row while they fit. --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold">
         <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" data-ui-live-filter>
             <div class="ui-field mk-search">
                 <label class="ui-field__label ui-sr-only" for="keyword">
@@ -108,6 +109,8 @@
                     </a>
                 @endif
             </span>
+
+            <x-ui-filter-more />
         </form>
 
     @if ($canManage)

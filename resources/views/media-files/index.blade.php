@@ -153,10 +153,9 @@
 
     <section class="mk-section" aria-labelledby="admin-page-title">
 
-        <div class="mk-tablebar mk-tablebar--filters ui-media-filters">
+        {{-- Foldable filter bar, as every list (Owner 2026-12-21); the list buttons stay on that row while they fit. --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold ui-media-filters">
         <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.media.index') }}" data-ui-live-filter>
-            <input type="hidden" name="tab" value="{{ $tab }}">
-
             <div class="ui-field mk-search">
                 <label class="ui-field__label ui-sr-only" for="keyword">{{ __('lf.LF_media_file_common_keyword') }}</label>
                 <div class="ui-search">
@@ -245,6 +244,9 @@
                     </a>
                 @endif
             </span>
+            <input type="hidden" name="tab" value="{{ $tab }}">
+
+            <x-ui-filter-more />
         </form>
 
         <x-ui-list-toolbar :url="route($routePrefix.'.media.bulk-destroy', $listFilters)" name="media_ids[]"

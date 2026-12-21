@@ -52,10 +52,10 @@
                 </a>
             @endforeach
         </nav>
-        <div class="mk-tablebar mk-tablebar--filters">
+        {{-- Foldable filter bar, as the other tabs of Kết quả (Owner 2026-12-21). --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold ui-result-filterbar">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" data-ui-live-filter
                   x-data x-on:change="$event.target.name === 'date' && $el.requestSubmit()">
-                <input type="hidden" name="view" value="{{ $view }}">
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-interview-filter-quiz">{{ __('lf.LF_assessment_registration_quiz') }}</label>
                     <select id="assessment-interview-filter-quiz" name="quiz_id" data-ui-kit-select {!! $selectLabels !!}>
@@ -87,6 +87,9 @@
                         <a class="ui-button ui-button--text cursor-interaction" href="{{ route($routePrefix.'.index', ['view' => $view]) }}">{{ __('lf.LF_assessment_category_clear_filters') }}</a>
                     @endif
                 </span>
+                <input type="hidden" name="view" value="{{ $view }}">
+
+                <x-ui-filter-more />
             </form>
         </div>
 

@@ -140,7 +140,7 @@ class AssessmentGradeScaleTest extends TestCase
 
         // Kết quả: a column, and a filter once the quiz is chosen.
         $this->actingAs($this->admin)->get(self::ADMIN.'/results')->assertOk()
-            ->assertSee('data-result-grade', false)->assertDontSee('id="assessment-result-grade"', false);
+            ->assertSee('data-result-grade', false)->assertSee('ui-result-table--grade', false)->assertDontSee('id="assessment-result-grade"', false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/results?quiz_id='.$quiz)->assertOk()
             ->assertSee('id="assessment-result-grade"', false)->assertSee('<option value="Giỏi"', false);
         $this->actingAs($this->admin)->get(self::ADMIN.'/results?quiz_id='.$quiz.'&grade=Gi%E1%BB%8Fi')->assertOk()
@@ -191,7 +191,7 @@ class AssessmentGradeScaleTest extends TestCase
         $this->assertNull(DB::table('core_assessment_attempts')->where('id', $other)->value('grade_label'));
         $this->assertSame([], app(AssessmentStatisticsService::class)->forQuiz($this->customerId, $this->admin, $plain)['grades']);
         $this->actingAs($this->admin)->get(self::ADMIN.'/results?quiz_id='.$plain)->assertOk()
-            ->assertDontSee('data-result-grade', false)->assertDontSee('id="assessment-result-grade"', false);
+            ->assertDontSee('data-result-grade', false)->assertDontSee('ui-result-table--grade', false)->assertDontSee('id="assessment-result-grade"', false);
     }
 
     public function test_xem_thang_shows_the_frozen_scale_and_edits_only_through_the_quiz(): void

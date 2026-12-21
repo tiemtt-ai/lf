@@ -31,7 +31,9 @@
     </div>
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters">
+        {{-- Foldable filter bar with the narrower fields of Kết quả, the same on both tabs of Giao bài (Owner 2026-12-21): the filters
+             and "Xóa bộ lọc" keep one row at 1280px. --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold ui-result-filterbar">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" role="search" data-ui-live-filter>
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-assignment-keyword">{{ __('lf.LF_common_button_search') }}</label>
@@ -71,6 +73,8 @@
                         </a>
                     @endif
                 </span>
+
+                <x-ui-filter-more />
             </form>
 
             <div class="mk-table-top__actions">
