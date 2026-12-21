@@ -282,6 +282,18 @@
     color: var(--ui-primary);
     border-color: var(--ui-primary)
 }
+/* A secondary act beside form fields, as "Xóa bộ lọc" in every filter bar (Owner 2026-12-21): a link's look, a button's height. */
+.lf-admin-ui .ui-button--text {
+    padding-inline: 2px;
+    border-color: transparent;
+    background: none;
+    color: var(--ui-primary);
+    white-space: nowrap
+}
+.lf-admin-ui .ui-button--text:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline
+}
 .lf-admin-ui .ui-button--danger-outline {
     color: var(--ui-button-danger);
     border-color: var(--ui-button-danger);
@@ -1977,18 +1989,18 @@
 .lf-admin-ui .mk-filter-form { display: contents; }
 .lf-admin-ui .mk-table-top__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .lf-admin-ui .mk-tablebar[data-wrapped] .mk-table-top__actions { margin-left: 0; }
-/* Foldable filter bar (Owner decision 2026-12-12; the enrollment, quiz and course product lists): row 1 = the fields that fit on one line, then
+/* Foldable filter bar (Owner decision 2026-12-12; the enrollment, quiz, question bank and course product lists): row 1 = the fields that fit on one line, then
    "Thêm bộ lọc (N)" (<x-ui-filter-more>, admin-ui-kit-filterbar.js folds the rest) and "Xóa bộ lọc"; row 2 = the list buttons, always
    on their own row, left-aligned. Opened, every field shows (wrapping onto more rows) and the link reads "Thu gọn". */
 .lf-admin-ui .mk-tablebar--fold > .mk-table-top__actions { order: 3; flex: 1 1 100%; margin-left: 0; }
 .lf-admin-ui .mk-tablebar--fold [data-ui-live-region="clear-filters"] > * { order: 2; }
-.lf-admin-ui .mk-tablebar--fold .mk-search[data-filter-overflow] { display: none; }
 .lf-admin-ui .mk-filter-more { order: 1; display: inline-flex; align-items: center; gap: 4px; height: var(--ui-control-height); padding: 0 2px; border: 0; background: none; color: var(--ui-primary); font: 14px/20px var(--ui-font-family); white-space: nowrap; cursor: pointer; }
 .lf-admin-ui .mk-filter-more[hidden] { display: none; }
 .lf-admin-ui .mk-filter-more:hover { text-decoration: underline; }
 .lf-admin-ui .mk-filter-more:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; border-radius: 4px; }
 .lf-admin-ui .mk-filter-more .ui-icon { width: 16px; height: 16px; transition: transform .15s; }
 .lf-admin-ui .mk-filter-more[aria-expanded=true] .ui-icon { transform: rotate(180deg); }
+@media(pointer:coarse) { .lf-admin-ui .mk-filter-more { min-height: 44px; } } /* as tall as the kit buttons there, so it lines up with "Xóa bộ lọc" */
 @media (prefers-reduced-motion: reduce) { .lf-admin-ui .mk-filter-more .ui-icon { transition: none; } }
 .lf-admin-ui[aria-busy=true] [data-ui-live-region=table] { opacity: .6; transition: opacity .12s; }
 .lf-admin-ui .mk-col-secondary { width: 26%; }
@@ -4672,10 +4684,6 @@
 .lf-admin-ui .ui-category-name { position: relative; padding-left: calc(var(--ui-category-indent, 0) * 22px); }
 .lf-admin-ui .ui-category-name.is-child::before { content: ""; position: absolute; left: calc(var(--ui-category-indent) * 22px - 14px); top: 2px; width: 8px; height: 9px; border-left: 1px solid var(--ui-color-aeb7e8); border-bottom: 1px solid var(--ui-color-aeb7e8); }
 .lf-admin-ui .ui-category-col-usage { width: 160px; }
-/* Tiêu chí chấm (ADR-0026 Amendment 1.1): four filters (search, Danh mục, Kỹ năng, Trạng thái) keep one row with Thêm / Xóa at 1280px. */
-.lf-admin-ui .ui-rubric-filterbar .mk-search { flex: 1 1 150px; max-width: 190px; }
-.lf-admin-ui .ui-rubric-filterbar .mk-search:first-child { flex: 1 1 200px; max-width: 280px; }
-@media (max-width: 520px) { .lf-admin-ui .ui-rubric-filterbar .mk-search, .lf-admin-ui .ui-rubric-filterbar .mk-search:first-child { flex-basis: 100%; max-width: none; } }
 
 /* Ngân hàng chung (ADR-0040 D7): the Dùng chung badge beside a name, and a shared question opened read-only. */
 .lf-admin-ui .ui-shared-badge { display: inline-flex; align-items: center; height: 20px; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: var(--ui-color-eef0fb); color: var(--ui-color-354494); font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; vertical-align: middle; flex: none; }

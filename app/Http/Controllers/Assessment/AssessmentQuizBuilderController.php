@@ -10,8 +10,6 @@ use App\Services\Assessment\AssessmentDrawService;
 use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentInterviewService;
 use App\Services\Assessment\AssessmentMarkup;
-use App\Services\Assessment\AssessmentPassageService;
-use App\Services\Assessment\AssessmentQuestionService;
 use App\Services\Assessment\AssessmentQuestionService as Questions;
 use App\Services\Assessment\AssessmentQuizDraftService as Drafts;
 use App\Services\Assessment\AssessmentQuizPublishService as Publisher;
@@ -78,7 +76,7 @@ final class AssessmentQuizBuilderController extends Controller
                 : null,
             'drawBlocked' => $rules === null ? ($quiz->assessment_type === 'exam' ? 'exam' : ($items->isNotEmpty() ? 'questions' : null))
                 : ($rules !== [] ? 'rules' : null),
-            'variantPositions' => $rules === null ? $this->variantPositions($customerId, $items) : 0,
+            'variantPositions' => $rules === null ? ($this->drafts->variantPositions($customerId, [$id])[$id] ?? 0) : 0,
             // ADR-0042 D5.3, D5.5: what publishing now would keep and leave out, position by position.
             'variantReport' => $rules === null ? $this->publisher->variantReport($customerId, $quiz, $items) : [],
             'variantsInUse' => $current !== null && $current->draw_rules === null
@@ -108,25 +106,6 @@ final class AssessmentQuizBuilderController extends Controller
             'needsGrading' => $this->graders->gradableQuizIds($customerId, [$id]) !== [],
             'routePrefix' => $this->routePrefix($request),
         ]);
-    }
-
-    /**
-     * Câu tương đương (ADR-0042 D10): how many positions of the draft have a ready equivalent (a lone question) or a ready
-     * equivalent passage (a passage's questions); publishing checks them further.
-     */
-    private function variantPositions(int $customerId, Collection $items): int
-    {
-        if ($items->isEmpty()) {
-            return 0;
-        }
-        $questions = DB::table(AssessmentQuestionService::TABLE)->where('customer_id', $customerId)
-            ->whereIn('variant_of_id', $items->whereNull('passage_id')->pluck('question_id')->all() ?: [0])->where('status', 'published')
-            ->distinct()->pluck('variant_of_id')->map(fn ($id) => (int) $id)->flip();
-        $passages = DB::table(AssessmentPassageService::TABLE)->where('customer_id', $customerId)
-            ->whereIn('variant_of_id', $items->pluck('passage_id')->filter()->unique()->all() ?: [0])->where('status', 'published')
-            ->distinct()->pluck('variant_of_id')->map(fn ($id) => (int) $id)->flip();
-
-        return $items->filter(fn (object $item) => $item->passage_id === null ? $questions->has((int) $item->question_id) : $passages->has((int) $item->passage_id))->count();
     }
 
     /** Bài thi tổ hợp (ADR-0036 D5): its stages and component quizzes instead of sections and questions. */

@@ -9,6 +9,7 @@ use App\Services\Assessment\AssessmentDrawRules;
 use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentQuestionService;
 use App\Services\Assessment\AssessmentQuizCoverService;
+use App\Services\Assessment\AssessmentQuizDraftService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\AssessmentSharing;
 use App\Services\Assessment\CompositeScoring;
@@ -34,6 +35,7 @@ final class AssessmentQuizController extends Controller
 {
     public function __construct(
         private readonly Quizzes $quizzes,
+        private readonly AssessmentQuizDraftService $drafts,
         private readonly AssessmentGraderService $graders,
         private readonly AssessmentCategoryService $categories,
         private readonly AssessmentQuizCoverService $covers,
@@ -65,7 +67,13 @@ final class AssessmentQuizController extends Controller
             ->withQueryString();
         // Each row says whether the user may change it, and its level (ADR-0041 D6.4); a quiz shared with a teacher is
         // only tried, given and copied by them (D4).
-        $quizzes->getCollection()->each(function (object $quiz) use ($user): void {
+        // Câu tương đương (ADR-0042 D10): only where an attempt draws from them, so not an exam, a Bài thi tổ hợp or a quiz
+        // that draws by rules.
+        $variants = $this->drafts->variantPositions($customerId, $quizzes->getCollection()
+            ->filter(fn (object $quiz) => $quiz->quiz_kind !== 'composite' && $quiz->assessment_type !== 'exam' && ($quiz->draw_rules ?? null) === null)
+            ->map(fn (object $quiz) => (int) $quiz->id)->values()->all());
+        $quizzes->getCollection()->each(function (object $quiz) use ($user, $variants): void {
+            $quiz->variant_positions = $variants[(int) $quiz->id] ?? 0;
             $quiz->mine = $user->role === 'customer_admin' || (int) $quiz->created_by === (int) $user->id;
             $quiz->share_badge = AssessmentSharing::badge((bool) $quiz->is_shared, (int) $quiz->share_people, $quiz->mine);
         });
@@ -81,7 +89,7 @@ final class AssessmentQuizController extends Controller
         ]);
     }
 
-    /** @return array{keyword: string, category_id: int|null, assessment_type: string|null, status: string|null, question_type: string|null, source: string|null} */
+    /** @return array{keyword: string, category_id: int|null, assessment_type: string|null, status: string|null, question_type: string|null, source: string|null, variants: string|null} */
     private function filters(Request $request): array
     {
         $validated = $request->validate([
@@ -91,6 +99,7 @@ final class AssessmentQuizController extends Controller
             'status' => ['nullable', 'string'],
             'question_type' => ['nullable', 'string'],
             'source' => ['nullable', 'string'],
+            'variants' => ['nullable', 'string'],
         ]);
         $questionType = $validated['question_type'] ?? null;
         // Nguồn (ADR-0041 D6.4): a teacher's own quizzes (the default), the ones shared with them, or both; an admin's
@@ -107,6 +116,7 @@ final class AssessmentQuizController extends Controller
             // A question type in the draft, or "manual": something to grade by hand (draft or a published version).
             'question_type' => $questionType === 'manual' || QuestionTypes::exists($questionType) ? $questionType : null,
             'source' => in_array($source, $sources, true) ? $source : null,
+            'variants' => in_array($validated['variants'] ?? null, AssessmentQuestionService::VARIANT_FILTERS, true) ? $validated['variants'] : null,
         ];
     }
 
@@ -140,6 +150,7 @@ final class AssessmentQuizController extends Controller
             ->when($filters['assessment_type'] && $filters['assessment_type'] !== 'composite', fn ($query) => $query
                 ->where('z.quiz_kind', 'single')->where('z.assessment_type', $filters['assessment_type']))
             ->when($filters['status'], fn ($query, $status) => $query->where('z.status', $status))
+            ->when($filters['variants'], fn ($query, $variants) => $this->drafts->whereVariants($query, $customerId, $variants === 'with'))
             ->when($filters['question_type'] === 'manual', fn ($query) => $this->graders->whereNeedsGrading($query, $customerId, 'z.id'))
             ->when($filters['question_type'] && $filters['question_type'] !== 'manual', fn ($query) => $query->whereExists(fn ($exists) => $exists
                 ->selectRaw('1')->from(Quizzes::QUESTIONS_TABLE.' as fq')

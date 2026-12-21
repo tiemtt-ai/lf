@@ -105,7 +105,7 @@ final class AssessmentPassageController extends Controller
         return XlsxDownload::response(array_shift($rows), $rows, __('lf.LF_assessment_passage_export_file'), __('lf.LF_navigation_menu_assessment_passages'));
     }
 
-    /** @return array{keyword: string, category_id: int|null, skill_type: string|null, status: string|null, source: string|null} */
+    /** @return array{keyword: string, category_id: int|null, skill_type: string|null, status: string|null, source: string|null, variants: string|null} */
     private function filters(Request $request): array
     {
         $validated = $request->validate([
@@ -114,6 +114,7 @@ final class AssessmentPassageController extends Controller
             'skill_type' => ['nullable', 'string'],
             'status' => ['nullable', 'string'],
             'source' => ['nullable', 'string'],
+            'variants' => ['nullable', 'string'],
         ]);
 
         return [
@@ -122,6 +123,7 @@ final class AssessmentPassageController extends Controller
             'skill_type' => in_array($validated['skill_type'] ?? null, Questions::SKILLS, true) ? $validated['skill_type'] : null,
             'status' => in_array($validated['status'] ?? null, Passages::STATUSES, true) ? $validated['status'] : null,
             'source' => in_array($validated['source'] ?? null, Questions::SOURCES, true) ? $validated['source'] : null,
+            'variants' => in_array($validated['variants'] ?? null, Questions::VARIANT_FILTERS, true) ? $validated['variants'] : null,
         ];
     }
 
@@ -139,7 +141,11 @@ final class AssessmentPassageController extends Controller
                 ->orWhere('p.content', 'like', '%'.$filters['keyword'].'%')))
             ->when($filters['category_id'], fn ($query, $id) => $query->where('p.category_id', $id))
             ->when($filters['skill_type'], fn ($query, $skill) => $query->where('p.skill_type', $skill))
-            ->when($filters['status'], fn ($query, $status) => $query->where('p.status', $status));
+            ->when($filters['status'], fn ($query, $status) => $query->where('p.status', $status))
+            // Ngữ liệu tương đương (ADR-0042 D4.3): originals with equivalents, or without any yet, as each row's caption counts them.
+            ->when($filters['variants'], fn ($query, $variants) => $query->whereNull('p.variant_of_id')
+                ->whereExists(fn ($equivalent) => $equivalent->selectRaw('1')->from(Passages::TABLE.' as fv')
+                    ->whereColumn('fv.variant_of_id', 'p.id')->where('fv.customer_id', $this->customerId()), 'and', $variants === 'without'));
     }
 
     /** Dùng chung hàng loạt (ADR-0040 D2.3): the rows checked, or every row of the filters, that the user may change. */

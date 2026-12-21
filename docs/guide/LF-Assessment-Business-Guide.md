@@ -6,7 +6,7 @@ Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-17
+Last Updated: 2026-12-21
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -493,7 +493,9 @@ Một trung tâm dựng một ngân hàng câu cho nhiều giáo viên mà khôn
 Đề và bài tập là một loại bản ghi, khác nhau ở **chế độ**. Khi tạo đề, chọn chế
 độ thì form điền sẵn cài đặt; người soạn sửa được. Khi sửa đề, đổi chế độ không
 đổi cài đặt đang có; chỉ khi chuyển sang Đề thi mà Thời gian còn trống thì form
-điền 60 phút.
+điền 60 phút. Bộ lọc ở danh sách đề và ô Loại trong form xếp theo thứ tự Luyện
+tập, Bài tập, Đề thi (bộ lọc có thêm Bài thi tổ hợp ở cuối); đề mới vẫn chọn sẵn
+Bài tập.
 
 | | Bài tập | Đề thi | Luyện tập |
 |---|---|---|---|
@@ -624,13 +626,19 @@ câu khác.
   dạng của bạn (chưa có nhóm, chưa nằm trong bản nháp đề nào) vào nhóm; **Tách
   khỏi nhóm** trả câu về câu lẻ thường. Một nhóm tối đa 20 câu, cùng một dạng câu.
 * Danh sách Câu hỏi và hộp Thêm câu hỏi chỉ có câu gốc, ghi "N câu tương đương".
+  Danh sách Câu hỏi có bộ lọc **Có câu tương đương** / **Chưa có câu tương đương**
+  (chỉ câu lẻ); câu con của ngữ liệu tương đương ghi "Thuộc ngữ liệu tương đương «…»".
   Chia sẻ đặt ở câu gốc; người được chia sẻ dùng cả nhóm, không sửa được.
-* Ngữ liệu: trang ngữ liệu có khối **Ngữ liệu tương đương** (Tạo, Gắn). Ngữ liệu
+* Ngữ liệu: danh sách Ngữ liệu chỉ có ngữ liệu gốc, ghi "N ngữ liệu tương đương", có
+  bộ lọc **Có ngữ liệu tương đương** / **Chưa có ngữ liệu tương đương**.
+  Trang ngữ liệu có khối **Ngữ liệu tương đương** (Tạo, Gắn). Ngữ liệu
   tương đương phải **khớp**: các câu con Sẵn sàng cùng số câu, cùng dạng theo thứ
   tự; chưa khớp thì trang ghi "Chưa khớp với ngữ liệu gốc" kèm chỗ lệch (ví dụ
   "câu con thứ 2 là Tự luận, ngữ liệu gốc là Trắc nghiệm một đáp án") và không vào đề.
-* Tab Câu hỏi của đề ghi "N/M vị trí có câu tương đương". Chỉ câu tương đương Sẵn
-  sàng, đáp án hợp lệ vào đề khi **xuất bản**; câu thêm hay sửa sau đó chỉ vào đề
+* Tab Câu hỏi của đề và dòng chữ nhỏ dưới tên đề ở danh sách Đề / Bài tập ghi "N/M
+  vị trí có câu tương đương" (danh sách không ghi với Đề thi). Danh sách này có bộ lọc
+  **Có câu tương đương** / **Chưa có câu tương đương**, chỉ gồm Luyện tập, Bài tập câu
+  cố định. Chỉ câu tương đương Sẵn sàng, đáp án hợp lệ vào đề khi **xuất bản**; câu thêm hay sửa sau đó chỉ vào đề
   khi xuất bản lại. **Đề thi luôn dùng câu gốc.** Tab Xuất bản ghi **Nếu xuất bản bây
   giờ**: mỗi vị trí bao nhiêu câu tương đương vào đề, bao nhiêu bị bỏ và vì sao (chưa
   Sẵn sàng, đáp án chưa hợp lệ, tệp chưa sẵn sàng, chưa khớp ngữ liệu gốc, vượt 2.000

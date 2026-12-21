@@ -12,7 +12,7 @@
 
 @section('content')
 @php
-    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['skill_type'] || $filters['status'] || $filters['source'];
+    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['skill_type'] || $filters['status'] || $filters['source'] || $filters['variants'];
     $statusClass = ['draft' => 'ui-status--draft', 'published' => 'ui-status--active', 'archived' => 'ui-status--archived'];
     $columns = 8;
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_filters')).'"';
@@ -39,7 +39,8 @@
     @include('assessments.partials.bank-tabs', ['activeTab' => 'passages'])
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters">
+        {{-- Foldable filter bar (Owner 2026-12-21, as the question list): one row of filters, the rest behind "Thêm bộ lọc". --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" role="search" data-ui-live-filter>
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-passage-keyword">{{ __('lf.LF_common_button_search') }}</label>
@@ -93,13 +94,26 @@
                     </select>
                 </div>
 
+                {{-- Ngữ liệu tương đương (ADR-0042 D4.3): originals with equivalents, or without any yet. --}}
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="assessment-passage-variants">{{ __('lf.LF_assessment_variant_passage_filter_all') }}</label>
+                    <select id="assessment-passage-variants" name="variants" data-ui-kit-select {!! $selectLabels !!}>
+                        <option value="">{{ __('lf.LF_assessment_variant_passage_filter_all') }}</option>
+                        @foreach (\App\Services\Assessment\AssessmentQuestionService::VARIANT_FILTERS as $variantOption)
+                            <option value="{{ $variantOption }}" @selected($filters['variants'] === $variantOption)>{{ __('lf.LF_assessment_variant_passage_filter_'.$variantOption) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <span class="ui-live-slot" data-ui-live-region="clear-filters">
                     @if ($hasActiveFilters)
-                        <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($routePrefix.'.index') }}">
+                        <a class="ui-button ui-button--text cursor-interaction" href="{{ route($routePrefix.'.index') }}">
                             {{ __('lf.LF_assessment_category_clear_filters') }}
                         </a>
                     @endif
                 </span>
+
+                <x-ui-filter-more />
             </form>
 
             <x-ui-list-toolbar :url="route($routePrefix.'.bulk-destroy')" name="ids[]"

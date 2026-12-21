@@ -158,6 +158,21 @@ class AssessmentQuestionVariantsTest extends TestCase
         $this->add($quiz, [$first, $second]);
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'?tab=questions')->assertOk()
             ->assertSeeText(__('lf.LF_assessment_variant_quiz_note', ['count' => 1, 'total' => 2]));
+        // The question list folds the filters that do not fit on one row.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()
+            ->assertSee('mk-tablebar mk-tablebar--filters mk-tablebar--fold', false)->assertSee('data-ui-filter-more', false);
+        // The question list filters on it: originals with a group, lone questions without one.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions?variants=with')->assertOk()->assertSeeText('Vị trí 1 gốc')->assertDontSeeText('Vị trí 2 không nhóm');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions?variants=without')->assertOk()->assertSeeText('Vị trí 2 không nhóm')->assertDontSeeText('Vị trí 1');
+        // The list says so too; a quiz without equivalents says nothing.
+        $plain = $this->quiz('Không nhóm');
+        $this->add($plain, [$second]);
+        $list = $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes')->assertOk()->assertSeeText('Không nhóm')
+            ->assertSeeText(__('lf.LF_assessment_variant_quiz_list', ['count' => 1, 'total' => 2]))->getContent();
+        $this->assertSame(1, substr_count($list, 'vị trí có câu tương đương'));
+        $url = fn (int $id) => self::ADMIN.'/quizzes/'.$id.'"';
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes?variants=with')->assertOk()->assertSee($url($quiz), false)->assertDontSee($url($plain), false);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes?variants=without')->assertOk()->assertSee($url($plain), false)->assertDontSee($url($quiz), false);
         // D5.3: the Publish tab says, position by position, what publishing now keeps and leaves out and why.
         $this->assertSame([['positions' => [1], 'passage' => null, 'kept' => 2, 'skipped' => ['not_ready' => 1]]],
             app(AssessmentQuizPublishService::class)->variantReport($this->customerId, DB::table('core_assessment_quizzes')->where('id', $quiz)->first()));
@@ -233,6 +248,12 @@ class AssessmentQuestionVariantsTest extends TestCase
         $this->add($quiz, [$first]);
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'?tab=questions')->assertOk()
             ->assertSeeText(__('lf.LF_assessment_variant_quiz_exam'));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes')->assertOk()->assertSeeText('Đề thi')
+            ->assertDontSeeText(__('lf.LF_assessment_variant_quiz_list', ['count' => 1, 'total' => 1]));
+        // An exam never draws from equivalents: the filter leaves it out both ways.
+        foreach (['with', 'without'] as $filter) {
+            $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes?variants='.$filter)->assertOk()->assertDontSee(self::ADMIN.'/quizzes/'.$quiz.'"', false);
+        }
         $this->publish($quiz);
         $version = DB::table('core_assessment_quiz_versions')->where('quiz_id', $quiz)->sole();
         $this->assertSame([[$first, null]], DB::table('core_assessment_quiz_version_questions')->where('quiz_version_id', $version->id)->get()
@@ -277,11 +298,28 @@ class AssessmentQuestionVariantsTest extends TestCase
             AssessmentPassageVariantService::mismatch(['single_choice', 'single_choice'], ['single_choice', 'essay']));
         $this->assertNull(AssessmentPassageVariantService::mismatch(['essay'], ['essay']));
         $this->assertSame(__('lf.LF_assessment_variant_mismatch_empty'), AssessmentPassageVariantService::mismatch([], []));
+        // The question list tells the two passages' questions apart; they have no equivalents of their own to filter by.
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions')->assertOk()
+            ->assertSeeText([__('lf.LF_assessment_variant_in_passage', ['title' => 'Bài đọc khớp']), __('lf.LF_assessment_question_in_passage', ['title' => 'Bài đọc gốc'])]);
+        foreach (['with', 'without'] as $filter) {
+            $this->actingAs($this->admin)->get(self::ADMIN.'/questions?variants='.$filter)->assertOk()->assertDontSeeText('Bài đọc');
+        }
         $this->actingAs($this->admin)->get(self::ADMIN.'/passages')->assertOk()
-            ->assertSeeText('Bài đọc gốc')->assertDontSeeText('Bài đọc khớp');
+            ->assertSeeText('Bài đọc gốc')->assertDontSeeText('Bài đọc khớp')
+            ->assertSee('mk-tablebar mk-tablebar--filters mk-tablebar--fold', false)->assertSee('data-ui-filter-more', false);
+        // The passage list filters on it too, and the bulk share by filter follows the same rows.
+        $this->passage('Bài đọc lẻ', 1);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/passages?variants=with')->assertOk()
+            ->assertSeeText('Bài đọc gốc')->assertDontSeeText('Bài đọc lẻ')->assertDontSeeText('Bài đọc khớp');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/passages?variants=without')->assertOk()
+            ->assertSeeText('Bài đọc lẻ')->assertDontSeeText('Bài đọc gốc')->assertDontSeeText('Bài đọc khớp');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/passages/share?variants=with', self::AJAX)->assertOk()->assertViewHas('filterCount', 1);
 
         $quiz = $this->quiz('Đọc hiểu');
         $this->add($quiz, [], [$passage]);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes')->assertOk()
+            ->assertSeeText(__('lf.LF_assessment_variant_quiz_list', ['count' => 2, 'total' => 2]));
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes?variants=with')->assertOk()->assertSee(self::ADMIN.'/quizzes/'.$quiz.'"', false);
         $this->assertSame([['positions' => [1, 2], 'passage' => 'Bài đọc gốc', 'kept' => 1, 'skipped' => ['mismatch' => 1]]],
             app(AssessmentQuizPublishService::class)->variantReport($this->customerId, DB::table('core_assessment_quizzes')->where('id', $quiz)->first()));
         $this->publish($quiz);

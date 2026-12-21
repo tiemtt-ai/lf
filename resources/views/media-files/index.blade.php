@@ -240,7 +240,7 @@
 
             <span class="ui-live-slot" data-ui-live-region="clear-filters">
                 @if ($hasActiveFilters)
-                    <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($routePrefix.'.media.index', ['tab' => $tab]) }}">
+                    <a class="ui-button ui-button--text cursor-interaction" href="{{ route($routePrefix.'.media.index', ['tab' => $tab]) }}">
                         {{ __('lf.LF_media_file_common_clear_filters') }}
                     </a>
                 @endif

@@ -20,5 +20,5 @@
         @endforeach
     </select>
 </div>
-<button type="reset" class="ui-button ui-button--outline cursor-interaction" x-show="keyword !== '' || nodeType !== ''" x-cloak
+<button type="reset" class="ui-button ui-button--text cursor-interaction" x-show="keyword !== '' || nodeType !== ''" x-cloak
         @click="keyword = ''; nodeType = ''; $nextTick(() => $el.closest('form').querySelector('select').dispatchEvent(new Event('change')))">{{ __('lf.LF_learning_filter_clear') }}</button>

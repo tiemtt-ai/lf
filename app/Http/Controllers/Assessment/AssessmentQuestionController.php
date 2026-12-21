@@ -90,7 +90,7 @@ final class AssessmentQuestionController extends Controller
             ->leftJoin(AssessmentPassageService::TABLE.' as psg', function ($join): void {
                 $join->on('psg.id', '=', 'q.passage_id')->on('psg.customer_id', '=', 'q.customer_id');
             })
-            ->select('q.*', 'c.prompt', 'c.content_format', 'cat.name as category_name', 'author.name as author_name', 'psg.title as passage_title',
+            ->select('q.*', 'c.prompt', 'c.content_format', 'cat.name as category_name', 'author.name as author_name', 'psg.title as passage_title', 'psg.variant_of_id as passage_variant_of_id',
                 'psg.created_by as passage_created_by', 'psg.is_shared as passage_shared', 'original.created_by as original_created_by')
             ->selectSub(fn ($query) => $query->from(Questions::TABLE.' as eq')->selectRaw('count(*)')
                 ->whereColumn('eq.variant_of_id', 'q.id')->where('eq.customer_id', $customerId), 'variant_count')
@@ -196,7 +196,7 @@ final class AssessmentQuestionController extends Controller
         return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
     }
 
-    /** @return array{keyword: string, category_id: int|null, question_type: string|null, cognitive_level: string|null, status: string|null, source: string|null} */
+    /** @return array{keyword: string, category_id: int|null, question_type: string|null, cognitive_level: string|null, status: string|null, source: string|null, variants: string|null} */
     private function filters(Request $request): array
     {
         $validated = $request->validate([
@@ -206,6 +206,7 @@ final class AssessmentQuestionController extends Controller
             'cognitive_level' => ['nullable', 'string'],
             'status' => ['nullable', 'string'],
             'source' => ['nullable', 'string'],
+            'variants' => ['nullable', 'string'],
         ]);
 
         return [
@@ -215,6 +216,7 @@ final class AssessmentQuestionController extends Controller
             'cognitive_level' => in_array($validated['cognitive_level'] ?? null, Questions::COGNITIVE_LEVELS, true) ? $validated['cognitive_level'] : null,
             'status' => in_array($validated['status'] ?? null, Questions::STATUSES, true) ? $validated['status'] : null,
             'source' => in_array($validated['source'] ?? null, Questions::SOURCES, true) ? $validated['source'] : null,
+            'variants' => in_array($validated['variants'] ?? null, Questions::VARIANT_FILTERS, true) ? $validated['variants'] : null,
         ];
     }
 
@@ -231,7 +233,11 @@ final class AssessmentQuestionController extends Controller
             ->when($filters['category_id'], fn ($query, $id) => $query->where('q.category_id', $id))
             ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
             ->when($filters['cognitive_level'], fn ($query, $level) => $query->where('q.cognitive_level', $level))
-            ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status));
+            ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
+            // Câu tương đương (ADR-0042 D1): lone originals only; a passage's questions change with their passage.
+            ->when($filters['variants'], fn ($query, $variants) => $query->whereNull('q.passage_id')->whereNull('q.variant_of_id')
+                ->whereExists(fn ($equivalent) => $equivalent->selectRaw('1')->from(Questions::TABLE.' as fv')
+                    ->whereColumn('fv.variant_of_id', 'q.id')->where('fv.customer_id', $customerId), 'and', $variants === 'without'));
     }
 
     /**

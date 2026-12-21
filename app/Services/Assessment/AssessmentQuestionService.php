@@ -34,6 +34,9 @@ final class AssessmentQuestionService
     /** Câu tương đương (ADR-0042 D1.4): a group holds the original and at most 19 equivalents. */
     public const VARIANT_GROUP_MAX = 20;
 
+    /** The list's filter: originals with equivalents, or lone questions without any yet. */
+    public const VARIANT_FILTERS = ['with', 'without'];
+
     public function __construct(
         private readonly AssessmentPromptMediaService $media,
         private readonly AssessmentPassageService $passages,

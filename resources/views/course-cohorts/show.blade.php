@@ -168,7 +168,7 @@
                     </div>
                 </div>
                 @if ($studentKeyword !== '')
-                    <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($routePrefix.'.show', ['id' => $cohort->id, 'tab' => 'students']) }}">{{ __('lf.LF_course_cohort_student_common_clear_filters') }}</a>
+                    <a class="ui-button ui-button--text cursor-interaction" href="{{ route($routePrefix.'.show', ['id' => $cohort->id, 'tab' => 'students']) }}">{{ __('lf.LF_course_cohort_student_common_clear_filters') }}</a>
                 @endif
                 <input type="hidden" name="tab" value="students">
             </form>

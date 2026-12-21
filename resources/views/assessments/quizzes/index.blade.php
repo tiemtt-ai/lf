@@ -12,7 +12,7 @@
 
 @section('content')
 @php
-    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['assessment_type'] || $filters['status'] || $filters['question_type'] || $filters['source'];
+    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['assessment_type'] || $filters['status'] || $filters['question_type'] || $filters['source'] || $filters['variants'];
     $listFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
     $statusClass = ['draft' => 'ui-status--draft', 'published' => 'ui-status--active', 'archived' => 'ui-status--archived'];
     $columns = $showAuthor ? 9 : 8;
@@ -118,9 +118,20 @@
                     </select>
                 </div>
 
+                {{-- Câu tương đương (ADR-0042): as the caption of each row; Đề thi, Bài thi tổ hợp and Bốc câu mỗi lượt are in neither. --}}
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="assessment-quiz-variants">{{ __('lf.LF_assessment_variant_label') }}</label>
+                    <select id="assessment-quiz-variants" name="variants" data-ui-kit-select {!! $selectLabels !!}>
+                        <option value="">{{ __('lf.LF_assessment_variant_filter_all') }}</option>
+                        @foreach (\App\Services\Assessment\AssessmentQuestionService::VARIANT_FILTERS as $variantOption)
+                            <option value="{{ $variantOption }}" @selected($filters['variants'] === $variantOption)>{{ __('lf.LF_assessment_variant_filter_'.$variantOption) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <span class="ui-live-slot" data-ui-live-region="clear-filters">
                     @if ($hasActiveFilters)
-                        <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($routePrefix.'.index') }}">
+                        <a class="ui-button ui-button--text cursor-interaction" href="{{ route($routePrefix.'.index') }}">
                             {{ __('lf.LF_assessment_category_clear_filters') }}
                         </a>
                     @endif
@@ -234,6 +245,8 @@
                                             : ($quiz->duration_minutes ? __('lf.LF_assessment_quiz_minutes', ['count' => $quiz->duration_minutes]) : __('lf.LF_assessment_quiz_no_time_limit')),
                                         $quiz->max_attempts === null ? __('lf.LF_assessment_quiz_attempts_unlimited') : trans_choice('lf.LF_assessment_quiz_attempts_count', (int) $quiz->max_attempts, ['count' => $quiz->max_attempts]),
                                         $quiz->registration_open ? __('lf.LF_assessment_quiz_registration_open') : null,
+                                        // Câu tương đương (ADR-0042 D10), counted as on the quiz page.
+                                        $quiz->variant_positions > 0 ? __('lf.LF_assessment_variant_quiz_list', ['count' => $quiz->variant_positions, 'total' => (int) $quiz->question_count]) : null,
                                     ]));
                                 @endphp
                                 <p class="ui-caption">@foreach ($metaParts as $part)<span class="ui-asm-meta-part">{{ $part }}{{ $loop->last ? '' : ' ·' }}</span>{{ $loop->last ? '' : ' ' }}@endforeach</p>

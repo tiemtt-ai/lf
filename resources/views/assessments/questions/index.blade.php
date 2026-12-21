@@ -12,7 +12,7 @@
 
 @section('content')
 @php
-    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['question_type'] || $filters['cognitive_level'] || $filters['status'] || $filters['source'];
+    $hasActiveFilters = $filters['keyword'] !== '' || $filters['category_id'] || $filters['question_type'] || $filters['cognitive_level'] || $filters['status'] || $filters['source'] || $filters['variants'];
     $statusClass = ['draft' => 'ui-status--draft', 'published' => 'ui-status--active', 'archived' => 'ui-status--archived'];
     $columns = 8;
 @endphp
@@ -73,7 +73,8 @@
     @endif
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters">
+        {{-- Foldable filter bar (Owner 2026-12-21, as the quiz list): one row of filters, the rest behind "Thêm bộ lọc". --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" role="search" data-ui-live-filter>
                 @if ($group)
                     <input type="hidden" name="variant_of" value="{{ $group->id }}">
@@ -151,13 +152,30 @@
                     </select>
                 </div>
 
+                {{-- Câu tương đương (ADR-0042): originals with a group, or lone questions without one; a group's own page has no use for it. --}}
+                @unless ($group)
+                <div class="ui-field mk-search">
+                    <label class="ui-field__label ui-sr-only" for="assessment-question-variants">{{ __('lf.LF_assessment_variant_label') }}</label>
+                    <select id="assessment-question-variants" name="variants" data-ui-kit-select
+                            data-ui-empty-label="{{ __('lf.LF_assessment_category_no_options') }}"
+                            data-ui-clear-label="{{ __('lf.LF_assessment_category_clear_filters') }}">
+                        <option value="">{{ __('lf.LF_assessment_variant_filter_all') }}</option>
+                        @foreach (\App\Services\Assessment\AssessmentQuestionService::VARIANT_FILTERS as $variantOption)
+                            <option value="{{ $variantOption }}" @selected($filters['variants'] === $variantOption)>{{ __('lf.LF_assessment_variant_filter_'.$variantOption) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @endunless
+
                 <span class="ui-live-slot" data-ui-live-region="clear-filters">
                     @if ($hasActiveFilters)
-                        <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($routePrefix.'.index') }}">
+                        <a class="ui-button ui-button--text cursor-interaction" href="{{ route($routePrefix.'.index') }}">
                             {{ __('lf.LF_assessment_category_clear_filters') }}
                         </a>
                     @endif
                 </span>
+
+                <x-ui-filter-more />
             </form>
 
             <x-ui-list-toolbar :url="route($routePrefix.'.bulk-destroy')" name="ids[]"
@@ -271,7 +289,7 @@
                                     {{ __('lf.LF_assessment_question_type_'.$question->question_type) }}
                                     @if ($question->skill_type) · {{ __('lf.LF_assessment_question_skill_'.$question->skill_type) }} @endif
                                     @if ($question->difficulty_level) · {{ __('lf.LF_assessment_question_level_'.$question->difficulty_level) }} @endif
-                                    @if ($question->passage_title) · {{ __('lf.LF_assessment_question_in_passage', ['title' => $question->passage_title]) }} @endif
+                                    @if ($question->passage_title) · {{ __($question->passage_variant_of_id ? 'lf.LF_assessment_variant_in_passage' : 'lf.LF_assessment_question_in_passage', ['title' => $question->passage_title]) }} @endif
                                     @if ((int) $question->media_count > 0) · {{ trans_choice('lf.LF_assessment_question_media_count', (int) $question->media_count, ['count' => $question->media_count]) }} @endif
                                     {{-- Câu tương đương (ADR-0042 D4.3): an original says how many; in its group the equivalents say so. --}}
                                     @if ($question->variant_of_id)

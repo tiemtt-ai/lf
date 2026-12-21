@@ -38,7 +38,8 @@
     @include('assessments.partials.bank-tabs', ['activeTab' => 'rubrics'])
 
     <section class="mk-section" aria-labelledby="admin-page-title">
-        <div class="mk-tablebar mk-tablebar--filters ui-rubric-filterbar">
+        {{-- Foldable filter bar (Owner 2026-12-21, as the other two bank tabs): one row of filters, the rest behind "Thêm bộ lọc". --}}
+        <div class="mk-tablebar mk-tablebar--filters mk-tablebar--fold">
             <form class="mk-filter-form" method="GET" action="{{ route($routePrefix.'.index') }}" role="search" data-ui-live-filter>
                 <div class="ui-field mk-search">
                     <label class="ui-field__label ui-sr-only" for="assessment-rubric-keyword">{{ __('lf.LF_common_button_search') }}</label>
@@ -102,11 +103,13 @@
 
                 <span class="ui-live-slot" data-ui-live-region="clear-filters">
                     @if ($hasActiveFilters)
-                        <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($routePrefix.'.index') }}">
+                        <a class="ui-button ui-button--text cursor-interaction" href="{{ route($routePrefix.'.index') }}">
                             {{ __('lf.LF_assessment_category_clear_filters') }}
                         </a>
                     @endif
                 </span>
+
+                <x-ui-filter-more />
             </form>
 
             <x-ui-list-toolbar :url="route($routePrefix.'.bulk-destroy')" name="ids[]"

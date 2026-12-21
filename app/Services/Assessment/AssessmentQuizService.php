@@ -25,7 +25,8 @@ final class AssessmentQuizService
 
     public const VERSIONS_TABLE = 'core_assessment_quiz_versions';
 
-    public const TYPES = ['exercise', 'exam', 'practice'];
+    /** In the order the filter and the form list them, light to formal (Owner 2026-12-21); composite follows exam. */
+    public const TYPES = ['practice', 'exercise', 'exam'];
 
     /** The modes a course Quiz activity may use: practice does not count towards progress (ADR-0036 D3). */
     public const COURSE_TYPES = ['exercise', 'exam'];

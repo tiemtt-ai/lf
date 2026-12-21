@@ -45,7 +45,7 @@
 
                 <span class="ui-live-slot" data-ui-live-region="clear-filters">
                     @if ($keyword !== '')
-                        <a class="ui-button ui-button--outline cursor-interaction" href="{{ route('admin.learning-frameworks.index') }}">{{ __('lf.LF_learning_index_clear') }}</a>
+                        <a class="ui-button ui-button--text cursor-interaction" href="{{ route('admin.learning-frameworks.index') }}">{{ __('lf.LF_learning_index_clear') }}</a>
                     @endif
                 </span>
             </form>

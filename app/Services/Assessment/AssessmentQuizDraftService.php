@@ -73,6 +73,50 @@ final class AssessmentQuizDraftService
     }
 
     /**
+     * Câu tương đương (ADR-0042 D10): how many positions of each draft have a ready equivalent (a lone question) or a
+     * ready equivalent passage (a passage's questions); publishing checks them further. Quizzes without any are left out.
+     *
+     * @param  list<int>  $quizIds
+     * @return array<int, int> quiz id => positions
+     */
+    public function variantPositions(int $customerId, array $quizIds): array
+    {
+        if ($quizIds === []) {
+            return [];
+        }
+
+        return $this->variantItems(DB::query(), $customerId)->whereIn('qq.quiz_id', $quizIds)
+            ->groupBy('qq.quiz_id')->selectRaw('qq.quiz_id, count(*) as positions')
+            ->pluck('positions', 'quiz_id')->map(fn ($count) => (int) $count)->all();
+    }
+
+    /**
+     * The quizzes aliased `z` whose attempts can draw from equivalents (ADR-0042 D5.8, D6.3: not an exam, a Bài thi tổ hợp
+     * or a quiz that draws by rules), with such a position or, `$has` false, without any yet.
+     */
+    public function whereVariants(Builder $query, int $customerId, bool $has): Builder
+    {
+        return $query->where('z.quiz_kind', 'single')->where('z.assessment_type', '<>', 'exam')->whereNull('z.draw_rules')
+            ->whereExists(fn ($items) => $this->variantItems($items, $customerId)->selectRaw('1')->whereColumn('qq.quiz_id', 'z.id'), 'and', ! $has);
+    }
+
+    /** The draft questions (`qq`) whose position has a ready equivalent. */
+    private function variantItems(Builder $query, int $customerId): Builder
+    {
+        $ready = fn (string $table, string $original) => fn ($exists) => $exists->selectRaw('1')->from($table.' as eq')
+            ->whereColumn('eq.variant_of_id', $original)->where('eq.customer_id', $customerId)->where('eq.status', 'published');
+
+        return $query->from(AssessmentQuizService::QUESTIONS_TABLE.' as qq')
+            ->join(AssessmentQuestionService::TABLE.' as q', function ($join): void {
+                $join->on('q.id', '=', 'qq.question_id')->on('q.customer_id', '=', 'qq.customer_id');
+            })
+            ->where('qq.customer_id', $customerId)
+            ->where(fn ($position) => $position
+                ->where(fn ($lone) => $lone->whereNull('q.passage_id')->whereExists($ready(AssessmentQuestionService::TABLE, 'q.id')))
+                ->orWhereExists($ready(AssessmentPassageService::TABLE, 'q.passage_id')));
+    }
+
+    /**
      * Each section with a quota (ADR-0036 D11.2) gets `quota`: how many questions it has against the planned count, and
      * the positions of questions that differ from the planned type, points or scoring method. A hint only: nothing is
      * refused because of it.

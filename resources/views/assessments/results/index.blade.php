@@ -100,7 +100,7 @@
                 </div>
                 <span class="ui-live-slot" data-ui-live-region="clear-filters">
                     @if ($hasActiveFilters)
-                        <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($routePrefix.'.index', $filters['tab'] === 'pending' ? ['tab' => 'pending'] : []) }}">
+                        <a class="ui-button ui-button--text cursor-interaction" href="{{ route($routePrefix.'.index', $filters['tab'] === 'pending' ? ['tab' => 'pending'] : []) }}">
                             {{ __('lf.LF_assessment_category_clear_filters') }}
                         </a>
                     @endif

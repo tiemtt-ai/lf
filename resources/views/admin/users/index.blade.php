@@ -77,7 +77,7 @@
 
                 <span class="ui-live-slot" data-ui-live-region="clear-filters">
                     @if ($hasActiveFilters)
-                        <a class="ui-button ui-button--outline cursor-interaction" href="{{ route('admin.users.index', ['role' => $role]) }}">
+                        <a class="ui-button ui-button--text cursor-interaction" href="{{ route('admin.users.index', ['role' => $role]) }}">
                             {{ __('lf.LF_admin_user_clear_filters') }}
                         </a>
                     @endif
