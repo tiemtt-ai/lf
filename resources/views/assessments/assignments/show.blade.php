@@ -143,7 +143,9 @@
     </section>
 
     <section class="mk-section" aria-labelledby="assessment-assignment-students-heading">
-        <h3 id="assessment-assignment-students-heading" class="ui-result-section-title">{{ __('lf.LF_assessment_assignment_progress') }}</h3>
+        <div class="mk-tablebar">
+            <h2 id="assessment-assignment-students-heading" class="ui-passage-section-title">{{ __('lf.LF_assessment_assignment_progress') }}</h2>
+        </div>
         <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-labelledby="assessment-assignment-students-heading" tabindex="0">
             <table class="ui-asm-table ui-asm-table--wide">
                 <colgroup>

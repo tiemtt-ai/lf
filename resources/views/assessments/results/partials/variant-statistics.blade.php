@@ -10,7 +10,14 @@
         </div>
     </div>
     <div class="mk-table-scroll" role="region" aria-label="{{ __('lf.LF_assessment_variant_statistics') }}" tabindex="0">
-        <table class="ui-asm-table">
+        <table class="ui-asm-table ui-asm-table--even">
+            <colgroup>
+                <col class="mk-col-sequence">
+                <col>
+                <col class="ui-asm-col-figure">
+                <col class="ui-asm-col-figure">
+                <col class="ui-asm-col-figure">
+            </colgroup>
             <thead>
                 <tr>
                     <th scope="col" class="mk-sequence">{{ __('lf.LF_assessment_variant_statistics_position') }}</th>

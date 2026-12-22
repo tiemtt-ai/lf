@@ -29,7 +29,7 @@
         </div>
     </div>
 
-    <nav class="ui-chip-list" aria-label="{{ __('lf.LF_assessment_interview_tab_slots') }}">
+    <nav class="ui-chip-list ui-interview-views" aria-label="{{ __('lf.LF_assessment_interview_tab_slots') }}">
         @foreach (['upcoming' => false, 'past' => true] as $key => $past)
             <a href="{{ route($routePrefix.'.show', ['id' => $quiz->id, 'tab' => 'interviews'] + ($past ? ['slots' => 'past'] : [])) }}"
                @class(['ui-chip', 'cursor-interaction', 'is-active' => $pastSlots === $past]) @if ($pastSlots === $past) aria-current="page" @endif>
@@ -39,7 +39,7 @@
     </nav>
 
     <div class="mk-table-scroll" role="region" aria-label="{{ __('lf.LF_assessment_interview_tab_slots') }}" tabindex="0">
-        <table aria-labelledby="assessment-interview-slots-title">
+        <table class="ui-asm-table ui-asm-table--wide" aria-labelledby="assessment-interview-slots-title">
             <colgroup>
                 <col class="mk-col-sequence">
                 <col class="mk-col-date">
@@ -93,7 +93,7 @@
                         <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_category_status') }}">
                             <span @class(['ui-status', 'ui-status--active' => $open, 'ui-status--archived' => ! $open])>{{ __('lf.LF_assessment_interview_slot_status_'.$slot->status) }}</span>
                         </td>
-                        <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
+                        <td class="ux-action-cell" @if ($open && ! $pastSlots) data-label="{{ __('lf.table_actions') }}" @endif>
                             @if ($open && ! $pastSlots)
                                 <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open
                                         data-url="{{ route($routePrefix.'.interview-slots.edit', [$quiz->id, $slot->id]) }}" aria-haspopup="dialog"

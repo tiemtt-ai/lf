@@ -3,7 +3,7 @@
     $published = auth()->user()->role !== 'customer_admin' && (int) $quiz->created_by !== (int) auth()->id();
 @endphp
 {{-- Nhân bản đề (ADR-0036 D11.4): a new draft of the current user; nothing of the source's versions, registrations or graders. --}}
-<form class="ui-modal__form" method="POST" novalidate action="{{ route($routePrefix.'.duplicate.store', $quiz->id) }}">
+<form class="ui-modal__form" method="POST" novalidate data-modal-columns="2" action="{{ route($routePrefix.'.duplicate.store', $quiz->id) }}">
     @csrf
     <header class="ui-modal__header">
         <div>

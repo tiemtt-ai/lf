@@ -91,7 +91,7 @@
                 <colgroup>
                     <col class="mk-col-sequence">
                     <col>
-                    <col>
+                    <col class="ui-asm-col-target">
                     <col class="ui-asm-col-date">
                     <col class="ui-asm-col-due">
                     <col class="ui-asm-col-attempts">

@@ -177,7 +177,8 @@ export function initUiKitSelect(select) {
             input.value = '';
             input.placeholder = select.selectedOptions.length ? '' : (select.dataset.uiPlaceholder || '');
         } else {
-            input.value = select.value === '' ? '' : selectedLabel();
+            // data-ui-all-value: the option that filters nothing though its value is not empty; it reads grey, as the empty one.
+            input.value = ['', select.dataset.uiAllValue].includes(select.value) ? '' : selectedLabel();
             input.placeholder = selectedLabel();
         }
         input.removeAttribute('aria-activedescendant');
@@ -839,6 +840,11 @@ if (typeof document !== 'undefined') {
         initUiKitEmbedSlots(document);
         initUiKitToasts(document);
         initUiKitToastEvents(document);
+        // A tab row that slides sideways on a phone opens with its current tab in view.
+        document.querySelectorAll('.lf-admin-ui .course-template-tabs > .is-active').forEach(tab => {
+            const row = tab.parentElement;
+            if (row.scrollWidth > row.clientWidth) row.scrollLeft = tab.offsetLeft - row.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+        });
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true });
     else initialize();

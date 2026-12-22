@@ -63,8 +63,8 @@
                                 @foreach ($usesTab['rows'] as $row)
                                     <tr>
                                         <td class="ui-quiz-uses__name">{{ $row[0] }}</td>
-                                        <td>{{ $row[1] }}</td>
-                                        <td @class(['mk-na' => $row[2] === ''])>{{ $row[2] === '' ? '—' : $row[2] }}</td>
+                                        <td data-label="{{ __('lf.LF_assessment_uses_col_'.$usesTab['columns'][1]) }}">{{ $row[1] }}</td>
+                                        <td @class(['mk-na' => $row[2] === '']) data-label="{{ __('lf.LF_assessment_uses_col_'.$usesTab['columns'][2]) }}">{{ $row[2] === '' ? '—' : $row[2] }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

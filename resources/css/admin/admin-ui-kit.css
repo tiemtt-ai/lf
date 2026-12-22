@@ -781,6 +781,8 @@
 .lf-admin-ui .mk-pages select {
     width: auto;
     height: 32px;
+    padding-top: 5px;
+    padding-bottom: 5px;
     font-size: 14px;
     margin-left: 6px
 }
@@ -1119,6 +1121,12 @@
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-control-radius);
     background: var(--ui-white)
+}
+/* A select that is off is grey all over, as an input that is off (rà Kiểm tra 2026-12-22). */
+.lf-admin-ui .ux-combo__control:has(> input:disabled) {
+    border-color: var(--ui-border);
+    background: var(--ui-color-f3f4f6);
+    cursor: not-allowed
 }
 .lf-admin-ui .ux-combo__control input {
     border: 0!important;
@@ -1847,6 +1855,9 @@
 /* Embedded lists use the existing backend page heading, without a second canvas inset. */
 .lf-admin-ui--list { padding: 0; background: transparent; }
 .lf-admin-ui--list > .mk-section { margin-top: 0; }
+/* Two cards in a row are 16px apart (rà Kiểm tra 2026-12-22); the hidden panel of a tab leaves no gap, and a page that spaces
+   its cards with a grid gap keeps its own zero margin (:where adds no specificity). */
+.lf-admin-ui--list > :where(.mk-section:not([hidden])) + .mk-section { margin-top: 16px; }
 .lf-admin-ui .mk-tablebar--filters .mk-search { flex: 0 1 240px; }
 .lf-admin-ui .mk-tablebar--filters .mk-search:first-child { flex: 1 1 280px; max-width: 360px; }
 .lf-admin-ui .mk-toolbar-action { margin-left: auto; }
@@ -1907,6 +1918,8 @@
 /* A card head with its actions: a button label never breaks per word, and on a phone the actions take their own row
    under the title instead of squeezing beside it. */
 .lf-admin-ui .ui-summary-head .mk-table-top__actions .ui-button { white-space: nowrap; }
+/* One or two buttons stay side by side; the title and its caption give way (tablet). */
+@media (min-width: 641px) { .lf-admin-ui .ui-summary-head > .mk-table-top__actions:not(:has(> :nth-child(3))) { flex: none; flex-wrap: nowrap; } }
 @media (max-width: 640px) {
     .lf-admin-ui .ui-summary-head:has(> .mk-table-top__actions) { flex-direction: column; align-items: stretch; gap: 10px; }
     .lf-admin-ui .ui-summary-head > .mk-table-top__actions { margin-left: 0; }
@@ -3077,7 +3090,7 @@
 .lf-admin-ui .ui-version__head { align-items: flex-start; }
 .lf-admin-ui .ui-version__identity { display: grid; gap: 6px; min-width: 0; }
 .lf-admin-ui .ui-version__eyebrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; color: var(--ui-muted); font-size: 12.5px; font-weight: 500; letter-spacing: .02em; text-transform: uppercase; }
-.lf-admin-ui .ui-version__identity h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+.lf-admin-ui .ui-version__identity h1, .lf-admin-ui .ui-version__identity h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
 .lf-admin-ui .ui-version__chips { display: flex; flex-wrap: wrap; gap: 6px; }
 /* The count beside a quiz's state chips sits on their middle line (rà Kiểm tra 2026-12-09). */
 .lf-admin-ui .ui-quiz-identity .ui-version__chips { align-items: center; }
@@ -3605,6 +3618,7 @@
 .lf-admin-ui .ui-enroll-head__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* A button keeps its label on one line: squeezed by the details beside it, a lone "Xem thử" broke into "Xe / m / thử" (2026-12-04). */
 .lf-admin-ui .ui-enroll-head__actions .ui-button { white-space: nowrap; }
+@media (min-width: 641px) { .lf-admin-ui .ui-framework__identity > .ui-enroll-head__actions { justify-content: flex-end; } }
 .lf-admin-ui .ui-enroll-notes { white-space: pre-line; font-weight: 400; }
 .lf-admin-ui .ui-enroll-dialog { display: grid; gap: 16px; }
 .lf-admin-ui .ui-enroll-dialog__date { max-width: 340px; }
@@ -3874,7 +3888,7 @@
 .lf-admin-ui .ui-question-answers:has(> .ui-question-choice) { gap: 0; margin-bottom: -4px; }
 .lf-admin-ui .ui-question-choice { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; padding: 3px 10px; border: 1px solid transparent; border-radius: 8px; transition: background-color .15s, border-color .15s; }
 .lf-admin-ui .ui-question-choice.is-correct { border-color: var(--ui-success-border); background: var(--ui-success-soft); }
-.lf-admin-ui .ui-question-choice > .ux-row-delete { margin-top: 6px; }
+.lf-admin-ui .ui-question-choice > .ux-row-delete { margin-top: 4px; } /* 30px icon on the 38px first line */
 .lf-admin-ui .ui-question-choice__mark { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding-right: 2px; }
 .lf-admin-ui .ui-question-choice__marker { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--ui-success); cursor: pointer; }
 .lf-admin-ui .ui-question-choice__letter { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1.5px solid var(--ui-border); border-radius: 50%; background: var(--ui-white); color: var(--ui-text); font-weight: 600; font-size: 13px; }
@@ -3933,10 +3947,21 @@
 .lf-admin-ui .ui-question-parts__move:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
 .lf-admin-ui .ui-question-parts__move--up .ui-icon { transform: rotate(180deg); }
 .lf-admin-ui .ui-question-parts__blanks { display: grid; gap: 8px; }
+.lf-admin-ui .ui-question-parts__blank-choice { align-items: center; } /* one-line boxes: the icons on their middle */
 .lf-admin-ui .ui-question-parts__blank { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 8px; }
 .lf-admin-ui .ui-question-parts__blank-head { display: flex; align-items: center; gap: 16px; }
 .lf-admin-ui .ui-question-parts__blank-head .ui-radio-group__options { margin-top: 0; }
 .lf-admin-ui .ui-question-parts__blank-head .ux-row-delete { margin-left: auto; }
+.lf-admin-ui .ui-question-parts__blank-head > b { white-space: nowrap; }
+/* Phone: Đúng / Sai go under their statement, so its text keeps the row; the two kinds of a blank go under its name. */
+@container (max-width: 460px) {
+    .lf-admin-ui .ui-question-parts__statement { grid-template-columns: 32px minmax(0, 1fr) auto; }
+    .lf-admin-ui .ui-question-parts__statement > .ui-question-parts__truth { grid-column: 2 / -1; grid-row: 2; }
+    .lf-admin-ui .ui-question-parts__blank-head { flex-wrap: wrap; gap: 8px 12px; }
+    .lf-admin-ui .ui-question-parts__blank-head > .ui-radio-group__options { order: 1; flex: 1 0 100%; gap: 8px 16px; }
+    .lf-admin-ui .ui-question-choice__head { flex-wrap: wrap; gap: 8px 12px; }
+    .lf-admin-ui .ui-question-choice__head > *, .lf-admin-ui .ui-question-choice__numbering { white-space: nowrap; }
+}
 .lf-admin-ui .lf-blank-ref { font-weight: 600; white-space: nowrap; }
 /* Điền chỗ trống in the editor's preview: each blank as the student sees it (tenant .lf-exam-blank), a field or a list.
    Lines keep the text's spacing; only a line with a blank grows to hold it (rà Câu hỏi 2026-12-04). */
@@ -4040,6 +4065,7 @@
 .lf-admin-ui .ui-passage-section-title { margin: 0; font-size: 18px; font-weight: 500; }
 /* Câu, ngữ liệu tương đương (ADR-0042): the group card, its empty line and the attach list, taller than a filter list. */
 .lf-admin-ui .ui-variant-group__empty { margin: 0; padding: 14px 22px; }
+.lf-admin-ui .ui-variant-group .ui-variant-group__col-fit { width: 260px; }
 .lf-admin-ui .ui-variant-group__back { margin: 0 0 6px; font-size: 13px; }
 .lf-admin-ui .ui-variant-report { margin-top: 8px; }
 .lf-admin-ui .ui-variant-report ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--ui-muted); list-style: disc; }
@@ -4051,12 +4077,12 @@
 .lf-admin-ui .ui-variant-position li { margin: 4px 0; }
 .lf-admin-ui .ui-variant-position li .mk-name-text { display: block; }
 .lf-admin-ui .ui-variant-attach-list { max-height: 320px; margin-top: 10px; }
-/* Câu hỏi của ngữ liệu (rà Kiểm tra 2026-12-05): its own card 16px under the info, its head as the info's head. */
-.lf-admin-ui--list > .mk-section + .mk-section.ui-passage-questions { margin-top: 16px; }
+.lf-admin-ui .ui-variant-attach-list + .ui-caption { margin-top: 10px; }
+/* Câu hỏi của ngữ liệu (rà Kiểm tra 2026-12-05): its own card, its head as the info's head. */
 .lf-admin-ui .ui-passage-questions__head { padding: 18px 22px; border-bottom: 1px solid var(--ui-color-e6e8ee); }
 .lf-admin-ui .ui-passage-questions__head .ui-caption--warning { margin: 4px 0 0; }
 .lf-admin-ui .ui-passage-prompt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
-.lf-admin-ui .ui-passage-move { display: inline-flex; }
+.lf-admin-ui .ui-passage-move { display: inline-flex; vertical-align: middle; }
 .lf-admin-ui .ui-passage-move form { display: contents; }
 .lf-admin-ui .ui-passage-move button:disabled { opacity: .35; cursor: not-allowed; }
 .lf-admin-ui .ui-icon--flip { transform: rotate(180deg); }
@@ -4065,6 +4091,13 @@
    centred, the text columns (name / title / student / quiz) share the rest. Narrow screens scroll instead of squeezing. */
 .lf-admin-ui .ui-asm-table { table-layout: fixed; min-width: 760px; }
 .lf-admin-ui .ui-asm-table--wide { min-width: 880px; }
+.lf-admin-ui .ui-asm-table--registrations { min-width: 1000px; }
+.lf-admin-ui .ui-asm-table--even { min-width: 640px; }
+.lf-admin-ui .ui-asm-col-figure { width: 152px; }
+.lf-admin-ui .ui-asm-col-figure:last-child { width: 184px; }
+/* Câu hỏi, Ngữ liệu, Đề / Bài tập (2026-12-22): the short columns alone take ~700px, so the content column keeps ~200px and a
+   narrower card scrolls sideways. */
+.lf-admin-ui .ui-asm-table--bank { min-width: 920px; }
 .lf-admin-ui .ui-asm-col-category { width: 140px; }
 .lf-admin-ui .ui-asm-col-author { width: 120px; }
 .lf-admin-ui .ui-asm-col-source { width: 124px; }
@@ -4077,14 +4110,14 @@
    column is its header (or its widest badge / icon row) plus that padding; the caption under the title breaks only
    between its "·" parts. */
 .lf-admin-ui .ui-asm-table--quizzes .mk-col-sequence { width: 52px; }
-.lf-admin-ui .ui-asm-table--quizzes .ui-asm-col-category { width: 96px; }
+.lf-admin-ui .ui-asm-table--quizzes .ui-asm-col-category { width: 112px; }
 .lf-admin-ui .ui-asm-table--quizzes .ui-asm-col-author { width: 96px; }
 .lf-admin-ui .ui-asm-table--quizzes .ui-asm-col-count { width: 72px; }
-.lf-admin-ui .ui-asm-table--quizzes .ui-asm-col-quiz-graders { width: 112px; }
+.lf-admin-ui .ui-asm-table--quizzes .ui-asm-col-quiz-graders { width: 124px; }
 .lf-admin-ui .ui-asm-table--quizzes .ui-asm-col-status { width: 118px; }
 .lf-admin-ui .ui-asm-table--quizzes .mk-col-action-wide { width: 122px; }
 @media (min-width: 641px) {
-    .lf-admin-ui .ui-asm-table--quizzes :is(th, td):not(.ui-check-cell) { padding-left: 12px; padding-right: 12px; }
+    .lf-admin-ui :is(.ui-asm-table--quizzes, .ui-asm-table--assignments) :is(th, td):not(.ui-check-cell) { padding-left: 12px; padding-right: 12px; }
 }
 .lf-admin-ui .ui-asm-table--quizzes .ui-asm-meta-part { white-space: nowrap; }
 .lf-admin-ui .ui-asm-table--quizzes .mk-name-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
@@ -4096,11 +4129,15 @@
 .lf-admin-ui .ui-asm-table--stats .ui-asm-col-status { width: 152px; }
 .lf-admin-ui .ui-asm-col-date { width: 140px; }
 .lf-admin-ui .ui-asm-col-status { width: 132px; }
-/* Giao bài (2026-12-22): four icons in Thao tác and the header "Hạn nộp / Giờ đóng" each on one line, uncut. */
-.lf-admin-ui .ui-asm-table--assignments { min-width: 1040px; }
-.lf-admin-ui .ui-asm-table--assignments .ui-asm-col-due { width: 168px; }
-.lf-admin-ui .ui-asm-table--assignments .ui-asm-col-attempts { width: 96px; }
-.lf-admin-ui .ui-asm-table--assignments .mk-col-action-wide { width: 172px; }
+/* Giao bài (2026-12-22): four icons in Thao tác and the header "Hạn nộp / Giờ đóng" each on one line, uncut; the cells take
+   12px a side as in Đề / Bài tập, so the quiz column has what the short ones give back. */
+.lf-admin-ui .ui-asm-table--assignments { min-width: 1080px; }
+.lf-admin-ui .ui-asm-table--assignments .mk-col-sequence { width: 52px; }
+.lf-admin-ui .ui-asm-table--assignments .ui-asm-col-target { width: 180px; }
+.lf-admin-ui .ui-asm-table--assignments .ui-asm-col-due { width: 156px; }
+.lf-admin-ui .ui-asm-table--assignments .ui-asm-col-attempts { width: 84px; }
+.lf-admin-ui .ui-asm-table--assignments .ui-asm-col-status { width: 116px; }
+.lf-admin-ui .ui-asm-table--assignments .mk-col-action-wide { width: 160px; }
 .lf-admin-ui .ui-asm-table :is(th, td).mk-count-cell { text-align: center; }
 .lf-admin-ui .ui-asm-nowrap { white-space: nowrap; }
 /* Lặp lại hằng tuần (ADR-0036 D4.7): days and hours of the due time side by side. */
@@ -4129,7 +4166,6 @@
 .lf-admin-ui .ui-asm-import__replace { flex-basis: 100%; text-align: center; color: var(--ui-muted); font-size: 12px; }
 .lf-admin-ui .ui-asm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0 20px 20px; } /* stat tiles sit right under the quiz picker */
 .lf-admin-ui .ui-asm-stats .ui-summary__item { padding: 12px 14px; border: 1px solid var(--ui-color-eceef3); border-radius: 6px; }
-.lf-admin-ui--list > :is(.ui-asm-stats-summary, .ui-result-summary-section) + .mk-section { margin-top: 16px; } /* the block under a summary is its own card, not glued to it */
 .lf-admin-ui .ui-result-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .lf-admin-ui .ui-result-summary .ui-summary__item { padding: 12px 14px; border: 1px solid var(--ui-color-eceef3); border-radius: 6px; }
 .lf-admin-ui .ui-result-summary .ui-framework-description { font-size: 12.5px; line-height: 18px; font-weight: 400; }
@@ -4142,7 +4178,7 @@
 @media (max-width: 720px) { .lf-admin-ui .ui-asm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Thống kê Bài thi tổ hợp (ADR-0036 D5.10): one bar per 10% band, its count printed beside it. */
 .lf-admin-ui .ui-asm-dist__col-band { width: 140px; }
-.lf-admin-ui .ui-asm-dist__col-count { width: 96px; }
+.lf-admin-ui .ui-asm-dist__col-count { width: 124px; }
 .lf-admin-ui .ui-asm-dist__bar { display: block; width: var(--ui-asm-dist); min-width: 2px; height: 10px; border-radius: 0 4px 4px 0; background: var(--ui-primary); }
 .lf-admin-ui .ui-asm-stats-choice .mk-text-cell { padding-left: 32px; }
 
@@ -4170,7 +4206,11 @@
 .lf-admin-ui .ui-composite-stagebar { align-items: flex-start; flex-wrap: nowrap; }
 .lf-admin-ui .ui-composite-stagebar > div:first-child { flex: 1 1 auto; min-width: 0; }
 .lf-admin-ui .ui-composite-stagebar > .mk-table-top__actions { flex-shrink: 0; white-space: nowrap; }
-@media (max-width: 640px) { .lf-admin-ui .ui-composite-stagebar { flex-wrap: wrap; } }
+@media (max-width: 640px) {
+    .lf-admin-ui .ui-composite-stagebar { flex-wrap: wrap; }
+    /* Buttons under a title start at its left edge, as in the other cards. */
+    .lf-admin-ui :is(.mk-tablebar, .ui-framework__identity) > .mk-table-top__actions { margin-left: 0; }
+}
 /* Form Thêm/Sửa chặng (rà Kiểm tra 2026-12-09): the numbers the choices ask for share one full row, two to four even columns. */
 .lf-admin-ui .ui-stage-numbers { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px 22px; align-items: end; }
 /* Tab Xuất bản (rà Kiểm tra 2026-12-09): Phiên bản left, the other columns centred and as wide as each other. */
@@ -4179,7 +4219,8 @@
 }
 /* Tab Chặng and tab Câu hỏi (rà Kiểm tra 2026-12-09): Điểm centred like Số thứ tự, Trạng thái and Thao tác; the actions on a
    grid (five for a stage, four for a part), so a row's buttons line up under its group's. */
-.lf-admin-ui :is(.ui-composite-stages, .ui-quiz-questions) :is(th, td).mk-count-cell { text-align: center; }
+.lf-admin-ui :is(.ui-composite-stages, .ui-quiz-questions, .ui-passage-items, .ui-composite-result, .ui-draw-rules) :is(th, td).mk-count-cell { text-align: center; }
+.lf-admin-ui :is(.ui-quiz-questions, .ui-passage-items) { min-width: 800px; } /* the question keeps a readable column on a tablet; the list scrolls */
 .lf-admin-ui :is(.ui-composite-actions, .ui-quiz-actions) { display: inline-grid; grid-template-columns: repeat(5, 30px); column-gap: 4px; align-items: center; justify-items: center; vertical-align: middle; }
 .lf-admin-ui .ui-quiz-actions { grid-template-columns: repeat(4, 30px); }
 .lf-admin-ui :is(.ui-composite-actions, .ui-quiz-actions) > .ui-passage-move, .lf-admin-ui :is(.ui-composite-actions, .ui-quiz-actions) > .ui-passage-move > form { display: contents; }
@@ -4196,14 +4237,21 @@
 .lf-admin-ui .ui-auto-table tbody th { background: transparent; color: inherit; font-weight: 500; white-space: nowrap; padding: 6px 14px; border-bottom: 1px solid var(--ui-color-ecedf3); }
 .lf-admin-ui .ui-auto-table td { padding: 6px 14px; }
 .lf-admin-ui .ui-auto-table td input { width: 96px; max-width: 100%; }
+@media (max-width: 640px) {
+    .lf-admin-ui .ui-auto-table { min-width: 0; table-layout: fixed; }
+    .lf-admin-ui .ui-auto-table :is(thead, tbody) :is(th, td) { padding: 6px 4px; white-space: normal; }
+    .lf-admin-ui .ui-auto-table thead th { font-size: 13px; line-height: 18px; text-align: center; vertical-align: middle; }
+    .lf-admin-ui .ui-auto-table tr > :first-child { width: 26%; padding-left: 10px; text-align: left; }
+    .lf-admin-ui .ui-auto-table td input { width: 100%; padding-inline: 6px; text-align: center; }
+}
 .lf-admin-ui .ui-auto-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 /* Bốc câu mỗi lượt (ADR-0039): the way a quiz takes questions, its rule lines and the editor's rows. */
-.lf-admin-ui .ui-draw-mode { margin: 0 0 18px; }
+.lf-admin-ui .ui-draw-mode { margin: 0; padding: 18px 20px 4px; }
 .lf-admin-ui .ui-draw-mode fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .lf-admin-ui .ui-draw-mode legend { margin-bottom: 8px; }
 .lf-admin-ui .ui-draw-mode .ui-option-cards { max-width: 760px; }
 .lf-admin-ui .ui-draw-mode .ui-caption { margin-top: 8px; }
-.lf-admin-ui .ui-draw-kinds { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.lf-admin-ui .ui-draw-kinds { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 10px; }
 .lf-admin-ui [data-ui-live-region="draw"] > .ui-draw-kinds { margin: 0; padding: 0 20px 12px; }
 .lf-admin-ui .ui-draw-foot { display: grid; gap: 10px; padding: 12px 20px 16px; }
 .lf-admin-ui .ui-draw-foot > * { margin: 0; }
@@ -4213,13 +4261,37 @@
    body keeps room for a list even with one line. */
 .lf-admin-ui .ui-draw-dialog .ui-table-wrap { overflow: visible; }
 .lf-admin-ui .ui-draw-dialog .ui-modal__body { min-height: min(420px, 60vh); }
-.lf-admin-ui .ui-draw-table td { padding: 6px 8px; vertical-align: top; }
+@media (min-width: 1025px) {
+    .lf-admin-ui .ui-draw-table td { padding: 6px 8px; vertical-align: top; }
+    .lf-admin-ui .ui-draw-table td:nth-child(2) { min-width: 220px; }
+    .lf-admin-ui .ui-draw-table td:nth-child(3), .lf-admin-ui .ui-draw-table td:nth-child(4) { min-width: 130px; }
+    .lf-admin-ui .ui-draw-table td input { width: 84px; max-width: 100%; }
+    .lf-admin-ui .ui-draw-table td.mk-sequence { padding-top: 14px; } /* on the line of the 36px boxes */
+    .lf-admin-ui .ui-draw-table :is(th, td):is(:nth-child(5), :nth-child(6), :nth-child(7)) { text-align: center; }
+    .lf-admin-ui .ui-draw-table td.ui-draw-bank { padding-top: 14px; }
+    .lf-admin-ui .ui-draw-table td:last-child { width: 44px; padding-top: 10px; }
+}
 .lf-admin-ui .ui-draw-table td .ui-field { min-width: 0; margin: 0; }
-.lf-admin-ui .ui-draw-table td:nth-child(2) { min-width: 220px; }
-.lf-admin-ui .ui-draw-table td:nth-child(3), .lf-admin-ui .ui-draw-table td:nth-child(4) { min-width: 130px; }
-.lf-admin-ui .ui-draw-table td input { width: 84px; max-width: 100%; }
-.lf-admin-ui .ui-draw-table td.ui-draw-bank { padding-top: 14px; }
-.lf-admin-ui .ui-draw-table td:last-child { width: 44px; padding-top: 10px; }
+/* Tablet and phone: a line is one card with labelled boxes instead of a table wider than the popup. */
+@media (max-width: 1024px) {
+    .lf-admin-ui .ui-draw-table, .lf-admin-ui .ui-draw-table > tbody { display: grid; gap: 12px; min-width: 0; }
+    .lf-admin-ui .ui-draw-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .lf-admin-ui .ui-draw-table > tbody > tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; position: relative; padding: 12px; border: 1px solid var(--ui-border); border-radius: 8px; }
+    .lf-admin-ui .ui-draw-table > tbody > tr[style*="display: none"] { display: none; }
+    .lf-admin-ui .ui-draw-dialog .ui-table-wrap { margin-top: 0; }
+    .lf-admin-ui .ui-draw-table > tbody > tr:hover { background: transparent; }
+    .lf-admin-ui .ui-draw-table > tbody > tr > td { display: block; width: auto; min-width: 0; height: auto; padding: 0; border: 0; background: transparent; text-align: left; }
+    .lf-admin-ui .ui-draw-table > tbody > tr > td.mk-sequence { display: none; }
+    .lf-admin-ui .ui-draw-table > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 6px; color: var(--ui-muted); font-size: 12px; font-weight: 400; line-height: 16px; }
+    .lf-admin-ui .ui-draw-table > tbody > tr > td:nth-child(2) { grid-column: span 2; }
+    .lf-admin-ui .ui-draw-table > tbody > tr > td input { width: 100%; }
+    .lf-admin-ui .ui-draw-table > tbody > tr > td.ui-draw-bank > span { display: block; padding: 8px 0; line-height: 20px; }
+    .lf-admin-ui .ui-draw-table > tbody > tr > td:last-child:not(.mk-empty) { align-self: end; justify-self: end; padding-bottom: 3px; }
+    .lf-admin-ui .ui-draw-table > tbody > tr > td.mk-empty { grid-column: 1 / -1; text-align: center; }
+}
+@media (max-width: 640px) {
+    .lf-admin-ui .ui-draw-table > tbody > tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .lf-admin-ui .ui-auto-short { margin-bottom: 10px; padding: 10px 14px; border-radius: 8px; background: var(--ui-warning-soft); color: var(--ui-warning); font-size: 13px; }
 .lf-admin-ui .ui-auto-short ul { margin: 4px 0 0; padding-left: 18px; }
 .lf-admin-ui .ui-pick-list { display: grid; max-height: min(48vh, 420px); overflow-y: auto; border: 1px solid var(--ui-border); border-radius: 8px; }
@@ -4233,18 +4305,24 @@
    a coloured pass / fail verdict; row icons: square-pen = grade, eye = view. */
 .lf-admin-ui .ui-result-tabbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 0 0 16px; }
 .lf-admin-ui .ui-result-tabbar .ui-result-tabs { flex: 1 1 320px; min-width: 0; margin: 0; }
+/* Phone: the tabs stay on one line and slide sideways; the open one is brought into view (admin-ui-kit-controls.js). */
+@media (max-width: 640px) {
+    .lf-admin-ui .course-template-tabs:is(.ui-result-tabs, .ui-quiz-tabs) { flex-wrap: nowrap; gap: 2px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-width: none; }
+    .lf-admin-ui .course-template-tabs:is(.ui-result-tabs, .ui-quiz-tabs) > .course-template-tab { flex: none; }
+    .lf-admin-ui .ui-result-tabbar .ui-result-tabs { flex-basis: 100%; }
+}
 .lf-admin-ui .ui-result-col-sequence { width: 52px; }
-.lf-admin-ui .ui-result-col-student { width: 160px; }
+.lf-admin-ui .ui-result-col-student { width: 148px; }
 .lf-admin-ui .ui-result-col-status { width: 116px; }
-.lf-admin-ui .ui-result-col-grade { width: 112px; }
+.lf-admin-ui .ui-result-col-grade { width: 96px; }
 .lf-admin-ui .ui-grade-label { font-weight: 600; overflow-wrap: anywhere; }
-.lf-admin-ui .ui-result-col-action { width: 88px; }
+.lf-admin-ui .ui-result-col-action { width: 84px; }
 .lf-admin-ui .ui-result-table .ui-asm-col-score { width: 108px; }
 /* The fixed columns take 764px and the quiz column keeps ~185px: the table fits a 1280px screen with the menu open
    (Owner 2026-11-18); a narrower card scrolls it sideways. Rà Kết quả 2026-12-06: the short columns pad 12px, the
    status badge is the small one and Người chấm fits "Chưa ai nhận" on one line, so the quiz column gains ~20px; its
    title keeps two lines and the course line one, the whole text in the tooltip. */
-.lf-admin-ui .ui-result-table :is(td, th):is(:first-child, :nth-child(n+4)) { padding-inline: 12px; }
+.lf-admin-ui .ui-result-table :is(td, th) { padding-inline: 12px; } /* every column since 2026-12-22: the quiz column gains ~50px */
 .lf-admin-ui .ui-result-table td .ui-status { min-height: 0; padding: 1px 8px; font-size: 12px; white-space: nowrap; }
 .lf-admin-ui .ui-result-quiz-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .lf-admin-ui .ui-result-course { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4357,6 +4435,7 @@
 .lf-admin-ui .ui-rubric-view__head { display: flex; justify-content: space-between; gap: 12px; }
 .lf-admin-ui .ui-rubric-view__head span { flex: none; color: var(--ui-muted); }
 .lf-admin-ui .ui-rubric-items__row textarea { grid-column: 1 / 3; min-height: var(--ui-control-height); resize: none; overflow: hidden; }
+.lf-admin-ui .ui-rubric-items__row > .ux-row-delete { margin-top: 3px; } /* 30px icon on the 36px input */
 .lf-admin-ui .ui-rubric-items__points { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ui-muted); font-size: 13px; }
 .lf-admin-ui .ui-rubric-items__points input { flex: 1; min-width: 0; }
 .lf-admin-ui .ui-rubric-items__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
@@ -4533,7 +4612,7 @@
     .lf-admin-ui .mk-table-scroll > table:not(.enr-table) .mk-empty > [role=status] { inline-size: auto; }
 }
 /* Choice cards of the Nhân bản đề dialog (ADR-0036 D11.4). */
-.lf-admin-ui .ui-framework-setup__choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin: 14px 0; }
+.lf-admin-ui .ui-framework-setup__choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 14px 0; }
 .lf-admin-ui .ui-framework-setup__choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-control-radius); }
 .lf-admin-ui .ui-framework-setup__choice:has(input:checked) { border-color: var(--ui-primary); }
 .lf-admin-ui .ui-framework-setup__choice input { margin-top: 3px; }
@@ -4542,6 +4621,7 @@
 /* Buổi hỏi thi Nói (ADR-0038 D4.2): the state note and the scoring form below the student's header. */
 /* Lịch hỏi thi as a tab of Kết quả & Chấm bài (ADR-0036 Amendment 1.21): Hôm nay | Sắp tới | Đã qua chưa ghi as chips. */
 .lf-admin-ui .ui-interview-views { padding: 16px 20px 0; }
+.lf-admin-ui .mk-tablebar + .ui-interview-views { padding: 0 20px 16px; } /* tab Ca hỏi thi: between the card's head and its table */
 .lf-admin-ui a.ui-chip.is-active .ui-tab-count { background: var(--ui-white); color: var(--ui-primary); }
 .lf-admin-ui .mk-section.ui-interview-note { margin-top: 18px; padding: 18px 22px; }
 .lf-admin-ui .mk-section.ui-interview-paper { margin-top: 18px; padding-bottom: 18px; }
@@ -4568,6 +4648,14 @@
 .lf-admin-ui .ui-quiz-uses__table :is(th, td) { text-align: left; vertical-align: top; white-space: normal; }
 .lf-admin-ui .ui-quiz-uses__table .ui-quiz-uses__name { width: 22%; font-weight: 600; color: var(--ui-text); }
 .lf-admin-ui .ui-quiz-uses__note { margin: 10px 0 0; }
+@media (max-width: 640px) {
+    .lf-admin-ui .ui-quiz-uses__table, .lf-admin-ui .ui-quiz-uses__table > tbody { display: block; min-width: 0; }
+    .lf-admin-ui .ui-quiz-uses__table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .lf-admin-ui .ui-quiz-uses__table > tbody > tr { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--ui-color-ecedf3); }
+    .lf-admin-ui .ui-quiz-uses__table > tbody > tr > td { display: block; height: auto; padding: 0; border: 0; background: transparent; }
+    .lf-admin-ui .ui-quiz-uses__table .ui-quiz-uses__name { width: auto; }
+    .lf-admin-ui .ui-quiz-uses__table > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--ui-muted); font-size: 12px; line-height: 16px; }
+}
 .lf-admin-ui .ui-quiz-uses__body > .ui-tabs { margin-top: 0; }
 /* Cách tính điểm of a chặng (ADR-0036 Amendment 1.20). */
 .lf-admin-ui .ui-chip.is-disabled { opacity: .45; cursor: not-allowed; }
@@ -4595,6 +4683,7 @@
 .lf-admin-ui .ui-grade-view__table .ui-grade-view__share { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lf-admin-ui .ui-grade-view__table .ui-grade-view__label { font-weight: 600; color: var(--ui-text); }
 .lf-admin-ui .ui-grade-view__label .ui-status { margin-left: 6px; }
+@media (max-width: 640px) { .lf-admin-ui .ui-grade-view__table { min-width: 0; } .lf-admin-ui .ui-grade-view__table :is(th, td) { padding-inline: 10px; } .lf-admin-ui .ui-grade-view__table .ui-grade-view__share { white-space: normal; } }
 .lf-admin-ui .ui-grade-view__table tr.is-current > td { background: var(--ui-color-f6f7fd); box-shadow: inset 0 1px 0 var(--ui-primary), inset 0 -1px 0 var(--ui-primary); }
 .lf-admin-ui .ui-modal.ui-question-sample { --modal-width: 1180px; }
 .lf-admin-ui .ui-question-sample__frame { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); min-height: 0; }
@@ -4653,7 +4742,7 @@
 .lf-admin-ui .ui-question-media .ui-media-tile__actions { gap: 2px; }
 /* Tải lên | Thư viện (librarySplit): the library is a second tile beside the empty upload tile, the same pair as the
    Ảnh popup; a filled slot shows its one tile. */
-.lf-admin-ui .ui-media-slot--split { grid-template-columns: auto auto; justify-content: start; column-gap: 10px; }
+.lf-admin-ui .ui-media-slot--split { grid-template-columns: max-content minmax(0, 1fr); column-gap: 10px; } /* the long hint under the tiles does not push them apart */
 .lf-admin-ui .ui-media-slot--split > :not(.ui-media-tile, .ui-media-slot__library--tile) { grid-column: 1 / -1; }
 .lf-admin-ui .ui-media-slot__library--tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 76px; height: 76px; padding: 14px 4px 4px; border: 1px dashed var(--ui-color-d3d8e3); border-radius: var(--ui-control-radius); background: var(--ui-color-fafbfe); color: var(--ui-text); font: inherit; font-size: 12px; line-height: 1.2; }
 .lf-admin-ui .ui-media-slot__library--tile:hover { border-color: var(--ui-border-hover); background: var(--ui-color-f8f9fd); }

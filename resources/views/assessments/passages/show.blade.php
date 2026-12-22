@@ -163,22 +163,36 @@
                 <p class="ui-caption ui-variant-group__empty">{{ __('lf.LF_assessment_variant_passage_empty') }}</p>
             @else
                 <div class="mk-table-scroll" role="region" aria-labelledby="assessment-passage-variants-title" tabindex="0">
-                    <table class="ui-asm-table">
+                    <table class="ui-asm-table" aria-labelledby="assessment-passage-variants-title">
+                        <colgroup>
+                            <col class="mk-col-sequence">
+                            <col>
+                            <col class="ui-variant-group__col-fit">
+                            <col class="ui-asm-col-status">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th scope="col" class="mk-sequence">{{ __('lf.table_no') }}</th>
+                                <th scope="col" class="mk-text-cell">{{ __('lf.LF_assessment_passage_title') }}</th>
+                                <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_variant_passage_fit') }}</th>
+                                <th scope="col" class="ux-action-cell">{{ __('lf.LF_assessment_category_status') }}</th>
+                            </tr>
+                        </thead>
                         <tbody>
                             @foreach ($equivalents as $equivalent)
                                 <tr data-passage-variant="{{ $equivalent->id }}">
-                                    <td class="mk-sequence">{{ $loop->iteration }}</td>
-                                    <td class="mk-text-cell">
-                                        <a class="mk-name-text" href="{{ route($routePrefix.'.show', $equivalent->id) }}">{{ $equivalent->title }}</a>
+                                    <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $loop->iteration }}</td>
+                                    <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_passage_title') }}">
+                                        <span class="mk-name-line"><a class="mk-name-text" href="{{ route($routePrefix.'.show', $equivalent->id) }}" title="{{ $equivalent->title }}">{{ $equivalent->title }}</a></span>
                                         <p class="ui-caption">{{ trans_choice('lf.LF_assessment_quiz_picker_ready_count', $equivalent->question_count, ['count' => $equivalent->question_count]) }}</p>
                                     </td>
-                                    <td class="ux-action-cell">
+                                    <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_variant_passage_fit') }}">
                                         <span @class(['ui-status', 'ui-status--active' => $equivalent->matches, 'ui-status--draft' => ! $equivalent->matches])>{{ __($equivalent->matches ? 'lf.LF_assessment_variant_passage_match' : 'lf.LF_assessment_variant_passage_mismatch') }}</span>
                                         @if ($equivalent->mismatch)
                                             <p class="ui-caption" data-variant-mismatch>{{ $equivalent->mismatch }}</p>
                                         @endif
                                     </td>
-                                    <td class="ux-action-cell">
+                                    <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_category_status') }}">
                                         <span class="ui-status {{ $statusClass[$equivalent->status] ?? '' }}">{{ __('lf.LF_assessment_question_status_'.$equivalent->status) }}</span>
                                     </td>
                                 </tr>
@@ -249,7 +263,7 @@
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="questions" role="region" aria-label="{{ __('lf.LF_assessment_passage_questions') }}" tabindex="0">
-            <table aria-labelledby="assessment-passage-questions-title">
+            <table class="ui-passage-items" aria-labelledby="assessment-passage-questions-title">
                 <colgroup>
                     <col class="ui-col-check">
                     <col class="mk-col-sequence">

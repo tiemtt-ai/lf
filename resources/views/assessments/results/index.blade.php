@@ -91,7 +91,7 @@
                 {{-- data-filter-idle: the list's own default (a teacher's pending list) is no filter in use, so it does not open the bar. --}}
                 <div class="ui-field mk-search" @if ($filters['grader'] === $defaultGrader) data-filter-idle @endif>
                     <label class="ui-field__label ui-sr-only" for="assessment-result-grader">{{ __('lf.LF_assessment_grader_column') }}</label>
-                    <select id="assessment-result-grader" name="grader" data-ui-kit-select {!! $selectLabels !!}>
+                    <select id="assessment-result-grader" name="grader" data-ui-kit-select {!! $selectLabels !!} @if ($defaultGrader === 'all') data-ui-all-value="all" @endif>
                         @foreach ($graderOptions as $value => $label)
                             <option value="{{ $value }}" @selected($filters['grader'] === (string) $value)>{{ $label }}</option>
                         @endforeach

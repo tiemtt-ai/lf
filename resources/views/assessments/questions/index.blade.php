@@ -229,7 +229,7 @@
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ __('lf.LF_navigation_menu_assessment_questions') }}" tabindex="0">
-            <table class="ui-asm-table" aria-labelledby="admin-page-title">
+            <table class="ui-asm-table ui-asm-table--bank" aria-labelledby="admin-page-title">
                 <colgroup>
                     <col class="ui-col-check">
                     <col class="mk-col-sequence">
@@ -238,7 +238,7 @@
                     <col class="ui-asm-col-author">
                     <col class="ui-asm-col-count">
                     <col class="ui-asm-col-status">
-                    <col class="{{ $group ? 'mk-col-action' : 'mk-col-action-wide' }}">
+                    <col class="mk-col-action-wide">
                 </colgroup>
                 <thead>
                     <tr>

@@ -79,7 +79,7 @@
                     <table class="ui-table ui-draw-table" aria-labelledby="assessment-quiz-draw-title">
                         <thead>
                             <tr>
-                                <th scope="col" class="mk-sequence">#</th>
+                                <th scope="col" class="mk-sequence">{{ __('lf.table_no') }}</th>
                                 <th scope="col">{{ __('lf.LF_assessment_question_category') }}</th>
                                 <th scope="col">{{ __('lf.LF_assessment_question_level') }}</th>
                                 <th scope="col">{{ __('lf.LF_assessment_question_skill') }}</th>
@@ -96,7 +96,7 @@
                             <template x-for="(line, index) in lines" :key="line.uid">
                                 <tr>
                                     <td class="mk-sequence" x-text="index + 1"></td>
-                                    <td>
+                                    <td data-label="{{ __('lf.LF_assessment_question_category') }}">
                                         <div class="ui-field" :data-ui-error-for="'draw_rules.' + index + '.category_id'">
                                             <label class="ui-sr-only" :for="'draw-category-' + line.uid" x-text="@js(__('lf.LF_assessment_question_category')) + ' ' + (index + 1)"></label>
                                             <select :id="'draw-category-' + line.uid" :name="'draw_rules[' + index + '][category_id]'" x-model="line.category_id"
@@ -108,7 +108,7 @@
                                             </select>
                                         </div>
                                     </td>
-                                    <td>
+                                    <td data-label="{{ __('lf.LF_assessment_question_level') }}">
                                         <div class="ui-field" :data-ui-error-for="'draw_rules.' + index + '.difficulty'">
                                             <label class="ui-sr-only" :for="'draw-level-' + line.uid" x-text="@js(__('lf.LF_assessment_question_level')) + ' ' + (index + 1)"></label>
                                             <select :id="'draw-level-' + line.uid" :name="'draw_rules[' + index + '][difficulty]'" x-model="line.difficulty"
@@ -120,7 +120,7 @@
                                             </select>
                                         </div>
                                     </td>
-                                    <td>
+                                    <td data-label="{{ __('lf.LF_assessment_question_skill') }}">
                                         <div class="ui-field" :data-ui-error-for="'draw_rules.' + index + '.skill'">
                                             <label class="ui-sr-only" :for="'draw-skill-' + line.uid" x-text="@js(__('lf.LF_assessment_question_skill')) + ' ' + (index + 1)"></label>
                                             <select :id="'draw-skill-' + line.uid" :name="'draw_rules[' + index + '][skill]'" x-model="line.skill"
@@ -132,21 +132,21 @@
                                             </select>
                                         </div>
                                     </td>
-                                    <td>
+                                    <td data-label="{{ __('lf.LF_assessment_draw_count') }}">
                                         <div class="ui-field" :data-ui-error-for="'draw_rules.' + index + '.count'">
                                             <input type="number" min="1" max="{{ $max }}" step="1" inputmode="numeric" required
                                                    :name="'draw_rules[' + index + '][count]'" x-model="line.count" @input="refresh()"
                                                    :aria-label="@js(__('lf.LF_assessment_draw_count')) + ' ' + (index + 1)">
                                         </div>
                                     </td>
-                                    <td>
+                                    <td data-label="{{ __('lf.LF_assessment_draw_points') }}">
                                         <div class="ui-field" :data-ui-error-for="'draw_rules.' + index + '.points'">
                                             <input type="text" inputmode="decimal" required
                                                    :name="'draw_rules[' + index + '][points]'" x-model="line.points"
                                                    :aria-label="@js(__('lf.LF_assessment_draw_points')) + ' ' + (index + 1)">
                                         </div>
                                     </td>
-                                    <td class="ui-draw-bank" :class="short(index) && 'is-short'">
+                                    <td class="ui-draw-bank" data-label="{{ __('lf.LF_assessment_draw_bank') }}" :class="short(index) && 'is-short'">
                                         <span x-text="counts[index] === undefined ? '…' : @js(__('lf.LF_assessment_draw_bank_count')).replace(':count', counts[index])"></span>
                                     </td>
                                     <td>
@@ -181,7 +181,7 @@
         <button type="button" class="ui-button cursor-interaction" data-ui-dialog-form-cancel>{{ __('lf.LF_common_button_cancel') }}</button>
         <button type="submit" class="ui-button ui-button--primary cursor-interaction" data-ui-dialog-form-submit>
             <x-backend-icon name="check" class="ui-icon" />
-            {{ __('lf.LF_common_button_save') }}
+            {{ __('lf.LF_common_button_confirm') }}
         </button>
     </footer>
 </form>

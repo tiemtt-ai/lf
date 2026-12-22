@@ -4,7 +4,7 @@
     $title = __($extend ? 'lf.LF_assessment_assignment_extend' : 'lf.LF_assessment_assignment_retake');
 @endphp
 {{-- Cộng giờ / Cho làm lại for one student of a Lượt giao (ADR-0036 Amendment 1.15, D4.16). --}}
-<form class="ui-modal__form" method="POST" novalidate
+<form class="ui-modal__form" method="POST" novalidate data-modal-columns="2"
       action="{{ route($routePrefix.($extend ? '.extend.store' : '.retake.store'), [$assignment->id, $student->student_id]) }}">
     @csrf
     <header class="ui-modal__header">

@@ -179,7 +179,7 @@
 
         <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ __('lf.LF_navigation_menu_assessment_quizzes') }}" tabindex="0">
             {{-- rà Kiểm tra 2026-12-06: the title column comes first (the others narrower), the title wraps to two lines. --}}
-            <table class="ui-asm-table ui-asm-table--quizzes" aria-labelledby="admin-page-title">
+            <table class="ui-asm-table ui-asm-table--bank ui-asm-table--quizzes" aria-labelledby="admin-page-title">
                 <colgroup>
                     <col class="ui-col-check">
                     <col class="mk-col-sequence">

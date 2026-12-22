@@ -63,7 +63,7 @@
         </div>
     </div>
     <div class="mk-table-scroll" data-ui-live-region="stages" role="region" aria-label="{{ __('lf.LF_assessment_statistics_stages') }}" tabindex="0">
-        <table class="ui-asm-table ui-asm-table--stats">
+        <table class="ui-asm-table ui-asm-table--wide ui-asm-table--stats">
             <colgroup>
                 <col>
                 <col class="ui-asm-col-score">

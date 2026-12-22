@@ -105,7 +105,7 @@
             <h2 id="assessment-composite-result-stages" class="ui-passage-section-title">{{ __('lf.LF_assessment_composite_tab_stages') }}</h2>
         </div>
         <div class="mk-table-scroll" role="region" aria-label="{{ __('lf.LF_assessment_composite_tab_stages') }}" tabindex="0">
-            <table aria-labelledby="assessment-composite-result-stages">
+            <table class="ui-composite-result" aria-labelledby="assessment-composite-result-stages">
                 <colgroup>
                     <col class="mk-col-sequence">
                     <col>

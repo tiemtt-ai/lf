@@ -113,7 +113,7 @@
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ __('lf.LF_navigation_menu_assessment_registrations') }}" tabindex="0">
-            <table class="ui-asm-table ui-asm-table--wide" aria-labelledby="admin-page-title">
+            <table class="ui-asm-table ui-asm-table--wide ui-asm-table--registrations" aria-labelledby="admin-page-title">
                 <colgroup>
                     <col class="ui-col-check">
                     <col class="mk-col-sequence">

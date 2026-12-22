@@ -250,7 +250,6 @@
         <span>{{ __('lf.LF_assessment_question_pairs') }}</span>
         <x-info-tip :text="__('lf.LF_assessment_question_pairs_hint')" />
     </span>
-    <p class="ui-caption">{{ __('lf.LF_assessment_question_form_only') }}</p>
     <div class="ui-question-answers__error" data-ui-error-slot></div>
     <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_pairs') }}">
         <div class="ui-question-answers__row ui-question-parts__pair ui-question-parts__pair-head" aria-hidden="true">
@@ -309,7 +308,6 @@
         <span>{{ __('lf.LF_assessment_question_order_items') }}</span>
         <x-info-tip :text="__('lf.LF_assessment_question_order_items_hint')" />
     </span>
-    <p class="ui-caption">{{ __('lf.LF_assessment_question_form_only') }}</p>
     <div class="ui-question-answers__error" data-ui-error-slot></div>
     <div class="ui-question-answers" role="group" aria-label="{{ __('lf.LF_assessment_question_order_items') }}">
         <template x-for="(item, index) in items" :key="item.uid">

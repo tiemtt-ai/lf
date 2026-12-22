@@ -1070,6 +1070,12 @@
     border-top: 1px solid var(--admin-border);
 }
 
+/* The confirm button is the same blue as the popups' (--ui-primary of the UI Kit). */
+.lf-admin-page .lf-confirm-dialog__actions .btn-primary {
+    border-color: #485cc7;
+    background: #485cc7;
+}
+
 @media (max-width: 479px) {
     .lf-confirm-dialog__panel { padding: 20px; }
     .lf-confirm-dialog__heading { grid-template-columns: 32px minmax(0, 1fr); gap: 12px; }
