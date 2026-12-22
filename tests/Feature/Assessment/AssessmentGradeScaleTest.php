@@ -175,6 +175,17 @@ class AssessmentGradeScaleTest extends TestCase
         $this->assertSame('Trung bình', DB::table('core_assessment_attempts')->where('id', $attempt)->value('grade_label'));
     }
 
+    /** The Xếp loại filter names no label of a quiz whose attempts the teacher does not see. */
+    public function test_the_label_filter_lists_nothing_of_a_quiz_out_of_reach(): void
+    {
+        [$quiz] = $this->quiz($this->settings(['grade_scale' => "0\tKém\n5\tKhá"]));
+        $this->finishedAttempt($this->register($quiz));
+        $teacher = $this->createUser($this->customerId, 'teacher');
+        $labels = fn (User $user, string $area) => $this->actingAs($user)->get('https://tenant-a.localhost/'.$area.'/assessments/results?quiz_id='.$quiz)->assertOk()->viewData('gradeOptions');
+        $this->assertNotSame([], $labels($this->admin, 'admin'));
+        $this->assertSame([], $labels($teacher, 'teacher'));
+    }
+
     public function test_a_hidden_score_hides_the_label_and_a_quiz_without_a_scale_has_none(): void
     {
         [$hidden] = $this->quiz(['grade_scale' => self::SCALE, 'show_result_mode' => 'hidden']);

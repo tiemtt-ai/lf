@@ -3,6 +3,7 @@
 namespace App\Services\Assessment;
 
 use App\Models\User;
+use App\Support\ScoreNumber;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -262,7 +263,7 @@ final class AssessmentRubricService
             if (! is_numeric($value) || (float) $value < 0 || (float) $value > (float) $item['max_points']
                 || round((float) $value, 2) !== (float) $value) {
                 throw ValidationException::withMessages([
-                    'criteria.'.$key => __('lf.LF_assessment_rubric_error_score', ['name' => $item['title'], 'max' => self::points((float) $item['max_points'])]),
+                    'criteria.'.$key => __('lf.LF_assessment_rubric_error_score', ['name' => $item['title'], 'max' => ScoreNumber::format($item['max_points'])]),
                 ]);
             }
 

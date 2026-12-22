@@ -218,7 +218,7 @@
                                 @endif
                             </td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_question_author') }}">{{ $rubric->author_name }}</td>
-                            <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_rubric_total_short') }}">{{ \App\Services\Assessment\AssessmentRubricService::points((float) $rubric->total_points) }}</td>
+                            <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_rubric_total_short') }}">{{ \App\Support\ScoreNumber::format($rubric->total_points) }}</td>
                             <td @class(['mk-count-cell', 'mk-na' => (int) $rubric->question_count === 0]) data-label="{{ __('lf.LF_assessment_category_question_count') }}">
                                 {{ number_format((int) $rubric->question_count) }}
                             </td>

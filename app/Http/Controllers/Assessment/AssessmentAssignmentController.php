@@ -306,7 +306,7 @@ final class AssessmentAssignmentController extends Controller
 
     public function retake(Request $request, int $id, int $studentId): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate(['until' => ['nullable', 'date']]);
+        $validated = $request->validate(['until' => ['nullable', 'date', 'before:'.Assignments::DATES_BEFORE]], $this->messages());
         $until = filled($validated['until'] ?? null) ? Carbon::parse($validated['until'])->startOfMinute() : null;
         $this->assignments->allowRetake($this->customerId(), $request->user(), $id, $studentId, $until);
         $message = __('lf.LF_assessment_assignment_retake_allowed', ['name' => (string) DB::table('users')->where('id', $studentId)->value('name')]);
@@ -317,7 +317,8 @@ final class AssessmentAssignmentController extends Controller
     }
 
     /**
-     * The assignment (which the user must manage, D4.14) and the student's row of its progress.
+     * The assignment (which the user must manage, D4.14) and the student's row of its progress: the latest registration
+     * when they were taken off and added again, the one extendTime() and allowRetake() act on.
      *
      * @return array{0: object, 1: object}
      */
@@ -326,7 +327,8 @@ final class AssessmentAssignmentController extends Controller
         $customerId = $this->customerId();
         $assignment = $this->assignments->find($customerId, $request->user(), $id);
         abort_unless(Assignments::manages($request->user(), $assignment), 403);
-        $student = $this->assignments->progress($customerId, $assignment)->firstWhere('student_id', $studentId);
+        $student = $this->assignments->progress($customerId, $assignment)
+            ->where('student_id', $studentId)->sortByDesc('registration_id')->first();
         abort_if($student === null, 404);
 
         return [$assignment, $student];
@@ -348,8 +350,8 @@ final class AssessmentAssignmentController extends Controller
             'due_days' => ['nullable', 'integer', 'min:0', 'max:30'],
             'due_hours' => ['nullable', 'integer', 'min:0', 'max:23'],
             'lock_after_due' => ['nullable', 'boolean'],
-            'starts_on' => ['required', 'date'],
-            'ends_on' => ['required', 'date', 'after_or_equal:starts_on'],
+            'starts_on' => ['required', 'date', 'before:'.Assignments::DATES_BEFORE],
+            'ends_on' => ['required', 'date', 'after_or_equal:starts_on', 'before:'.Assignments::DATES_BEFORE],
             'note' => ['nullable', 'string', 'max:500'],
         ], [
             'target_type.in' => __('lf.LF_assessment_series_error_cohort_only'),
@@ -418,6 +420,7 @@ final class AssessmentAssignmentController extends Controller
             'required_if' => __('validation.required'),
             'student_ids.min' => __('validation.required'),
             'weekdays.min' => __('validation.required'),
+            'before' => __('lf.LF_assessment_assignment_error_year'),
         ];
     }
 
@@ -441,8 +444,8 @@ final class AssessmentAssignmentController extends Controller
     private function timeRules(): array
     {
         return [
-            'opens_at' => ['nullable', 'date'],
-            'due_at' => ['nullable', 'date'],
+            'opens_at' => ['nullable', 'date', 'before:'.Assignments::DATES_BEFORE],
+            'due_at' => ['nullable', 'date', 'before:'.Assignments::DATES_BEFORE],
             'lock_after_due' => ['nullable', 'boolean'],
             'note' => ['nullable', 'string', 'max:500'],
         ];

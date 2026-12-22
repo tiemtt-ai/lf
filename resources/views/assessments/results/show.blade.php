@@ -6,7 +6,11 @@
 @section('page_title_hidden', '1')
 
 @section('page_back')
+    @if (! $mayRead)
+        <x-page-back-link :href="route(str_replace('.results', '.interviews', $routePrefix).'.index')" :label="__('lf.LF_navigation_menu_assessment_interviews')" />
+    @else
     <x-page-back-link :href="route($routePrefix.'.index', $attempt->grading_status === 'pending' ? ['tab' => 'pending'] : [])" :label="__('lf.LF_navigation_menu_assessment_results')" />
+    @endif
 @endsection
 
 @section('vite')
@@ -16,7 +20,9 @@
 
 @section('content')
 @php
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
+    // A number input takes a dot whatever the language.
+    $input = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
     $date = fn ($value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i') : '—';
     $multiSection = $sections->count() > 1;
     $lastSection = null;
@@ -49,7 +55,7 @@
             <x-backend-icon name="info" class="ui-icon" />
             <span>
                 {{ __('lf.LF_assessment_composite_result_in', ['exam' => $composite->version->title, 'number' => $composite->stage->stage_no]) }}
-                · <a href="{{ route($routePrefix.'.show', $composite->attempt->id) }}">{{ __('lf.LF_assessment_composite_result_open') }}</a>
+                @if ($mayRead) · <a href="{{ route($routePrefix.'.show', $composite->attempt->id) }}">{{ __('lf.LF_assessment_composite_result_open') }}</a>@endif
             </span>
         </p>
     @endif
@@ -447,7 +453,7 @@
                     @endif
                     <form @class(['ui-result-grade', 'ui-result-grade--rubric' => is_array($rubric)]) method="POST" action="{{ route($routePrefix.'.grade', [$attempt->id, $answer->id]) }}" novalidate
                           @if (is_array($rubric))
-                              x-data="{ scores: @js($rubricScores->map(fn ($v) => $trim($v))->all()), total: {{ (float) $rubric['total_points'] }}, points: {{ (float) $question->points }},
+                              x-data="{ scores: @js($rubricScores->map(fn ($v) => $input($v))->all()), total: {{ (float) $rubric['total_points'] }}, points: {{ (float) $question->points }},
                                   get sum() { return Object.values(this.scores).reduce((a, v) => a + (parseFloat(v) || 0), 0); },
                                   get converted() { return this.total > 0 ? Math.round(this.sum / this.total * this.points * 100) / 100 : 0; } }"
                           @endif>
@@ -467,7 +473,7 @@
                                     </label>
                                     <span class="ui-result-rubric__input">
                                         <input id="grade-criterion-{{ $answer->id }}-{{ $item['key'] }}" type="number" name="criteria[{{ $item['key'] }}]"
-                                               min="0" max="{{ $trim($item['max_points']) }}" step="0.01" inputmode="decimal" required
+                                               min="0" max="{{ $input($item['max_points']) }}" step="0.01" inputmode="decimal" required
                                                x-model="scores[{{ $item['key'] }}]">
                                         <span class="ui-caption">/ {{ $trim($item['max_points']) }}</span>
                                     </span>
@@ -484,8 +490,8 @@
                         <div class="ui-field">
                             <label @class(['ui-field__label', 'ui-field__label--tip' => $overridable]) for="grade-score-{{ $answer->id }}"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_result_score_label', ['max' => $trim($question->points)]) }}</span>
                                 @if ($overridable)<x-info-tip :text="__('lf.LF_assessment_result_override_help')" />@endif</label>
-                            <input id="grade-score-{{ $answer->id }}" type="number" name="score" min="0" max="{{ $trim($question->points) }}" step="0.01" inputmode="decimal" required
-                                   value="{{ $answer->score !== null ? $trim($answer->score) : '' }}">
+                            <input id="grade-score-{{ $answer->id }}" type="number" name="score" min="0" max="{{ $input($question->points) }}" step="0.01" inputmode="decimal" required
+                                   value="{{ $answer->score !== null ? $input($answer->score) : '' }}">
                         </div>
                         @endif
                         <div class="ui-field ui-result-grade__feedback">

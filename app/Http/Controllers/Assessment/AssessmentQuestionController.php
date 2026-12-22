@@ -90,8 +90,11 @@ final class AssessmentQuestionController extends Controller
             ->leftJoin(AssessmentPassageService::TABLE.' as psg', function ($join): void {
                 $join->on('psg.id', '=', 'q.passage_id')->on('psg.customer_id', '=', 'q.customer_id');
             })
+            ->leftJoin(AssessmentPassageService::TABLE.' as psgo', function ($join): void {
+                $join->on('psgo.id', '=', 'psg.variant_of_id')->on('psgo.customer_id', '=', 'q.customer_id');
+            })
             ->select('q.*', 'c.prompt', 'c.content_format', 'cat.name as category_name', 'author.name as author_name', 'psg.title as passage_title', 'psg.variant_of_id as passage_variant_of_id',
-                'psg.created_by as passage_created_by', 'psg.is_shared as passage_shared', 'original.created_by as original_created_by')
+                'psg.created_by as passage_created_by', 'psg.is_shared as passage_shared', 'original.created_by as original_created_by', 'psgo.created_by as passage_original_created_by')
             ->selectSub(fn ($query) => $query->from(Questions::TABLE.' as eq')->selectRaw('count(*)')
                 ->whereColumn('eq.variant_of_id', 'q.id')->where('eq.customer_id', $customerId), 'variant_count')
             ->selectSub($count('core_assessment_quiz_version_questions'), 'version_count')
@@ -234,10 +237,7 @@ final class AssessmentQuestionController extends Controller
             ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
             ->when($filters['cognitive_level'], fn ($query, $level) => $query->where('q.cognitive_level', $level))
             ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
-            // Câu tương đương (ADR-0042 D1): lone originals only; a passage's questions change with their passage.
-            ->when($filters['variants'], fn ($query, $variants) => $query->whereNull('q.passage_id')->whereNull('q.variant_of_id')
-                ->whereExists(fn ($equivalent) => $equivalent->selectRaw('1')->from(Questions::TABLE.' as fv')
-                    ->whereColumn('fv.variant_of_id', 'q.id')->where('fv.customer_id', $customerId), 'and', $variants === 'without'));
+            ->when($filters['variants'], fn ($query, $variants) => Questions::whereVariants($query, $customerId, $variants));
     }
 
     /**
@@ -380,6 +380,8 @@ final class AssessmentQuestionController extends Controller
             : null;
         // Dùng chung của người khác (ADR-0040 D3.2): shown read-only, with Nhân bản for a lone question.
         $question->passage_created_by = $passage?->created_by;
+        $question->passage_original_created_by = ($passage?->variant_of_id ?? null) === null ? null
+            : DB::table(AssessmentPassageService::TABLE)->where('customer_id', $this->customerId())->where('id', $passage->variant_of_id)->value('created_by');
         // Câu tương đương (ADR-0042 D3.4): changed by whoever may change its original.
         $original = $question->variant_of_id === null ? null
             : DB::table(Questions::TABLE)->where('customer_id', $this->customerId())->where('id', $question->variant_of_id)->first();
@@ -546,7 +548,7 @@ final class AssessmentQuestionController extends Controller
                 $content->{$field} = ($content->{$field} ?? null) === null ? null : AssessmentMarkup::fromPlain($content->{$field});
             }
             // Choices, statements and items have the question's format; accepted answers are always plain text.
-            $options = $options->map(fn (object $option) => in_array($option->option_role ?? 'choice', ['choice', 'statement', 'match_left', 'match_right', 'order_item'], true)
+            $options = $options->map(fn (object $option) => in_array($option->option_role ?? 'choice', ['choice', 'blank_choice', 'statement', 'match_left', 'match_right', 'order_item'], true)
                 ? (object) (['option_text' => AssessmentMarkup::fromPlain($option->option_text)] + (array) $option) : $option);
         }
         $promptMedia = $this->mediaSlots($question);

@@ -70,7 +70,7 @@
      data-label-files-saved="{{ __('lf.LF_assessment_learner_files_saved') }}"
      data-label-files-removed="{{ __('lf.LF_assessment_learner_files_removed') }}"
      data-label-files-count="{{ __('lf.LF_assessment_learner_files_count', ['max' => $maxAttachments]) }}"
-     data-remaining="{{ $remainingSeconds ?? '' }}"
+     data-remaining="{{ $remainingSeconds ?? '' }}" data-total="{{ $totalSeconds ?? '' }}"
      data-upload-limit="{{ $uploadLimitBytes }}"
      data-label-saving="{{ __('lf.LF_assessment_learner_saving') }}"
      data-label-saved="{{ __('lf.LF_assessment_learner_saved_at') }}"
@@ -83,6 +83,7 @@
      data-label-too-large="{{ __('lf.LF_assessment_learner_too_large') }}"
      data-label-confirm-all="{{ __('lf.LF_assessment_learner_confirm_all') }}"
      data-label-confirm-missing="{{ __('lf.LF_assessment_learner_confirm_missing') }}"
+     data-label-match-moved="{{ __('lf.LF_assessment_learner_match_moved') }}"
      data-label-time-up="{{ __('lf.LF_assessment_learner_time_up') }}">
 
     <header class="lf-exam-take__head">

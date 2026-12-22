@@ -17,6 +17,7 @@ use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\AssessmentRegistrationService;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Services\Assessment\QuestionTypes\Scoring;
+use App\Support\ScoreNumber;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -321,7 +322,7 @@ final class AssessmentQuizBuilderController extends Controller
     }
 
     /**
-     * The quota points of each section, trimmed ("0.25"), or null where it has none (ADR-0036 D11).
+     * The quota points of each section, as shown ("0,25"), or null where it has none (ADR-0036 D11).
      *
      * @param  Collection<int, object>  $sections
      * @return array<int, string|null>
@@ -329,7 +330,7 @@ final class AssessmentQuizBuilderController extends Controller
     private function quotaPoints(Collection $sections): array
     {
         return $sections->mapWithKeys(fn (object $section) => [(int) $section->id => $section->quota_points === null
-            ? null : rtrim(rtrim(number_format((float) $section->quota_points, 2, '.', ''), '0'), '.')])->all();
+            ? null : ScoreNumber::format($section->quota_points)])->all();
     }
 
     public function autoPreview(Request $request, int $id): JsonResponse
@@ -369,7 +370,6 @@ final class AssessmentQuizBuilderController extends Controller
             isset($validated['quiz_section_id']) ? (int) $validated['quiz_section_id'] : null,
             isset($validated['category_id']) ? (int) $validated['category_id'] : null,
             $request->boolean('with_children'), $counts, $this->questions->locale());
-        $trim = fn ($points) => rtrim(rtrim(number_format((float) $points, 2, '.', ''), '0'), '.');
         // Added to a section with quota points, a question takes them: the preview shows those (rà UI 2026-12-03).
         $sections = $this->drafts->sections($customerId, $id);
         $quota = $this->quotaPoints($sections)[(int) ($validated['quiz_section_id'] ?? $sections->first()?->id)] ?? null;
@@ -387,7 +387,7 @@ final class AssessmentQuizBuilderController extends Controller
                 ]),
                 'points' => $quota !== null
                     ? __('lf.LF_assessment_quiz_points_quota', ['points' => $quota])
-                    : __('lf.LF_assessment_quiz_points_value', ['points' => $trim($question->default_points)]),
+                    : __('lf.LF_assessment_quiz_points_value', ['points' => ScoreNumber::format($question->default_points)]),
             ])->values(),
             // Cells that could not be filled, said in words: "Đọc · Dễ: cần 5, có 3".
             'short' => collect($result['cells'])->filter(fn (array $cell) => $cell['found'] < $cell['wanted'])
@@ -444,7 +444,8 @@ final class AssessmentQuizBuilderController extends Controller
             'item' => $item,
             'prompt' => ($content = DB::table('core_assessment_question_contents')->where('customer_id', $customerId)
                 ->where('question_id', $item->question_id)->where('locale', $this->questions->locale())->first(['prompt', 'content_format']))
-                ? AssessmentMarkup::plain($content->prompt, $content->content_format, ($item->question_type ?? null) === 'fill_blank') : null,
+                ? AssessmentMarkup::plain($content->prompt, $content->content_format, DB::table(Questions::TABLE)->where('customer_id', $customerId)
+                    ->where('id', $item->question_id)->value('question_type') === 'fill_blank') : null,
             'sections' => $this->drafts->sections($customerId, $id),
             // "Sửa câu hỏi" opens the question form when the user may edit the question (rà UI 2026-12-03).
             'canEditQuestion' => $this->questions->scoped($customerId, $request->user())->where('id', $item->question_id)->exists(),

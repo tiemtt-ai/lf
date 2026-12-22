@@ -4,6 +4,7 @@ namespace App\Services\Assessment;
 
 use App\Models\User;
 use App\Services\Assessment\QuestionTypes\QuestionTypes;
+use App\Support\ScoreNumber;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -124,6 +125,9 @@ final class AssessmentGradingService
     public function grade(int $customerId, User $user, int $attemptId, int $answerId, ?string $score, ?string $feedback, ?array $criteria = null): void
     {
         DB::transaction(function () use ($customerId, $user, $attemptId, $answerId, $score, $feedback, $criteria): void {
+            // A locking read first, on purpose: on MariaDB (REPEATABLE READ) the first plain read fixes the snapshot, and
+            // find() reads a teacher's scope before it locks, so a grade saved meanwhile would be missed below.
+            DB::table(AssessmentAttemptService::TABLE)->where('customer_id', $customerId)->where('id', $attemptId)->lockForUpdate()->value('id');
             $attempt = $this->find($customerId, $user, $attemptId, true);
             $this->graders->releaseStaleHolders($customerId, $attemptId);
             if ($attempt->status === 'in_progress') {
@@ -158,7 +162,7 @@ final class AssessmentGradingService
             }
             if ((float) $score > (float) $answer->max_score) {
                 throw ValidationException::withMessages(['score' => __('lf.LF_assessment_result_error_max', [
-                    'max' => rtrim(rtrim(number_format((float) $answer->max_score, 2, '.', ''), '0'), '.'),
+                    'max' => ScoreNumber::format($answer->max_score),
                 ])]);
             }
 

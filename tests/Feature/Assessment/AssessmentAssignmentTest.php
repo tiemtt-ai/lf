@@ -117,6 +117,42 @@ class AssessmentAssignmentTest extends TestCase
         $this->assertNull(DB::table('core_assessment_quiz_assignments')->value('due_at'));
     }
 
+    /** Nothing is given already closed, nor on a date the TIMESTAMP columns cannot hold. */
+    public function test_a_time_already_past_or_past_2038_is_refused(): void
+    {
+        [$exam, $exercise] = [$this->quiz($this->admin), $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => ''])];
+        foreach ([$exam, $exercise] as $quiz) {
+            $this->assignQuiz($this->admin, $quiz, [$this->student], ['opens_at' => '2026-11-20T08:00', 'due_at' => '2026-11-21T08:00'])
+                ->assertUnprocessable()->assertJsonPath('errors.due_at.0', __('lf.LF_assessment_assignment_error_past'));
+            $this->assignQuiz($this->admin, $quiz, [$this->student], ['due_at' => '2040-01-01T08:00'])
+                ->assertUnprocessable()->assertJsonPath('errors.due_at.0', __('lf.LF_assessment_assignment_error_year'));
+        }
+        $this->assertSame(0, DB::table('core_assessment_quiz_assignments')->count());
+
+        // Given in time, it may still be closed early by an edit.
+        $this->assignQuiz($this->admin, $exam, [$this->student], ['due_at' => '2026-12-05T08:00'])->assertCreated();
+        $id = (int) DB::table('core_assessment_quiz_assignments')->value('id');
+        $this->actingAs($this->admin)->putJson(self::ADMIN.'/assignments/'.$id, ['opens_at' => '2026-11-20T08:00', 'due_at' => '2026-11-21T08:00'], self::AJAX)->assertSuccessful();
+    }
+
+    /** Làm lại on the result page is there only when start() would let it through. */
+    public function test_the_result_page_offers_another_attempt_only_while_the_assignment_is_open(): void
+    {
+        $exercise = $this->quiz($this->admin, ['assessment_type' => 'exercise', 'duration_minutes' => '', 'max_attempts' => '3']);
+        $this->assignQuiz($this->admin, $exercise, [$this->student], ['due_at' => '2026-12-02T08:00', 'lock_after_due' => 1])->assertCreated();
+        $registration = (int) DB::table('core_assessment_quiz_registrations')->value('id');
+        $this->start($registration)->assertSessionHasNoErrors();
+        $attempt = (int) DB::table('core_assessment_attempts')->value('id');
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => []])->assertRedirect();
+        $result = fn () => $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk();
+        $action = '/assessments/registrations/'.$registration.'/start"';
+
+        $result()->assertSee($action, false);
+        Carbon::setTestNow('2026-12-02 09:00:00');
+        $result()->assertDontSee($action, false);
+        $this->start($registration)->assertSessionHasErrors('attempt');
+    }
+
     public function test_an_exam_starts_only_inside_its_window_and_keeps_its_full_time(): void
     {
         $exam = $this->quiz($this->admin, ['duration_minutes' => '60']);

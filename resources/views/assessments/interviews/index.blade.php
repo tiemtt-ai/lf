@@ -15,7 +15,7 @@
     $selectLabels = 'data-ui-empty-label="'.e(__('lf.LF_assessment_category_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_assessment_category_clear_filters')).'"';
     $hour = fn ($value) => \Illuminate\Support\Carbon::parse($value)->format('H:i');
     $day = fn ($value) => \Illuminate\Support\Carbon::parse($value)->format('d/m/Y');
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $view = $filters['view'];
     $keep = array_filter(['quiz_id' => $filters['quiz_id'], 'examiner_id' => $filters['examiner_id']]);
     $hasActiveFilters = $filters['quiz_id'] || $filters['examiner_id'] || $filters['date'];

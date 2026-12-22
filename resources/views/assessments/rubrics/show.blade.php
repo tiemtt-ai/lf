@@ -1,6 +1,6 @@
 {{-- Xem bộ tiêu chí (rà Kiểm tra 2026-12-05): read only, for a rubric the user may pick on a question but not edit. --}}
 @php
-    $points = fn ($value) => \App\Services\Assessment\AssessmentRubricService::points((float) $value);
+    $points = \App\Support\ScoreNumber::format(...);
     $meta = array_filter([
         $categoryPath,
         $rubric->skill_type ? __('lf.LF_assessment_question_skill_'.$rubric->skill_type) : null,

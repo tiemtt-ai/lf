@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
+use App\Services\Assessment\AssessmentAssignmentService;
 use App\Services\Assessment\AssessmentAttemptLeaveService;
 use App\Services\Assessment\AssessmentAttemptService as Attempts;
 use App\Services\Assessment\AssessmentCompositeAttemptService as Composites;
@@ -195,6 +196,8 @@ final class AssessmentLearnerController extends Controller
             'maxAttachments' => Attempts::MAX_ATTACHMENTS,
             'attachmentAccept' => '.'.implode(',.', self::ATTACHMENT_EXTENSIONS),
             'remainingSeconds' => $attempt->deadline_at ? max(0, strtotime((string) $attempt->deadline_at) - now()->getTimestamp()) : null,
+            // The whole time given: a short paper's clock turns orange and red later than the usual 10 and 5 minutes.
+            'totalSeconds' => $attempt->deadline_at ? max(0, strtotime((string) $attempt->deadline_at) - strtotime((string) $attempt->started_at)) : null,
             // Số lần nghe (ADR-0036 D10.1): what is left of each audio, counted by the server.
             'listensLeft' => $version->listen_limit === null ? null : $this->attempts->listensLeft($customerId, $id, (int) $version->listen_limit),
             'uploadLimitBytes' => UploadLimit::effectiveKilobytes() * 1024,
@@ -314,6 +317,7 @@ final class AssessmentLearnerController extends Controller
             'interview' => $this->interviews->forAttempt($customerId, $attempt),
             'running' => $running,
             'breakStage' => $breakStage,
+            'totalSeconds' => $running !== null ? max(0, strtotime((string) $running->deadline_at) - strtotime((string) $running->started_at)) : null,
             'remainingSeconds' => match (true) {
                 $running !== null => max(0, strtotime((string) $running->deadline_at) - now()->getTimestamp()),
                 $break !== null => max(0, $break->ends_at->getTimestamp() - now()->getTimestamp()),
@@ -1092,18 +1096,29 @@ final class AssessmentLearnerController extends Controller
         ];
     }
 
-    /** Làm lại shows only when start() would let it through: the registration and the quiz live, attempts left. */
+    /**
+     * Làm lại shows only when AssessmentAttemptService::start() would let it through: the registration and the quiz live,
+     * the Lượt giao open for this student, attempts left of the version it gives (its own, or the quiz's current one).
+     */
     private function canStartAgain(int $customerId, object $registration): bool
     {
         if ($registration->status !== 'active') {
             return false;
         }
-        $quiz = DB::table(Quizzes::TABLE)->where('customer_id', $customerId)->where('id', $registration->quiz_id)->first();
-        $version = $quiz?->current_version_id && $quiz->status !== 'archived'
-            ? DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $quiz->current_version_id)->first(['max_attempts'])
+        $quiz = DB::table(Quizzes::TABLE)->where('customer_id', $customerId)->where('id', $registration->quiz_id)->first(['status', 'current_version_id']);
+        $assignment = $registration->assignment_id
+            ? DB::table(AssessmentAssignmentService::TABLE)->where('customer_id', $customerId)->where('id', $registration->assignment_id)->first()
             : null;
+        $versionId = $assignment ? $assignment->quiz_version_id : $quiz?->current_version_id;
+        $version = $versionId && $quiz?->status !== 'archived'
+            ? DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->where('id', $versionId)->first(['assessment_type', 'max_attempts'])
+            : null;
+        if ($version === null || ! Quizzes::attemptsLeft($version->max_attempts, (int) $registration->attempts_used, (int) ($registration->extra_attempts ?? 0))) {
+            return false;
+        }
 
-        return $version !== null && Quizzes::attemptsLeft($version->max_attempts, (int) $registration->attempts_used, (int) ($registration->extra_attempts ?? 0));
+        return $assignment === null || app(AssessmentAssignmentService::class)->startIssue($customerId, $assignment, $version->assessment_type,
+            (int) $registration->student_id, $registration->personal_due_at) === null;
     }
 
     private function version(int $customerId, object $attempt): object

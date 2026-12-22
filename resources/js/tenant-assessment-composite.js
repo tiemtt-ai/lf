@@ -2,6 +2,8 @@
 // stage's deadline and reloads once the server will have ended it (deadline + grace), so the next stage shows. During a
 // break (ADR-0036 D5.9) it counts down the break instead and reloads as it ends, when the next stage starts.
 
+import { clockLevel } from './tenant-exam-clock';
+
 const root = document.querySelector('[data-exam-composite]');
 const timer = root.querySelector('[data-exam-timer]');
 const remaining = root.dataset.remaining;
@@ -17,9 +19,9 @@ if (timer && remaining !== '') {
         const seconds = String(left % 60).padStart(2, '0');
         timer.textContent = hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${String(minutes).padStart(2, '0')}:${seconds}`;
         // A break counting down (data-break) is no warning: the next stage simply starts.
-        const running = root.dataset.break === undefined;
-        timer.classList.toggle('is-caution', running && left <= 600 && left > 300);
-        timer.classList.toggle('is-warning', running && left <= 300);
+        const level = root.dataset.break === undefined ? clockLevel(left, root.dataset.total) : null;
+        timer.classList.toggle('is-caution', level === 'caution');
+        timer.classList.toggle('is-warning', level === 'warning');
         if (left === 0) {
             root.querySelector('[data-exam-time-up]')?.removeAttribute('hidden');
         }

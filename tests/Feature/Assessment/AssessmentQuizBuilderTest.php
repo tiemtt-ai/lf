@@ -106,7 +106,7 @@ class AssessmentQuizBuilderTest extends TestCase
 
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz)->assertOk()
             ->assertSeeTextInOrder(['Câu lẻ', 'Con A', 'Con B'])
-            ->assertSeeText(trans_choice('lf.LF_assessment_quiz_totals', 3, ['count' => 3, 'points' => '6.5']));
+            ->assertSeeText(trans_choice('lf.LF_assessment_quiz_totals', 3, ['count' => 3, 'points' => '6,5']));
         $this->assertNotNull(DB::table('core_assessment_quizzes')->value('content_updated_at'));
     }
 

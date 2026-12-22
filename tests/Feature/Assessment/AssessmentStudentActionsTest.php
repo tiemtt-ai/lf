@@ -216,6 +216,31 @@ class AssessmentStudentActionsTest extends TestCase
             ->orderBy('id')->pluck('status')->all());
     }
 
+    /** Taken off and added again, a student has two registrations: Cộng giờ and Cho làm lại act on the live one. */
+    public function test_a_student_added_back_is_given_time_and_a_retake_on_the_live_registration(): void
+    {
+        $exam = $this->quiz($this->admin);
+        $this->assignQuiz($this->admin, $exam, [$this->student], ['due_at' => '2026-12-31T10:00'])->assertCreated();
+        $assignment = (int) DB::table('core_assessment_quiz_assignments')->value('id');
+        $first = (int) DB::table('core_assessment_quiz_registrations')->value('id');
+        $this->actingAs($this->admin)->deleteJson(self::ADMIN.'/registrations', ['ids' => [$first]], self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/assignments/'.$assignment.'/students', ['student_ids' => [$this->student->id]], self::AJAX)->assertCreated();
+        $live = (int) DB::table('core_assessment_quiz_registrations')->where('status', 'active')->value('id');
+        $this->assertNotSame($first, $live);
+        $url = self::ADMIN.'/assignments/'.$assignment.'/students/'.$this->student->id;
+
+        $this->start($live)->assertSessionHasNoErrors();
+        $attempt = (int) DB::table('core_assessment_attempts')->value('id');
+        $this->actingAs($this->admin)->get($url.'/extend', self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->postJson($url.'/extend', ['minutes' => 15], self::AJAX)->assertOk();
+        $this->assertSame('2026-12-01 09:15:00', (string) DB::table('core_assessment_attempts')->where('id', $attempt)->value('deadline_at'));
+
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => []])->assertRedirect();
+        $this->actingAs($this->admin)->get($url.'/retake', self::AJAX)->assertOk();
+        $this->actingAs($this->admin)->postJson($url.'/retake', ['until' => '2026-12-31T10:00'], self::AJAX)->assertOk();
+        $this->assertSame([0, 1], DB::table('core_assessment_quiz_registrations')->orderBy('id')->pluck('extra_attempts')->map(fn ($n) => (int) $n)->all());
+    }
+
     /** D4.10: an exam open for registration is never given at the same time, nor the other way round. */
     public function test_an_exam_open_for_registration_is_not_given_again_and_a_retake_keeps_it_closed(): void
     {

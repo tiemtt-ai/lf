@@ -16,7 +16,9 @@
 
 @section('content')
 @php
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
+    // A number input takes a dot whatever the language.
+    $input = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
     $hour = fn ($value) => \Illuminate\Support\Carbon::parse($value)->format('H:i');
     $day = fn ($value) => \Illuminate\Support\Carbon::parse($value)->format('d/m/Y');
     $running = $booking->status === 'booked' && $booking->stage_status === 'in_progress' && $child?->status === 'in_progress';
@@ -136,7 +138,7 @@
                                         </label>
                                         <span class="ui-result-rubric__input">
                                             <input id="interview-criterion-{{ $question->id }}-{{ $item['key'] }}" type="number" name="scores[{{ $question->id }}][criteria][{{ $item['key'] }}]"
-                                                   min="0" max="{{ $trim($item['max_points']) }}" step="0.01" inputmode="decimal" required value="{{ $old['criteria'][$item['key']] ?? '' }}">
+                                                   min="0" max="{{ $input($item['max_points']) }}" step="0.01" inputmode="decimal" required value="{{ $old['criteria'][$item['key']] ?? '' }}">
                                             <span class="ui-caption">/ {{ $trim($item['max_points']) }}</span>
                                         </span>
                                     </div>
@@ -145,7 +147,7 @@
                         @else
                             <div class="ui-field">
                                 <label class="ui-field__label" for="interview-score-{{ $question->id }}"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_assessment_result_score_label', ['max' => $trim($question->points)]) }}</label>
-                                <input id="interview-score-{{ $question->id }}" type="number" name="scores[{{ $question->id }}][score]" min="0" max="{{ $trim($question->points) }}"
+                                <input id="interview-score-{{ $question->id }}" type="number" name="scores[{{ $question->id }}][score]" min="0" max="{{ $input($question->points) }}"
                                        step="0.01" inputmode="decimal" required value="{{ $old['score'] ?? '' }}">
                             </div>
                         @endif

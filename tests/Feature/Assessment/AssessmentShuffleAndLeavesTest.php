@@ -142,6 +142,43 @@ class AssessmentShuffleAndLeavesTest extends TestCase
         $this->assertSame([1, 2, 3], array_column(json_decode($shown[1]->options_snapshot, true)['blanks'][0]['choices'], 'key'), 'kept order');
     }
 
+    /** On MariaDB `chk_asm_q_keep_order_type` must allow it; SQLite has no CHECK. */
+    public function test_a_fill_blank_question_can_keep_the_order_of_its_lists(): void
+    {
+        $payload = ['question_type' => 'fill_blank', 'prompt' => 'Con [[1]]', 'status' => 'published', 'default_points' => '1', 'scoring_method' => 'all_or_nothing',
+            'keep_option_order' => '1', 'blanks' => [['no' => 1, 'kind' => 'select', 'choices' => [['text' => 'mèo', 'correct' => 1], ['text' => 'chó', 'correct' => 0]]]]];
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/questions', $payload, self::AJAX)->assertCreated();
+        $id = (int) DB::table('core_assessment_questions')->max('id');
+        $kept = fn (): int => (int) DB::table('core_assessment_questions')->where('id', $id)->value('keep_option_order');
+        $this->assertSame(1, $kept());
+
+        $this->quiz([$id], ['shuffle_options' => '1']);
+        $frozen = DB::table('core_assessment_quiz_version_questions')->where('question_id', $id)->first();
+        $this->assertTrue(json_decode($frozen->question_snapshot, true)['keep_option_order']);
+        $this->assertFalse(AssessmentPaperOrder::shufflesOptions($frozen));
+
+        $this->actingAs($this->admin)->putJson(self::ADMIN.'/questions/'.$id, ['keep_option_order' => '0'] + $payload, self::AJAX)->assertSuccessful();
+        $this->assertSame(0, $kept());
+    }
+
+    /** Plain content (Excel) opens in the editor with its signs escaped, the lists of its blanks too; its blanks read (1) ____. */
+    public function test_a_plain_fill_blank_opens_as_it_reads(): void
+    {
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/questions', ['question_type' => 'fill_blank', 'prompt' => 'Hàm [[1]] chạy đầu', 'status' => 'published',
+            'default_points' => '1', 'scoring_method' => 'all_or_nothing', 'blanks' => [['no' => 1, 'kind' => 'select',
+                'choices' => [['text' => 'x', 'correct' => 1], ['text' => 'y', 'correct' => 0]]]]], self::AJAX)->assertCreated();
+        $id = (int) DB::table('core_assessment_questions')->max('id');
+        DB::table('core_assessment_question_contents')->where('question_id', $id)->update(['content_format' => 'plain']);
+        DB::table('core_assessment_question_options')->where('question_id', $id)->where('option_text', 'x')->update(['option_text' => 'a*b*c']);
+        $this->actingAs($this->admin)->get(self::ADMIN.'/questions/'.$id.'/edit', self::AJAX)->assertOk()
+            ->assertViewHas('fillBlanks', fn ($blanks) => str_contains(json_encode($blanks), json_encode('a\\*b\\*c')));
+
+        $quiz = $this->quiz([$id]);
+        $item = (int) DB::table('core_assessment_quiz_questions')->where('quiz_id', $quiz)->value('id');
+        $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/questions/'.$item.'/edit', self::AJAX)->assertOk()
+            ->assertSeeText('Hàm (1) ____ chạy đầu')->assertDontSeeText('[[1]]');
+    }
+
     public function test_each_attempt_shows_and_grades_its_own_order(): void
     {
         $ids = [$this->choiceQuestion(['prompt' => 'Câu Một']), $this->choiceQuestion(['prompt' => 'Câu Hai']), $this->choiceQuestion(['prompt' => 'Câu Ba'])];

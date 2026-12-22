@@ -2,7 +2,7 @@
      every attempt of a test is on its Lịch sử làm bài, from its result (rà UI 2026-12-15). The card states only what differs from "can start now":
      the type chip always, a state box over the buttons (in progress, used up, closed…) only when there is one. --}}
 @php
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $factIcon = fn (string $name) => \App\Support\LearnerHubIcon::svg($name, 17);
 @endphp
 <div class="student-products__grid">

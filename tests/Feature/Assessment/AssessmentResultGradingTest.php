@@ -4,6 +4,7 @@ namespace Tests\Feature\Assessment;
 
 use App\Models\User;
 use App\Services\Assessment\AssessmentAttemptService;
+use App\Services\Assessment\AssessmentGradingService;
 use App\Services\TeacherPermissions;
 use App\Support\SimpleXlsx;
 use App\Support\TenantContext;
@@ -147,6 +148,38 @@ class AssessmentResultGradingTest extends TestCase
         $this->assertSame(['4.00', 0], [number_format((float) $row->score, 2, '.', ''), (int) $row->passed]);
         $this->actingAs($this->admin)->get(self::ADMIN.'/results?tab=pending')->assertOk()->assertSeeText(__('lf.LF_assessment_result_pending_empty'));
         $this->actingAs($this->admin)->get($page)->assertOk()->assertSeeText(__('lf.LF_assessment_result_history', ['count' => 2]));
+    }
+
+    /** Bài tiếp theo chờ chấm goes down the Chờ chấm tab: the one waiting longest, not the newest. */
+    public function test_the_next_attempt_to_grade_is_the_one_waiting_longest(): void
+    {
+        [$quiz] = $this->quizWithAllTypes($this->admin, 3);
+        $registration = $this->grant($quiz, $this->admin);
+        $ids = [];
+        foreach ([3, 2, 1] as $daysAgo) {
+            $ids[] = $id = (int) $this->submittedAttempt($registration)->id;
+            DB::table('core_assessment_attempts')->where('id', $id)->update(['submitted_at' => now()->subDays($daysAgo)]);
+        }
+        $essay = (int) DB::table('core_assessment_answers')->where('attempt_id', $ids[2])->where('grading_status', 'pending')->value('id');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/results/'.$ids[2].'/answers/'.$essay.'/grade', ['score' => '2.5'])->assertSessionHasNoErrors();
+
+        $page = $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$ids[2])->assertOk()->assertViewHas('nextPending', $ids[0]);
+        // Shown with a comma, as on the student's pages; a number input still takes a dot.
+        $page->assertSeeText('2,5 / 4')->assertSee('value="2.5"', false)->assertDontSeeText('2.5 / 4');
+    }
+
+    /** On MariaDB the first plain read of a transaction fixes what it sees, so the attempt is locked before anything is read. */
+    public function test_grading_locks_the_attempt_before_reading_anything(): void
+    {
+        [$quiz] = $this->quizWithAllTypes($this->teacher);
+        $attempt = $this->submittedAttempt($this->grant($quiz, $this->admin));
+        $essay = (int) DB::table('core_assessment_answers')->where('attempt_id', $attempt->id)->where('grading_status', 'pending')->value('id');
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app(AssessmentGradingService::class)->grade($this->customerId, $this->teacher, (int) $attempt->id, $essay, '1', null);
+        $first = str_replace(['"', '`'], '', DB::getQueryLog()[0]['query']);
+        DB::disableQueryLog();
+        $this->assertStringStartsWith('select id from core_assessment_attempts where', $first);
     }
 
     public function test_teachers_grade_attempts_of_their_quizzes_or_registrations_they_granted(): void

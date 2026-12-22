@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Assessment\AssessmentCompositeAttemptService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +71,7 @@ final class LiveClassAttendanceContent
     /**
      * The moment (UTC) the Activity counts as done for attendance; null while it does not. A quiz counts from the
      * moment it was handed in, so slow grading never costs the learner the Session: with the `submit` rule any
-     * finished attempt counts, with `pass` the first attempt whose graded score reaches the threshold. Every other
+     * finished attempt counts, with `pass` the first attempt whose graded score reaches the threshold with no failed stage. Every other
      * Activity counts from its completion.
      */
     public function doneAt(int $customerId, int $enrollmentId, object $activity): ?CarbonImmutable
@@ -79,10 +80,15 @@ final class LiveClassAttendanceContent
             $attempts = DB::table('core_assessment_attempts')
                 ->where('customer_id', $customerId)->where('enrollment_id', $enrollmentId)
                 ->where('version_activity_id', $activity->id)->whereNotNull('submitted_at');
-            $attempts = $activity->completion_rule === 'pass'
-                ? $attempts->where('status', 'graded')->where('score_percentage', '>=', (float) ($activity->completion_threshold ?? 100))
-                : $attempts->where('status', '!=', 'in_progress');
-            $at = $attempts->min('submitted_at');
+            if ($activity->completion_rule === 'pass') {
+                $passed = $attempts->where('status', 'graded')->where('score_percentage', '>=', (float) ($activity->completion_threshold ?? 100))
+                    ->get(['id', 'submitted_at']);
+                // A Bài thi tổ hợp with a failed stage (điểm liệt) does not pass, as in CourseProgressRecorder::quizChanged().
+                $eliminated = AssessmentCompositeAttemptService::eliminatedIds($customerId, $passed->pluck('id'));
+                $at = $passed->reject(fn (object $attempt) => isset($eliminated[(int) $attempt->id]))->min('submitted_at');
+            } else {
+                $at = $attempts->where('status', '!=', 'in_progress')->min('submitted_at');
+            }
         } else {
             $at = DB::table('core_course_activity_progress')
                 ->where('customer_id', $customerId)->where('enrollment_id', $enrollmentId)

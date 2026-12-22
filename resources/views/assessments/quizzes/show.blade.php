@@ -28,7 +28,7 @@
         unset($tabs['graders']);
     }
     $activeTab = array_key_exists((string) request()->query('tab'), $tabs) ? (string) request()->query('tab') : 'info';
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $multiSection = $sections->count() > 1;
     $position = 0;
 @endphp

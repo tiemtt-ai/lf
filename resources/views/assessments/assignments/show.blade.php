@@ -17,7 +17,7 @@
 @section('content')
 @php
     $time = fn (?string $value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i') : null;
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $active = $assignment->status === 'active';
     // D4.14 (ADR-0036 Amendment 1.12): changes are the one who gave it and the admins'; the others see and remind.
     $manages = \App\Services\Assessment\AssessmentAssignmentService::manages(auth()->user(), $assignment);

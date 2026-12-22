@@ -25,6 +25,9 @@ final class AssessmentAssignmentService
 {
     public const TABLE = 'core_assessment_quiz_assignments';
 
+    /** Times are TIMESTAMP columns, which end on 19/01/2038: the forms take dates before this one. */
+    public const DATES_BEFORE = '2038-01-01';
+
     public const TARGETS = ['cohort', 'students'];
 
     /** Teacher roles of a class that may assign to it (Owner 2026-11-27: không gồm trợ giảng). */
@@ -136,6 +139,11 @@ final class AssessmentAssignmentService
             $now = now();
             $opensAt = $data['opens_at'] ?? $now;
             $this->assertWindow($version->assessment_type, $opensAt, $data['due_at'], $data['lock_after_due']);
+            // Given already closed, nobody could start it (or everyone would be late): a wrong day picked. Editing may still
+            // close one early.
+            if ($data['due_at'] !== null && $data['due_at']->lte($now)) {
+                throw ValidationException::withMessages(['due_at' => __('lf.LF_assessment_assignment_error_past')]);
+            }
 
             if ($data['target_type'] === 'cohort') {
                 $cohortId = (int) $data['cohort_id'];

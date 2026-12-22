@@ -7,6 +7,9 @@
     @section('student_course_context', '1')
 @endif
 
+{{-- As on the take page: no floating button over the stages and their clock (2026-12-22). --}}
+@section('student_focus', '1')
+
 @section('content')
 @php
     $trim = \App\Support\ScoreNumber::format(...);
@@ -18,7 +21,7 @@
 <a class="lf-exam-back" href="{{ $course['back'] ?? $listBack['url'] }}">← {{ $course['back_label'] ?? $listBack['label'] }}</a>
 
 {{-- Bài thi tổ hợp (ADR-0036 D5): stages one after the other, each on its own clock. --}}
-<div class="lf-exam-composite" data-exam-composite data-remaining="{{ $remainingSeconds ?? '' }}"
+<div class="lf-exam-composite" data-exam-composite data-remaining="{{ $remainingSeconds ?? '' }}" data-total="{{ $totalSeconds ?? '' }}"
      data-grace="{{ $breakStage ? 0 : (int) config('assessment.deadline_grace_seconds', 30) }}" @if ($breakStage) data-break @endif>
     <header class="lf-exam-take__head">
         <div>

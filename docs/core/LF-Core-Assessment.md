@@ -1,12 +1,12 @@
 # LF-Core-Assessment.md
 
-Version: 1.27
+Version: 1.28
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-12-16
+Last Updated: 2026-12-22
 
 Document Path: core/LF-Core-Assessment.md
 
@@ -417,7 +417,9 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   (câu Chờ chấm, nộp bài vẫn chờ giáo viên), hiện Đáp án mẫu (`reference_answer`).
   Trang kết quả Luyện tập cũng hiện Đáp án mẫu; Bài tập, Đề thi thì không.
   `chk_asm_ans_checked` cho câu gõ chữ đã kiểm tra được Chờ chấm hoặc Đã chấm
-  (migration `2026_12_14_000100_allow_checked_text_answers_pending`). Kiểm tra luôn hiện đúng/sai, đáp
+  (migration `2026_12_14_000100_allow_checked_text_answers_pending`), và cho câu
+  Điền chỗ trống đã kiểm tra được giáo viên sửa điểm (migration
+  `2026_12_22_000100_widen_assessment_checked_and_keep_order_checks`). Kiểm tra luôn hiện đúng/sai, đáp
   án, giải thích (`partials/checked`), không theo `show_result_mode`; form đề ở
   Luyện tập ghi chú dưới Hiện kết quả rằng mục này chỉ áp dụng cho trang kết quả
   sau khi nộp (rà UI 2026-12-03). Mô tả Loại không còn hứa "làm lại không giới
@@ -462,7 +464,8 @@ sẵn cài đặt (`AssessmentQuizService::MODE_DEFAULTS`), người soạn sử
   án đổi chỗ, nhãn gán lại theo vị trí; danh sách của từng ô chọn trong Điền
   chỗ trống cũng đổi chỗ, mỗi ô riêng (`options.<câu>.<số ô>`, rà UI
   2026-12-03). Câu đặt **Giữ nguyên thứ tự lựa chọn**
-  (`questions.keep_option_order`, chụp vào `question_snapshot`) không bị trộn.
+  (`questions.keep_option_order`, chụp vào `question_snapshot`) không bị trộn; ô này
+  có ở câu trắc nghiệm và câu Điền chỗ trống có ô chọn.
   Trang làm bài, trang kết quả và trang chấm đọc cùng thứ tự
   (`AssessmentAttemptService::paperQuestions()`), số câu theo thứ tự đó; xem
   trước, Thống kê theo thứ tự phiên bản. Chấm dùng `key` nên không đổi. Đề và

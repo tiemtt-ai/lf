@@ -14,7 +14,7 @@
         default => __('lf.LF_my_learning_lock_other'),
     };
     $messages = ['failed' => __('lf.LF_my_learning_activity_failed')];
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
 @endphp
 
 @section('title', $lesson->title.' | '.($tenant?->name ?? __('lf.LF_common_brand_student_name')))

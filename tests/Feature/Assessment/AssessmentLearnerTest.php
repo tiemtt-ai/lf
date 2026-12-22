@@ -204,6 +204,32 @@ class AssessmentLearnerTest extends TestCase
             ->assertSeeText(__('lf.LF_assessment_learner_result_hidden'))->assertDontSeeText('Giải thích bí mật');
     }
 
+    /** "Chỉ điểm" keeps the answers and the points of each question back, never what the teacher wrote (guide 7.2). */
+    public function test_score_only_shows_the_teachers_comments_but_no_answers_or_question_points(): void
+    {
+        [$quiz] = $this->quiz(['title' => 'Bài tập chỉ hiện điểm', 'assessment_type' => 'exercise', 'show_result_mode' => 'score_only']);
+        $attempt = $this->finishedAttempt($this->register($quiz));
+        $result = self::SITE.'/assessments/attempts/'.$attempt.'/result';
+        $this->actingAs($this->student)->get($result)->assertOk()->assertDontSee('data-result-comments', false);
+
+        $essay = (int) DB::table('core_assessment_answers')->where('attempt_id', $attempt)->where('grading_status', 'pending')->value('id');
+        $grade = self::ADMIN.'/results/'.$attempt.'/answers/'.$essay.'/grade';
+        $this->actingAs($this->admin)->post($grade, ['score' => '1', 'feedback' => 'Cần thêm <b>từ nối</b>'])->assertSessionHasNoErrors();
+        $this->assertSame('graded', DB::table('core_assessment_attempts')->where('id', $attempt)->value('status'));
+
+        $this->actingAs($this->student)->get($result)->assertOk()->assertSee('data-result-comments', false)
+            ->assertSeeText('3 / 10')
+            ->assertSeeText([__('lf.LF_assessment_learner_teacher_feedback'), 'Viết đoạn văn', 'Cần thêm <b>từ nối</b>'])
+            // Only the question commented on, without its points; no answer, explanation or model answer.
+            ->assertDontSeeText('Chọn đáp án đúng')->assertDontSeeText('Giải thích bí mật')->assertDontSeeText('Đáp án mẫu bí mật')
+            ->assertDontSeeText(__('lf.LF_assessment_result_points', ['score' => '1', 'max' => '4']))
+            ->assertDontSee('data-result-summary', false);
+
+        // Graded again without a comment: nothing to show.
+        $this->actingAs($this->admin)->post($grade, ['score' => '2', 'feedback' => ''])->assertSessionHasNoErrors();
+        $this->actingAs($this->student)->get($result)->assertOk()->assertSeeText('4 / 10')->assertDontSee('data-result-comments', false);
+    }
+
     public function test_an_overdue_attempt_is_closed_as_timed_out(): void
     {
         [$quiz, $q] = $this->quiz(['title' => 'Đề 10 phút', 'duration_minutes' => '10', 'max_attempts' => '2']);
@@ -211,7 +237,7 @@ class AssessmentLearnerTest extends TestCase
         $this->actingAs($this->student)->post(self::SITE.'/assessments/registrations/'.$registration.'/start');
         $attempt = (int) DB::table('core_assessment_attempts')->value('id');
         $vq = DB::table('core_assessment_quiz_version_questions')->get()->keyBy('question_id');
-        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()->assertSee('data-remaining="600"', false);
+        $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()->assertSee('data-remaining="600"', false)->assertSee('data-total="', false);
 
         $this->travel(11)->minutes();
         $this->actingAs($this->student)->postJson(self::SITE.'/assessments/attempts/'.$attempt.'/answers',

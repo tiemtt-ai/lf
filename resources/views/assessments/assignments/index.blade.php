@@ -87,13 +87,13 @@
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ __('lf.LF_assessment_assignment_tab_assignments') }}" tabindex="0">
-            <table class="ui-asm-table ui-asm-table--wide" aria-labelledby="admin-page-title">
+            <table class="ui-asm-table ui-asm-table--wide ui-asm-table--assignments" aria-labelledby="admin-page-title">
                 <colgroup>
                     <col class="mk-col-sequence">
                     <col>
                     <col>
                     <col class="ui-asm-col-date">
-                    <col class="ui-asm-col-date">
+                    <col class="ui-asm-col-due">
                     <col class="ui-asm-col-attempts">
                     <col class="ui-asm-col-status">
                     <col class="mk-col-action-wide">

@@ -1,6 +1,6 @@
 @php
     // Thống kê of a Bài thi tổ hợp (ADR-0036 D5.10): the spread of total scores, then each stage and its chosen quizzes.
-    $points = fn ($value) => $value === null ? '—' : rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $points = fn ($value) => $value === null ? '—' : \App\Support\ScoreNumber::format($value);
     $bands = \App\Services\Assessment\AssessmentStatisticsService::BANDS;
     $peak = max(1, max($stats['distribution']));
 @endphp

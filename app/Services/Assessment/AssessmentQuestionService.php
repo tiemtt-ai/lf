@@ -435,14 +435,26 @@ final class AssessmentQuestionService
     }
 
     /**
+     * The list's Câu tương đương filter (VARIANT_FILTERS; ADR-0042 D1) on questions `q`: lone originals only, since a
+     * passage's questions change with their passage.
+     */
+    public static function whereVariants(Builder $query, int $customerId, string $variants): Builder
+    {
+        return $query->whereNull('q.passage_id')->whereNull('q.variant_of_id')
+            ->whereExists(fn ($equivalent) => $equivalent->selectRaw('1')->from(self::TABLE.' as fv')
+                ->whereColumn('fv.variant_of_id', 'q.id')->where('fv.customer_id', $customerId), 'and', $variants === 'without');
+    }
+
+    /**
      * Whether `$user` may change the question (ADR-0040 D3): scoped(), from a row with `passage_created_by` and, for an
-     * equivalent, `original_created_by` (ADR-0042 D3.4).
+     * equivalent, `original_created_by`, or `passage_original_created_by` for a child of an equivalent passage (ADR-0042 D3.4).
      */
     public static function editableBy(object $question, User $user): bool
     {
         return $user->role === 'customer_admin' || (int) $question->created_by === (int) $user->id
             || (int) ($question->passage_created_by ?? 0) === (int) $user->id
-            || (int) ($question->original_created_by ?? 0) === (int) $user->id;
+            || (int) ($question->original_created_by ?? 0) === (int) $user->id
+            || (int) ($question->passage_original_created_by ?? 0) === (int) $user->id;
     }
 
     /** @return array{question: object, content: object|null, options: Collection<int, object>} */

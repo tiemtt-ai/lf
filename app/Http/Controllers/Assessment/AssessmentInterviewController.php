@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Assessment;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Assessment\AssessmentAssignmentService;
 use App\Services\Assessment\AssessmentAttemptService as Attempts;
 use App\Services\Assessment\AssessmentCompositeService as Composites;
 use App\Services\Assessment\AssessmentGradingService as Grading;
@@ -257,7 +258,7 @@ final class AssessmentInterviewController extends Controller
     private function validatedSlot(Request $request, bool $create): array
     {
         $validated = $request->validate([
-            'date' => ['required', 'date_format:Y-m-d'],
+            'date' => ['required', 'date_format:Y-m-d', 'before:'.AssessmentAssignmentService::DATES_BEFORE],
             'from' => ['required', 'date_format:H:i'],
             'to' => [$create ? 'nullable' : 'prohibited', 'date_format:H:i'],
             'length' => ['required', 'integer', 'min:5', 'max:'.Composites::MAX_INTERVIEW_MINUTES],
@@ -267,7 +268,7 @@ final class AssessmentInterviewController extends Controller
             'place' => ['nullable', 'required_if:place_type,center', 'string', 'max:255'],
             'meeting_url' => ['nullable', 'required_if:place_type,online', 'url:https', 'max:500'],
             'note' => ['nullable', 'string', 'max:500'],
-        ]);
+        ], ['date.before' => __('lf.LF_assessment_assignment_error_year')]);
 
         return [
             'date' => $validated['date'],

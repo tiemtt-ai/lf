@@ -430,6 +430,53 @@ class AssessmentSharedBankTest extends TestCase
             ->assertOk()->assertJson(['message' => trans_choice('lf.LF_assessment_share_done_quiz', 0, ['count' => 0])]);
     }
 
+    /** A recipient's list describes the paper they give, not what its author is changing (ADR-0041 D9). */
+    public function test_a_shared_quiz_is_listed_and_filtered_by_its_published_version(): void
+    {
+        $quiz = $this->quiz($this->admin, 'Bản đã xuất bản', 'exercise');
+        $add = fn (string $prompt) => $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/questions',
+            ['quiz_section_id' => $this->section($quiz), 'question_ids' => [$this->question($this->admin, $prompt)]], self::AJAX)->assertSuccessful();
+        $add('Câu một');
+        $this->actingAs($this->admin)->post(self::ADMIN.'/quizzes/'.$quiz.'/publish')->assertSessionHasNoErrors();
+        $this->share($this->admin, 'quizzes', $quiz, 'all_teachers');
+        $add('Câu hai');
+        DB::table('core_assessment_quizzes')->where('id', $quiz)->update(['title' => 'Bản nháp đang sửa', 'assessment_type' => 'practice', 'duration_minutes' => 45]);
+
+        $list = fn (User $user, string $query) => $this->actingAs($user)->get(($user->role === 'teacher' ? self::TEACHER : self::ADMIN).'/quizzes?'.$query)->assertOk();
+        foreach (['source=shared', 'source=all'] as $source) {
+            $list($this->teacher, $source)->assertSeeText('Bản đã xuất bản')->assertDontSeeText('Bản nháp đang sửa')
+                ->assertViewHas('quizzes', fn ($quizzes) => (int) $quizzes->firstWhere('id', $quiz)->question_count === 1
+                    && $quizzes->firstWhere('id', $quiz)->assessment_type === 'exercise' && $quizzes->firstWhere('id', $quiz)->duration_minutes === null);
+            foreach (['keyword='.urlencode('đã xuất bản') => true, 'keyword='.urlencode('đang sửa') => false, 'assessment_type=exercise' => true,
+                'assessment_type=practice' => false, 'question_type=single_choice' => true, 'question_type=essay' => false, 'question_type=manual' => false,
+                'variants=with' => false, 'variants=without' => true] as $filter => $found) {
+                $page = $list($this->teacher, $source.'&'.$filter);
+                $this->assertSame($found, $page->viewData('quizzes')->contains('id', $quiz), $source.'&'.$filter);
+            }
+        }
+        // Its own maker sees the draft.
+        $list($this->admin, 'source=shared')->assertSeeText('Bản nháp đang sửa')->assertDontSeeText('Bản đã xuất bản');
+    }
+
+    /** Theo bộ lọc hiện tại never reaches quizzes the list does not show: under Được chia sẻ với tôi, none are the teacher's. */
+    public function test_sharing_by_filter_from_the_shared_with_me_list_touches_none_of_the_teachers_own_quizzes(): void
+    {
+        $own = $this->quiz($this->teacher, 'Đề riêng của cô Bình');
+        $share = fn (string $source) => $this->actingAs($this->teacher)->putJson(self::TEACHER.'/quizzes/share',
+            ['scope' => 'filter', 'source' => $source, 'share_scope' => 'all_teachers'], self::AJAX)->assertOk();
+        $count = fn (string $source): int => $this->actingAs($this->teacher)
+            ->get(self::TEACHER.'/quizzes/share?source='.$source, self::AJAX)->assertOk()->viewData('filterCount');
+
+        $this->assertSame(0, $count('shared'));
+        $share('shared')->assertJson(['message' => trans_choice('lf.LF_assessment_share_done_quiz', 0, ['count' => 0])]);
+        $this->assertSame(0, (int) DB::table('core_assessment_quizzes')->where('id', $own)->value('is_shared'));
+
+        // Mọi nguồn shows their own rows too: those are the target.
+        $this->assertSame(1, $count('all'));
+        $share('all')->assertJson(['message' => trans_choice('lf.LF_assessment_share_done_quiz', 1, ['count' => 1])]);
+        $this->assertSame(1, (int) DB::table('core_assessment_quizzes')->where('id', $own)->value('is_shared'));
+    }
+
     public function test_an_admin_quiz_is_private_until_shared(): void
     {
         $exam = $this->quiz($this->admin, 'Đề thi thật', 'exam');

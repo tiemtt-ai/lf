@@ -1,12 +1,12 @@
 # Tài liệu nghiệp vụ module Kiểm tra
 
-Version: 1.20
+Version: 1.21
 
 Document Status: Draft
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-21
+Last Updated: 2026-12-22
 
 Document Path: guide/LF-Assessment-Business-Guide.md
 
@@ -218,7 +218,8 @@ Phạm vi của giáo viên tính theo người tạo đề, cộng thêm theo l
   giao, Xem thử và **Nhân bản** được đề chung; không sửa, xuất bản, lưu trữ, mở
   đăng ký hay sửa đáp án. Đề chung hiện ở danh sách Đề / Bài tập của giáo viên khi
   lọc Nguồn **Được chia sẻ với tôi** hoặc **Mọi nguồn** (chỉ có Xem thử và Nhân
-  bản; Bài thi tổ hợp chỉ giao từ Giao bài), và ở nhóm "Đề chung" trong ô chọn đề
+  bản; Bài thi tổ hợp chỉ giao từ Giao bài), với tên, chế độ, thời gian, số câu
+  của bản đã xuất bản, kể cả khi người tạo đang sửa bản nháp; và ở nhóm "Đề chung" trong ô chọn đề
   của hộp Giao bài.
 * Đề chưa chia sẻ của người khác không dùng được.
 
@@ -529,7 +530,8 @@ mở đầu giống vậy (Tên đề và Danh mục; Giới thiệu), rồi S�
   * Khi chấm xong cả bài: điểm và đáp án: học viên chưa thấy gì cho đến khi mọi
     câu đã chấm, rồi thấy tất cả một lần.
   * Khi chấm xong cả bài: chỉ điểm: như trên nhưng không hiện đáp án và lời
-    giải; vẫn hiện nhận xét.
+    giải; vẫn hiện nhận xét: dưới điểm, trang kết quả liệt kê các câu có nhận xét
+    của giáo viên, không kèm điểm câu hay điểm từng tiêu chí.
   * Không cho học viên xem: học viên không thấy điểm, đáp án và nhận xét, kể cả
     câu máy chấm; bài vẫn được chấm, giáo viên xem được.
 
@@ -672,7 +674,7 @@ Câu cố định:
   danh mục hay "Tính cả danh mục con" sau khi bốc thì danh sách đã bốc bị xoá,
   phải bốc lại.
 * Trong hộp Thêm câu hỏi và Ghép tự động, phần đang chọn có chỉ tiêu điểm thì
-  mỗi câu ghi điểm đó, ví dụ "0.25 điểm (chỉ tiêu)", vì câu vào phần lấy điểm
+  mỗi câu ghi điểm đó, ví dụ "0,25 điểm (chỉ tiêu)", vì câu vào phần lấy điểm
   chỉ tiêu chứ không lấy điểm trong ngân hàng.
 * Đặt điểm từng câu, đổi thứ tự (↑ ↓ đổi ngay tại chỗ, không tải lại trang; cả
   câu lẫn phần), bỏ câu. Hộp Sửa điểm câu có nút **Sửa câu
@@ -750,7 +752,7 @@ Dùng cho kỳ thi nhiều phần làm liên tiếp, có thể có phần tự c
   chặng sau tự chạy.
 * Điểm chặng tính theo cách tính điểm của chặng; điểm bài thi theo cách tính
   tổng. Chặng bị liệt hiện nhãn "Liệt" ở trang kết quả, bài thi ghi "Chưa đạt ·
-  liệt chặng n"; trong khoá học, bài bị liệt không làm hoạt động đạt. Thống kê
+  liệt chặng n"; trong khoá học, bài bị liệt không làm hoạt động đạt và không tính vào điểm danh. Thống kê
   Từng chặng có cột "Số bài liệt". Bài thi chấm xong khi mọi
   lượt làm con đã chấm xong; chấm lại một lượt làm con thì bài thi tính lại.
 
@@ -781,6 +783,8 @@ Dành cho phần thi Nói có giám khảo hỏi trực tiếp.
   nhập điểm từng câu hoặc theo tiêu chí chấm, ghi nhận xét rồi **Hoàn tất**.
   **Vắng** (chỉ trước khi hỏi) cho chặng 0 điểm. Học viên không tự làm hay nộp
   được đề của chặng này.
+* Giám khảo xem lại được bài mình đã hỏi bằng nút Xem kết quả, kể cả khi nhóm quyền
+  không có Soạn và giao đề hay Chấm bài; chấm lại thì cần quyền Chấm bài.
 * Quá hạn thi Nói mà không có lịch đang đặt thì chặng đóng với 0 điểm; còn lịch
   thì chờ giám khảo ghi. Quản trị **Hẹn lại** được chặng đã đóng vì vắng hoặc
   quá hạn, trừ khi ghi danh, lượt giao hoặc ghi danh khoá học đã huỷ.
@@ -811,7 +815,9 @@ Nút **Giao bài** ở trang Giao bài và ở trang đề:
   đăng ký. Với đề chung, giáo viên không vào được trang đề nên câu báo nhắc nhờ
   quản trị đóng đăng ký.
 * **Giờ mở** (để trống là ngay). **Hạn nộp** cho Bài tập, **Giờ đóng** cho Đề
-  thi (bắt buộc). Luyện tập không có hạn.
+  thi (bắt buộc). Luyện tập không có hạn. Lúc giao, hạn hay giờ đóng phải còn ở
+  phía trước; muốn đóng sớm thì sửa lượt giao sau khi giao. Chỉ chọn được ngày
+  trước năm 2038.
 * Lượt giao chốt phiên bản của đề lúc giao. Xuất bản lại không đổi lượt giao.
 * Mỗi học viên có một ghi danh cho mỗi lượt giao, đủ số lượt của đề. Muốn cho
   một học viên làm lại thì dùng **Cho làm lại** ở trang lượt giao; muốn cả lớp
@@ -989,7 +995,8 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   * Thời gian làm bài từ một giờ trở lên ghi theo giờ và phút.
   * Câu trắc nghiệm không ghi tên dạng câu. Các dạng khác vẫn ghi để học viên
     biết cách trả lời. Nút Kiểm tra mờ đi khi câu chưa có câu trả lời.
-  * Trang không có nút nổi AI Speak và nút cuộn lên đầu trang.
+  * Trang làm bài và trang Bài thi tổ hợp không có nút nổi AI Speak và nút cuộn
+    lên đầu trang.
 * **Tự lưu**: câu trả lời lưu theo từng câu trong lúc làm. Thoát ra rồi mở lại
   thì làm tiếp. Mở cùng bài ở tab hoặc thiết bị khác không ghi đè câu đã trả
   lời ở nơi kia.
@@ -998,11 +1005,15 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   (ghi âm, tệp Tự luận) được chờ tối đa 15 giây rồi mới nộp. Học viên vắng mặt thì hệ
   thống tự đóng bài (có 30 giây ân hạn) và chấm từ câu đã lưu.
   Còn 10 phút thì đồng hồ chuyển màu cam; còn 5 phút thì chuyển đỏ và hiện chữ
-  "Sắp hết giờ". Bài thi tổ hợp cũng vậy, trừ lúc đang đếm giờ nghỉ giữa chặng.
+  "Sắp hết giờ". Đề hay chặng ngắn hơn 15 phút thì đổi màu khi còn hai phần ba và
+  một phần ba thời gian. Bài thi tổ hợp cũng vậy, trừ lúc đang đếm giờ nghỉ giữa chặng.
 * **Nghe**: đếm số lần phát theo giới hạn của đề, hiện "Còn n lần nghe".
 * **Nói**: ghi âm trên trình duyệt hoặc tải tệp. Có thể có thời gian chuẩn bị
   (đếm ngược rồi tự ghi, bấm "Nói ngay" để ghi sớm), giới hạn thời gian ghi (hết
   giờ tự dừng và lưu), chỉ ghi âm một lần (không ghi lại, không chọn tệp).
+* **Nối cặp**: mỗi vế phải dùng cho một dòng (vế trùng chữ thì đủ số lần nó có).
+  Chọn lại vế đang dùng ở dòng khác thì vế đó chuyển sang dòng mới, dòng cũ trống và
+  trang báo để học viên chọn lại.
 * **Tự luận**: đếm số từ hoặc ký tự khi gõ, cảnh báo khi lệch giới hạn nhưng
   không chặn nộp. Câu bật Cho nộp tệp nhận tối đa 3 tệp (JPG, PNG, WEBP, HEIC,
   PDF, DOCX); tệp hiện link sau khi kiểm an toàn xong.
@@ -1053,7 +1064,7 @@ vế phải trùng chữ thì chọn chữ đó cho cả hai vế trái đều �
 * Chấm xong mọi câu chờ thì bài chuyển "Đã chấm xong" và xét Đạt / Chưa đạt.
 * Mỗi câu bấm lưu riêng, trang không tải lại nên điểm đang gõ ở câu khác không
   mất. Bấm "Chờ chấm · còn N câu" để tới câu cần chấm đầu tiên; chấm xong bài,
-  nút **Bài tiếp theo chờ chấm** mở bài kế tiếp.
+  nút **Bài tiếp theo chờ chấm** mở bài nộp sớm nhất còn chờ, như thứ tự của tab.
 * **Sửa điểm câu tự chấm dạng gõ** (Đáp án ngắn, Đáp án số, Điền chỗ trống):
   bấm "Sửa điểm" dưới câu để mở form, sửa điểm và ghi nhận xét; hệ thống giữ
   điểm máy chấm trong lịch sử.
@@ -1084,7 +1095,8 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
     thêm đáp án.
 * Mọi bài đã nộp của phiên bản đó được chấm lại: điểm câu, tổng điểm, Đạt /
   Chưa đạt, điểm chặng và tiến độ khoá học tính lại. Điểm giáo viên đã sửa tay
-  được giữ. Bài nộp sau đó chấm theo đáp án mới.
+  được giữ. Bài nộp sau đó chấm theo đáp án mới; câu đã bấm Kiểm tra trong lượt
+  Luyện tập còn đang làm cũng được chấm lại ngay, không gửi thông báo.
 * Học viên thấy điểm mới, dòng "Đáp án câu này đã được sửa ngày …" và nhận
   thông báo ở chuông; không thấy lý do.
 * Phiên bản đề và câu trong ngân hàng không tự đổi. Muốn quay về đáp án gốc thì
@@ -1175,7 +1187,7 @@ Hiện ở chuông trên đầu website học viên:
 | Bài đã mở | Lúc lượt giao tới giờ mở |
 | Sắp hết hạn | 24 giờ trước hạn, gửi người chưa nộp |
 | Nhắc từ giáo viên | Giáo viên bấm **Nhắc học viên** ở trang lượt giao (tối đa một lần mỗi 12 giờ) |
-| Lịch thi Nói | 24 giờ trước ca; khi ca bị huỷ hoặc thay đổi |
+| Lịch thi Nói | 24 giờ trước ca; khi trung tâm đặt hộ, khi ca bị huỷ hoặc thay đổi |
 | Đáp án đã sửa | Sau khi đáp án một câu được sửa và bài được chấm lại |
 
 Mốc thời gian trong thông báo và trên các trang ghi ngày trước giờ, ví dụ

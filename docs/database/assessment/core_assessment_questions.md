@@ -1,12 +1,12 @@
 # Table: core_assessment_questions
 
-Version: 2.4
+Version: 2.5
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-16
+Last Updated: 2026-12-22
 
 Document Path: database/assessment/core_assessment_questions.md
 
@@ -20,7 +20,9 @@ Document Path: database/assessment/core_assessment_questions.md
 >   ba dạng câu mới, `scoring_method`, `cognitive_level`, `numeric_tolerance`.
 > * ADR-0036 D6, D10.3, D10.4, 2026-11-27: giới hạn độ dài tự luận, thời gian
 >   ghi âm, form theo bộ khung.
-> * ADR-0036 Amendment 1.2, D10.6, 2026-11-27: giữ nguyên thứ tự lựa chọn.
+> * ADR-0036 Amendment 1.2, D10.6, 2026-11-27: giữ nguyên thứ tự lựa chọn; từ
+>   2026-12-22 gồm cả Điền chỗ trống, migration
+>   `2026_12_22_000100_widen_assessment_checked_and_keep_order_checks`.
 > * ADR-0036 Amendment 1.3, D10.9, 2026-11-28: thời gian chuẩn bị trước khi nói.
 > * [ADR-0042](../../adr/ADR-0042-Assessment-Question-Variants.md) D8, 2026-12-16: cột `variant_of_id` (câu tương đương). Migration
 >   `2026_12_16_000100_add_assessment_question_variants`; ràng buộc đã thử trên MariaDB 11.4.
@@ -272,6 +274,18 @@ CHECK (keep_option_order = 0 OR question_type IN ('single_choice','multiple_choi
 * Chụp vào `question_snapshot.keep_option_order` khi xuất bản
   ([core_assessment_quiz_versions](core_assessment_quiz_versions.md) Amendment
   D10.6). Nhập / Xuất Excel đợt này không có cột này: câu nhập vào nhận 0.
+
+### Bổ sung 2026-12-22 (Approved — Owner 2026-12-22) — gồm cả Điền chỗ trống
+
+Từ 2026-12-03 danh sách của ô chọn trong Điền chỗ trống cũng bị trộn và form có ô
+"Không đảo thứ tự lựa chọn trong các ô", nhưng ràng buộc cũ chặn khi lưu (lỗi
+500). Thay `chk_asm_q_keep_order_type`:
+
+```sql
+CHECK (keep_option_order = 0 OR question_type IN ('single_choice','multiple_choice','fill_blank'));
+```
+
+* Rollback: `down()` từ chối khi còn câu `fill_blank` có `keep_option_order = 1`.
 
 ## Amendment 2026-11-28 (D10.9, Approved — Owner 2026-11-28) — thời gian chuẩn bị trước khi nói
 

@@ -296,7 +296,7 @@
                                 <span class="mk-name-line"><span class="mk-name-text ui-passage-prompt">{{ $question->prompt }}</span></span>
                                 <p class="ui-caption">{{ __('lf.LF_assessment_question_type_'.$question->question_type) }}</p>
                             </td>
-                            <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_question_points') }}">{{ rtrim(rtrim(number_format((float) $question->default_points, 2, '.', ''), '0'), '.') }}</td>
+                            <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_question_points') }}">{{ \App\Support\ScoreNumber::format($question->default_points) }}</td>
                             <td class="ux-action-cell" data-label="{{ __('lf.LF_assessment_category_status') }}">
                                 <span class="ui-status {{ $statusClass[$question->status] ?? '' }}">{{ __('lf.LF_assessment_question_status_'.$question->status) }}</span>
                             </td>

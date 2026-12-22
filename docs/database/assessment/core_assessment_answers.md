@@ -1,12 +1,12 @@
 # Table: core_assessment_answers
 
-Version: 2.2
+Version: 2.3
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-14
+Last Updated: 2026-12-22
 
 Document Path: database/assessment/core_assessment_answers.md
 
@@ -25,6 +25,8 @@ Document Path: database/assessment/core_assessment_answers.md
 > * ADR-0036 Amendment 1.26, D10.5.1, 2026-12-14: câu gõ chữ đã kiểm tra được
 >   Chờ chấm hoặc Đã chấm (Kiểm tra câu Tự luận), migration
 >   `2026_12_14_000100_allow_checked_text_answers_pending`.
+> * 2026-12-22: giáo viên sửa điểm được câu Điền chỗ trống đã kiểm tra, migration
+>   `2026_12_22_000100_widen_assessment_checked_and_keep_order_checks`.
 
 ## Purpose
 
@@ -238,6 +240,24 @@ CHECK (checked_at IS NULL OR (answered_at IS NOT NULL AND (
 * Nộp bài giữ câu đã kiểm tra; lượt còn câu Chờ chấm thì `submitted` / `pending`.
 * Rollback: `down()` từ chối khi còn dòng đã kiểm tra mà không phải
   `not_required`, vì ràng buộc cũ không chứa được.
+
+## Amendment 2026-12-22 (Approved — Owner 2026-12-22) — sửa điểm câu Điền chỗ trống đã kiểm tra
+
+Sửa điểm câu gõ chữ (Amendment D8–D9) gồm cả `fill_blank`, nhưng câu này có
+`answer_type = structured` nên ràng buộc 2026-12-14 chặn khi câu đã kiểm tra: lưu
+điểm báo lỗi 500. Không thêm cột; thay ràng buộc `chk_asm_ans_checked`:
+
+```sql
+CHECK (checked_at IS NULL OR (answered_at IS NOT NULL AND (
+    (grading_status = 'not_required' AND score IS NOT NULL)
+    OR (answer_type = 'text' AND grading_status = 'pending' AND score IS NULL)
+    OR (answer_type IN ('text','structured') AND grading_status = 'graded' AND score IS NOT NULL))));
+```
+
+* Dạng nào sửa điểm được vẫn do service quyết (`QuestionType::allowsScoreOverride()`):
+  `short_answer`, `fill_blank`. Đúng / Sai, Nối cặp, Sắp xếp cũng `structured`
+  nhưng không sửa điểm được.
+* Rollback: `down()` từ chối khi còn câu `structured` đã kiểm tra ở `graded`.
 
 ## Amendment 2026-11-28 (D10.8–D10.9, Approved — Owner 2026-11-28) — ghi âm một lần, lúc bắt đầu chuẩn bị
 

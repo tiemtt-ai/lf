@@ -212,13 +212,14 @@ final class AssessmentKeyCorrectionService
             if (! DB::table(self::TABLE)->where('id', $correction->id)->where('is_current', true)->exists()) {
                 return null;
             }
-            // Still being taken: its submit grades by the key in force.
-            if (! $attempt || $attempt->status === 'in_progress') {
+            if (! $attempt) {
                 return false;
             }
+            $open = $attempt->status === 'in_progress';
             $answer = DB::table(AssessmentAttemptService::ANSWERS_TABLE)->where('customer_id', $customerId)->where('attempt_id', $attemptId)
                 ->where('quiz_version_question_id', $correction->quiz_version_question_id)->lockForUpdate()->first();
-            if (! $answer) {
+            // Still being taken: its submit grades by the key in force, except an answer checked in Luyện tập (D10.5), graded then.
+            if (! $answer || ($open && $answer->checked_at === null)) {
                 return false;
             }
             $history = DB::table(AssessmentAttemptService::GRADINGS_TABLE)->where('customer_id', $customerId)->where('answer_id', $answer->id);
@@ -234,6 +235,14 @@ final class AssessmentKeyCorrectionService
             }
 
             $now = now();
+            // Not handed in yet: the checked answer takes the new score, with no grading history and nothing to announce.
+            if ($open) {
+                DB::table(AssessmentAttemptService::ANSWERS_TABLE)->where('id', $answer->id)->update([
+                    'score' => $grade['score'], 'is_correct' => $grade['is_correct'], 'updated_at' => $now,
+                ]);
+
+                return false;
+            }
             $row = fn (array $values): array => $values + [
                 'customer_id' => $customerId, 'attempt_id' => $attemptId, 'answer_id' => $answer->id, 'feedback' => null,
                 'rubric_result' => null, 'created_at' => $now, 'updated_at' => $now,

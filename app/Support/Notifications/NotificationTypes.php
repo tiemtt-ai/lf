@@ -29,6 +29,9 @@ final class NotificationTypes
     /** Lịch thi Nói bị huỷ (D6.2). */
     public const INTERVIEW_CANCELLED = 'assessment.interview_cancelled';
 
+    /** Lịch thi Nói được đặt hộ (D6.3): staff booked the student's first ca. */
+    public const INTERVIEW_BOOKED = 'assessment.interview_booked';
+
     /** Lịch thi Nói thay đổi (D6.3). */
     public const INTERVIEW_CHANGED = 'assessment.interview_changed';
 
@@ -66,8 +69,12 @@ final class NotificationTypes
                     .($due === null ? '' : __($exam ? 'lf.LF_notification_closes_at' : 'lf.LF_notification_due_at', ['time' => $due]))),
                 'icon' => 'bell',
             ],
-            self::INTERVIEW_REMINDER, self::INTERVIEW_CHANGED => [
-                'text' => trim(__($row->type === self::INTERVIEW_REMINDER ? 'lf.LF_notification_interview_reminder' : 'lf.LF_notification_interview_changed', [
+            self::INTERVIEW_REMINDER, self::INTERVIEW_BOOKED, self::INTERVIEW_CHANGED => [
+                'text' => trim(__(match ($row->type) {
+                    self::INTERVIEW_REMINDER => 'lf.LF_notification_interview_reminder',
+                    self::INTERVIEW_BOOKED => 'lf.LF_notification_interview_booked',
+                    default => 'lf.LF_notification_interview_changed',
+                }, [
                     'quiz' => $quiz, 'time' => isset($data['starts_at']) ? self::time($data['starts_at']) : '',
                 ]).' '.(($data['online'] ?? false) ? __('lf.LF_notification_interview_online') : (filled($data['place'] ?? null) ? __('lf.LF_notification_interview_place', ['place' => $data['place']]) : ''))),
                 'icon' => $row->type === self::INTERVIEW_REMINDER ? 'clock' : 'bell',
@@ -87,7 +94,7 @@ final class NotificationTypes
         return match ($row->type) {
             self::ASSIGNMENT_OPENED, self::ASSIGNMENT_DUE_SOON, self::ASSIGNMENT_REMINDER => AssessmentLearnerController::examsUrl((int) $row->subject_id),
             // The exam page shows the ca, or the ca to choose (ADR-0038 D3.5).
-            self::INTERVIEW_REMINDER, self::INTERVIEW_CANCELLED, self::INTERVIEW_CHANGED => route('student.assessments.attempts.show', (int) $row->subject_id),
+            self::INTERVIEW_REMINDER, self::INTERVIEW_CANCELLED, self::INTERVIEW_BOOKED, self::INTERVIEW_CHANGED => route('student.assessments.attempts.show', (int) $row->subject_id),
             self::SCORE_UPDATED => route('student.assessments.attempts.result', (int) $row->subject_id),
             default => null,
         };

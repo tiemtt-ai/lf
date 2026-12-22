@@ -1,5 +1,5 @@
 @php
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $fixed = $stage->choose_count === null;
 @endphp
 {{-- Thêm đề vào chặng (ADR-0036 D5): published single quizzes, not practice, not in the composite yet. --}}

@@ -2,6 +2,8 @@
 // student works, the timer counts down to the server deadline, and the form itself carries every answer on submit
 // so nothing typed is lost if a background save failed.
 
+import { clockLevel } from './tenant-exam-clock';
+
 const root = document.querySelector('[data-exam-attempt]');
 const form = document.getElementById('exam-form');
 const labels = root.dataset;
@@ -157,9 +159,33 @@ const later = (question, delay = 900) => {
     timers.set(question, window.setTimeout(() => send(question), delay));
 };
 
+// Nối cặp: a right-hand item serves one left-hand item (items with the same text, as many as there are). Picking one
+// already matched moves it here and empties the row it was on, and says so: the server keeps only one of the two.
+const settleMatch = (select) => {
+    const match = select.closest('[data-match]');
+    if (! match) return;
+    const note = match.parentElement.querySelector('[data-match-note]');
+    if (note) note.textContent = '';
+    const picked = select.selectedOptions[0];
+    const same = picked?.dataset.same;
+    if (! same) return;
+    const holders = [...match.querySelectorAll('select')].filter((other) => other !== select && other.selectedOptions[0]?.dataset.same === same);
+    const available = [...select.options].filter((option) => option.dataset.same === same).length;
+    if (holders.length < available) return;
+    const left = holders.find((other) => other.value === select.value) ?? holders[0];
+    left.value = '';
+    if (note) {
+        note.textContent = (labels.labelMatchMoved || '')
+            .replace(':item', () => picked.textContent.trim())
+            .replace(':to', select.closest('[data-match-row]').dataset.matchRow)
+            .replace(':from', left.closest('[data-match-row]').dataset.matchRow);
+    }
+};
+
 form.addEventListener('change', (event) => {
     const question = event.target.closest('[data-question]');
     if (! question || event.target.matches('[data-record-file], [data-files-input]')) return;
+    if (event.target.matches('select')) settleMatch(event.target);
     if (event.target.matches('input[type="radio"], input[type="checkbox"]')) {
         send(question);
     } else {
@@ -673,9 +699,10 @@ if (deadline !== null) {
         const minutes = Math.floor((left % 3600) / 60);
         const seconds = String(left % 60).padStart(2, '0');
         timer.textContent = hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${String(minutes).padStart(2, '0')}:${seconds}`;
-        // Two steps (rà UI 2026-12-16): orange from 10 minutes, red with "Sắp hết giờ" from 5.
-        timer.classList.toggle('is-caution', left <= 600 && left > 300);
-        timer.classList.toggle('is-warning', left <= 300);
+        // Two steps (rà UI 2026-12-16): orange, then red with "Sắp hết giờ".
+        const level = clockLevel(left, labels.total);
+        timer.classList.toggle('is-caution', level === 'caution');
+        timer.classList.toggle('is-warning', level === 'warning');
         if (left === 0 && ! submitting) {
             submitting = true;
             setStatus(labels.labelTimeUp, true);

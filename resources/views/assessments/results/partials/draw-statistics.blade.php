@@ -23,7 +23,7 @@
                         <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $line['line'] }}</td>
                         <td class="mk-text-cell" data-label="{{ __('lf.LF_assessment_draw_statistics_line') }}">
                             {{ \App\Services\Assessment\AssessmentDrawRules::label($line['rule'], $drawNames) }}
-                            <p class="ui-caption">{{ trans_choice('lf.LF_assessment_quiz_totals', $line['rule']['count'], ['count' => $line['rule']['count'], 'points' => rtrim(rtrim(number_format($line['rule']['count'] * (float) $line['rule']['points'], 2, '.', ''), '0'), '.')]) }}</p>
+                            <p class="ui-caption">{{ trans_choice('lf.LF_assessment_quiz_totals', $line['rule']['count'], ['count' => $line['rule']['count'], 'points' => \App\Support\ScoreNumber::format($line['rule']['count'] * (float) $line['rule']['points'])]) }}</p>
                         </td>
                         <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_draw_statistics_seen') }}">{{ $line['seen'] }}</td>
                         <td class="mk-count-cell" data-label="{{ __('lf.LF_assessment_statistics_rate_heading') }}">{{ $percent($line['rate']) }}</td>

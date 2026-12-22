@@ -62,7 +62,7 @@ final class AssessmentResultController extends Controller
             'attempts' => $attempts,
             'filters' => $filters,
             'pendingCount' => $this->pendingCount($customerId, $user),
-            'gradeOptions' => $filters['quiz_id'] !== null ? $this->gradeOptions($customerId, $filters['quiz_id']) : [],
+            'gradeOptions' => $filters['quiz_id'] !== null ? $this->gradeOptions($customerId, $user, $filters['quiz_id']) : [],
             // Quizzes the user can reach attempts of (their own, and those they grade), for the quiz filter.
             'quizzes' => $this->grading->scoped($customerId, $user)->whereNotNull('z.current_version_id')
                 ->groupBy('z.id', 'z.title')->orderBy('z.title')->get(['z.id', 'z.title']),
@@ -154,18 +154,22 @@ final class AssessmentResultController extends Controller
             'grader' => $grader,
             // Xếp loại (ADR-0036 Amendment 1.22, D9.8.10): only with one quiz chosen, one of its labels.
             'grade' => isset($validated['quiz_id']) && in_array($validated['grade'] ?? null,
-                $this->gradeOptions($this->customerId(), (int) $validated['quiz_id']), true) ? $validated['grade'] : null,
+                $this->gradeOptions($this->customerId(), $request->user(), (int) $validated['quiz_id']), true) ? $validated['grade'] : null,
         ];
     }
 
     /**
      * The labels of a quiz's grade scales, the newest version's order first, then labels only older versions had: the
-     * choices of the Xếp loại filter (ADR-0036 Amendment 1.22, D9.8.10).
+     * choices of the Xếp loại filter (ADR-0036 Amendment 1.22, D9.8.10). None for a quiz the user sees no attempt of.
      *
      * @return list<string>
      */
-    private function gradeOptions(int $customerId, int $quizId): array
+    private function gradeOptions(int $customerId, User $user, int $quizId): array
     {
+        if ($user->role !== 'customer_admin' && ! $this->grading->scoped($customerId, $user)->where('a.quiz_id', $quizId)->exists()) {
+            return [];
+        }
+
         return DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->where('quiz_id', $quizId)
             ->whereNotNull('grade_scale')->orderByDesc('version_no')->pluck('grade_scale')
             ->flatMap(fn ($scale) => array_column(GradeScale::decode($scale), 'label'))->unique()->values()->all();
@@ -310,6 +314,9 @@ final class AssessmentResultController extends Controller
     {
         $customerId = $this->customerId();
         $user = $request->user();
+        // Without a Kiểm tra permission a teacher opens only the speaking quiz they examined (ADR-0038 D4.3), read only.
+        $mayRead = app(TeacherPermissions::class)->may($user, 'assessment.authoring', 'assessment.grading');
+        abort_unless($mayRead || app(AssessmentInterviewService::class)->examined($customerId, (int) $user->id, $id), 403, __('lf.LF_teacher_permission_denied'));
         $attempt = $this->grading->find($customerId, $user, $id);
         $composites = app(Composites::class);
         if ($composites->isComposite($customerId, $attempt)) {
@@ -362,6 +369,7 @@ final class AssessmentResultController extends Controller
         return view('assessments.results.show', [
             'attempt' => $attempt,
             'composite' => $composites->parentOf($customerId, $attempt),
+            'mayRead' => $mayRead,
             'late' => Assignments::isLate($version->assessment_type, $dueAt, $attempt->submitted_at),
             // "Lượt giao đã huỷ" (ADR-0036 Amendment 1.13, D4.15.5): kept and counted, said on the page.
             'assignmentCancelled' => $given?->status === 'cancelled',
@@ -391,13 +399,13 @@ final class AssessmentResultController extends Controller
         ]);
     }
 
-    /** The first other attempt of the user's Chờ chấm tab, in its order (newest submission first); null when none. */
+    /** The first other attempt of the user's Chờ chấm tab, in its order (longest waiting first); null when none. */
     private function nextPending(int $customerId, User $user, int $exceptId): ?int
     {
         $id = $this->withHolder($this->notComposite($this->grading->scoped($customerId, $user)->where('a.grading_status', 'pending')))
             ->where('a.status', '<>', 'in_progress')->where('a.id', '<>', $exceptId)
             ->when($user->role !== 'customer_admin', fn ($query) => $this->graderFilter($query, $user, 'mine_unassigned'))
-            ->orderByDesc('a.submitted_at')->orderByDesc('a.id')
+            ->orderBy('a.submitted_at')->orderBy('a.id')
             ->value('a.id');
 
         return $id === null ? null : (int) $id;

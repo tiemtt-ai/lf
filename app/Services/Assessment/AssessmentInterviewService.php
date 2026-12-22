@@ -7,6 +7,7 @@ use App\Services\Assessment\QuestionTypes\QuestionTypes;
 use App\Services\Notifications\NotificationService;
 use App\Services\TeacherPermissions;
 use App\Support\Notifications\NotificationTypes;
+use App\Support\ScoreNumber;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -360,7 +361,8 @@ final class AssessmentInterviewService
                 'updated_at' => $now,
             ]);
             if ($staff && (int) $actor->id !== (int) $attempt->user_id) {
-                $this->notify($customerId, NotificationTypes::INTERVIEW_CHANGED, DB::table(self::BOOKINGS_TABLE)->where('id', $id)->get(), (int) $actor->id);
+                $this->notify($customerId, $current ? NotificationTypes::INTERVIEW_CHANGED : NotificationTypes::INTERVIEW_BOOKED,
+                    DB::table(self::BOOKINGS_TABLE)->where('id', $id)->get(), (int) $actor->id);
             }
         });
     }
@@ -514,7 +516,7 @@ final class AssessmentInterviewService
                     AssessmentRubricService::score($rubric, (array) ($given['criteria'] ?? []), (float) $question->points);
                 } elseif (! is_numeric($given['score'] ?? null) || (float) $given['score'] < 0 || (float) $given['score'] > (float) $question->points) {
                     throw ValidationException::withMessages(['scores.'.$question->id => __('lf.LF_assessment_result_error_max', [
-                        'max' => AssessmentRubricService::points((float) $question->points)])]);
+                        'max' => ScoreNumber::format($question->points)])]);
                 }
             }
 
@@ -543,6 +545,15 @@ final class AssessmentInterviewService
             DB::table(self::BOOKINGS_TABLE)->where('id', $booking->id)->update(['status' => 'done', 'recorded_at' => $now,
                 'recorded_by' => $user->id, 'updated_at' => $now]);
         });
+    }
+
+    /** Whether this teacher is the examiner of a finished booking whose interview made this attempt (D4.3). */
+    public function examined(int $customerId, int $userId, int $attemptId): bool
+    {
+        return DB::table(self::BOOKINGS_TABLE.' as b')
+            ->join(self::SLOTS_TABLE.' as s', fn ($join) => $join->on('s.id', '=', 'b.slot_id')->on('s.customer_id', '=', 'b.customer_id'))
+            ->join(AssessmentAttemptService::TABLE.' as a', fn ($join) => $join->on('a.attempt_stage_id', '=', 'b.attempt_stage_id')->on('a.customer_id', '=', 'b.customer_id'))
+            ->where('b.customer_id', $customerId)->where('b.status', 'done')->where('s.examiner_id', $userId)->where('a.id', $attemptId)->exists();
     }
 
     /** "Vắng" (D4.2): only before the interview started; the stage is worth 0 and the exam ends without it. */

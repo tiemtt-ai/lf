@@ -2107,6 +2107,17 @@ li.lf-exam-option {
     flex: 0 1 260px;
 }
 
+.lf-exam-match__note {
+    margin: 8px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #92400e;
+}
+
+.lf-exam-match__note:empty {
+    display: none;
+}
+
 .lf-exam-order {
     margin: 0;
     padding: 0;

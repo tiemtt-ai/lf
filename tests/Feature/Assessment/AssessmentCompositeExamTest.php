@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Assessment\AssessmentAttemptService;
 use App\Services\Assessment\AssessmentStatisticsService;
 use App\Services\CourseEnrollmentLifecycleService;
+use App\Services\LiveClassAttendanceContent;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -157,6 +158,8 @@ class AssessmentCompositeExamTest extends TestCase
         $child = DB::table('core_assessment_attempts')->where('attempt_stage_id', $stages[0]->id)->first();
         $this->assertSame([$first, null, (string) $stages[0]->deadline_at], [(int) $child->quiz_id, $child->quiz_registration_id, (string) $child->deadline_at]);
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt)->assertOk()
+            // Nothing floats over the stages, as on the take page.
+            ->assertDontSee('sb2b-ai-shortcut', false)
             ->assertSee('data-exam-composite', false)->assertSeeText('Toán')->assertSeeText('Xã hội');
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$child->id)->assertOk()
             ->assertSeeText(__('lf.LF_assessment_composite_stage_number', ['number' => 1]));
@@ -668,6 +671,13 @@ class AssessmentCompositeExamTest extends TestCase
         $this->assertSame(['graded', '50.00', 0], [$row->status, number_format((float) $row->score_percentage, 2, '.', ''), (int) $row->passed]);
         $progress = DB::table('core_course_activity_progress')->where('enrollment_id', $enrollment)->where('version_activity_id', $activity)->sole();
         $this->assertSame(['in_progress', 0], [$progress->status, (int) $progress->passed]);
+        // Nor does it count for attendance (Tính vào điểm danh), which reads the attempts itself.
+        $content = app(LiveClassAttendanceContent::class);
+        $quizActivity = DB::table('core_course_template_version_activities')->find($activity);
+        $this->assertNull($content->doneAt($this->customerId, $enrollment, $quizActivity));
+        DB::table('core_assessment_attempt_stages')->where('attempt_id', $attempt)->update(['is_eliminated' => 0]);
+        $this->assertNotNull($content->doneAt($this->customerId, $enrollment, $quizActivity));
+        DB::table('core_assessment_attempt_stages')->where('id', $stages[1]->id)->update(['is_eliminated' => 1]);
         $this->actingAs($this->student)->get(self::SITE.'/assessments/attempts/'.$attempt.'/result')->assertOk()
             ->assertSee('data-exam-verdict="failed"', false)->assertSeeText(__('lf.LF_assessment_composite_result_eliminated', ['stages' => '2']));
     }

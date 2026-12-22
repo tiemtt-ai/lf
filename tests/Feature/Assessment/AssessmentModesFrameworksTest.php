@@ -247,6 +247,30 @@ class AssessmentModesFrameworksTest extends TestCase
             ->assertSee('Thủ đô của Việt Nam là')->assertDontSee('data-answer-fields', false);
     }
 
+    /** D8.5 after D10.5. On MariaDB `chk_asm_ans_checked` must hold the row; SQLite has no CHECK. */
+    public function test_a_teacher_changes_the_score_of_a_checked_typed_answer(): void
+    {
+        $quiz = $this->quiz([
+            $this->question(['question_type' => 'fill_blank', 'prompt' => 'Thủ đô là [[1]]', 'blanks' => [['no' => 1, 'kind' => 'input', 'accepted' => ['Hà Nội']]]]),
+            $this->question(['question_type' => 'short_answer', 'prompt' => 'Thủ đô nước ta', 'accepted_answers' => ['Hà Nội']]),
+        ], ['assessment_type' => 'practice', 'max_attempts' => '', 'show_result_mode' => 'immediately']);
+        $attempt = $this->startAsStudent($this->register($quiz));
+        $vq = $this->versionQuestions($quiz);
+        $check = self::SITE.'/assessments/attempts/'.$attempt.'/check';
+        $this->actingAs($this->student)->postJson($check, ['question' => $vq['fill_blank'], 'response' => [1 => 'Ha Noi']], self::AJAX)->assertOk();
+        $this->actingAs($this->student)->postJson($check, ['question' => $vq['short_answer'], 'text' => 'Ha Noi'], self::AJAX)->assertOk();
+        $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => []])->assertRedirect();
+
+        foreach (['fill_blank', 'short_answer'] as $type) {
+            $answer = DB::table('core_assessment_answers')->where('attempt_id', $attempt)->where('quiz_version_question_id', $vq[$type])->first();
+            $this->assertNotNull($answer->checked_at);
+            $this->adminJson(self::ADMIN.'/results/'.$attempt.'/answers/'.$answer->id.'/grade', ['score' => '1', 'feedback' => 'Chấp nhận'])->assertSuccessful();
+            $row = DB::table('core_assessment_answers')->find($answer->id);
+            $this->assertSame(['graded', 1.0, $answer->checked_at], [$row->grading_status, (float) $row->score, $row->checked_at], $type);
+        }
+        $this->assertSame(2.0, (float) DB::table('core_assessment_attempts')->where('id', $attempt)->value('score'));
+    }
+
     public function test_listen_limit_is_counted_by_the_server_and_the_transcript_waits_for_the_answers(): void
     {
         $listening = $this->question(['question_type' => 'single_choice', 'prompt' => 'Nghe và chọn', 'transcript' => 'Lời thoại bí mật',

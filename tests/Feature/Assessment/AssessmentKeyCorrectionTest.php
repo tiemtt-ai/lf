@@ -136,6 +136,38 @@ class AssessmentKeyCorrectionTest extends TestCase
         $this->assertSame(3, DB::table('core_assessment_gradings')->where('answer_id', $answer($an)->id)->count());
     }
 
+    /** Kiểm tra (D10.5) graded the answer already, and its submit keeps that score: the correction reaches it while open. */
+    public function test_a_checked_answer_of_an_open_practice_attempt_follows_the_corrected_key(): void
+    {
+        $question = $this->question(['question_type' => 'single_choice', 'prompt' => 'Câu đã kiểm tra', 'options' => [['text' => 'A', 'correct' => 0], ['text' => 'B', 'correct' => 1]]]);
+        $quiz = $this->quiz([$question], ['assessment_type' => 'practice', 'max_attempts' => '']);
+        $vq = $this->versionQuestion($question);
+        $this->assignQuiz($this->admin, $quiz, [$this->an, $this->binh])->assertCreated();
+        TenantContext::set(DB::table('saas_customers')->find($this->customerId));
+        $open = function (User $student) use ($quiz): object {
+            $registration = (int) DB::table('core_assessment_quiz_registrations')->where('quiz_id', $quiz)->where('student_id', $student->id)->value('id');
+
+            return $this->attempts->start($this->customerId, $registration);
+        };
+        // An checked A; Bình chose A without checking it.
+        [$checked, $unchecked] = [$open($this->an), $open($this->binh)];
+        $this->actingAs($this->an)->postJson(self::SITE.'/assessments/attempts/'.$checked->id.'/check', ['question' => $vq->id, 'option_keys' => [1]], self::AJAX)->assertOk();
+        $this->attempts->saveAnswer($this->customerId, $unchecked->id, (int) $vq->id, ['option_keys' => [1]]);
+        $answer = fn (object $attempt) => DB::table('core_assessment_answers')->where('attempt_id', $attempt->id)->first();
+        $this->assertSame([0.0, false], [(float) $answer($checked)->score, (bool) $answer($checked)->is_correct]);
+
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/results/corrections/'.$vq->id, ['correction_type' => 'answer_key', 'option_keys' => [1],
+            'reason' => 'Đáp án đúng là A'], self::AJAX)->assertCreated();
+        $this->assertSame([1.0, true, 'not_required'], [(float) $answer($checked)->score, (bool) $answer($checked)->is_correct, $answer($checked)->grading_status]);
+        $this->assertNull($answer($unchecked)->score, 'graded at submit');
+        $this->assertSame([0, 0], [DB::table('core_assessment_gradings')->count(), DB::table('notification_inbox')->where('type', NotificationTypes::SCORE_UPDATED)->count()]);
+
+        foreach ([$checked, $unchecked] as $attempt) {
+            $this->attempts->submit($this->customerId, $attempt->id);
+            $this->assertSame('1.00', $this->state($attempt)[0]);
+        }
+    }
+
     public function test_everyone_gets_the_points_and_a_score_set_by_hand_is_kept(): void
     {
         $match = $this->question(['question_type' => 'matching', 'prompt' => 'Nối', 'scoring_method' => 'all_or_nothing', 'pairs' => [['left' => 'L1', 'right' => 'R1'], ['left' => 'L2', 'right' => 'R2']]]);

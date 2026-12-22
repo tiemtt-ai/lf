@@ -28,7 +28,7 @@
         $tabs['interviews'] = __('lf.LF_assessment_interview_tab_slots');
     }
     $activeTab = array_key_exists((string) request()->query('tab'), $tabs) ? (string) request()->query('tab') : 'info';
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     // The sitting: timed stages and the breaks between them; a chặng Nói hẹn giờ is outside the clock (ADR-0038 D1.4).
     $timedStages = $stages->where('stage_mode', 'timed')->values();
     $minutes = (int) $timedStages->sum('duration_minutes') + (int) $timedStages->slice(0, -1)->sum('break_minutes');

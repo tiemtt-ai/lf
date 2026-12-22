@@ -59,7 +59,7 @@
         $activity->reason === 'prerequisite_incomplete' => __('lf.LF_my_learning_activity_lock_prerequisite'),
         default => __('lf.LF_my_learning_board_locked'),
     };
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $entryFlash = session('lf_attendance_entry');
 @endphp
 

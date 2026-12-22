@@ -55,7 +55,7 @@ nguồn duy nhất để hiển thị đề cho học viên, chấm và xem lạ
   `speaking`.
 * Thứ tự lựa chọn hiển thị theo `options_snapshot`. Từ ADR-0036 Amendment 1.2
   (D10.6), phiên bản bật `shuffle_options` thì mỗi lượt làm trộn lựa chọn của câu
-  một / nhiều đáp án, trừ câu có `keep_option_order: true` trong
+  một / nhiều đáp án và từng ô chọn của Điền chỗ trống, trừ câu có `keep_option_order: true` trong
   `question_snapshot`; thứ tự lưu ở `core_assessment_attempts.paper_order`.
 * `question_snapshot` có khoá `allow_file_answer` (ADR-0027 D5, true / false) khi
   xuất bản: true chỉ với câu `essay` bật "Cho nộp tệp". Snapshot cũ không có khoá

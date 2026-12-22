@@ -1,7 +1,7 @@
 {{-- Sửa đáp án sau khi đã thi (ADR-0036 Amendment 1.8, D9.6): "Cho điểm tất cả" or "Đổi đáp án đúng" on one frozen
      question; saving grades every finished attempt of the version again. The version itself never changes. --}}
 @php
-    $trim = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+    $trim = \App\Support\ScoreNumber::format(...);
     $date = fn ($value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i') : '—';
     $startWith = $keyView ? 'answer_key' : 'full_credit';
 @endphp

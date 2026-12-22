@@ -96,10 +96,12 @@ final class AssessmentPaperOrder
         }
 
         $position = array_flip(array_map('intval', $paper['questions'] ?? []));
+        // The version's own order of sections, read before the paper's rows are picked: câu tương đương come after every
+        // position (ADR-0042 D5.3), so a section met only through them would fall behind the others.
+        $sections = $questions->pluck('section_key')->map(fn ($key) => (int) $key)->unique()->values()->flip();
         if ($questions->contains(fn (object $question) => ($question->draw_line ?? null) !== null || self::isVariant($question))) {
             $questions = $questions->filter(fn (object $question) => isset($position[(int) $question->id]))->values();
         }
-        $sections = $questions->pluck('section_key')->map(fn ($key) => (int) $key)->unique()->values()->flip();
         $missing = count($position);
         $ordered = $questions->sortBy(fn (object $question, int $i) => [
             $sections[(int) $question->section_key],

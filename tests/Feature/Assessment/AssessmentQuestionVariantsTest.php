@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Assessment\AssessmentAttemptService;
 use App\Services\Assessment\AssessmentPaperOrder;
 use App\Services\Assessment\AssessmentPassageVariantService;
+use App\Services\Assessment\AssessmentQuestionImportService;
 use App\Services\Assessment\AssessmentQuestionService;
 use App\Services\Assessment\AssessmentQuizPublishService;
 use App\Services\Assessment\AssessmentStatisticsService;
@@ -238,6 +239,71 @@ class AssessmentQuestionVariantsTest extends TestCase
         // Xem thử takes a set each opening, with Đổi bộ câu.
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/'.$quiz.'/preview')->assertOk()
             ->assertSee('data-preview-variants', false);
+    }
+
+    /** ADR-0042 D3.4: an equivalent passage made by an admin is still the original author's to change, its questions too. */
+    public function test_the_author_of_a_passage_edits_the_questions_of_its_equivalents(): void
+    {
+        ['passage' => $original] = $this->passage('Gốc của giáo viên', 1);
+        ['passage' => $equivalent, 'children' => [$child]] = $this->passage('Tương đương của quản trị', 1);
+        DB::table('core_assessment_passages')->where('id', $original)->update(['created_by' => $this->teacher->id]);
+        $edit = fn () => $this->actingAs($this->teacher)->get(self::TEACHER.'/questions/'.$child.'/edit', self::AJAX);
+        $edit()->assertNotFound();
+        DB::table('core_assessment_passages')->where('id', $equivalent)->update(['variant_of_id' => $original]);
+
+        $edit()->assertOk()->assertSee('name="_method" value="PUT"', false);
+        $this->actingAs($this->teacher)->get(self::TEACHER.'/questions?keyword='.urlencode('Tương đương của quản trị'))->assertOk()
+            ->assertViewHas('questions', fn ($questions) => $questions->firstWhere('id', $child)?->can_edit === true);
+        $this->actingAs($this->teacher)->putJson(self::TEACHER.'/questions/'.$child, $this->payload('Đã sửa'), self::AJAX)->assertSuccessful();
+    }
+
+    /** Xuất Excel holds what the list shows (guide 6.5), the Câu tương đương filter included. */
+    public function test_the_export_follows_the_equivalents_filter(): void
+    {
+        $original = $this->question($this->admin, 'Có nhóm');
+        $this->equivalent($original, 'Bản tương đương');
+        $alone = $this->question($this->admin, 'Không nhóm');
+        $this->passage('Ngữ liệu', 1);
+        $rows = fn (?string $variants) => collect(app(AssessmentQuestionImportService::class)->exportRows($this->customerId, $this->admin,
+            ['keyword' => '', 'category_id' => null, 'question_type' => null, 'status' => null, 'variants' => $variants]))->flatten()->implode("\n");
+        $this->assertStringContainsString('Có nhóm', $rows('with'));
+        $this->assertStringNotContainsString('Không nhóm', $rows('with'));
+        $this->assertStringContainsString('Không nhóm', $rows('without'));
+        $this->assertStringNotContainsString('Có nhóm', $rows('without'));
+        $this->assertStringNotContainsString('Câu con', $rows('without'));
+        $this->assertStringContainsString('Câu con', $rows(null));
+
+        // The request passes it on.
+        $size = fn (string $query) => strlen($this->actingAs($this->admin)->get(self::ADMIN.'/questions/export'.$query)->assertOk()->getContent());
+        $this->assertGreaterThan($size('?variants=with'), $size(''));
+    }
+
+    /** Equivalents are frozen after every position, so a section met only through them must not fall behind the others. */
+    public function test_sections_keep_their_order_when_the_first_is_met_only_through_equivalents(): void
+    {
+        $first = $this->question($this->admin, 'Phần 1 gốc');
+        $equivalent = $this->equivalent($first, 'Phần 1 tương đương');
+        [$second, $third] = [$this->question($this->admin, 'Phần 2 câu A'), $this->question($this->admin, 'Phần 2 câu B')];
+        $quiz = $this->quiz('Hai phần');
+        $this->add($quiz, [$first]);
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/sections', ['title' => 'Phần hai'], self::AJAX)->assertSuccessful();
+        $this->actingAs($this->admin)->postJson(self::ADMIN.'/quizzes/'.$quiz.'/questions', [
+            'quiz_section_id' => (int) DB::table('core_assessment_quiz_sections')->where('quiz_id', $quiz)->max('id'),
+            'question_ids' => [$second, $third]], self::AJAX)->assertSuccessful();
+        $this->publish($quiz);
+
+        // Two attempts meet both questions of position 1; either way Phần 1 comes first and the numbers follow.
+        $registration = $this->register($quiz);
+        $met = [];
+        for ($i = 0; $i < 2; $i++) {
+            $attempt = $this->start($registration);
+            $shown = app(AssessmentAttemptService::class)->paperQuestions($this->customerId, DB::table('core_assessment_attempts')->find($attempt));
+            $met[] = (int) $shown[0]->question_id;
+            $this->assertSame([$met[$i], $second, $third], $shown->map(fn ($question) => (int) $question->question_id)->all());
+            $this->assertSame([1, 2, 3], $shown->pluck('sort_order')->all());
+            $this->actingAs($this->student)->post(self::SITE.'/assessments/attempts/'.$attempt.'/submit', ['answers' => []])->assertRedirect();
+        }
+        $this->assertEqualsCanonicalizing([$first, $equivalent], $met);
     }
 
     public function test_an_exam_version_and_a_paper_without_order_keep_the_originals(): void

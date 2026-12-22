@@ -4096,6 +4096,11 @@
 .lf-admin-ui .ui-asm-table--stats .ui-asm-col-status { width: 152px; }
 .lf-admin-ui .ui-asm-col-date { width: 140px; }
 .lf-admin-ui .ui-asm-col-status { width: 132px; }
+/* Giao bài (2026-12-22): four icons in Thao tác and the header "Hạn nộp / Giờ đóng" each on one line, uncut. */
+.lf-admin-ui .ui-asm-table--assignments { min-width: 1040px; }
+.lf-admin-ui .ui-asm-table--assignments .ui-asm-col-due { width: 168px; }
+.lf-admin-ui .ui-asm-table--assignments .ui-asm-col-attempts { width: 96px; }
+.lf-admin-ui .ui-asm-table--assignments .mk-col-action-wide { width: 172px; }
 .lf-admin-ui .ui-asm-table :is(th, td).mk-count-cell { text-align: center; }
 .lf-admin-ui .ui-asm-nowrap { white-space: nowrap; }
 /* Lặp lại hằng tuần (ADR-0036 D4.7): days and hours of the due time side by side. */

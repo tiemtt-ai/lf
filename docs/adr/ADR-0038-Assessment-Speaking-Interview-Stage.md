@@ -6,7 +6,7 @@ Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-11-28
+Last Updated: 2026-12-22
 
 Proposal Date: 2026-11-28
 
@@ -130,6 +130,9 @@ Hiện trạng đã kiểm trong code ngày 2026-11-28:
 3. Ai ghi kết quả: giám khảo của ca và quản trị. Chấm lại sau đó dùng màn Kết quả
    & Chấm bài hiện có (lượt làm con chấm như đề thường); giám khảo của lịch được
    xem và chấm lại lượt làm con đó dù không phải người tạo đề.
+   Làm rõ (Owner 2026-12-22): chấm lại cần quyền `assessment.grading` (ADR-0033 D3);
+   giám khảo không có quyền này chỉ xem lại bài mình đã hỏi. Nhập điểm trong buổi
+   hỏi (Hoàn tất) không đổi.
 4. Lượt làm con của chặng Nói không có bản ghi âm, không có thời gian chuẩn bị,
    không tính rời trang; không bị `assessment:close-overdue` đóng.
 5. Lịch đặt chuyển `done` (Hoàn tất) hoặc `absent` (Vắng).
@@ -160,7 +163,8 @@ Học viên nhận ở chuông:
    gửi). Có giờ, nơi thi.
 2. **Lịch thi Nói bị huỷ**: khi ca bị huỷ hoặc quản trị huỷ lịch của mình.
 3. **Lịch thi Nói thay đổi**: khi ca đổi giám khảo, nơi thi hoặc link, hoặc quản
-   trị đổi ca cho mình.
+   trị đổi ca cho mình. Trung tâm đặt hộ ca đầu tiên thì báo "đã đặt lịch", không
+   phải "đã thay đổi" (2026-12-22).
 
 Giám khảo chưa có chuông (ADR-0037 D1.2): xem ở trang Lịch hỏi thi.
 

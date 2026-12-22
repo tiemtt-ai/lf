@@ -220,7 +220,6 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
             ->middleware('throttle:20,1,lf-asm-correction.')->name('results.corrections.store');
         // Nhận chấm (teacher), Trả lại (holder, admin, quiz creator) (ADR-0027 D3, Amendment 1.2).
         Route::post('/results/{id}/release', [AssessmentResultController::class, 'release'])->whereNumber('id')->name('results.release');
-        Route::get('/results/{id}', [AssessmentResultController::class, 'show'])->whereNumber('id')->name('results.show');
         // Chặng Nói hẹn giờ of a student (ADR-0038 D3.6, D5.3): booked, cancelled or reopened by staff.
         Route::controller(AssessmentInterviewController::class)->prefix('/results/{id}/interview')->whereNumber('id')
             ->name('results.interview.')->group(function (): void {
@@ -229,6 +228,10 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
                 Route::post('/reopen', 'reopen')->name('reopen');
             });
     });
+
+    // One attempt: as above, and the speaking quiz an examiner asked, whatever their permission group (ADR-0038 D4.3; the
+    // controller checks both).
+    Route::get('/results/{id}', [AssessmentResultController::class, 'show'])->whereNumber('id')->name('results.show');
 
     // Lịch hỏi thi (ADR-0038 D4): the examiner of a ca reaches it whatever their permission group (checked there).
     Route::controller(AssessmentInterviewController::class)->prefix('/interviews')->whereNumber('bookingId')

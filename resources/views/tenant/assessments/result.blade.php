@@ -23,6 +23,9 @@
         : __('lf.LF_assessment_learner_duration', ['minutes' => intdiv($s, 60), 'seconds' => $s % 60]);
     // Each question at a glance (rà UI 2026-12-15): only once the answers may be seen, since it tells right from wrong.
     $verdicts = $visible['answers'] ? $questions->countBy('verdict') : collect();
+    // The teacher's comments when they may be seen without the answers ("chỉ điểm"); with the answers they sit in the review.
+    $comments = $visible['feedback'] && ! $visible['answers']
+        ? $questions->filter(fn ($question) => filled($answers->get($question->id)?->feedback)) : collect();
 @endphp
     @if ($course)
         <a class="lf-exam-back" href="{{ $course['back'] }}">← {{ $course['back_label'] }}</a>
@@ -244,6 +247,25 @@
                 @if ($groupEnds)
                     </div>
                 @endif
+            @endforeach
+        </section>
+    @elseif ($comments->isNotEmpty())
+        {{-- "Chỉ điểm" holds back the answers and the points of each question, not what the teacher wrote: the questions
+             commented on, with their comments only (points by criterion would tell a question's score, ADR-0026 D6). --}}
+        <section class="lf-exam-review" aria-labelledby="exam-comments-title" data-result-comments>
+            <div class="lf-exam-review__head">
+                <h2 id="exam-comments-title" class="student-section-title">{{ __('lf.LF_assessment_learner_teacher_feedback') }}</h2>
+            </div>
+            @foreach ($comments as $question)
+                <article class="student-card lf-exam-question" aria-labelledby="comment-{{ $question->id }}">
+                    <header class="lf-exam-question__head">
+                        <h3 id="comment-{{ $question->id }}" class="lf-exam-question__number">{{ __('lf.LF_assessment_quiz_question_number', ['number' => $question->number]) }}</h3>
+                    </header>
+                    <div class="lf-exam-text lf-exam-question__prompt">{{ \App\Services\Assessment\AssessmentMarkup::prompt($question->prompt, $question->format, $question->type, \App\Services\Assessment\AssessmentMarkup::figures($question->media, $mediaUrls)) }}</div>
+                    <div class="lf-exam-feedback">
+                        <p class="lf-exam-text">{{ $answers->get($question->id)->feedback }}</p>
+                    </div>
+                </article>
             @endforeach
         </section>
     @endif

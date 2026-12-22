@@ -10,6 +10,7 @@ use App\Services\Assessment\AssessmentGraderService;
 use App\Services\Assessment\AssessmentQuestionService;
 use App\Services\Assessment\AssessmentQuizCoverService;
 use App\Services\Assessment\AssessmentQuizDraftService;
+use App\Services\Assessment\AssessmentQuizPublishService;
 use App\Services\Assessment\AssessmentQuizService as Quizzes;
 use App\Services\Assessment\AssessmentSharing;
 use App\Services\Assessment\CompositeScoring;
@@ -23,6 +24,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -77,6 +79,7 @@ final class AssessmentQuizController extends Controller
             $quiz->mine = $user->role === 'customer_admin' || (int) $quiz->created_by === (int) $user->id;
             $quiz->share_badge = AssessmentSharing::badge((bool) $quiz->is_shared, (int) $quiz->share_people, $quiz->mine);
         });
+        $this->asPublished($customerId, $quizzes->getCollection()->where('mine', false));
 
         return view('assessments.quizzes.index', [
             'quizzes' => $quizzes,
@@ -140,16 +143,33 @@ final class AssessmentQuizController extends Controller
         };
     }
 
-    /** @param  array<string, mixed>  $filters */
+    /**
+     * The list's filters. A quiz shared with a teacher is matched as they receive it, by its published version; the
+     * draft its author may be changing is not theirs to see (ADR-0041 D9).
+     *
+     * @param  array<string, mixed>  $filters
+     */
     private function filtered(Builder $query, array $filters, int $customerId, $user): Builder
+    {
+        $query->when($filters['category_id'], fn ($query, $id) => $query->where('z.category_id', $id))
+            ->when($filters['status'], fn ($query, $status) => $query->where('z.status', $status));
+        if ($user->role === 'customer_admin' || $filters['source'] === null) {
+            return $this->matchingDraft($query, $filters, $customerId);
+        }
+
+        return $query->where(fn ($either) => $either
+            ->where(fn ($own) => $this->matchingDraft($own->where('z.created_by', $user->id), $filters, $customerId))
+            ->orWhere(fn ($shared) => $this->matchingVersion($shared->where('z.created_by', '<>', $user->id), $filters, $customerId)));
+    }
+
+    /** @param  array<string, mixed>  $filters */
+    private function matchingDraft(Builder $query, array $filters, int $customerId): Builder
     {
         return $query
             ->when($filters['keyword'] !== '', fn ($query) => $query->where('z.title', 'like', '%'.$filters['keyword'].'%'))
-            ->when($filters['category_id'], fn ($query, $id) => $query->where('z.category_id', $id))
             ->when($filters['assessment_type'] === 'composite', fn ($query) => $query->where('z.quiz_kind', 'composite'))
             ->when($filters['assessment_type'] && $filters['assessment_type'] !== 'composite', fn ($query) => $query
                 ->where('z.quiz_kind', 'single')->where('z.assessment_type', $filters['assessment_type']))
-            ->when($filters['status'], fn ($query, $status) => $query->where('z.status', $status))
             ->when($filters['variants'], fn ($query, $variants) => $this->drafts->whereVariants($query, $customerId, $variants === 'with'))
             ->when($filters['question_type'] === 'manual', fn ($query) => $this->graders->whereNeedsGrading($query, $customerId, 'z.id'))
             ->when($filters['question_type'] && $filters['question_type'] !== 'manual', fn ($query) => $query->whereExists(fn ($exists) => $exists
@@ -158,6 +178,56 @@ final class AssessmentQuizController extends Controller
                     $join->on('fqq.id', '=', 'fq.question_id')->on('fqq.customer_id', '=', 'fq.customer_id');
                 })
                 ->whereColumn('fq.quiz_id', 'z.id')->where('fq.customer_id', $customerId)->where('fqq.question_type', $filters['question_type'])));
+    }
+
+    /** @param  array<string, mixed>  $filters */
+    private function matchingVersion(Builder $query, array $filters, int $customerId): Builder
+    {
+        $questions = fn (Builder $exists) => $exists->selectRaw('1')->from(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE.' as vq')
+            ->whereColumn('vq.quiz_version_id', 'cv.id')->where('vq.customer_id', $customerId);
+
+        return $query
+            ->when($filters['assessment_type'], fn ($query, $type) => $query->where('z.quiz_kind', $type === 'composite' ? 'composite' : 'single'))
+            ->when($filters['variants'], fn ($query) => $query->where('z.quiz_kind', 'single'))
+            ->whereExists(fn ($version) => $version->selectRaw('1')->from(Quizzes::VERSIONS_TABLE.' as cv')
+                ->whereColumn('cv.id', 'z.current_version_id')->where('cv.customer_id', $customerId)
+                ->when($filters['keyword'] !== '', fn ($query) => $query->where('cv.title', 'like', '%'.$filters['keyword'].'%'))
+                ->when($filters['assessment_type'] && $filters['assessment_type'] !== 'composite', fn ($query) => $query->where('cv.assessment_type', $filters['assessment_type']))
+                ->when($filters['variants'], fn ($query, $variants) => $query->where('cv.assessment_type', '<>', 'exam')->whereNull('cv.draw_rules')
+                    ->whereExists(fn ($exists) => $questions($exists)->whereColumn('vq.variant_slot', '<>', 'vq.sort_order'), 'and', $variants === 'without'))
+                ->when($filters['question_type'], fn ($query, $type) => $query->whereExists(fn ($exists) => $type === 'manual'
+                    ? $questions($exists)->where('vq.requires_manual_grading', true)
+                    : $questions($exists)->where('vq.question_type', $type))));
+    }
+
+    /**
+     * What the list shows of quizzes shared with this teacher, from their current version (ADR-0041 D9): the paper Xem thử,
+     * Giao bài and Nhân bản give.
+     *
+     * @param  Collection<int, object>  $quizzes
+     */
+    private function asPublished(int $customerId, Collection $quizzes): void
+    {
+        $ids = $quizzes->pluck('current_version_id')->filter()->all();
+        if ($ids === []) {
+            return;
+        }
+        $versions = DB::table(Quizzes::VERSIONS_TABLE)->where('customer_id', $customerId)->whereIn('id', $ids)
+            ->get(['id', 'title', 'assessment_type', 'duration_minutes', 'max_attempts', 'question_count', 'draw_rules'])->keyBy('id');
+        $stages = DB::table(AssessmentCompositeService::VERSION_STAGES_TABLE)->where('customer_id', $customerId)->whereIn('quiz_version_id', $ids)
+            ->groupBy('quiz_version_id')->selectRaw('quiz_version_id, COUNT(*) as stages')->pluck('stages', 'quiz_version_id');
+        $variants = DB::table(AssessmentQuizPublishService::VERSION_QUESTIONS_TABLE)->where('customer_id', $customerId)->whereIn('quiz_version_id', $ids)
+            ->whereColumn('variant_slot', '<>', 'sort_order')->groupBy('quiz_version_id')
+            ->selectRaw('quiz_version_id, COUNT(DISTINCT variant_slot) as positions')->pluck('positions', 'quiz_version_id');
+        foreach ($quizzes as $quiz) {
+            if ($version = $versions->get($quiz->current_version_id)) {
+                foreach (['title', 'assessment_type', 'duration_minutes', 'max_attempts', 'question_count', 'draw_rules'] as $field) {
+                    $quiz->{$field} = $version->{$field};
+                }
+                $quiz->stage_count = (int) ($stages[$version->id] ?? 0);
+                $quiz->variant_positions = (int) ($variants[$version->id] ?? 0);
+            }
+        }
     }
 
     /**
@@ -215,8 +285,11 @@ final class AssessmentQuizController extends Controller
         if ($scope !== 'filter') {
             return $query->whereIn('z.id', $ids);
         }
-        if ($filters['source'] === 'shared' && $user->role === 'customer_admin') {
-            AssessmentSharing::whereShared($query, 'z', 'quiz_id', $customerId);
+        if ($filters['source'] === 'shared') {
+            // A teacher's Được chia sẻ với tôi lists others' quizzes only: none of them is theirs to share.
+            $user->role === 'customer_admin'
+                ? AssessmentSharing::whereShared($query, 'z', 'quiz_id', $customerId)
+                : $query->where('z.created_by', '<>', $user->id);
         }
 
         return $this->filtered($query, $filters, $customerId, $user);

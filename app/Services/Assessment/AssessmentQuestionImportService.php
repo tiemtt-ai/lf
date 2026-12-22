@@ -143,7 +143,7 @@ final class AssessmentQuestionImportService
      * again. Only questions the user may see; filters as on the Câu hỏi list. A child question follows its Ngữ liệu row,
      * with the other children in the file; the Ảnh / Âm thanh / Video cells name the files.
      *
-     * @param  array{keyword: string, category_id: int|null, question_type: string|null, status: string|null, cognitive_level?: string|null}  $filters
+     * @param  array{keyword: string, category_id: int|null, question_type: string|null, status: string|null, cognitive_level?: string|null, variants?: string|null}  $filters
      * @return list<list<string>>
      */
     public function exportRows(int $customerId, User $user, array $filters): array
@@ -154,6 +154,7 @@ final class AssessmentQuestionImportService
             ->when($filters['question_type'], fn ($query, $type) => $query->where('q.question_type', $type))
             ->when($filters['status'], fn ($query, $status) => $query->where('q.status', $status))
             ->when($filters['cognitive_level'] ?? null, fn ($query, $level) => $query->where('q.cognitive_level', $level))
+            ->when($filters['variants'] ?? null, fn ($query, $variants) => AssessmentQuestionService::whereVariants($query, $customerId, $variants))
             // Xuất only what the user may change (ADR-0040 D3.3), of the Nguồn the list shows.
             ->tap(fn ($query) => $this->questions->whereSource($query, $customerId, $filters['source'] ?? null, $user))
             // Đang soạn cho (ADR-0036 D6.1): the file holds what the list shows.

@@ -178,7 +178,7 @@ CHECK (shuffle_options IN (0,1));
 ```
 
 * Phiên bản đã có nhận 0: lượt làm mới của chúng vẫn theo thứ tự phiên bản.
-* `question_snapshot` của câu trắc nghiệm thêm khoá `keep_option_order: true`
+* `question_snapshot` của câu trắc nghiệm, Điền chỗ trống thêm khoá `keep_option_order: true`
   khi xuất bản nếu câu giữ nguyên thứ tự lựa chọn; không có khoá (kể cả snapshot
   cũ) coi là false. Không đổi
   cột của [core_assessment_quiz_version_questions](core_assessment_quiz_version_questions.md).

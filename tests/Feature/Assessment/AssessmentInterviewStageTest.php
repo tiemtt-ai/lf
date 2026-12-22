@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Assessment\AssessmentAttemptService;
 use App\Services\Assessment\AssessmentCompositeAttemptService;
 use App\Services\Assessment\AssessmentStatisticsService;
+use App\Services\TeacherPermissions;
 use App\Support\Notifications\NotificationTypes;
 use App\Support\SimpleXlsx;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -170,6 +171,18 @@ class AssessmentInterviewStageTest extends TestCase
         // The examiner reads and may regrade the speaking quiz they asked.
         $this->actingAs($this->teacher)->get(self::TEACHER.'/results/'.$child->id)->assertOk()->assertSeeText('Phát âm tốt');
         $this->assertSame(2, DB::table('core_assessment_answers')->where('attempt_id', $child->id)->where('grading_status', 'graded')->count());
+        // In a group without any Kiểm tra permission they still read it, from Lịch hỏi thi, but nothing else and no grading.
+        app(TeacherPermissions::class)->defaultGroup($this->customerId);
+        $group = DB::table(TeacherPermissions::GROUPS_TABLE)->insertGetId(['customer_id' => $this->customerId, 'name' => 'Không Kiểm tra', 'created_at' => now(), 'updated_at' => now()]);
+        $stranger = $this->createUser('teacher');
+        DB::table('users')->whereIn('id', [$this->teacher->id, $stranger->id])->update(['teacher_permission_group_id' => $group]);
+        $examiner = $this->teacher->fresh();
+        $this->actingAs($examiner)->get(self::TEACHER.'/results/'.$child->id)->assertOk()->assertSeeText('Phát âm tốt')
+            ->assertSee(self::TEACHER.'/interviews"', false)->assertDontSee(self::TEACHER.'/results/'.$attempt.'"', false)
+            ->assertDontSee('/grade"', false);
+        $this->actingAs($examiner)->get(self::TEACHER.'/results/'.$attempt)->assertForbidden();
+        $this->actingAs($examiner)->get(self::TEACHER.'/results')->assertForbidden();
+        $this->actingAs($stranger->fresh())->get(self::TEACHER.'/results/'.$child->id)->assertForbidden();
         // Thống kê: the interview counts as a stage taken, with its score (D7).
         $stats = app(AssessmentStatisticsService::class)->forComposite($this->customerId, $this->admin, $exam)['stages'][1];
         $this->assertSame([0, 1.5], [$stats['skipped'], $stats['highest']]);
@@ -242,7 +255,11 @@ class AssessmentInterviewStageTest extends TestCase
         $soon = (int) DB::table('core_assessment_interview_slots')->where('quiz_id', $exam)->where('status', 'open')->orderBy('starts_at')->value('id');
         $this->book($attempt, $soon)->assertSessionHasErrors('slot_id');
         $this->actingAs($this->admin)->post(self::ADMIN.'/results/'.$attempt.'/interview', ['slot_id' => $soon])->assertSessionHasNoErrors();
-        $this->assertSame(2, DB::table('notification_inbox')->where('type', NotificationTypes::INTERVIEW_CHANGED)->where('user_id', $this->student->id)->count());
+        // A first ca is "đã đặt"; "đã thay đổi" is for one the student had.
+        $told = DB::table('notification_inbox')->where('type', NotificationTypes::INTERVIEW_BOOKED)->where('user_id', $this->student->id)->sole();
+        $this->assertStringStartsWith(__('lf.LF_notification_interview_booked', ['quiz' => json_decode($told->data, true)['quiz'], 'time' => '01/12/2026 09:00']), NotificationTypes::present($told)['text']);
+        $this->assertStringEndsWith('/assessments/attempts/'.$attempt, NotificationTypes::url($told));
+        $this->assertSame(1, DB::table('notification_inbox')->where('type', NotificationTypes::INTERVIEW_CHANGED)->where('user_id', $this->student->id)->count());
         $this->actingAs($this->admin)->get(self::ADMIN.'/results/'.$attempt)->assertOk()->assertSeeText(__('lf.LF_assessment_interview_cancel_for'));
 
         // Vắng: 0 for the stage, the exam ends; Hẹn lại brings the stage back with a new due time.
