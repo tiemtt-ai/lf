@@ -577,6 +577,11 @@ final class AssessmentAttemptService
     {
         return DB::transaction(function () use ($customerId, $attemptId, $reason): object {
             $attempt = $this->lockOpen($customerId, $attemptId, false);
+            // A time-out is decided before the row is locked: Cộng giờ (ADR-0036 D4.16.1) may have moved the deadline since,
+            // and then the attempt goes on.
+            if ($reason === 'timeout' && $attempt->deadline_at !== null && now()->getTimestamp() < strtotime((string) $attempt->deadline_at)) {
+                throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_learner_time_extended')]);
+            }
             // A Bài thi tổ hợp ends with its last stage (AssessmentCompositeAttemptService), never as a paper.
             if (DB::table(AssessmentCompositeAttemptService::STAGES_TABLE)->where('customer_id', $customerId)->where('attempt_id', $attemptId)->exists()) {
                 throw ValidationException::withMessages(['attempt' => __('lf.LF_assessment_attempt_error_closed')]);

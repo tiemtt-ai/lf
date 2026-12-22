@@ -150,6 +150,25 @@ class AssessmentResultGradingTest extends TestCase
         $this->actingAs($this->admin)->get($page)->assertOk()->assertSeeText(__('lf.LF_assessment_result_history', ['count' => 2]));
     }
 
+    /** Luyện tập has no điểm chính thức: Tính điểm marks an exercise's best attempt, never a practice one. */
+    public function test_the_export_marks_no_official_attempt_for_a_practice_quiz(): void
+    {
+        [$quiz] = $this->quizWithAllTypes($this->admin);
+        $attempt = $this->startAttempt($this->grant($quiz, $this->admin));
+        $this->attempts->submit($this->customerId, $attempt->id);
+        $mark = function (): string {
+            $path = tempnam(sys_get_temp_dir(), 'exp');
+            file_put_contents($path, $this->actingAs($this->admin)->get(self::ADMIN.'/results/export')->assertOk()->getContent());
+            $rows = SimpleXlsx::read($path);
+            unlink($path);
+
+            return (string) ($rows[1][14] ?? '');
+        };
+        $this->assertSame(__('lf.LF_export_counts_yes'), $mark());
+        DB::table('core_assessment_quiz_versions')->where('id', $attempt->quiz_version_id)->update(['assessment_type' => 'practice']);
+        $this->assertSame('', $mark());
+    }
+
     /** Bài tiếp theo chờ chấm goes down the Chờ chấm tab: the one waiting longest, not the newest. */
     public function test_the_next_attempt_to_grade_is_the_one_waiting_longest(): void
     {

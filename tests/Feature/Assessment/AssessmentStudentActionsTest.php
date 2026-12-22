@@ -3,6 +3,7 @@
 namespace Tests\Feature\Assessment;
 
 use App\Models\User;
+use App\Services\Assessment\AssessmentAttemptService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -92,6 +93,31 @@ class AssessmentStudentActionsTest extends TestCase
             ->assertRedirect(self::SITE.'/assessments/attempts/'.$attempt->id.'/result');
         $this->assertSame(['timeout', '2026-12-01 09:15:00'], [DB::table('core_assessment_attempts')->value('submit_reason'), (string) DB::table('core_assessment_attempts')->value('submitted_at')]);
         $this->actingAs($this->admin)->postJson($url.'/extend', ['minutes' => 15], self::AJAX)->assertUnprocessable()->assertJsonValidationErrors('minutes');
+    }
+
+    /** The sweep picks the attempts to close, then locks each: time added in between keeps the attempt open. */
+    public function test_time_added_while_the_overdue_attempts_are_being_closed_wins(): void
+    {
+        $exam = $this->quiz($this->admin);
+        $this->assignQuiz($this->admin, $exam, [$this->student], ['due_at' => '2026-12-01T12:00'])->assertCreated();
+        $this->start((int) DB::table('core_assessment_quiz_registrations')->value('id'))->assertSessionHasNoErrors();
+        $attempt = DB::table('core_assessment_attempts');
+        Carbon::setTestNow('2026-12-01 09:01:00');
+        $added = false;
+        DB::listen(function ($query) use (&$added, $attempt): void {
+            if (! $added && preg_match('/deadline_at\W+ < /', $query->sql)) {
+                $added = true;
+                (clone $attempt)->update(['deadline_at' => '2026-12-01 09:16:00']);
+            }
+        });
+        $this->assertSame(0, app(AssessmentAttemptService::class)->closeOverdue($this->customerId));
+        $this->assertTrue($added);
+        $this->assertSame('in_progress', (clone $attempt)->value('status'));
+
+        // Its new deadline and grace over, it closes as usual.
+        Carbon::setTestNow('2026-12-01 09:16:31');
+        $this->assertSame(1, app(AssessmentAttemptService::class)->closeOverdue($this->customerId));
+        $this->assertSame('timeout', (clone $attempt)->value('submit_reason'));
     }
 
     public function test_added_time_survives_an_edit_of_the_assignment_and_holds_the_answers(): void

@@ -1138,7 +1138,7 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
   Nộp muộn, Lượt giao đã huỷ; vẫn liệt kê mọi lượt. Cột **Điểm** có Đạt / Chưa
   đạt hoặc Tạm tính dưới điểm; cột **Tỉ lệ điểm** (kèm ⓘ) đứng riêng cạnh nó (rà
   giao diện 2026-12-17). **Xuất Excel** theo bộ lọc,
-  có cột **Tính điểm** đánh dấu lượt chính thức và cột **Xếp loại**. Có bài mang
+  có cột **Tính điểm** đánh dấu lượt chính thức (Luyện tập để trống) và cột **Xếp loại**. Có bài mang
   nhãn thì danh sách có cột **Xếp loại**; chọn một đề có thang thì có thêm ô lọc
   Xếp loại. Bài thi tổ hợp hiện một dòng;
   lượt làm con chỉ hiện ở tab Chờ chấm.

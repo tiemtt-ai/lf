@@ -85,6 +85,9 @@ final class AssessmentResultController extends Controller
         $official = $attempts->isEmpty() ? collect() : $this->grading->scoped($this->customerId(), $request->user())
             ->whereIn('a.user_id', $attempts->pluck('user_id')->unique())->whereIn('a.quiz_id', $attempts->pluck('quiz_id')->unique())
             ->whereNull('a.attempt_stage_id')->where('a.status', 'graded')
+            // Luyện tập has no điểm chính thức (D9.7).
+            ->whereExists(fn ($version) => $version->selectRaw('1')->from(Quizzes::VERSIONS_TABLE.' as ov')
+                ->whereColumn('ov.id', 'a.quiz_version_id')->whereColumn('ov.customer_id', 'a.customer_id')->where('ov.assessment_type', '<>', 'practice'))
             ->get(['a.id', 'a.user_id', 'a.quiz_id', 'a.status', 'a.score_percentage', 'a.submitted_at'])
             ->groupBy(fn (object $attempt) => $attempt->user_id.'-'.$attempt->quiz_id)
             ->map(fn ($mine) => (int) Attempts::official($mine)?->id)->flip();
