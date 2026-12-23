@@ -543,7 +543,8 @@ class CourseTemplateActivityController extends Controller
                 $activityId,
                 $validated['activity_type'],
                 $uploadedMedia,
-                $keepsEstimate
+                $keepsEstimate,
+                isset($validated['estimated_duration_minutes'])
             );
             $this->recalculateLessonDuration($customerId, $templateId, $lessonId);
             CourseTemplateWorkingRevision::bump($customerId, $templateId);
@@ -728,7 +729,8 @@ class CourseTemplateActivityController extends Controller
                 $activityId,
                 $validated['activity_type'],
                 $uploadedMedia,
-                $keepsEstimate
+                $keepsEstimate,
+                isset($validated['estimated_duration_minutes'])
             );
             $this->recalculateLessonDuration($customerId, $templateId, $lessonId);
         });
@@ -1046,7 +1048,8 @@ class CourseTemplateActivityController extends Controller
                 'activity_audio_file' => 'audio',
                 'activity_document_file' => 'document',
             };
-            if ($request->hasFile($field) && ($input['activity_type'] ?? null) === $expectedType) {
+            // file(), not hasFile(): an upload that failed on its way is a file too, and validation reports it.
+            if ($request->file($field) !== null && ($input['activity_type'] ?? null) === $expectedType) {
                 $input[$field] = $request->file($field);
             }
         }
@@ -1218,7 +1221,7 @@ class CourseTemplateActivityController extends Controller
                     }
                     $maxPages = (int) config('media.processing.local_document.max_pages', 100);
                     if ((int) $matches[1] > $maxPages) {
-                        $fail("PDF có {$matches[1]} trang. Hệ thống chỉ hỗ trợ tối đa {$maxPages} trang cho bước trích xuất text/OCR, dù có hoặc không bật Docling. Tệp cũng phải không vượt quá 1 GB. Vui lòng chia tài liệu thành các phần nhỏ hơn.");
+                        $fail(__('lf.LF_course_template_activity_pdf_page_limit', ['pages' => $matches[1], 'max' => $maxPages]));
                     }
                 },
             ],
@@ -1671,7 +1674,8 @@ class CourseTemplateActivityController extends Controller
         int $activityId,
         string $activityType,
         ?object $mediaFile,
-        bool $keepsEstimate = true
+        bool $keepsEstimate = true,
+        bool $estimateGiven = false
     ): void {
         if ($mediaFile === null
             || ! in_array(
@@ -1689,13 +1693,15 @@ class CourseTemplateActivityController extends Controller
         DB::table('core_course_template_activities')
             ->where('customer_id', $this->customerId())
             ->where('id', $activityId)
-            ->update([
+            ->update(array_merge([
                 'duration_seconds' => $durationSeconds ?? 0,
+                'updated_at' => now(),
+            ], $keepsEstimate && $estimateGiven ? [] : [
+                // The author's own estimate wins; the file's length fills it only when it was left empty.
                 'estimated_duration_seconds' => $keepsEstimate && $durationSeconds !== null
                     ? (int) ceil($durationSeconds / 60) * 60
                     : null,
-                'updated_at' => now(),
-            ]);
+            ]));
     }
 
     private function detachInactiveMedia(int $activityId, string $activityType, Request $request): void

@@ -125,7 +125,7 @@
                 <b x-text="card ? card.name : ''"></b>
                 <small x-text="card ? card.meta.join(' · ') : ''"></small>
             </span>
-            <button type="button" class="ux-row-edit cursor-interaction" x-show="['saved', 'upload'].includes(state)" x-on:click="preview()"
+            <button type="button" class="ux-row-edit cursor-interaction" x-show="state === 'upload' || (state === 'saved' && saved.url)" x-on:click="preview()"
                     aria-label="{{ __('lf.LF_media_file_common_preview_action') }}" data-tooltip="{{ __('lf.LF_media_file_common_preview_action') }}">
                 <x-backend-icon name="eye" class="ui-icon" />
             </button>
@@ -141,7 +141,7 @@
         <div class="ui-file-card__foot">
             <span x-show="state === 'upload'">{{ __('lf.LF_activity_file_new_upload') }}</span>
             <span x-show="state === 'library'" x-text="library ? (@js(__('lf.LF_activity_file_from_library')) + (library.used ? ' · ' + library.usage : '')) : ''"></span>
-            <span x-show="state === 'saved'">{{ __('lf.LF_activity_file_saved') }}</span>
+            <span x-show="state === 'saved'">{{ __(($current['state'] ?? '') === 'processing' ? 'lf.LF_activity_file_processing' : 'lf.LF_activity_file_saved') }}</span>
         </div>
     </div>
 

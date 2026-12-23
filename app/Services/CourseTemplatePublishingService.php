@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\AiAuthoringProposalException;
 use App\Support\CourseType;
 use App\Support\SequentialCodeGenerator;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -12,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class CourseTemplatePublishingService
 {
+    private const CODE_ATTEMPTS = 5;
+
     public function __construct(
         private readonly MediaService $mediaService,
         private readonly CourseTemplatePublishReadinessService $readinessService,
@@ -24,6 +27,47 @@ class CourseTemplatePublishingService
         int $templateId,
         int $publishedBy,
         ?int $expectedRevision = null
+    ): object {
+        // The Version code is numbered across the tenant while only this Template is locked: another Template published at the
+        // same moment can take the number. The whole publish then runs again and takes the next one.
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return $this->publishOnce($customerId, $templateId, $publishedBy, $expectedRevision);
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($attempt === self::CODE_ATTEMPTS || ! str_contains($exception->getMessage(), 'version_code')
+                    && ! str_contains($exception->getMessage(), 'uk_cctv_code')) {
+                    throw $exception;
+                }
+            }
+        }
+    }
+
+    /**
+     * The quizzes published again since this Version froze them (ADR-0032 D1). The Version keeps its quiz version;
+     * publishing the Template again takes the newer one even when nothing else in the Template changed.
+     *
+     * @return Collection<int, string>
+     */
+    public function republishedQuizTitles(int $customerId, int $versionId): Collection
+    {
+        return DB::table('core_course_template_version_activities as activities')
+            ->join('core_assessment_quizzes as quizzes', function ($join) use ($customerId): void {
+                $join->on('quizzes.id', '=', 'activities.assessment_quiz_id_snapshot')->where('quizzes.customer_id', $customerId);
+            })
+            ->where('activities.customer_id', $customerId)
+            ->where('activities.template_version_id', $versionId)
+            ->whereNotNull('quizzes.current_version_id')
+            ->whereColumn('quizzes.current_version_id', '!=', 'activities.assessment_quiz_version_id_snapshot')
+            ->orderBy('quizzes.title')
+            ->distinct()
+            ->pluck('quizzes.title');
+    }
+
+    private function publishOnce(
+        int $customerId,
+        int $templateId,
+        int $publishedBy,
+        ?int $expectedRevision
     ): object {
         return DB::transaction(function () use (
             $customerId,
@@ -42,8 +86,10 @@ class CourseTemplatePublishingService
                 ->where('customer_id', $customerId)
                 ->where('template_id', $templateId)
                 ->orderByDesc('version_number')
-                ->first(['version_number', 'source_working_revision']);
-            if ($latestVersion && (int) $latestVersion->source_working_revision === (int) $template->working_revision) {
+                ->first(['id', 'version_number', 'source_working_revision']);
+            // A quiz published again since then is a change too: the new Version freezes its newer quiz version (ADR-0032 D1).
+            if ($latestVersion && (int) $latestVersion->source_working_revision === (int) $template->working_revision
+                && $this->republishedQuizTitles($customerId, (int) $latestVersion->id)->isEmpty()) {
                 throw ValidationException::withMessages(['publish' => __('lf.LF_course_template_publish_no_changes', ['version' => $latestVersion->version_number])]);
             }
             $sections = $graph->sections;
@@ -419,7 +465,9 @@ class CourseTemplatePublishingService
             if ($activity->activity_type === 'quiz' && (! $quiz || $quiz->status !== 'published' || ! $quiz->current_version_id
                 || $practice->contains((int) $quiz->current_version_id))) {
                 throw ValidationException::withMessages(['publish' => __('lf.LF_course_template_publish_integrity_activity_quiz_unavailable', [
-                    'activity' => $activity->title, 'lesson' => '',
+                    'activity' => $activity->title,
+                    'lesson' => (string) DB::table('core_course_template_lessons')->where('customer_id', $customerId)
+                        ->where('id', $activity->template_lesson_id)->value('title'),
                 ])]);
             }
             $this->assertMapped(

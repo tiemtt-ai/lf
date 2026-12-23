@@ -60,7 +60,7 @@
             <h3 id="ui-quiz-pick-title">{{ __('lf.LF_course_template_activity_quiz_picker_title') }}</h3>
             <p class="ui-caption">{{ __('lf.LF_course_template_activity_quiz_picker_hint') }}</p>
         </div>
-        <button type="button" class="ui-modal__close cursor-interaction" data-ui-dialog-form-cancel aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
+        <button type="button" class="ui-modal__close cursor-interaction" x-on:click="back()" aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
     </header>
 
     <div class="ui-library-pick__toolbar">

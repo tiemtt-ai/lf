@@ -572,4 +572,29 @@ class MediaSharingTest extends TestCase
             'email_verified_at' => now(),
         ]);
     }
+
+    public function test_a_deactivated_teacher_is_not_among_the_recipients_and_does_not_block_a_new_save(): void
+    {
+        [$customerId, $admin, $teachers] = $this->world();
+        $media = $this->upload($admin, 'Doc');
+        $url = self::URL."/{$media}/shares";
+        $both = ['scope' => 'teachers', 'user_ids' => [$teachers[0]->id, $teachers[1]->id]];
+        $this->actingAs($admin)->putJson($url, $both)->assertOk()->assertJsonCount(2, 'state.user_ids');
+
+        DB::table('users')->where('id', $teachers[1]->id)->update(['status' => 'inactive']);
+        $this->assertSame([$teachers[0]->id], app(MediaShareService::class)->stateFor($customerId, [$media])[$media]['user_ids']);
+        // The dialog was open before the change and still sends both.
+        $this->putJson($url, $both)->assertOk()->assertJsonPath('state.user_ids', [$teachers[0]->id]);
+        $this->putJson($url, ['scope' => 'teachers', 'user_ids' => [$teachers[1]->id]])->assertStatus(422);
+    }
+
+    public function test_the_share_dialog_leaves_out_the_owner_of_the_media(): void
+    {
+        [, $admin, $teachers] = $this->world();
+        $this->upload($teachers[0], 'Doc of A');
+
+        $this->actingAs($admin)->get('https://tenant-a.localhost/admin/media')->assertOk()
+            ->assertSee(', '.$teachers[0]->id.')"', false)
+            ->assertSee('exclude: this.shareFor.owner', false);
+    }
 }

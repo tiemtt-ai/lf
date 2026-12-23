@@ -50,6 +50,7 @@
                 ])->filter()->implode(' · ') }}
             </span>
         </div>
+        @unless ($contentReadOnly)
         <div class="admin-table-actions">
 
             <button type="button" class="admin-link-button admin-text-action"
@@ -84,6 +85,7 @@
                 <span class="ui-sr-only">{{ __('lf.LF_common_button_delete') }}</span>
             </button>
         </div>
+        @endunless
         <button type="button"
                 class="admin-link-button admin-text-action ui-row-action course-template-section-toggle"
                 aria-controls="course-template-section-{{ $currentSection->id }}-branch"
@@ -133,7 +135,7 @@
 
         @if ($childSections->isNotEmpty())
             <div class="course-template-outline-children"
-                 @if ($childSections->count() > 1)
+                 @if (! $contentReadOnly && $childSections->count() > 1)
                      data-reorder-url="{{ route($sectionRoutePrefix.'.reorder', $template->id) }}?parent_section_id={{ $currentSection->id }}"
                      data-reorder-field="section_ids"
                      data-msg-saved="{{ __('lf.LF_course_template_section_reorder_saved') }}"
@@ -147,7 +149,7 @@
                     @include('course-template-sections.partials.section-node', [
                         'section' => $childSection,
                         'depth' => $depth + 1,
-                        'canReorderSection' => $childSections->count() > 1,
+                        'canReorderSection' => ! $contentReadOnly && $childSections->count() > 1,
                     ])
                 @endforeach
             </div>

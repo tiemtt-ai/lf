@@ -656,3 +656,22 @@ test('opening another form while one is shown (View -> Edit) replaces it and the
     assert.equal(t.dialog.open, true, 'the second form is shown');
     assert.equal(t.dialog.children.at(-1), t.forms[1], 'and it is still the dialog content after the old close event fired');
 });
+
+test('a changed field with data-ui-confirm-change asks before the save; Cancel sends nothing', async () => {
+    const run = async (value, answer) => {
+        const t = setup({ confirmAnswer: async () => answer });
+        const form = await opened(t);
+        const type = new El({ 'data-ui-confirm-change': 'CLEARS', 'data-ui-confirm-initial': 'blended', 'data-ui-confirm-title': 'TITLE', 'data-ui-confirm-label': 'GO' });
+        type.value = value;
+        const all = form.querySelectorAll;
+        form.querySelectorAll = selector => (selector === '[data-ui-confirm-change]' ? [type] : all(selector));
+        t.scope.listeners.get('submit')({ target: form, preventDefault() {} });
+        await t.tick(); await t.tick();
+        return { confirms: t.confirms, sent: t.fetches.length - 1, open: t.dialog.open };
+    };
+    const unchanged = await run('blended', false);
+    assert.deepEqual([unchanged.confirms.length, unchanged.sent], [0, 1]);
+    const refused = await run('self_paced', false);
+    assert.deepEqual([refused.confirms[0].message, refused.confirms[0].title, refused.sent, refused.open], ['CLEARS', 'TITLE', 0, true]);
+    assert.equal((await run('self_paced', true)).sent, 1);
+});

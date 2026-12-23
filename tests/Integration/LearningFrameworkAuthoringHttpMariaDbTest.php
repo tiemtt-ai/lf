@@ -272,6 +272,23 @@ class LearningFrameworkAuthoringHttpMariaDbTest extends TestCase
             DB::table('core_learning_node_definitions')->where('id', $definition->id)->value('description'));
     }
 
+    public function test_a_description_edited_after_publishing_is_announced_for_the_next_version(): void
+    {
+        ['framework' => $framework, 'definition' => $definition] = $this->publishedFixture('def-next');
+        $url = $this->host."/admin/learning-frameworks/{$framework->id}";
+        $this->admin()->get($url)->assertOk()->assertDontSee('data-lf-description-next', false);
+        $this->admin()->withHeader('X-Requested-With', 'XMLHttpRequest')->get($url."/definitions/{$definition->id}/form")
+            ->assertOk()->assertSee('data-lf-description-next', false);
+
+        $payload = $this->definitionPayload($framework->id, $definition->code);
+        $payload['description'] = 'Text for the next version.';
+        $this->admin()->put($url."/definitions/{$definition->id}", $payload)->assertSessionHasNoErrors();
+
+        // The published Version keeps its own description, so the page says when the new one applies.
+        $this->admin()->get($url)->assertOk()
+            ->assertSeeText(__('lf.LF_learning_simple_description_next', ['text' => 'Text for the next version.']));
+    }
+
     public function test_changing_a_locked_definition_identity_is_refused(): void
     {
         ['framework' => $framework, 'definition' => $definition] = $this->publishedFixture('def-frozen');

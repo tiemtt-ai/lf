@@ -108,6 +108,12 @@ class MediaStorageResidueSweeper
                 if ($row->status === 'deleted') {
                     $keys = $this->residueOf($row);
                     $success = $this->media->purgeMediaStorage($row);
+                    // purgeMediaStorage() xoa caption va ban xem truoc theo row trong DB; file mat row thi xoa o day.
+                    $left = $this->residueOf($row);
+                    if ($left !== []) {
+                        Storage::disk((string) $row->storage_disk)->delete($left);
+                        $success = $success && $this->residueOf($row) === [];
+                    }
 
                     return ['success' => $success, 'deleted_count' => $success ? count($keys) : 0];
                 }
@@ -190,12 +196,16 @@ class MediaStorageResidueSweeper
     private function residueOf(object $row): array
     {
         $disk = Storage::disk((string) $row->storage_disk);
-        $tree = 'tenants/'.(int) $row->customer_id.'/media/'.(int) $row->id.'/regions';
+        $base = 'tenants/'.(int) $row->customer_id.'/media/'.(int) $row->id;
+        $tree = $base.'/regions';
 
+        // Media da xoa: moi file dan xuat deu la rac, ke ca caption va ban xem truoc khong con row nao tro toi.
         if ($row->status === 'deleted') {
             return array_merge(
                 $disk->exists((string) $row->storage_key) ? [(string) $row->storage_key] : [],
                 $disk->allFiles($tree),
+                $disk->allFiles($base.'/captions'),
+                $disk->allFiles($base.'/previews'),
             );
         }
 

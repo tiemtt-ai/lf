@@ -7,6 +7,12 @@
     $selectedCourseType = \App\Support\CourseType::normalize($formTemplate?->course_type);
     // ADR-0022: a Product bound to one of its published Versions locks the type.
     $courseTypeLocked = $formTemplate && app(\App\Services\CourseTemplateCourseTypeService::class)->isLocked((int) $formTemplate->customer_id, (int) $formTemplate->id);
+    // Changing the type clears the lesson settings the other type does not use (ADR-0022 Amendment 1.2, 1.3): ask first when there are any.
+    $otherCourseType = $selectedCourseType === null ? null : collect(\App\Support\CourseType::SELECTABLE)->first(fn (string $type): bool => $type !== $selectedCourseType);
+    $courseTypeResetConfirm = $formTemplate && $otherCourseType !== null && ! $courseTypeLocked && ! $archivedTemplate
+        && app(\App\Services\CourseTemplateCourseTypeService::class)->wouldResetLessonFields((int) $formTemplate->customer_id, (int) $formTemplate->id, $otherCourseType)
+            ? __(\App\Support\CourseType::isClassBased($otherCourseType) ? 'lf.LF_course_type_change_confirm_to_class' : 'lf.LF_course_type_change_confirm_to_self_paced')
+            : null;
     $selectedStatus = $formTemplate?->status ?? \App\Support\CourseTemplateStatus::DEFAULT;
     $isRequired = static fn (string $field): bool => in_array($field, $requiredFields, true);
     $star = '<span class="ui-field__required" aria-hidden="true">*</span>';
@@ -62,6 +68,8 @@
                         <x-info-tip class="lf-info-tip--lines" align="end" :label="__('lf.LF_course_type_help_label')" :text="__('lf.LF_course_type_help')" />
                     </label>
                     <select id="template-form-course_type" name="course_type" data-ui-kit-select required
+                            @if ($courseTypeResetConfirm) data-ui-confirm-change="{{ $courseTypeResetConfirm }}" data-ui-confirm-initial="{{ $selectedCourseType }}"
+                            data-ui-confirm-title="{{ __('lf.LF_course_type_change_confirm_title') }}" data-ui-confirm-label="{{ __('lf.LF_course_type_change_confirm_label') }}" @endif
                             data-ui-empty-label="{{ __('lf.LF_course_template_index_no_options') }}" data-ui-clear-label="{{ __('lf.LF_course_template_common_clear_filters') }}">
                         <option value="" @selected($selectedCourseType === null)>{{ __('lf.LF_course_type_select') }}</option>
                         @foreach (\App\Support\CourseType::SELECTABLE as $courseType)

@@ -53,7 +53,7 @@
                         <dt>{{ __('lf.LF_learning_simple_version_scale') }}</dt>
                         <dd class="ui-version__chips">
                             @foreach ($versionLevels($version) as $level)
-                                <span class="ui-status ui-status--archived">{{ $levelLabel($level['key']) }} · {{ (float) $level['threshold'] > 0 ? '≥ '.round((float) $level['threshold'] * 100).'%' : '0%' }}</span>
+                                <span class="ui-status ui-status--archived">{{ $levelLabel($level['key']) }} · {{ (float) $level['threshold'] > 0 ? '≥ '.\App\Support\ScoreNumber::format((float) $level['threshold'] * 100).'%' : '0%' }}</span>
                             @endforeach
                         </dd>
                     </div>

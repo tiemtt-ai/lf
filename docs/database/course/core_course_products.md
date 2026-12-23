@@ -1,12 +1,12 @@
 # Table: core_course_products
 
-Version: 1.9
+Version: 1.10
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-11-10
+Last Updated: 2026-12-22
 
 Document Path: database/course/core_course_products.md
 
@@ -209,7 +209,7 @@ Tên sản phẩm.
 
 VARCHAR(255)
 
-Slug URL.
+Slug URL, đặt một lần khi tạo; đổi tên Product không đổi slug.
 
 ### short_description
 
@@ -687,7 +687,7 @@ VARCHAR(50)
 Giá trị:
 
 * public
-* private
+* private (giữ cho dữ liệu cũ; hiển thị và lọc như `hidden`)
 * hidden
 
 ---

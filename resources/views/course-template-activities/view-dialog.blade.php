@@ -87,7 +87,7 @@
                                         <a href="{{ $media->signed_url }}" target="_blank" rel="noopener noreferrer">{{ $media->display_name ?: $media->original_name }}</a>
                                     @else
                                         <span>{{ $media->display_name ?: $media->original_name }}</span>
-                                        <span class="ui-caption">{{ __('lf.LF_course_template_activity_media_unavailable') }}</span>
+                                        <span class="ui-caption">{{ __($media->status === 'processing' ? 'lf.LF_activity_file_processing' : 'lf.LF_course_template_activity_media_unavailable') }}</span>
                                     @endif
                                 </li>
                             @endforeach

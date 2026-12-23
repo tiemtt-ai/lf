@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\MediaService;
+use App\Services\MediaShareService;
 use App\Services\MediaStorageResidueSweeper;
 use App\Services\RegionCropStorage;
 use App\Support\TenantContext;
@@ -126,8 +127,7 @@ class MediaLibraryManagementTest extends TestCase
             ->assertSeeText('Video Asset')
             ->assertSee('media-library-preview-button', false)
             ->assertSeeText('Video')
-            ->assertSee('expiration=', false)
-            ->assertSee('media\\/files\\/', false)
+            ->assertSee('\\/preview', false)
             ->assertSee('openMediaPreview(', false)
             ->assertSee('preload="metadata"', false)
             ->assertDontSee('<video controls preload="metadata">', false)
@@ -179,8 +179,8 @@ class MediaLibraryManagementTest extends TestCase
             ->assertSeeText('Preview Video')
             ->assertSee('media-library-preview-button', false)
             ->assertSeeText('Video')
-            ->assertSee('expiration=', false)
-            ->assertSee('media\\/files\\/'.$mediaFile->id.'\\/signed', false)
+            // The row opens a route that signs at that moment: a signed URL would expire while the list stays open.
+            ->assertSee('admin\\/media\\/'.$mediaFile->id.'\\/preview', false)
             ->assertSee('openMediaPreview(', false)
             ->assertSee('media-library-preview-title', false)
             ->assertSee('preload="metadata"', false)
@@ -235,7 +235,7 @@ class MediaLibraryManagementTest extends TestCase
             ->assertOk()
             ->assertSeeText('Preview Image')
             ->assertSee('media-library-preview-button', false)
-            ->assertSee('media\\/files\\/'.$mediaFile->id.'\\/signed', false)
+            ->assertSee('admin\\/media\\/'.$mediaFile->id.'\\/preview', false)
             ->assertSee('openMediaPreview(', false)
             ->assertSee('loading="lazy"', false)
             ->assertSee('decoding="async"', false)
@@ -1016,7 +1016,7 @@ class MediaLibraryManagementTest extends TestCase
             ->get('https://tenant-a.localhost/admin/media')
             ->assertOk()
             ->assertSeeText('Used Image')
-            ->assertDontSee("admin/media/{$mediaFile->id}", false);
+            ->assertDontSee("admin/media/{$mediaFile->id}\"", false);
 
         $this->actingAs($admin)
             ->delete("https://tenant-a.localhost/admin/media/{$mediaFile->id}")
@@ -1594,5 +1594,82 @@ class MediaLibraryManagementTest extends TestCase
             'meta_keywords' => null,
             'status' => 'active',
         ], $overrides);
+    }
+
+    public function test_the_preview_route_signs_at_that_moment_and_keeps_the_library_access_rules(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $teacher = $this->createUser($customerId, 'teacher');
+        $this->actingAs($admin);
+        TenantContext::set((object) ['id' => $customerId]);
+        $mediaFile = $this->uploadUnattachedMedia($admin, 'Preview Video', 'video', 'preview-video.mp4');
+
+        $response = $this->get("https://tenant-a.localhost/admin/media/{$mediaFile->id}/preview")->assertRedirect();
+        $this->assertStringContainsString('/media/files/'.$mediaFile->id.'/signed', (string) $response->headers->get('Location'));
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+
+        // A teacher opens it only once it is shared with them.
+        $teacherUrl = "https://tenant-a.localhost/teacher/media/{$mediaFile->id}/preview";
+        $this->actingAs($teacher)->get($teacherUrl)->assertNotFound();
+        app(MediaShareService::class)->apply($admin, $customerId, (int) $mediaFile->id, 'all_teachers');
+        $this->actingAs($teacher)->get($teacherUrl)->assertRedirect();
+
+        DB::table('media_files')->where('id', $mediaFile->id)->update(['status' => 'processing']);
+        $this->actingAs($admin)->get("https://tenant-a.localhost/admin/media/{$mediaFile->id}/preview")->assertNotFound();
+
+        $otherAdmin = $this->createUser($this->createTenant('tenant-b'), 'customer_admin');
+        DB::table('media_files')->where('id', $mediaFile->id)->update(['status' => 'ready']);
+        $this->actingAs($otherAdmin)->get("https://tenant-b.localhost/admin/media/{$mediaFile->id}/preview")->assertNotFound();
+    }
+
+    public function test_the_list_says_which_files_are_processing_or_unusable(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $this->actingAs($admin);
+        TenantContext::set((object) ['id' => $customerId]);
+        $mediaFile = $this->uploadUnattachedMedia($admin, 'State Video', 'video', 'state.mp4');
+        $page = fn () => $this->get('https://tenant-a.localhost/admin/media')->assertOk();
+
+        $page()->assertDontSee('data-media-state', false);
+        DB::table('media_files')->where('id', $mediaFile->id)->update(['status' => 'processing']);
+        $page()->assertSee('data-media-state="processing"', false);
+        DB::table('media_files')->where('id', $mediaFile->id)->update(['status' => 'failed', 'processing_error_code' => 'infected_source']);
+        $page()->assertSee('data-media-state="failed"', false)->assertSee(__('lf.LF_media_file_state_infected_tip'));
+    }
+
+    public function test_a_page_number_past_the_end_shows_the_last_page(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $this->actingAs($admin);
+        TenantContext::set((object) ['id' => $customerId]);
+        $this->uploadUnattachedMedia($admin, 'Only Video', 'video', 'only.mp4');
+
+        // The last row of page 2 was just deleted and the list reloads with page=2.
+        $this->get('https://tenant-a.localhost/admin/media?page=2')->assertOk()->assertSeeText('Only Video');
+    }
+
+    public function test_the_sweeper_finds_caption_and_preview_files_no_row_points_to_after_a_media_is_deleted(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $this->actingAs($admin);
+        TenantContext::set((object) ['id' => $customerId]);
+        $mediaFile = $this->uploadUnattachedMedia($admin, 'Gone Video', 'video', 'gone.mp4');
+        app(MediaService::class)->deleteMedia((int) $mediaFile->id);
+        $base = "tenants/{$customerId}/media/{$mediaFile->id}";
+        $disk = Storage::disk($mediaFile->storage_disk);
+        $disk->put($base.'/captions/f/v1/vi.vtt', 'WEBVTT');
+        $disk->put($base.'/previews/v1/9.mp4', 'copy');
+
+        $sweeper = app(MediaStorageResidueSweeper::class);
+        $found = $sweeper->scan($customerId);
+        $this->assertCount(1, $found);
+        $this->assertCount(2, $found[0]['keys']);
+        $this->assertSame(['success' => true, 'deleted_count' => 2], $sweeper->purge($found[0]));
+        $this->assertSame([], $disk->allFiles($base));
+        $this->assertSame([], $sweeper->scan($customerId));
     }
 }

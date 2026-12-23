@@ -20,7 +20,19 @@
         $initialItem = $productItems->firstWhere('status', 'active') ?? $productItems->first();
         $itemVersionId = (string) old('version_id', $initialItem?->version_id ?? '');
         $currentItemTemplate = $templates->firstWhere('id', (int) ($initialItem?->template_id ?? 0));
-        $hasItemErrors = $errors->has('version_id');
+        // The server refuses to replace the Version of an archived Product, or of a Template that is not active.
+        $replaceBlocked = match (true) {
+            $product->status === 'archived' => __('lf.LF_product_v2_template_change_archived'),
+            $currentItemTemplate && $initialItem?->version_id && $currentItemTemplate->status !== 'active' => __('lf.LF_course_product_item_replace_template_inactive', [
+                'status' => __('lf.LF_course_template_common_'.$currentItemTemplate->status),
+            ]),
+            default => null,
+        };
+        $hasItemErrors = $errors->has('version_id') || $errors->has('access_duration_days');
+        // A class-based Product has no learning days; a self-paced Version needs them before the change.
+        $versionsNeedingDays = $product->access_duration_days ? [] : $publishedVersions
+            ->filter(fn (object $version): bool => \App\Support\CourseType::usesAccessDuration($version->course_type_snapshot))
+            ->map(fn (object $version): string => (string) $version->id)->values()->all();
         $hasRelationErrors = $errors->has('related_product_id');
         $requestedTab = request()->query('tab');
         $initialTab = $hasRelationErrors || $requestedTab === 'relations'
@@ -117,7 +129,7 @@
                     $dash = '—';
                     $summaryCategory = $categories->firstWhere('id', (int) $product->category_id)?->name;
                     $summaryTemplate = $templates->firstWhere('id', (int) ($selectedTemplateId ?? 0));
-                    $money = static fn ($value): string => number_format((float) $value, $product->currency === 'USD' ? 2 : 0).' '.$product->currency;
+                    $money = static fn ($value): string => \App\Services\TenantCourseCatalogService::money($value, $product->currency);
                     $dateTime = static fn ($value): ?string => $value ? \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i') : null;
                     $window = static fn ($from, $to): ?string => $from || $to ? trim(($from ?? $dash).' → '.($to ?? $dash)) : null;
                     $summaryGroups = [
@@ -134,7 +146,7 @@
                             ['price', __('lf.LF_product_v2_list_price'), $money($product->price)],
                             ['registration', __('lf.LF_product_v2_group_registration'), $window($dateTime($product->registration_starts_at), $dateTime($product->registration_ends_at))],
                             ['promotion', __('lf.LF_product_v2_apply_promotion'), $product->promotion_enabled
-                                ? trim(($product->discount_type === 'percentage' ? rtrim(rtrim((string) $product->discount_value, '0'), '.').'%' : ($product->discount_value !== null ? $money($product->discount_value) : '')).' · '.($window($dateTime($product->sale_starts_at), $dateTime($product->sale_ends_at)) ?? ''), ' ·')
+                                ? trim(($product->discount_type === 'percentage' ? str_replace('.', app()->getLocale() === 'vi' ? ',' : '.', (string) (float) $product->discount_value).'%' : ($product->discount_value !== null ? $money($product->discount_value) : '')).' · '.($window($dateTime($product->sale_starts_at), $dateTime($product->sale_ends_at)) ?? ''), ' ·')
                                 : null],
                             // ADR-0022: only a self-paced course has a duration in days; a class decides the others.
                             ...(\App\Support\CourseType::usesAccessDuration($boundCourseType ?? null) ? [
@@ -144,6 +156,7 @@
                         ]],
                         'availability' => [__('lf.LF_product_v2_group_availability'), [
                             ['status', __('lf.LF_course_product_common_status'), null],
+                            ['visibility', __('lf.LF_course_product_common_visibility'), __('lf.LF_course_product_common_visibility_'.($product->visibility === 'public' ? 'public' : 'hidden'))],
                             ['featured', __('lf.LF_course_product_common_is_featured'), $product->is_featured ? '✓' : null],
                             ['short_description', __('lf.LF_course_product_common_short_description'), $product->uses_custom_description ? $product->short_description : null],
                             ['description', __('lf.LF_course_product_common_description'), $product->uses_custom_description ? $product->description : null],
@@ -260,7 +273,7 @@
                  role="tabpanel"
                  aria-labelledby="course-product-tab-versions">
             <div class="lf-admin-ui lf-admin-ui--list"
-                 x-data="{ replacing: @js($hasItemErrors || ! $initialItem?->version_id), submitting: false, selected: @js($itemVersionId), current: @js((string) ($initialItem?->version_id ?? '')) }">
+                 x-data="{ replacing: @js($replaceBlocked === null && ($hasItemErrors || ! $initialItem?->version_id)), submitting: false, selected: @js($itemVersionId), current: @js((string) ($initialItem?->version_id ?? '')), needDays: @js($versionsNeedingDays), get asksDays() { return this.selected !== this.current && this.needDays.includes(this.selected) } }">
                 <section class="mk-section" aria-labelledby="course-product-items-title">
                     <div class="ui-summary-head">
                         <div>
@@ -272,6 +285,7 @@
                                 <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($templateRoutePrefix.'.versions.show', [$initialItem->template_id, $initialItem->version_id]) }}">
                                     <x-backend-icon name="eye" class="ui-icon" />{{ __('lf.LF_course_product_item_common_view_version') }}
                                 </a>
+                                @if ($replaceBlocked === null)
                                 <button type="button" class="ui-button ui-button--primary cursor-interaction"
                                         x-show="!replacing"
                                         x-on:click="replacing = true; $nextTick(() => document.getElementById('version_id')?.focus())"
@@ -279,6 +293,7 @@
                                         aria-controls="course-product-version-replace-form">
                                     {{ __('lf.LF_course_product_item_common_replace') }}
                                 </button>
+                                @endif
                             </div>
                         @endif
                     </div>
@@ -302,6 +317,9 @@
                                 </div>
                             @endif
                         </dl>
+                        @if ($replaceBlocked !== null)
+                            <p class="ui-caption" role="note" data-version-replace-blocked>{{ $replaceBlocked }}</p>
+                        @else
                         <form id="course-product-version-replace-form"
                               class="ui-product-version__form"
                               method="POST" action="{{ route($routePrefix.'.items.store', $product->id) }}"
@@ -323,6 +341,16 @@
                                 @endif
                                 @error('version_id')<span class="ui-field__error" role="alert">{{ $message }}</span>@enderror
                             </div>
+                            @if ($versionsNeedingDays !== [])
+                                <div class="ui-field" x-show="asksDays" x-cloak data-version-access-days>
+                                    <label class="ui-field__label" for="version_access_duration_days"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_product_v2_access_days') }}</label>
+                                    <input id="version_access_duration_days" type="number" name="access_duration_days" min="1" max="36500" step="1" inputmode="numeric"
+                                           value="{{ old('access_duration_days') }}" placeholder="{{ __('lf.LF_product_v2_placeholder_access_days') }}"
+                                           x-bind:required="asksDays" x-bind:disabled="! asksDays">
+                                    <span class="ui-field__hint">{{ __('lf.LF_course_product_item_access_days_hint') }}</span>
+                                    @error('access_duration_days')<span class="ui-field__error" role="alert">{{ $message }}</span>@enderror
+                                </div>
+                            @endif
                             <div class="ui-product-version__form-actions">
                                 <button type="button" class="ui-button cursor-interaction" :disabled="submitting"
                                         x-on:click="replacing = false; selected = current">
@@ -333,6 +361,7 @@
                                 </button>
                             </div>
                         </form>
+                        @endif
                     @else
                         <p class="ui-product-version__empty ui-caption" role="status">{{ __('lf.LF_course_product_item_common_select_template_overview') }}</p>
                     @endif

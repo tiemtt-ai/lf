@@ -14,6 +14,7 @@ use App\Support\CourseProductVersionSummaryPresenter;
 use App\Support\CourseType;
 use App\Support\SequentialCodeGenerator;
 use App\Support\TenantContext;
+use App\Support\UniqueSlug;
 use App\Support\UploadLimit;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -22,7 +23,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -65,9 +65,12 @@ class CourseProductController extends Controller
             $status = null;
         }
 
-        if (! in_array($visibility, ['public', 'private', 'hidden'], true)) {
-            $visibility = null;
-        }
+        // `private` and `hidden` both keep a Product off the learner catalogue, so the list shows and filters them as one.
+        $visibility = match ($visibility) {
+            'public' => 'public',
+            'private', 'hidden' => 'hidden',
+            default => null,
+        };
 
         // ADR-0022: the course type is read through the active Product Item and its Version, never stored on Product.
         $boundTypes = DB::table('core_course_product_items as items')
@@ -96,7 +99,7 @@ class CourseProductController extends Controller
                 $query->where('products.status', '!=', 'archived');
             })
             ->when($visibility, function ($query) use ($visibility): void {
-                $query->where('products.visibility', $visibility);
+                $query->whereIn('products.visibility', $visibility === 'public' ? ['public'] : ['private', 'hidden']);
             })
             ->when($courseType, fn ($query) => $query->whereIn('bound.course_type', CourseType::storedValues($courseType)))
             ->select(['products.*', 'bound.course_type'])
@@ -156,7 +159,8 @@ class CourseProductController extends Controller
         $validated = $this->validatedData($request, $customerId);
         $now = now();
 
-        $productId = $this->createWithFreshCode(fn (): int => DB::transaction(function () use ($request, $validated, $customerId, $now): int {
+        $productId = $this->withFreshKeys(fn (): int => DB::transaction(function () use ($request, $validated, $customerId, $now): int {
+            $validated['slug'] = $this->systemSlug($customerId, $validated['title']);
             $this->assertEligibleTemplateVersionBinding($customerId, $validated, true);
             $productId = DB::table('core_course_products')->insertGetId(
                 $this->productValues($validated, [
@@ -228,22 +232,19 @@ class CourseProductController extends Controller
     }
 
     /**
-     * SequentialCodeGenerator reads the current maximum without a lock, so two concurrent creates
-     * can pick the same product_code. Retry a code collision with a fresh code; a slug collision
-     * (same title submitted twice at once) answers as the usual duplicate-slug validation error.
+     * The product code and the slug are picked from what is stored, without a lock, so two concurrent saves
+     * can pick the same one. The save picks both inside its transaction: run it again and it takes the next free ones.
      */
-    private function createWithFreshCode(callable $create): int
+    private function withFreshKeys(callable $save): mixed
     {
         for ($attempt = 1; ; $attempt++) {
             try {
-                return $create();
+                return $save();
             } catch (UniqueConstraintViolationException $exception) {
                 $message = $exception->getMessage();
-                if (str_contains($message, 'uk_ccp_customer_slug') || str_contains($message, 'core_course_products.slug')) {
-                    throw ValidationException::withMessages(['slug' => __('validation.unique', ['attribute' => 'slug'])]);
-                }
-                $codeCollision = str_contains($message, 'uk_ccp_customer_code') || str_contains($message, 'core_course_products.product_code');
-                if (! $codeCollision || $attempt >= 3) {
+                $collision = collect(['uk_ccp_customer_slug', 'core_course_products.slug', 'uk_ccp_customer_code', 'core_course_products.product_code'])
+                    ->contains(fn (string $key): bool => str_contains($message, $key));
+                if (! $collision || $attempt >= 3) {
                     throw $exception;
                 }
             }
@@ -325,13 +326,22 @@ class CourseProductController extends Controller
         $product = $this->findProduct($customerId, $id);
         $validated = $this->validatedData($request, $customerId, $id, $product);
 
-        DB::transaction(function () use ($request, $validated, $customerId, $id): void {
+        // The status the form showed when it was opened (absent from older clients).
+        $loadedStatus = $request->input('loaded_status');
+
+        $this->withFreshKeys(fn () => DB::transaction(function () use ($request, $validated, $customerId, $id, $loadedStatus): void {
             $lockedProduct = DB::table('core_course_products')->where('customer_id', $customerId)
                 ->where('id', $id)->lockForUpdate()->first();
             abort_if(! $lockedProduct, 404);
             if ($lockedProduct->status === 'archived') {
                 throw ValidationException::withMessages(['status' => __('lf.LF_product_status_archived_readonly')]);
             }
+            // A status this admin did not touch follows the stored one: a form opened before someone else deactivated the
+            // Product must not activate it again while saving a price.
+            if ($loadedStatus === $validated['status'] && $lockedProduct->status !== $loadedStatus) {
+                $validated['status'] = $lockedProduct->status;
+            }
+            $validated['slug'] = $this->systemSlug($customerId, $validated['title'], $lockedProduct);
             $targetStatus = $validated['status'];
             if (! $this->lifecyclePolicy->allows($lockedProduct, $customerId, $targetStatus)) {
                 throw ValidationException::withMessages(['status' => $targetStatus === 'draft'
@@ -382,7 +392,7 @@ class CourseProductController extends Controller
                     ['product_id' => $id, 'status' => $targetStatus,
                         'template_id' => $afterItem?->template_id, 'version_id' => $afterItem?->version_id]);
             }
-        });
+        }));
 
         if ($request->expectsJson()) {
             if ($request->query('context') === 'workspace') {
@@ -592,7 +602,11 @@ class CourseProductController extends Controller
             $durations = DB::table('core_course_products')->where('customer_id', $customerId)->where('id', $productId)
                 ->first(['access_duration_days']);
             if (CourseType::usesAccessDuration($version->course_type_snapshot) && ! $durations?->access_duration_days) {
-                throw ValidationException::withMessages(['version_id' => __('lf.LF_course_type_product_access_days_required')]);
+                if (empty($validated['access_duration_days'])) {
+                    throw ValidationException::withMessages(['access_duration_days' => __('lf.LF_course_type_product_access_days_required')]);
+                }
+                DB::table('core_course_products')->where('customer_id', $customerId)->where('id', $productId)
+                    ->update(['access_duration_days' => (int) $validated['access_duration_days'], 'updated_at' => $now]);
             }
             if (! CourseType::usesAccessDuration($version->course_type_snapshot)) {
                 DB::table('core_course_products')->where('customer_id', $customerId)->where('id', $productId)
@@ -767,11 +781,8 @@ class CourseProductController extends Controller
             $input['access_duration_days'] = null;
             $input['review_duration_days'] = null;
         }
-        $input['slug'] = $this->systemSlug(
-            (string) $request->input('title', ''),
-            $product,
-            'title'
-        );
+        // The server gives the slug (UniqueSlug), so it is never the admin's error; the save picks it again under its lock.
+        $input['slug'] = $this->systemSlug($customerId, is_string($request->input('title')) ? $request->input('title') : '', $product);
 
         $validator = Validator::make(
             $input,
@@ -1109,6 +1120,8 @@ class CourseProductController extends Controller
     ): array {
         $validator = Validator::make($request->all(), [
             'version_id' => ['required', 'integer', 'min:1'],
+            // Only for a class-based Product moving to a self-paced Version: it has no learning days yet.
+            'access_duration_days' => ['nullable', 'integer', 'min:1', 'max:36500'],
             'title_override' => ['nullable', 'string', 'max:255'],
             'short_description_override' => ['nullable', 'string', 'max:500'],
             'sort_order' => ['nullable', 'integer'],
@@ -1272,22 +1285,12 @@ class CourseProductController extends Controller
         ], $extra);
     }
 
-    private function systemSlug(
-        string $source,
-        ?object $existingRecord = null,
-        string $sourceField = 'title'
-    ): string {
-        if ($existingRecord === null) {
-            return Str::slug($source);
-        }
-
-        $currentAutoSlug = Str::slug((string) $existingRecord->{$sourceField});
-
-        if ((string) $existingRecord->slug !== $currentAutoSlug) {
-            return (string) $existingRecord->slug;
-        }
-
-        return Str::slug($source);
+    /** The slug is set once, at create: the public course page keeps its address when the Product is renamed. */
+    private function systemSlug(int $customerId, string $title, ?object $product = null): string
+    {
+        return $product !== null
+            ? (string) $product->slug
+            : UniqueSlug::make($customerId, 'core_course_products', $title, 'khoa-hoc');
     }
 
     /**
@@ -1399,7 +1402,8 @@ class CourseProductController extends Controller
                 'versions.version_code',
                 'versions.is_current',
                 'versions.status',
-                'versions.published_at'
+                'versions.published_at',
+                'versions.course_type_snapshot'
             )
             ->get();
 
@@ -1688,7 +1692,8 @@ class CourseProductController extends Controller
                 $this->detachProductMedia($productId, 'intro_video');
                 $mediaId = null;
             }
-            $videoValues = ['intro_video_source' => 'upload', 'intro_video_embed_url' => null,
+            // No file left: no source either, or every later save would ask for a video.
+            $videoValues = ['intro_video_source' => $mediaId === null ? null : 'upload', 'intro_video_embed_url' => null,
                 'intro_video_provider' => null, 'intro_video_media_file_id' => $mediaId];
         } else {
             $this->detachProductMedia($productId, 'intro_video');
@@ -1765,7 +1770,9 @@ class CourseProductController extends Controller
      */
     private function deletionBlockMessage(array $reasons): string
     {
-        $reason = array_key_first($reasons);
+        // The reason that cannot be cleared comes first: naming the Template of a Product with learners would mislead.
+        $reason = collect(['enrollments', 'learning', 'cohorts', 'certificates', 'engagement', 'learning_paths', 'relations', 'items'])
+            ->first(fn (string $key): bool => isset($reasons[$key]));
 
         return __('lf.LF_course_product_delete_blocked_'.$reason, ['count' => $reasons[$reason]]);
     }

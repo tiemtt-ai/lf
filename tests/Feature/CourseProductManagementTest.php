@@ -7,11 +7,13 @@ use App\Support\CourseProductVersionSummaryPresenter;
 use App\Support\CourseType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Js;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -286,7 +288,7 @@ class CourseProductManagementTest extends TestCase
                 'status' => 'draft',
             ]))
             ->assertRedirectContains('/admin/course-products/')
-            ->assertSessionHas('success', 'Sản phẩm đã được tạo. Bạn có thể thêm phiên bản khóa học và sản phẩm liên quan.');
+            ->assertSessionHas('success', 'Đã tạo sản phẩm ở trạng thái Bản nháp. Kiểm tra lại rồi kích hoạt khi sẵn sàng.');
 
         $this->assertDatabaseHas('core_course_products', [
             'customer_id' => $customerId,
@@ -400,7 +402,7 @@ class CourseProductManagementTest extends TestCase
             ->assertSessionHasErrors('registration_ends_at');
     }
 
-    public function test_create_retries_a_product_code_collision_and_maps_a_slug_collision_to_validation(): void
+    public function test_create_retries_a_product_code_or_slug_collision_with_fresh_ones(): void
     {
         $customerId = $this->createTenant();
         $admin = $this->createUser($customerId, 'customer_admin');
@@ -410,7 +412,7 @@ class CourseProductManagementTest extends TestCase
         unset($seed['id']);
         // A concurrent create commits right after this request read the highest code. SQLite has one
         // connection, so the row is injected from a listener on the generator's code query; it rolls
-        // back with the failed attempt, which is enough to show the collision is retried or mapped.
+        // back with the failed attempt, which is enough to show the collision is retried.
         $concurrent = null;
         $codeQueries = 0;
         DB::listen(function ($query) use (&$concurrent, &$codeQueries, $seed): void {
@@ -433,8 +435,10 @@ class CourseProductManagementTest extends TestCase
 
         $concurrent = ['product_code' => 'SEED-2', 'slug' => 'twin-product', 'title' => 'Twin Product'];
         $this->post('https://tenant-a.localhost/admin/course-products', $this->validProductData(['title' => 'Twin Product']))
-            ->assertSessionHasErrors('slug');
-        $this->assertSame(0, DB::table('core_course_products')->where('slug', 'twin-product')->count());
+            ->assertSessionHasNoErrors()
+            ->assertRedirectContains('/admin/course-products/');
+        $this->assertSame(4, $codeQueries, 'the slug collision is retried too');
+        $this->assertSame(1, DB::table('core_course_products')->where('slug', 'twin-product')->count());
     }
 
     public function test_admin_can_edit_update_and_archive_product_without_hard_delete(): void
@@ -477,7 +481,8 @@ class CourseProductManagementTest extends TestCase
             'customer_id' => $customerId,
             'product_code' => 'TOPIK-BEGINNER',
             'title' => 'TOPIK Beginner Updated',
-            'slug' => 'topik-beginner-updated',
+            // The public course page keeps its address after a rename.
+            'slug' => 'topik-beginner',
             'status' => 'inactive',
         ]);
 
@@ -969,11 +974,100 @@ class CourseProductManagementTest extends TestCase
             'id' => $productId,
             'customer_id' => $customerId,
             'title' => 'SEO Product Updated',
-            'slug' => 'seo-product-updated',
+            'slug' => 'seo-product',
             'meta_title' => 'Legacy SEO Title',
             'meta_description' => 'Legacy SEO description',
             'meta_keywords' => 'legacy,seo',
         ]);
+    }
+
+    public function test_visibility_is_public_or_hidden_and_a_stored_private_counts_as_hidden(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $publicId = $this->createProduct($customerId, 'Shown Product', 'shown-product');
+        $privateId = $this->createProduct($customerId, 'Private Product', 'private-product');
+        DB::table('core_course_products')->where('id', $privateId)->update(['visibility' => 'private']);
+        $list = 'https://tenant-a.localhost/admin/course-products';
+
+        foreach (['hidden', 'private'] as $filter) {
+            $this->actingAs($admin)->get($list.'?visibility='.$filter)->assertOk()
+                ->assertSeeText('Private Product')->assertDontSeeText('Shown Product')->assertDontSeeText('Riêng tư');
+        }
+        $this->get($list.'?visibility=public')->assertOk()->assertSeeText('Shown Product')->assertDontSeeText('Private Product');
+
+        $form = $this->get("{$list}/{$privateId}/form", ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<option value="hidden"\s+selected>\s*Ẩn/', $form);
+        $this->assertStringNotContainsString('value="private"', $form);
+
+        $this->put("{$list}/{$publicId}", $this->validProductData(['title' => 'Shown Product', 'visibility' => 'hidden']))->assertSessionHasNoErrors();
+        $this->assertSame('hidden', DB::table('core_course_products')->where('id', $publicId)->value('visibility'));
+        // A request without the field keeps what is stored.
+        $this->put("{$list}/{$publicId}", Arr::except($this->validProductData(['title' => 'Shown Product']), ['visibility']))->assertSessionHasNoErrors();
+        $this->assertSame('hidden', DB::table('core_course_products')->where('id', $publicId)->value('visibility'));
+    }
+
+    public function test_prices_keep_their_decimals_and_a_percentage_reads_the_comma_as_its_decimal_mark(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $ids = collect(['USD' => 49.99, 'KRW' => 15000, 'VND' => 1500000])->map(function (float $price, string $currency) use ($customerId): int {
+            $id = $this->createProduct($customerId, "Price {$currency}", 'price-'.strtolower($currency));
+            DB::table('core_course_products')->where('id', $id)->update(['price' => $price, 'currency' => $currency]);
+
+            return $id;
+        });
+
+        $this->actingAs($admin)->get('https://tenant-a.localhost/admin/course-products')->assertOk()
+            ->assertSeeText('49,99 USD')->assertSeeText('15.000 KRW')->assertSeeText('1.500.000 VND');
+        $this->get("https://tenant-a.localhost/admin/course-products/{$ids['USD']}/form", ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+            ->assertSee("replace(/,/g, '.')", false);
+    }
+
+    public function test_the_delete_lock_names_the_learners_before_the_template(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $productId = $this->createProduct($customerId, 'Used Product', 'used-product', status: 'active');
+        $versionId = $this->createVersion($customerId, $admin->id, title: 'Used');
+        $this->createProductItem($customerId, $productId, $versionId);
+        $url = 'https://tenant-a.localhost/admin/course-products';
+
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee(__('lf.LF_course_product_delete_blocked_items', ['count' => 1]));
+        $this->createEnrollmentUsage($customerId, $productId, $versionId, $this->createUser($customerId, 'student')->id, $admin->id);
+        $this->get($url)->assertOk()->assertSee(__('lf.LF_course_product_delete_blocked_enrollments', ['count' => 1]))
+            ->assertDontSee(__('lf.LF_course_product_delete_blocked_items', ['count' => 1]));
+    }
+
+    public function test_the_version_cannot_be_replaced_from_an_archived_product_or_an_inactive_template(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $productId = $this->createProduct($customerId, 'Bound Product', 'bound-product', status: 'inactive');
+        $versionId = $this->createVersion($customerId, $admin->id, title: 'Bound');
+        $this->createProductItem($customerId, $productId, $versionId);
+        $templateId = DB::table('core_course_template_versions')->where('id', $versionId)->value('template_id');
+        $page = "https://tenant-a.localhost/admin/course-products/{$productId}/edit";
+
+        $this->actingAs($admin)->get($page)->assertOk()->assertSee('course-product-version-replace-form', false);
+        DB::table('core_course_templates')->where('id', $templateId)->update(['status' => 'inactive']);
+        $this->get($page)->assertOk()->assertDontSee('course-product-version-replace-form', false)
+            ->assertSeeText('Không thể thay phiên bản vì Template khóa học đang ở trạng thái Ngừng hoạt động.');
+        DB::table('core_course_templates')->where('id', $templateId)->update(['status' => 'active']);
+        DB::table('core_course_products')->where('id', $productId)->update(['status' => 'archived']);
+        $this->get($page)->assertOk()->assertDontSee('course-product-version-replace-form', false)->assertSee('data-version-replace-blocked', false);
+    }
+
+    public function test_an_address_with_a_malformed_id_is_not_found(): void
+    {
+        $customerId = $this->createTenant();
+        $this->actingAs($this->createUser($customerId, 'customer_admin'));
+
+        foreach (['course-products/abc/edit', 'course-templates/abc/edit', 'course-templates/1/versions/abc', 'course-categories/abc/edit',
+            'learning-frameworks/abc', 'media/abc/preview', 'course-products/99999999999999999999/edit'] as $path) {
+            $this->get('https://tenant-a.localhost/admin/'.$path)->assertNotFound();
+        }
+        $this->actingAs($this->createUser($customerId, 'teacher'))->get('https://tenant-a.localhost/teacher/course-templates/abc/edit')->assertNotFound();
     }
 
     public function test_product_slug_is_generated_and_unique_per_tenant(): void
@@ -989,7 +1083,12 @@ class CourseProductManagementTest extends TestCase
                 'https://tenant-a.localhost/admin/course-products',
                 $this->validProductData(['title' => 'TOPIK'])
             )
-            ->assertSessionHasErrors('slug');
+            ->assertSessionHasNoErrors();
+        // The admin never sees the slug, so a taken one is numbered instead of refused; a title without Latin letters gets a word.
+        $this->post('https://tenant-a.localhost/admin/course-products', $this->validProductData(['title' => 'TOPIK']))->assertSessionHasNoErrors();
+        $this->post('https://tenant-a.localhost/admin/course-products', $this->validProductData(['title' => '한국어']))->assertSessionHasNoErrors();
+        $this->assertSame(['topik', 'topik-2', 'topik-3', 'khoa-hoc'],
+            DB::table('core_course_products')->where('customer_id', $customerId)->orderBy('id')->pluck('slug')->all());
 
         $this->actingAs($otherAdmin)
             ->post(
@@ -1456,9 +1555,14 @@ class CourseProductManagementTest extends TestCase
 
         // Without usage the binding may change type, but a self-paced course needs learning days first.
         DB::table('core_course_cohorts')->where('id', $cohortId)->delete();
-        $attach($selfPacedId)->assertSessionHasErrors(['version_id' => __('lf.LF_course_type_product_access_days_required')]);
+        $attach($selfPacedId)->assertSessionHasErrors(['access_duration_days' => __('lf.LF_course_type_product_access_days_required')]);
+        // The change-version form asks for the days itself.
+        $this->get("https://tenant-a.localhost/admin/course-products/{$productId}/edit?tab=versions")->assertOk()
+            ->assertSee('data-version-access-days', false)->assertSee('needDays: '.Js::from([(string) $selfPacedId]), false);
+        $this->post("https://tenant-a.localhost/admin/course-products/{$productId}/items", ['version_id' => $selfPacedId, 'access_duration_days' => 45])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(45, (int) DB::table('core_course_products')->where('id', $productId)->value('access_duration_days'));
         DB::table('core_course_products')->where('id', $productId)->update(['access_duration_days' => 30, 'review_duration_days' => 7]);
-        $attach($selfPacedId)->assertSessionHasNoErrors();
 
         // Moving back to a class course clears the learning days, which no longer apply.
         $attach($blendedId)->assertSessionHasNoErrors();
@@ -1639,7 +1743,7 @@ class CourseProductManagementTest extends TestCase
 
         $this->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-products/{$productId}/edit")
-            ->assertOk()->assertSeeText('Course Template đang sử dụng')->assertSeeText('Allowed')
+            ->assertOk()->assertSeeText('Template khóa học đang sử dụng')->assertSeeText('Allowed')
             ->assertSee('value="'.$publishedId.'"', false)
             ->assertDontSee('value="'.$draftId.'"', false)->assertDontSee('value="'.$foreignId.'"', false)
             ->assertDontSee('name="item_category_id"', false)->assertDontSee('name="item_template_id"', false);
@@ -2880,10 +2984,10 @@ class CourseProductManagementTest extends TestCase
             ->get('https://tenant-a.localhost/admin/course-products/create')
             ->assertOk()
             ->assertSeeText('Phiên bản khóa học')
-            ->assertSeeText('Chọn phiên bản đã phát hành')
+            ->assertSeeText('Chọn phiên bản đã xuất bản')
             ->assertSeeText('Phiên bản đã chọn sẽ được sử dụng khi sản phẩm được kích hoạt.')
             ->assertDontSeeText('Sản phẩm chưa có phiên bản khóa học đang sử dụng.')
-            ->assertDontSeeText('Phiên bản của Course Template mới')
+            ->assertDontSeeText('Phiên bản của Template khóa học mới')
             ->getContent();
 
         $positions = [
@@ -3396,7 +3500,7 @@ class CourseProductManagementTest extends TestCase
         $this->createProductItem($customerId, $archivedId, $versionId);
 
         $messages = [
-            $activeId => 'Chỉ có thể đổi Course Template khi sản phẩm ở trạng thái Bản nháp.',
+            $activeId => 'Chỉ có thể đổi Template khóa học khi sản phẩm ở trạng thái Bản nháp.',
             $usedId => 'Template khóa học đã được khóa vì sản phẩm đã phát sinh dữ liệu sử dụng.',
             $archivedId => 'Sản phẩm đã lưu trữ chỉ có thể xem.',
         ];
@@ -3873,5 +3977,23 @@ class CourseProductManagementTest extends TestCase
             __('lf.'.$translationPrefix.'_common_meta_keywords'),
             $html
         );
+    }
+
+    public function test_a_form_opened_before_a_deactivation_does_not_activate_the_product_again(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $this->actingAs($admin)->post('https://tenant-a.localhost/admin/course-products', $this->validProductData())->assertSessionHasNoErrors();
+        $productId = (int) DB::table('core_course_products')->value('id');
+        $url = "https://tenant-a.localhost/admin/course-products/{$productId}";
+        DB::table('core_course_products')->where('id', $productId)->update(['status' => 'inactive']);
+
+        // The form still shows `active`, as it was when it was opened: only the name was changed.
+        $this->put($url, $this->validProductData(['title' => 'Renamed', 'status' => 'active', 'loaded_status' => 'active']))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('core_course_products', ['id' => $productId, 'title' => 'Renamed', 'status' => 'inactive']);
+
+        // A status the admin did choose is saved.
+        $this->put($url, $this->validProductData(['title' => 'Renamed', 'status' => 'active', 'loaded_status' => 'inactive']))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('core_course_products', ['id' => $productId, 'status' => 'active']);
     }
 }

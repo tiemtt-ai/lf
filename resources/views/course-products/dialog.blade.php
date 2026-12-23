@@ -7,6 +7,8 @@
     @csrf
     @if ($isEdit)
         @method('PUT')
+        {{-- What this form shows: a status left as it was follows the stored one when someone else changed it meanwhile. --}}
+        <input type="hidden" name="loaded_status" value="{{ $product->status }}">
     @endif
     <header class="ui-modal__header">
         <div>

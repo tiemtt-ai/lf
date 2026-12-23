@@ -69,9 +69,9 @@
     ];
     // The saved media is shown in the slot of its own type only; only that slot can mark it for removal.
     $slotMedia = static fn (string $type): ?array => ($currentMedia['type'] ?? null) === $type
-        && ($currentMedia['state'] ?? 'empty') === 'available' ? $currentMedia : null;
+        && in_array($currentMedia['state'] ?? 'empty', ['available', 'processing'], true) ? $currentMedia : null;
     $selectAttributes = 'data-ui-kit-select data-ui-empty-label="'.e(__('lf.LF_course_template_lesson_dialog_no_options')).'" data-ui-clear-label="'.e(__('lf.LF_common_button_clear')).'"';
-    $localeOptions = ['vi' => 'Tiếng Việt (vi)', 'ko' => 'Tiếng Hàn (ko)', 'en' => 'Tiếng Anh (en)'];
+    $localeOptions = ['vi' => __('lf.LF_course_template_activity_locale_vi'), 'ko' => __('lf.LF_course_template_activity_locale_ko'), 'en' => __('lf.LF_course_template_activity_locale_en')];
     $typeCards = [
         'video' => ['video', 'violet'], 'embedded_video' => ['link', 'blue'], 'audio' => ['audio', 'teal'],
         'document' => ['file-text', 'blue'], 'quiz' => ['clipboard-check', 'orange'], 'live_class' => ['square-play', 'green'],
@@ -80,7 +80,7 @@
     $typeNames = collect($activityTypes)
         ->mapWithKeys(fn (string $type) => [$type => __('lf.LF_course_template_activity_common_type_'.$type)])->all();
     $savedFileNames = ['video' => '', 'audio' => '', 'document' => ''];
-    if (($currentMedia['state'] ?? 'empty') === 'available' && isset($savedFileNames[$currentMedia['type'] ?? ''])) {
+    if (in_array($currentMedia['state'] ?? 'empty', ['available', 'processing'], true) && isset($savedFileNames[$currentMedia['type'] ?? ''])) {
         $savedFileNames[$currentMedia['type']] = (string) ($currentMedia['media']->display_name ?? '');
     }
     $phaseNames = collect(['before_session', 'during_session', 'after_session'])
@@ -90,6 +90,9 @@
 <div x-data="{
          activityType: @js($selectedActivityType ?? ''),
          libraryChosen: { video: false, audio: false, document: false },
+         // The file already saved on the Activity, still kept: its processing was chosen when it was uploaded.
+         savedFileKept: { video: @js($slotMedia('video') !== null), audio: @js($slotMedia('audio') !== null), document: @js($slotMedia('document') !== null) },
+         get processingFixed() { return !! this.savedFileKept[this.activityType]; },
          get libraryMedia() { return !! this.libraryChosen[this.activityType]; },
          initialActivityType: @js($formActivity?->activity_type),
          storedDurationSeconds: @js($storedDurationSeconds),
@@ -127,6 +130,7 @@
          // A file was chosen for, or removed from, the file slot of a type: fill the name and the estimate from it when they are not the user's own.
          fileChanged(type, info) {
              this.fileNames[type] = info ? info.name : '';
+             this.savedFileKept[type] = false;
              // Also called from a file slot, whose $root is the slot: look the title up from the form.
              const title = this.$root.closest('form')?.querySelector('#activity-form-title');
              if (info && title && (title.value.trim() === '' || this.nameAuto)) {
@@ -195,10 +199,11 @@
          // A live class is taught during the session: it cannot be anytime and takes no other phase
          // (LF-Core-Course § Amendment 2026-11-17).
          get liveLocked() { return this.activityType === 'live_class'; },
+         // Only the providers the server accepts (TrustedVideoUrlService).
          get urlProvider() {
              let host = '';
              try { host = new URL(this.externalUrl.trim()).hostname.replace('www.', ''); } catch (error) { return ''; }
-             const known = { 'youtube.com': 'YouTube', 'youtu.be': 'YouTube', 'vimeo.com': 'Vimeo', 'drive.google.com': 'Google Drive', 'zoom.us': 'Zoom', 'meet.google.com': 'Google Meet', 'teams.microsoft.com': 'Microsoft Teams' };
+             const known = { 'youtube.com': 'YouTube', 'youtu.be': 'YouTube', 'vimeo.com': 'Vimeo' };
              const match = Object.keys(known).find(domain => host === domain || host.endsWith('.' + domain));
              return match ? known[match] : '';
          },
@@ -348,7 +353,8 @@
          },
          languageProfileEnabled() {
              // A Media picked from the library keeps what was already processed: no language or processing choice applies.
-             if (this.libraryMedia) return false;
+             // The saved file likewise: a save without a new upload processes nothing.
+             if (this.libraryMedia || this.processingFixed) return false;
 
              return this.activityType === 'document'
                  || (this.activityType === 'audio' && this.speechToTextEnabled)
@@ -360,9 +366,9 @@
              const minutes = Math.floor((this.mediaDurationSeconds % 3600) / 60);
              const seconds = this.mediaDurationSeconds % 60;
              return [
-                 hours ? `${hours} giờ` : '',
-                 minutes ? `${minutes} phút` : '',
-                 seconds || (! hours && ! minutes) ? `${seconds} giây` : '',
+                 hours ? `${hours} {{ __('lf.LF_course_template_activity_unit_hours') }}` : '',
+                 minutes ? `${minutes} {{ __('lf.LF_course_template_activity_unit_minutes') }}` : '',
+                 seconds || (! hours && ! minutes) ? `${seconds} {{ __('lf.LF_course_template_activity_unit_seconds') }}` : '',
              ].filter(Boolean).join(' ');
          },
          openPreview(detail) {
@@ -530,8 +536,14 @@
         </div>
 
 
+        {{-- An Activity that keeps its saved file: the choices below apply to a new upload only. --}}
+        <p class="ui-field__hint" x-show="processingFixed" x-cloak data-activity-processing-fixed>
+            <span x-show="activityType === 'audio'">{{ __('lf.LF_activity_ai_fixed_audio') }}</span>
+            <span x-show="activityType !== 'audio'">{{ __('lf.LF_activity_ai_fixed') }}</span>
+        </p>
+
         {{-- Processing of a new upload (speech-to-text, document analysis) and the languages it reads: one card for the file type. --}}
-        <section class="ui-ai-card" x-show="['video', 'audio', 'document'].includes(activityType) && ! libraryMedia" x-cloak
+        <section class="ui-ai-card" x-show="['video', 'audio', 'document'].includes(activityType) && ! libraryMedia && ! processingFixed" x-cloak
                  x-data="{ localeCount: @js(count($storedProcessingLocales)) }"
                  x-on:change="if ($event.target.name === 'processing_locales[]') localeCount = $root.querySelectorAll('input[name=&quot;processing_locales[]&quot;]:checked').length">
             <div class="ui-ai-card__head">
@@ -600,8 +612,8 @@
 
                 <label class="ui-switch-row" x-show="activityType === 'document' && documentIsPdf" x-cloak>
                     <span class="ui-switch-row__text">
-                        <b>Phân tích tài liệu cho AI</b>
-                        <small>Trích xuất cấu trúc tài liệu (bảng, tiêu đề, thứ tự đọc).</small>
+                        <b>{{ __('lf.LF_course_template_activity_structured_switch') }}</b>
+                        <small>{{ __('lf.LF_course_template_activity_structured_switch_help') }}</small>
                     </span>
                     <span class="ui-switch">
                         <input id="activity-form-structured_extraction" type="checkbox" name="structured_extraction" value="1" :disabled="! documentIsPdf">
@@ -623,12 +635,12 @@
                     <div x-show="activityType === 'audio'">
                 <p>{{ __('lf.LF_media_processing_audio_limits', ['minutes' => config('media.processing.speech_to_text.max_duration_seconds') / 60, 'gib' => config('media.processing.speech_to_text.max_bytes') / 1073741824]) }}</p>
                 <p>{{ __('lf.LF_media_processing_processing_requirements') }}</p>
-                <p>Có bật: hệ thống chạy phiên âm nền và lưu transcript theo từng khoảng thời gian để chuẩn bị cho tìm kiếm và tính năng AI ở phase sau. Nếu phiên âm thất bại, file audio vẫn nghe được bình thường.</p>
-                <p>Không bật: hệ thống chỉ lưu và quét an toàn file; không tạo transcript, vì vậy audio chưa thể dùng làm nguồn nội dung cho AI. Có thể khởi tạo phiên âm sau mà không cần tải file lại.</p>
+                <p>{{ __('lf.LF_course_template_activity_audio_stt_on_help') }}</p>
+                <p>{{ __('lf.LF_course_template_activity_audio_stt_off_help') }}</p>
                     </div>
                     <div x-show="activityType === 'document'">
-                <p>Tệp phải đồng thời không vượt quá giới hạn dung lượng và, nếu là PDF, không vượt quá 100 trang. Giới hạn 100 trang áp dụng cả khi không bật phân tích cấu trúc tài liệu.</p>
-                <p>Không bật trích xuất cấu trúc: hệ thống vẫn trích xuất toàn bộ text như bình thường. Bật: chạy thêm một bước phân tích cấu trúc để nhận diện bảng, vai trò từng khối và thứ tự đọc — phục vụ AI đọc tài liệu. Bước này nặng hơn và chạy nền; nếu nó thất bại thì tài liệu vẫn dùng được bình thường. Tùy chọn này chỉ xuất hiện với tệp PDF; với Word, Excel hoặc PowerPoint hãy xuất ra PDF rồi tải bản PDF lên. Ảnh và biểu đồ chỉ được đánh dấu vị trí, chưa được diễn giải nội dung.</p>
+                <p>{{ __('lf.LF_course_template_activity_document_limit_help', ['size' => \App\Support\UploadLimit::humanReadable(), 'pages' => config('media.processing.local_document.max_pages', 100)]) }}</p>
+                <p>{{ __('lf.LF_course_template_activity_document_structured_help') }}</p>
                 <p>{{ __('lf.LF_media_processing_document_limits', ['pages' => config('media.processing.structured_extraction.max_pages'), 'ocr_pages' => config('media.processing.local_document.max_pages'), 'regions' => config('media.processing.structured_extraction.max_regions_per_page'), 'total' => config('media.processing.structured_extraction.max_regions_per_document')]) }}</p>
                 <p>{{ __('lf.LF_media_processing_processing_requirements') }}</p>
                     </div>

@@ -166,10 +166,14 @@ class CourseTemplateLessonController extends Controller
                     $templateId,
                     $sectionId
                 ),
+            // A new Lesson goes last in its container: only the Lessons before that place can be prerequisites,
+            // the same list the save checks.
             'prerequisiteLessons' => $this->prerequisiteLessons(
                 $customerId,
                 $templateId,
-                $sectionId
+                $sectionId,
+                null,
+                $this->nextSortOrder($customerId, $templateId, $sectionId)
             ),
             'requiredFields' => $this->requiredFields(
                 $customerId,
@@ -643,7 +647,7 @@ class CourseTemplateLessonController extends Controller
                 && $prospectivePrerequisites->isEmpty()) {
                 $validator->errors()->add(
                     'unlock_rule',
-                    __('lf.LF_course_template_lesson_common_invalid_prerequisite')
+                    __('lf.LF_course_template_lesson_prerequisite_none_before')
                 );
 
                 return;
@@ -669,7 +673,7 @@ class CourseTemplateLessonController extends Controller
                     $rule === 'previous_lesson_completed'
                         ? 'unlock_after_lesson_id'
                         : 'prerequisite_lesson_ids',
-                    __('lf.LF_course_template_lesson_common_invalid_prerequisite')
+                    __('lf.LF_course_template_lesson_prerequisite_not_before')
                 );
             }
 

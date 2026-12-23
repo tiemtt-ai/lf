@@ -153,7 +153,7 @@ class MediaLibraryPickerTest extends TestCase
         // The form keeps one listener; each of the three file slots listens for its own type.
         $this->assertSame(4, substr_count($html, 'x-on:library-media.window'));
         // One processing card holds every such choice (switches, languages, details) and is hidden for a library Media.
-        $this->assertStringContainsString("x-show=\"['video', 'audio', 'document'].includes(activityType) && ! libraryMedia\"", $html);
+        $this->assertStringContainsString("x-show=\"['video', 'audio', 'document'].includes(activityType) && ! libraryMedia && ! processingFixed\"", $html);
     }
 
     public function test_a_teacher_cannot_use_media_that_is_not_theirs_or_shared_or_of_the_wrong_type(): void
@@ -261,5 +261,26 @@ class MediaLibraryPickerTest extends TestCase
             'status' => 'active',
             'email_verified_at' => now(),
         ]);
+    }
+
+    public function test_the_picker_counts_every_file_and_narrows_by_scope_on_the_server(): void
+    {
+        [$customerId, $admin, $teachers] = $this->world();
+        $this->upload($teachers[0], 'Own old doc');
+        foreach (range(1, 31) as $number) {
+            $shared = $this->upload($teachers[1], 'Shared '.$number);
+            app(MediaShareService::class)->apply($teachers[1], $customerId, $shared, 'teachers', [$teachers[0]->id]);
+        }
+        $url = 'https://tenant-a.localhost/teacher/media/picker?type=document';
+
+        $all = $this->actingAs($teachers[0])->getJson($url)->assertOk();
+        $all->assertJsonCount(30, 'items')->assertJsonPath('counts', ['all' => 32, 'mine' => 1, 'shared' => 31]);
+        // The teacher's own file is past the first 30 of Tất cả, and still there under Của tôi.
+        $this->getJson($url.'&scope=mine')->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.name', 'Own old doc');
+        $this->getJson($url.'&scope=shared')->assertOk()->assertJsonCount(30, 'items');
+        $this->getJson($url.'&scope=other')->assertStatus(422);
+
+        $this->actingAs($admin)->getJson('https://tenant-a.localhost/admin/media/picker?type=document&scope=shared')
+            ->assertOk()->assertJsonCount(0, 'items')->assertJsonPath('counts', ['all' => 32, 'mine' => 32, 'shared' => 0]);
     }
 }

@@ -272,6 +272,15 @@ deletion while active. Historical Assessment Activities retain only the Quiz
 identifier; presenting a mutable current Quiz title as historical data is not
 permitted.
 
+Library rules (2026-12-22):
+
+* Danh sách ghi rõ Media đang xử lý hoặc không dùng được (kèm lý do).
+* Link xem trước là route `media.preview`: kiểm tra quyền rồi chuyển tới signed URL
+  tạo lúc bấm, nên trang mở lâu vẫn xem được.
+* Bộ chọn trong form liệt kê tối đa 30 tệp, trả tổng thật theo phạm vi (`counts`) và
+  báo khi còn tệp chưa hiện; phạm vi Của tôi, Được chia sẻ lọc ở server.
+* Dọn rác của Media đã xóa gồm cả caption và bản xem trước không còn dòng nào trỏ tới.
+
 ## 3. Silent Duplicate Detection
 
 Duplicate detection belongs to the Media Platform. It must happen
@@ -340,6 +349,8 @@ Physical deletion is allowed only when:
   Course Template intro media, Assessment prompt media) locks the `media_files` row — the lock the share change
   takes — and re-checks with a locking read that the actor may still use it, in
   the same transaction as the attach.
+* **Recipients are active teachers:** a deactivated teacher is not listed among who
+  a Media is shared with, and the share dialog leaves out the owner of that Media.
 * An archived Course Template starts no processing for its activities
   (transcription, board preview): both take the Template lock like other writes.
 

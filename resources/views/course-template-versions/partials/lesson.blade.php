@@ -33,6 +33,15 @@
     // Reached from the popup after saving a Schedule: its lessons stand out and the first comes into view.
     $lessonApplied = isset($sessionTree) && in_array((int) $lesson->id, $sessionTree['appliedLessonIds'], true);
     $lessonRevealed = $lessonApplied && (int) $lesson->id === $sessionTree['firstAppliedLessonId'];
+    // The rules this Version froze, on its own page only: a class's programme shows the class's dates instead.
+    $showRules = ! isset($sessionTree);
+    $lessonPrerequisites = $showRules && $lesson->unlock_rule_snapshot === 'selected_lessons_completed' ? ($prerequisiteTitles->get($lesson->id)?->pluck('title_snapshot')->implode(', ') ?? '') : '';
+    $lessonRules = $showRules ? array_filter([
+        $lesson->unlock_rule_snapshot !== 'none'
+            ? __('lf.LF_version_detail_unlock_label', ['rule' => $presentedLessons[$lesson->id]['unlock'].($lessonPrerequisites !== '' ? ': '.$lessonPrerequisites : '')])
+            : null,
+        $lesson->is_preview ? __('lf.LF_course_template_activity_common_preview') : null,
+    ]) : [];
 @endphp
 
 <article @class(['course-template-lesson-item', 'is-applied' => $lessonApplied])
@@ -82,6 +91,12 @@
                 @isset($sessionTree)
                     @include('course-cohorts.partials.tabs.session-tree-lesson-date')
                 @endisset
+                @if ($lessonRules)
+                    <span data-version-lesson-rules>
+                        <x-backend-icon :name="$lesson->unlock_rule_snapshot !== 'none' ? 'lock' : 'eye'" class="ui-icon" />
+                        {{ implode(' · ', $lessonRules) }}
+                    </span>
+                @endif
             </span>
         </div>
         @isset($sessionTree)
@@ -155,6 +170,15 @@
                     $previewLabel = __('lf.LF_common_button_view').': '.$activity->title_snapshot;
                     $activityLockReason = $activitiesReorderable ? $sessionTree['lockReasonsByActivity']->get((int) $activity->id) : null;
                     $activityMovable = $activitiesReorderable && ! $activityLockReason;
+                    $frozenQuiz = $showRules ? $frozenQuizzes->get($activity->assessment_quiz_version_id_snapshot) : null;
+                    $activityRules = $showRules ? array_filter([
+                        $frozenQuiz ? __('lf.LF_version_detail_quiz_version', ['title' => $frozenQuiz->title, 'version' => $frozenQuiz->version_no]) : null,
+                        __('lf.LF_version_detail_completion_label', ['rule' => $activityView['completion']]),
+                        __($activity->is_required ? 'lf.LF_version_detail_required_short' : 'lf.LF_version_detail_optional_short'),
+                        $activity->unlock_rule_snapshot !== 'none' ? __('lf.LF_version_detail_unlock_label', ['rule' => $activityView['unlock']]) : null,
+                        $activity->is_preview ? __('lf.LF_course_template_activity_common_preview') : null,
+                        $activity->counts_for_attendance ? __('lf.LF_course_template_activity_apply_attendance') : null,
+                    ]) : [];
                     $activitySlots = isset($sessionTree) && $activity->activity_type === 'live_class'
                         ? \App\Services\CourseCohortContentTree::slotsOf($sessionTree, $activity)
                         : null;
@@ -194,6 +218,9 @@
                                     · @include('course-cohorts.partials.tabs.session-tree-date-range', ['rangeStart' => $activitySlots['session']->scheduled_start_at, 'rangeEnd' => $activitySlots['session']->scheduled_end_at])
                                 @endif
                             </span>
+                            @if ($activityRules)
+                                <span class="course-template-activity-meta" data-version-activity-rules>{{ implode(' · ', $activityRules) }}</span>
+                            @endif
                         </div>
                     </div>
                     {{-- One UI Kit eye per row: a document opens in a new tab, media and embeds in the preview popup; the rest has nothing stored to preview. --}}

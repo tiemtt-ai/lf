@@ -3,7 +3,9 @@
     $lessonBaseParameters = $section
         ? [$template->id, $section->id]
         : [$template->id];
-    $canReorderLessons = $lessons->count() > 1;
+    // Set by the structure tab; an archived Template is read-only.
+    $contentReadOnly = $contentReadOnly ?? false;
+    $canReorderLessons = ! $contentReadOnly && $lessons->count() > 1;
 @endphp
 
 <section id="{{ $panelId }}"
@@ -62,7 +64,7 @@
                 ])
             @endif
         @endif
-        @if (($section && $section->allows_lessons) || (! $section && $lessons->isNotEmpty()))
+        @if (! $contentReadOnly && (($section && $section->allows_lessons) || (! $section && $lessons->isNotEmpty())))
             <button type="button"
                     data-ui-dialog-form-open
                     data-url="{{ route($lessonRoutePrefix.'.create', $lessonBaseParameters) }}"
@@ -130,7 +132,7 @@
                 // own default (by session, for a class-based course) applies.
                 $activityDefaultPhase = $activityTabs[0] ?? '';
                 $activityCreateUrl = route($activityRoutePrefix.'.create', $lessonParameters);
-                $canReorderActivities = $lessonActivities->count() > 1;
+                $canReorderActivities = ! $contentReadOnly && $lessonActivities->count() > 1;
                 // A lesson just added opens by itself: its next step is adding activities.
                 $lessonJustAdded = (int) session('course_template_lesson_focus') === (int) $lesson->id;
             @endphp
@@ -198,6 +200,7 @@
                             @endif
                         </span>
                     </div>
+                    @unless ($contentReadOnly)
                     <div class="admin-table-actions">
                         <button type="button" class="admin-link-button admin-text-action ui-row-action"
                                 data-ui-dialog-form-open aria-haspopup="dialog"
@@ -224,6 +227,7 @@
                             <span class="ui-sr-only">{{ __('lf.LF_common_button_delete') }}</span>
                         </button>
                     </div>
+                    @endunless
                     <button type="button"
                             class="admin-link-button admin-text-action ui-row-action course-template-lesson-toggle"
                             aria-controls="{{ $lessonPanelId }}"
@@ -436,7 +440,7 @@
                                                 </span>
                                                 {{-- Only a failure is explained in the row; the other explanations are the badge's hover text and the start dialog. --}}
                                                 <span @class(['lf-secondary-text', 'ui-sr-only' => $speechStatus !== 'failed'])>{{ $speechMessage }}</span>
-                                                @if (in_array($speechStatus, ['absent', 'disabled'], true) && $activity->activity_type === 'audio')
+                                                @if (! $contentReadOnly && in_array($speechStatus, ['absent', 'disabled'], true) && $activity->activity_type === 'audio')
                                                     @php
                                                         $sttDialogId = 'course-template-activity-'.$activity->id.'-stt-dialog';
                                                     @endphp
@@ -519,7 +523,7 @@
                                                     {{ __('lf.LF_course_template_activity_board_preview_'.$boardStatus) }}
                                                 </span>
                                                 <span @class(['lf-secondary-text', 'ui-sr-only' => $boardStatus !== 'failed'])>{{ $boardMessage }}</span>
-                                                @if ($boardPreview['can_request'])
+                                                @if (! $contentReadOnly && $boardPreview['can_request'])
                                                     <form method="POST" class="course-template-activity-board-preview-form"
                                                           action="{{ route($activityRoutePrefix.'.board-preview', $activityParameters) }}"
                                                           data-activity-status-start="{{ $activity->id }}:preview"
@@ -571,6 +575,7 @@
                                             <span class="ui-sr-only">{{ __('lf.LF_common_button_view') }}</span>
                                         </a>
                                     @endif
+                                    @unless ($contentReadOnly)
                                     <button type="button" class="admin-link-button admin-text-action ui-row-action"
                                             data-ui-dialog-form-open aria-haspopup="dialog"
                                             data-url="{{ route($activityRoutePrefix.'.edit', $activityParameters) }}"
@@ -595,6 +600,7 @@
                                         <x-backend-icon name="trash-2" class="ui-icon" />
                                         <span class="ui-sr-only">{{ __('lf.LF_common_button_delete') }}</span>
                                     </button>
+                                    @endunless
                                 </div>
 
                             </div>
@@ -604,6 +610,7 @@
                             </p>
                         @endforelse
                     </div>
+                    @unless ($contentReadOnly)
                     <button type="button" class="admin-link-button admin-text-action course-template-activity-add"
                             data-ui-dialog-form-open aria-haspopup="dialog"
                             data-url="{{ $activityCreateUrl }}?phase={{ $activityDefaultPhase }}"
@@ -611,6 +618,7 @@
                         <x-backend-icon name="plus" class="ui-icon" />
                         {{ __('lf.LF_course_template_activity_common_add_action') }}
                     </button>
+                    @endunless
                 </section>
             </article>
         @empty
@@ -622,13 +630,15 @@
                         <x-backend-icon name="plus" />
                     </span>
                     <strong>{{ __('lf.LF_course_template_lesson_common_direct_empty_title') }}</strong>
-                    <p>{{ $emptyMessage }}</p>
-                    <button type="button" class="btn admin-primary-outline-action ui-button ui-button--outline"
-                            data-ui-dialog-form-open aria-haspopup="dialog"
-                            data-url="{{ route($lessonRoutePrefix.'.create', $lessonBaseParameters) }}">
-                        <x-backend-icon name="plus" class="ui-icon" />
-                        {{ __('lf.LF_course_template_lesson_common_add_action') }}
-                    </button>
+                    @unless ($contentReadOnly)
+                        <p>{{ $emptyMessage }}</p>
+                        <button type="button" class="btn admin-primary-outline-action ui-button ui-button--outline"
+                                data-ui-dialog-form-open aria-haspopup="dialog"
+                                data-url="{{ route($lessonRoutePrefix.'.create', $lessonBaseParameters) }}">
+                            <x-backend-icon name="plus" class="ui-icon" />
+                            {{ __('lf.LF_course_template_lesson_common_add_action') }}
+                        </button>
+                    @endunless
                 </div>
             @endif
         @endforelse
@@ -642,12 +652,14 @@
         <p class="course-template-content-no-results" x-show="noResults" x-cloak role="status">
             {{ __('lf.LF_course_template_content_search_empty') }}
         </p>
-        <button type="button" class="course-template-content-add-row"
-                data-ui-dialog-form-open aria-haspopup="dialog"
-                data-url="{{ route($lessonRoutePrefix.'.create', $lessonBaseParameters) }}">
-            <x-backend-icon name="plus" class="ui-icon" />
-            {{ __('lf.LF_course_template_content_add_lesson_row') }}
-        </button>
+        @unless ($contentReadOnly)
+            <button type="button" class="course-template-content-add-row"
+                    data-ui-dialog-form-open aria-haspopup="dialog"
+                    data-url="{{ route($lessonRoutePrefix.'.create', $lessonBaseParameters) }}">
+                <x-backend-icon name="plus" class="ui-icon" />
+                {{ __('lf.LF_course_template_content_add_lesson_row') }}
+            </button>
+        @endunless
     @endif
 
     {{-- The UI Kit preview popup, as on the Version page and the class Sessions tab. --}}

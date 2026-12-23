@@ -1026,7 +1026,7 @@ class CourseCategoryManagementTest extends TestCase
             ->post('https://tenant-a.localhost/admin/course-categories', $this->validCategoryData([
                 'name' => 'Korean',
             ]))
-            ->assertSessionHasErrors('slug');
+            ->assertSessionHasErrors('name');
 
         $this->actingAs($otherAdmin)
             ->post('https://tenant-b.localhost/admin/course-categories', $this->validCategoryData([
@@ -1057,7 +1057,7 @@ class CourseCategoryManagementTest extends TestCase
             ->post('https://tenant-a.localhost/admin/course-categories', $this->validCategoryData([
                 'name' => 'Korean',
             ]))
-            ->assertSessionHasErrors(['slug' => 'slug đã tồn tại.']);
+            ->assertSessionHasErrors(['name' => __('lf.LF_course_category_common_name_taken')]);
 
         $this->assertTrue($raced);
     }
@@ -1407,5 +1407,23 @@ class CourseCategoryManagementTest extends TestCase
         );
 
         return $ancestors->length > 0;
+    }
+
+    public function test_names_that_give_the_same_slug_are_numbered_and_a_twin_name_is_refused_only_side_by_side(): void
+    {
+        $customerId = $this->createTenant();
+        $this->actingAs($this->createUser($customerId, 'customer_admin'));
+        $url = 'https://tenant-a.localhost/admin/course-categories';
+        $create = fn (array $data) => $this->post($url, $this->validCategoryData($data));
+
+        $create(['name' => 'Toán'])->assertSessionHasNoErrors();
+        $create(['name' => 'toán'])->assertSessionHasErrors('name');
+        $create(['name' => 'Toan'])->assertSessionHasNoErrors();
+        $create(['name' => '한국어'])->assertSessionHasNoErrors();
+        $parentId = (int) DB::table('core_course_categories')->where('name', '한국어')->value('id');
+        $create(['name' => 'Toán', 'parent_id' => $parentId])->assertSessionHasNoErrors();
+
+        $this->assertSame(['toan', 'toan-2', 'danh-muc', 'toan-3'],
+            DB::table('core_course_categories')->where('customer_id', $customerId)->orderBy('id')->pluck('slug')->all());
     }
 }

@@ -37,6 +37,7 @@
             'template_estimated_lesson_count_mismatch' => 'lf.LF_course_template_readiness_issue_lesson_count_warning_title',
             'template_teacher_missing' => 'lf.LF_course_template_readiness_issue_teacher_warning_title',
             'template_intro_image', 'template_intro_video', 'template_intro_document', 'video_state' => 'lf.LF_course_template_readiness_issue_media_title',
+            'learning_mapping_orphan' => 'lf.LF_course_template_readiness_issue_learning_title',
             default => $issue->targetTab === 'content'
                 ? 'lf.LF_course_template_readiness_issue_content_title'
                 : 'lf.LF_course_template_readiness_issue_information_title',
@@ -47,6 +48,7 @@
             'template_estimated_lesson_count', 'template_estimated_lesson_count_mismatch' => 'lf.LF_course_template_readiness_action_review_lesson_count',
             'template_teacher_missing' => 'lf.LF_course_template_readiness_action_assign_teacher',
             'template_intro_image', 'template_intro_video', 'template_intro_document', 'video_state' => 'lf.LF_course_template_readiness_action_review_media',
+            'learning_mapping_orphan' => 'lf.LF_course_template_readiness_action_review_learning',
             default => $issue->targetTab === 'content'
                 ? 'lf.LF_course_template_readiness_action_review_content'
                 : 'lf.LF_course_template_readiness_action_review_field',
@@ -320,7 +322,7 @@
             @php($publishBlockers = $publishReadiness->blockers())
             @php($publishWarnings = $publishReadiness->warnings())
             @php($nextVersionNumber = (int) ($latestVersion?->version_number ?? 0) + 1)
-            @php($publishUnchanged = $currentVersion && (int) $currentVersion->source_working_revision === (int) $template->working_revision)
+            @php($publishUnchanged = $currentVersion && (int) $currentVersion->source_working_revision === (int) $template->working_revision && $republishedQuizzes->isEmpty())
             <div class="lf-admin-ui lf-admin-ui--list ui-publish">
                 <x-ui-list-toasts />
 
@@ -328,7 +330,9 @@
                     <div class="ui-summary-head">
                         <div>
                             <h2 id="course-template-publish-title">{{ __('lf.LF_course_template_publish_title') }}</h2>
-                            <p class="ui-caption">{{ __('lf.LF_course_template_publish_next_version', ['version' => $nextVersionNumber]) }}</p>
+                            @unless ($publishUnchanged || $template->status === 'archived')
+                                <p class="ui-caption">{{ __('lf.LF_course_template_publish_next_version', ['version' => $nextVersionNumber]) }}</p>
+                            @endunless
                         </div>
                         <div class="ui-publish__action">
                             @if ($canPublish)
@@ -339,8 +343,9 @@
                                     <input type="hidden" name="working_revision" value="{{ $template->working_revision }}">
                                     <button type="submit"
                                             class="ui-button ui-button--primary cursor-interaction" data-publish-button
-                                            @disabled(! $publishReadiness->isReady())
-                                            @if (! $publishReadiness->isReady()) aria-disabled="true" aria-describedby="course-template-publish-disabled-help" @endif>
+                                            @disabled(! $publishReadiness->isReady() || $publishUnchanged)
+                                            @if (! $publishReadiness->isReady()) aria-disabled="true" aria-describedby="course-template-publish-disabled-help"
+                                            @elseif ($publishUnchanged) aria-disabled="true" aria-describedby="course-template-publish-change" @endif>
                                         <x-backend-icon name="upload" class="ui-icon" />{{ __('lf.LF_course_template_publish_action') }}
                                     </button>
                                 </form>
@@ -391,11 +396,15 @@
                         </div>
                     </dl>
                     @if ($currentVersion)
-                        <p @class(['ui-publish__change', 'is-unchanged' => $publishUnchanged]) data-publish-change="{{ $publishUnchanged ? 'none' : 'pending' }}">
+                        <p id="course-template-publish-change" @class(['ui-publish__change', 'is-unchanged' => $publishUnchanged]) data-publish-change="{{ $publishUnchanged ? 'none' : 'pending' }}">
                             <x-backend-icon :name="$publishUnchanged ? 'check' : 'clock'" class="ui-icon" />
-                            {{ $publishUnchanged
-                                ? __('lf.LF_course_template_publish_no_changes', ['version' => $currentVersion->version_number])
-                                : __('lf.LF_course_template_publish_changes_pending', ['version' => $currentVersion->version_number]) }}
+                            {{ match (true) {
+                                $publishUnchanged => __('lf.LF_course_template_publish_no_changes', ['version' => $currentVersion->version_number]),
+                                $republishedQuizzes->isNotEmpty() => __('lf.LF_course_template_publish_quiz_republished', [
+                                    'version' => $currentVersion->version_number, 'quizzes' => $republishedQuizzes->implode(', '),
+                                ]),
+                                default => __('lf.LF_course_template_publish_changes_pending', ['version' => $currentVersion->version_number]),
+                            } }}
                         </p>
                     @endif
                     @if ($canPublish && ! $publishReadiness->isReady())
@@ -428,9 +437,12 @@
                                             <strong>{{ __($readinessIssueTitleKey($issue)) }}</strong>
                                             <span>{{ $issue->message() }}</span>
                                         </div>
-                                        <a class="ui-button ui-button--outline cursor-interaction" href="{{ $issue->targetUrl($routePrefix, (int) $template->id) }}">
-                                            <x-backend-icon :name="$issue->code === 'template_teacher_missing' ? 'users' : 'square-pen'" class="ui-icon" />{{ __($readinessIssueActionKey($issue)) }}
-                                        </a>
+                                        {{-- An archived Template is read-only: no fix to offer. --}}
+                                        @unless ($template->status === 'archived')
+                                            <a class="ui-button ui-button--outline cursor-interaction" href="{{ $issue->targetUrl($routePrefix, (int) $template->id) }}">
+                                                <x-backend-icon :name="$issue->code === 'template_teacher_missing' ? 'users' : 'square-pen'" class="ui-icon" />{{ __($readinessIssueActionKey($issue)) }}
+                                            </a>
+                                        @endunless
                                     </li>
                                 @endforeach
                             </ol>

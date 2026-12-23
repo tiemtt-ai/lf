@@ -1612,8 +1612,8 @@ class CourseTemplateActivityManagementTest extends TestCase
             ->assertOk()
             ->assertSeeText('Thêm hoạt động')
             ->assertSee('data-ui-row-delete', false)
-            ->assertSee('data-confirm-title="Xoá hoạt động?"', false)
-            ->assertSee('data-confirm-message="Hoạt động «UI Activity» sẽ bị xoá vĩnh viễn cùng tệp đính kèm và không thể hoàn tác."', false)
+            ->assertSee('data-confirm-title="Xóa hoạt động?"', false)
+            ->assertSee('data-confirm-message="Hoạt động «UI Activity» sẽ bị xóa và không thể hoàn tác. Tệp đính kèm (nếu có) vẫn còn trong Thư viện Media."', false)
             ->assertDontSeeText('Bạn có chắc chắn muốn xóa Activity này không?');
 
         $response = $this->actingAs($admin)
@@ -1883,7 +1883,7 @@ class CourseTemplateActivityManagementTest extends TestCase
             ->assertSee('placeholder="Nhập tên hoạt động"', false)
             ->assertSee('placeholder="Nhập mô tả hoạt động"', false)
             ->assertSee('placeholder="Ví dụ: 15"', false)
-            ->assertSee('Chọn Activity điều kiện');
+            ->assertSee('Chọn hoạt động điều kiện');
 
         $this->assertActivityTypeSelector($createResponse->getContent());
         $this->assertSame(
@@ -2396,5 +2396,17 @@ class CourseTemplateActivityManagementTest extends TestCase
         libxml_use_internal_errors($previous);
 
         return new \DOMXPath($document);
+    }
+
+    public function test_a_file_the_server_refused_is_reported_instead_of_being_ignored(): void
+    {
+        [$customerId, $templateId, $sectionId, $lessonId] = $this->createHierarchy();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $broken = new UploadedFile(tempnam(sys_get_temp_dir(), 'lf'), 'big.pdf', 'application/pdf', UPLOAD_ERR_INI_SIZE, true);
+
+        $this->actingAs($admin)->post($this->activityCollectionUrl('admin', $templateId, $sectionId, $lessonId), $this->validActivityData([
+            'activity_document_file' => $broken,
+        ]))->assertSessionHasErrors('activity_document_file');
+        $this->assertSame(0, DB::table('core_course_template_activities')->count());
     }
 }

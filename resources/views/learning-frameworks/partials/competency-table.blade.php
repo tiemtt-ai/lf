@@ -37,6 +37,11 @@
                     @if ($node->description_snapshot)
                         <span class="ui-caption ui-framework-description">{{ $node->description_snapshot }}</span>
                     @endif
+                    @if ($canEdit && $definition && trim((string) $definition->description) !== trim((string) $node->description_snapshot))
+                        <span class="ui-caption ui-framework-description" data-lf-description-next>{{ trim((string) $definition->description) !== ''
+                            ? __('lf.LF_learning_simple_description_next', ['text' => $definition->description])
+                            : __('lf.LF_learning_simple_description_next_none') }}</span>
+                    @endif
                 </td>
                 <td class="mk-text-cell ui-framework-code" data-label="{{ __('lf.LF_learning_code') }}">{{ $node->code_snapshot }}</td>
                 <td class="ux-action-cell" data-label="{{ __('lf.LF_learning_type') }}">

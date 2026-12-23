@@ -108,6 +108,12 @@ class UploadLimit
         return self::formatNumber($kilobytes).' KB';
     }
 
+    /** The size of a stored file, in the unit a person would use. */
+    public static function fileSize(int|string|null $bytes): string
+    {
+        return self::humanReadable(max(1, (int) ceil(((int) $bytes) / 1024)));
+    }
+
     public static function formatList(array $formats): string
     {
         return collect($formats)

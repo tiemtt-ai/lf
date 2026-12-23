@@ -86,7 +86,7 @@
                             data-ui-empty-label="{{ __('lf.LF_course_template_index_no_options') }}"
                             data-ui-clear-label="{{ __('lf.LF_course_product_common_clear_filters') }}">
                         <option value="">{{ __('lf.LF_course_product_common_all_visibility') }}</option>
-                        @foreach (['public', 'private', 'hidden'] as $productVisibility)
+                        @foreach (['public', 'hidden'] as $productVisibility)
                             <option value="{{ $productVisibility }}" @selected($visibility === $productVisibility)>
                                 {{ __('lf.LF_course_product_common_visibility_'.$productVisibility) }}
                             </option>
@@ -174,10 +174,10 @@
                             @endif
                         </td>
                         <td class="mk-text-cell" data-label="{{ __('lf.LF_course_product_common_price') }}">
-                            {{ number_format((float) $product->price, 0) }} {{ $product->currency }}
+                            {{ \App\Services\TenantCourseCatalogService::money($product->price, $product->currency) }}
                         </td>
                         <td class="mk-text-cell" data-label="{{ __('lf.LF_course_product_common_visibility') }}">
-                            {{ __('lf.LF_course_product_common_visibility_'.$product->visibility) }}
+                            {{ __('lf.LF_course_product_common_visibility_'.($product->visibility === 'public' ? 'public' : 'hidden')) }}
                         </td>
                         <td class="ux-action-cell" data-label="{{ __('lf.LF_course_product_common_status') }}">
                             <span class="ui-status ui-status--{{ $product->status }}">{{ __('lf.LF_course_product_common_'.$product->status) }}</span>

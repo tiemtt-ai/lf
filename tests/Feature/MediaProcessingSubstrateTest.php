@@ -2264,7 +2264,7 @@ class MediaProcessingSubstrateTest extends TestCase
             ->assertSee('name="speech_to_text"', false)
             ->assertSee('checked', false)
             ->assertSeeText('Phiên âm tự động')
-            ->assertSeeText('Không bật: hệ thống chỉ lưu và quét an toàn file');
+            ->assertSeeText('Không bật: hệ thống chỉ lưu và quét an toàn tệp');
     }
 
     public function test_video_form_shows_opt_in_and_named_qualification_status(): void
@@ -2576,7 +2576,7 @@ class MediaProcessingSubstrateTest extends TestCase
         $runner->shouldReceive('run')->once()->andReturn("Pages: 500\n");
         $this->app->instance(DocumentProcessRunner::class, $runner);
 
-        $message = 'PDF có 500 trang. Hệ thống chỉ hỗ trợ tối đa 100 trang cho bước trích xuất text/OCR, dù có hoặc không bật Docling. Tệp cũng phải không vượt quá 1 GB. Vui lòng chia tài liệu thành các phần nhỏ hơn.';
+        $message = 'PDF có 500 trang, vượt giới hạn 100 trang. Hãy chia thành các tệp nhỏ hơn.';
 
         $this->actingAs($this->admin)
             ->post($this->activityUrl($templateId, $lessonId), $this->documentActivityPayload())

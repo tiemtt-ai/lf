@@ -12,6 +12,11 @@ Route::get('/media', [MediaFileController::class, 'index'])
 Route::get('/media/picker', [MediaFileController::class, 'picker'])
     ->name('media.picker');
 
+// One Media opened from the library or a picker: checks access, then goes to a fresh signed URL.
+Route::get('/media/{id}/preview', [MediaFileController::class, 'preview'])
+    ->whereNumber('id')
+    ->name('media.preview');
+
 Route::get('/media/cleanup/status', [MediaFileController::class, 'cleanupStatus'])
     ->name('media.cleanup-status');
 

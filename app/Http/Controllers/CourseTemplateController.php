@@ -21,6 +21,7 @@ use App\Services\TrustedVideoUrlService;
 use App\Support\AuditLog;
 use App\Support\CourseTemplateEditable;
 use App\Support\CourseTemplateStatus;
+use App\Support\CourseTemplateWorkingRevision;
 use App\Support\CourseType;
 use App\Support\ListReturnUrl;
 use App\Support\TenantContext;
@@ -103,9 +104,12 @@ class CourseTemplateController extends Controller
         $blockers = $this->deletionBlockers($customerId, $templates->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all());
         $templates->getCollection()->each(function (object $template) use ($blockers): void {
             $reasons = $blockers[(int) $template->id] ?? [];
-            $template->delete_blocker = $reasons === []
-                ? ($this->mayDeleteTemplate($template) ? null : __('lf.LF_course_template_delete_blocked_not_creator'))
-                : $this->deletionBlockMessage($reasons);
+            // Who may delete comes first: an emptied Template would still be refused to a teacher.
+            $template->delete_blocker = match (true) {
+                ! $this->mayDeleteTemplate($template) => __('lf.LF_course_template_delete_blocked_not_creator'),
+                $reasons !== [] => $this->deletionBlockMessage($reasons),
+                default => null,
+            };
         });
 
         return view('course-templates.index', [
@@ -253,6 +257,10 @@ class CourseTemplateController extends Controller
         $currentVersion = (clone $versionsQuery)
             ->where('versions.is_current', true)
             ->first();
+        // Read only while the draft itself is unchanged: then a quiz published again is the one thing left to publish.
+        $republishedQuizzes = $currentVersion && (int) $currentVersion->source_working_revision === (int) $template->working_revision
+            ? $this->publishingService->republishedQuizTitles($customerId, (int) $currentVersion->id)
+            : collect();
         $publishGraph = $this->readinessService->load($customerId, $id);
         $publishReadiness = $this->readinessService->evaluate(
             $customerId,
@@ -281,6 +289,7 @@ class CourseTemplateController extends Controller
             'latestVersion' => $latestVersion,
             'currentVersion' => $currentVersion,
             'publishReadiness' => $publishReadiness,
+            'republishedQuizzes' => $republishedQuizzes,
             'learningMappingState' => $learningMappingState,
             'aiAuthoring' => $aiAuthoring,
             'categories' => $this->categories(),
@@ -397,8 +406,13 @@ class CourseTemplateController extends Controller
         $presentation = $this->versionDetailPresenter->present($versionId, $lessons, $activitiesByLesson->flatten(1));
         $templateMedia = $this->versionMediaPresenter->present($version);
 
+        $currentRevision = DB::table('core_course_template_versions')->where('customer_id', $customerId)
+            ->where('template_id', $templateId)->where('is_current', true)->value('source_working_revision');
+
         return view('course-template-versions.show', [
             'template' => $template,
+            // Copying a Version into the draft replaces it: warn when the draft holds changes no Version has.
+            'draftHasUnpublishedChanges' => $currentRevision === null || (int) $currentRevision !== (int) $template->working_revision,
             'version' => $version,
             'sections' => $sections,
             'directLessons' => $lessons->filter(
@@ -410,6 +424,14 @@ class CourseTemplateController extends Controller
                 )
                 ->groupBy('version_section_id'),
             'activitiesByLesson' => $activitiesByLesson,
+            'frozenQuizzes' => DB::table('core_assessment_quiz_versions')->where('customer_id', $customerId)
+                ->whereIn('id', $activitiesByLesson->flatten(1)->pluck('assessment_quiz_version_id_snapshot')->filter()->unique())
+                ->get(['id', 'title', 'version_no'])->keyBy('id'),
+            'prerequisiteTitles' => DB::table('core_course_template_version_lesson_prerequisites as links')
+                ->join('core_course_template_version_lessons as lessons', 'lessons.id', '=', 'links.prerequisite_version_lesson_id')
+                ->where('links.customer_id', $customerId)->where('lessons.customer_id', $customerId)
+                ->whereIn('links.version_lesson_id', $lessons->pluck('id'))
+                ->orderBy('links.sort_order')->get(['links.version_lesson_id', 'lessons.title_snapshot'])->groupBy('version_lesson_id'),
             'templateVersionMedia' => $templateMedia,
             // ADR-0029: the competency links this Version published, wrong ones marked.
             'learningLinks' => Schema::hasTable('core_learning_node_mappings')
@@ -510,10 +532,7 @@ class CourseTemplateController extends Controller
 
             $values = $this->withoutMissingSeoValues(
                 $request,
-                $this->templateValues($validated, [
-                    'working_revision' => (int) $locked->working_revision + 1,
-                    'updated_at' => now(),
-                ])
+                $this->templateValues($validated, ['updated_at' => now()])
             );
 
             DB::table('core_course_templates')
@@ -522,6 +541,13 @@ class CourseTemplateController extends Controller
                 ->update($values);
 
             $this->syncIntroductionMedia($request, $id, $validated);
+
+            // Only a change to what a Version snapshots moves the revision: saving the form unchanged, or changing
+            // the status or the order, must not offer an identical Version for publishing.
+            $saved = DB::table('core_course_templates')->where('customer_id', $customerId)->where('id', $id)->first();
+            if ($this->snapshotFieldsChanged($locked, $saved)) {
+                CourseTemplateWorkingRevision::bump($customerId, $id);
+            }
         });
 
         if ($request->expectsJson()) {
@@ -934,6 +960,28 @@ class CourseTemplateController extends Controller
         ], $extra);
     }
 
+    /** Whether a save changed any Template field that CourseTemplatePublishingService copies into a Version. */
+    private function snapshotFieldsChanged(object $before, object $after): bool
+    {
+        // `scheduled` and `blended` are one type (ADR-0022 Amendment 1.1).
+        if (! CourseType::same($before->course_type, $after->course_type)) {
+            return true;
+        }
+
+        foreach ([
+            'category_id', 'title', 'short_description', 'description', 'publisher_name',
+            'intro_image_media_file_id', 'intro_video_source', 'intro_video_media_file_id', 'intro_video_embed_url',
+            'intro_video_provider', 'intro_document_media_file_id', 'difficulty_level', 'estimated_minutes_per_lesson',
+            'estimated_lesson_count', 'meta_title', 'meta_description', 'meta_keywords',
+        ] as $field) {
+            if ((string) $before->{$field} !== (string) $after->{$field}) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function withoutMissingSeoValues(Request $request, array $values): array
     {
         foreach (['meta_title', 'meta_description', 'meta_keywords'] as $field) {
@@ -1152,7 +1200,7 @@ class CourseTemplateController extends Controller
                 $structuredUsage = $structuredUsages->get($activity->id);
                 if ($structuredUsage !== null) {
                     $structuredJob = $structuredJobs->get($structuredUsage->media_file_id);
-                    $activity->structured_extraction_status = $structuredJob?->status
+                    $activity->structured_extraction_status = $this->jobStatus($structuredJob)
                         ?? (now()->subMinutes(2)->lte($structuredUsage->created_at) ? 'initializing' : 'absent');
                     $activity->structured_extraction_error_code = $structuredJob?->error_code;
                 }
@@ -1176,7 +1224,7 @@ class CourseTemplateController extends Controller
                         [$activity->speech_to_text_status, $activity->speech_to_text_error_code]
                             = $this->aggregateVideoProcessingStatus($videoJobs->get($speechUsage->media_file_id, collect()));
                     } else {
-                        $activity->speech_to_text_status = $speechJob?->status
+                        $activity->speech_to_text_status = $this->jobStatus($speechJob)
                             ?? (! $speechToTextEligible ? 'unqualified' : 'absent');
                         $activity->speech_to_text_error_code = $speechJob?->error_code;
                     }
@@ -1206,8 +1254,11 @@ class CourseTemplateController extends Controller
                 }
 
                 if ($media && $media->status === 'ready') {
-                    $activity->view_url = $this->mediaService
-                        ->generateSignedUrl((int) $media->id);
+                    // A route, not a signed URL: those expire in minutes, and this page stays open much longer.
+                    $activity->view_url = route(
+                        $this->routePrefix(request()).'.activities.media.preview',
+                        [$activity->template_id, $activity->id, $activity->activity_type, $media->id]
+                    );
                     $activity->view_kind = 'media';
                     $activity->view_mime_type = $media->mime_type;
                     $activity->view_behavior = in_array(
@@ -1230,12 +1281,18 @@ class CourseTemplateController extends Controller
             ->groupBy('template_lesson_id');
     }
 
+    /** A cancelled job (the file was detached before it ran) will never run: read as no job at all. */
+    private function jobStatus(?object $job): ?string
+    {
+        return $job === null || $job->status === 'cancelled' ? null : $job->status;
+    }
+
     /** @return array{string, ?string} */
     private function aggregateVideoProcessingStatus(Collection $jobs): array
     {
         $byType = $jobs->keyBy('job_type');
         $speech = $byType->get('speech_to_text');
-        if ($speech === null) {
+        if ($this->jobStatus($speech) === null) {
             return ['absent', null];
         }
         foreach (['speech_to_text', 'frame_ocr', 'caption'] as $type) {
@@ -1254,6 +1311,10 @@ class CourseTemplateController extends Controller
             && $byType->get('caption')?->status === 'ready'
             && ($byType->get('frame_ocr') === null || $byType->get('frame_ocr')->status === 'ready')) {
             return ['ready', null];
+        }
+        // A step of the chain was cancelled and nothing is left to run: waiting for it would never end.
+        if ($jobs->contains(fn (object $job): bool => $job->status === 'cancelled')) {
+            return ['absent', null];
         }
 
         return ['pending', null];

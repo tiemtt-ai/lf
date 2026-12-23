@@ -328,7 +328,8 @@ INT UNSIGNED DEFAULT 1
 
 Revision counter của working draft để hỗ trợ optimistic editing/audit.
 
-Không phải published Template Version.
+Không phải published Template Version. Lưu form mà không đổi dữ liệu Version sao chép
+thì giữ nguyên số.
 
 ### status
 

@@ -148,7 +148,7 @@ Tên danh mục.
 
 VARCHAR(255)
 
-Slug dùng cho URL.
+Slug dùng cho URL. Hệ thống tự đặt từ tên; trùng thì thêm số (`toan-2`).
 
 ### description
 

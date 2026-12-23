@@ -27,6 +27,16 @@
              },
          }">
         {{-- UI Kit header and saved information; the published content below mirrors the authoring Content tab. --}}
+        <div class="lf-admin-ui"><x-ui-list-toasts /></div>
+        {{-- A refused action on this page (e.g. copy into the draft) says why; the link dialog's own error sits in its section. --}}
+        @php
+            $pageErrors = collect($errors->getMessages())->except('invalidation_reason')->flatten()->unique();
+        @endphp
+        @if ($pageErrors->isNotEmpty())
+            <div class="lf-admin-ui"><div class="ui-banner" role="alert" data-version-errors>
+                <span class="ui-banner__text">{{ $pageErrors->implode(' ') }}</span>
+            </div></div>
+        @endif
         <div class="lf-admin-ui lf-admin-ui--list ui-version">
             <section class="mk-section" aria-labelledby="course-version-title">
                 <div class="ui-summary-head ui-version__head">
@@ -53,7 +63,7 @@
                     @if ($template->status !== 'archived' && in_array($version->status, ['published', 'deprecated', 'archived'], true))
                         <form method="POST"
                               action="{{ route('admin.course-templates.versions.duplicate-to-draft', ['templateId' => $template->id, 'versionId' => $version->id]) }}"
-                              data-lf-confirm="{{ __('lf.LF_course_template_duplicate_confirm_named', ['version' => $version->version_number]) }}"
+                              data-lf-confirm="{{ __('lf.LF_course_template_duplicate_confirm_named', ['version' => $version->version_number]) }}{{ $draftHasUnpublishedChanges ? ' '.__('lf.LF_course_template_duplicate_confirm_unpublished') : '' }}"
                               data-lf-confirm-label="{{ __('lf.LF_course_template_duplicate_action') }}">
                             @csrf
                             <button type="submit" class="ui-button ui-button--outline cursor-interaction">

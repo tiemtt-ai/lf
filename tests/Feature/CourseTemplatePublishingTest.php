@@ -7,12 +7,15 @@ use App\Services\CourseTemplatePublishingService;
 use App\Services\CourseTemplatePublishReadinessService;
 use App\Services\MediaService;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
 
 class CourseTemplatePublishingTest extends TestCase
@@ -68,7 +71,7 @@ class CourseTemplatePublishingTest extends TestCase
         app()->setLocale('vi');
         $this->assertSame('Bài học độc lập', __('lf.LF_course_template_structure_tab_direct'));
         $this->assertSame('Chia theo phần', __('lf.LF_course_template_structure_tab_sections'));
-        $this->assertSame('Chưa có bài học trực tiếp.', __('lf.LF_version_detail_no_direct_lessons'));
+        $this->assertSame('Chưa có bài học độc lập.', __('lf.LF_version_detail_no_direct_lessons'));
         $this->assertSame('Chưa có phần học.', __('lf.LF_version_detail_no_sections'));
         $this->assertSame(
             'Phiên bản này không có nội dung được tổ chức theo phần.',
@@ -177,7 +180,7 @@ class CourseTemplatePublishingTest extends TestCase
                 ]);
             } else {
                 $statusLabel = __('lf.LF_course_template_common_'.$status);
-                $blocker = "Chỉ Course Template ở trạng thái Hoạt động mới có thể xuất bản. Trạng thái hiện tại là {$statusLabel}. Hãy đổi trạng thái trong tab Thông tin trước khi xuất bản.";
+                $blocker = $status === 'archived' ? 'Template đã lưu trữ chỉ có thể xem nên không xuất bản được.' : "Chỉ Template khóa học ở trạng thái Hoạt động mới có thể xuất bản. Trạng thái hiện tại là {$statusLabel}. Hãy đổi trạng thái trong tab Thông tin trước khi xuất bản.";
                 $readiness
                     ->assertSee('data-readiness-code="template_status"', false)
                     ->assertSeeText($blocker);
@@ -213,7 +216,7 @@ class CourseTemplatePublishingTest extends TestCase
 
         app()->setLocale('vi');
         $this->assertSame(
-            'Chỉ Course Template ở trạng thái Hoạt động mới có thể xuất bản. Trạng thái hiện tại là Bản nháp. Hãy đổi trạng thái trong tab Thông tin trước khi xuất bản.',
+            'Chỉ Template khóa học ở trạng thái Hoạt động mới có thể xuất bản. Trạng thái hiện tại là Bản nháp. Hãy đổi trạng thái trong tab Thông tin trước khi xuất bản.',
             __('lf.LF_course_template_publish_integrity_template_status', ['status' => 'Bản nháp'])
         );
         $this->assertSame('1 lỗi đang chặn xuất bản', trans_choice('lf.LF_course_template_readiness_blocked_count', 1, ['count' => 1]));
@@ -334,7 +337,7 @@ class CourseTemplatePublishingTest extends TestCase
         $archivedEdit = $this->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-templates/{$templateId}/edit")
             ->assertOk()
-            ->assertSeeText('Ngừng sử dụng')
+            ->assertSeeText('Đã lưu trữ')
             ->assertDontSee('name="status"', false)
             ->assertDontSeeText('Lưu thay đổi');
         $this->assertStringNotContainsString('/archive', $archivedEdit->getContent());
@@ -426,9 +429,7 @@ class CourseTemplatePublishingTest extends TestCase
             'course-version-lesson-title-row',
             'course-version-lesson-meta',
             'course-version-activity-meta',
-            'LF_version_detail_required_short',
             'LF_course_template_version_detail_preview',
-            'unlock_rule_snapshot',
         ] as $versionOnlyPresentation) {
             $this->assertStringNotContainsString(
                 $versionOnlyPresentation,
@@ -772,7 +773,7 @@ class CourseTemplatePublishingTest extends TestCase
             ->assertSeeText('Phiên bản 1')
             ->assertSeeText('Version Admin')
             ->assertSeeText('Đã xuất bản')
-            ->assertSeeText('Đang sử dụng');
+            ->assertSeeText('Hiện tại');
 
         $document = new \DOMDocument;
         @$document->loadHTML($historyResponse->getContent());
@@ -783,7 +784,7 @@ class CourseTemplatePublishingTest extends TestCase
         )->length);
         $this->assertSame(1, $xpath->query(
             '//table[@data-history-table]'
-            .'//tbody/tr/td[5]//span[@data-version-status="current"][normalize-space()="Đang sử dụng"]'
+            .'//tbody/tr/td[5]//span[@data-version-status="current"][normalize-space()="Hiện tại"]'
         )->length);
         $this->assertSame(0, $xpath->query(
             '//nav[contains(@class, "mk-pages")]//a[@rel="next"]'
@@ -804,7 +805,7 @@ class CourseTemplatePublishingTest extends TestCase
         )->length);
         $this->assertSame(1, $englishXpath->query(
             '//table[@data-history-table]'
-            .'//tbody/tr/td[5]//span[@data-version-status="current"][normalize-space()="In use"]'
+            .'//tbody/tr/td[5]//span[@data-version-status="current"][normalize-space()="Current"]'
         )->length);
     }
 
@@ -831,7 +832,7 @@ class CourseTemplatePublishingTest extends TestCase
         $this->assertSame(10, $firstXpath->query(
             '//table[@data-history-table]//tbody/tr'
         )->length);
-        $firstPage->assertSeeText('11 phiên bản đã phát hành');
+        $firstPage->assertSeeText('11 phiên bản đã xuất bản');
         $firstPage->assertSeeText('Hiển thị 1–10 / 11 dòng');
         $firstPage->assertSeeText('Phiên bản 11');
         $this->assertSame(0, $firstXpath->query(
@@ -857,7 +858,7 @@ class CourseTemplatePublishingTest extends TestCase
         $this->assertSame(1, $secondXpath->query(
             '//table[@data-history-table]//tbody/tr'
         )->length);
-        $secondPage->assertSeeText('11 phiên bản đã phát hành');
+        $secondPage->assertSeeText('11 phiên bản đã xuất bản');
         $secondPage->assertSeeText('Hiển thị 11–11 / 11 dòng');
         $this->assertSame('Phiên bản 1', trim($secondXpath->query(
             '//table[@data-history-table]//tbody/tr[1]/td[2]//strong'
@@ -1105,7 +1106,7 @@ class CourseTemplatePublishingTest extends TestCase
         $this->actingAs($admin)->post(
             "https://tenant-a.localhost/admin/course-templates/{$templateId}/publish"
         )->assertSessionHasErrors([
-            'publish' => 'Media của hoạt động "Missing Activity Media" (document) trong bài học "Media Error Lesson" đang thiếu, không khả dụng hoặc liên kết không đúng. Trong tab Nội dung, hãy sửa hoạt động này và tải lên hoặc chọn lại đúng tệp.',
+            'publish' => 'Media của hoạt động "Missing Activity Media" (Tài liệu) trong bài học "Media Error Lesson" đang thiếu, không khả dụng hoặc liên kết không đúng. Trong tab Nội dung, hãy sửa hoạt động này và tải lên hoặc chọn lại đúng tệp.',
         ]);
 
         $this->assertSame(
@@ -1216,7 +1217,9 @@ class CourseTemplatePublishingTest extends TestCase
         $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-templates/{$templateId}/edit?tab=publish")
             ->assertSee('data-publish-change="none"', false)
             ->assertSeeText('Không có thay đổi kể từ Phiên bản 1.')
-            ->assertSeeText('Lần xuất bản tiếp theo sẽ tạo Phiên bản 2 từ bản chỉnh sửa hiện tại.');
+            // Nothing to publish: the button is off instead of leading to a refusal.
+            ->assertDontSeeText('Lần xuất bản tiếp theo sẽ tạo Phiên bản 2 từ bản chỉnh sửa hiện tại.')
+            ->assertSee('aria-describedby="course-template-publish-change"', false);
     }
 
     public function test_readiness_reports_empty_content_and_template_media_video_state_without_foreign_details(): void
@@ -1597,6 +1600,27 @@ class CourseTemplatePublishingTest extends TestCase
         $this->actingAs($admin)->post("https://tenant-a.localhost/admin/course-templates/{$templateId}/publish")->assertSessionHasNoErrors();
         $snapshot = DB::table('core_course_template_version_activities')->where('source_template_activity_id', $activityId)->sole();
         $this->assertSame(['quiz', $quizId, $versionId], [$snapshot->activity_type, (int) $snapshot->assessment_quiz_id_snapshot, (int) $snapshot->assessment_quiz_version_id_snapshot]);
+
+        // The Version page tells which quiz version it froze and the rules of the activity.
+        $url = "https://tenant-a.localhost/admin/course-templates/{$templateId}";
+        $this->get("{$url}/versions/{$snapshot->template_version_id}")->assertOk()
+            ->assertSeeText('Đề: Final (Phiên bản 1)')->assertSeeText('Hoàn thành: Nộp bài kiểm tra');
+
+        // Nothing changed: publish is refused. A quiz published again since then is a change of its own.
+        $this->post("{$url}/publish")->assertSessionHasErrors('publish');
+        $newQuizVersion = (array) DB::table('core_assessment_quiz_versions')->where('id', $versionId)->first();
+        unset($newQuizVersion['id']);
+        $newQuizVersionId = DB::table('core_assessment_quiz_versions')->insertGetId(['version_no' => 2] + $newQuizVersion);
+        DB::table('core_assessment_quizzes')->where('id', $quizId)->update(['current_version_id' => $newQuizVersionId]);
+        $revision = DB::table('core_course_templates')->where('id', $templateId)->value('working_revision');
+        $this->get("{$url}/edit?tab=publish")->assertOk()->assertSee('data-publish-change="pending"', false)
+            ->assertSeeText('Đề kiểm tra đã xuất bản lại sau Phiên bản 1: Final.');
+        $this->post("{$url}/publish", ['working_revision' => $revision])->assertSessionHasNoErrors();
+        $this->assertSame([$versionId, $newQuizVersionId], DB::table('core_course_template_version_activities')
+            ->where('source_template_activity_id', $activityId)->orderBy('id')->pluck('assessment_quiz_version_id_snapshot')->map(fn ($id): int => (int) $id)->all());
+        $this->get("{$url}/edit?tab=publish")->assertOk()->assertSee('data-publish-change="none"', false);
+        $this->post("{$url}/publish")->assertSessionHasErrors('publish');
+        $this->assertSame(2, DB::table('core_course_template_versions')->where('template_id', $templateId)->count());
     }
 
     public function test_an_external_link_activity_freezes_its_https_link_and_duplicates_it(): void
@@ -3865,5 +3889,45 @@ class CourseTemplatePublishingTest extends TestCase
             ->where('customer_id', $customerId)
             ->where('template_id', $templateId)
             ->delete();
+    }
+
+    public function test_publish_takes_the_next_code_when_another_template_took_the_number_first(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin', 'Code Race Admin');
+        $templateId = $this->createTemplate($customerId, $admin->id, 'Race Course');
+        $this->addValidContent($customerId, $templateId, $admin->id, 'Race');
+        $revision = (int) DB::table('core_course_templates')->where('id', $templateId)->value('working_revision');
+        $attempts = 0;
+        // Stands for the unique index refusing the number, as when another Template's publish commits it first.
+        DB::connection()->beforeExecuting(function (string $sql, array $bindings) use (&$attempts): void {
+            if (str_contains($sql, 'insert into "core_course_template_versions"') && ++$attempts === 1) {
+                throw new UniqueConstraintViolationException('sqlite', $sql, $bindings,
+                    new \Exception('UNIQUE constraint failed: core_course_template_versions.customer_id, core_course_template_versions.version_code'));
+            }
+        });
+
+        $this->actingAs($admin)->post("https://tenant-a.localhost/admin/course-templates/{$templateId}/publish", ['working_revision' => $revision])
+            ->assertSessionDoesntHaveErrors();
+        $this->assertSame(2, $attempts);
+        $this->assertSame(1, DB::table('core_course_template_versions')->where('template_id', $templateId)->count());
+    }
+
+    public function test_the_version_page_shows_why_an_action_was_refused(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin', 'Refused Admin');
+        $templateId = $this->createTemplate($customerId, $admin->id, 'Refused Course');
+        $this->addValidContent($customerId, $templateId, $admin->id, 'Refused');
+        $this->actingAs($admin)->post("https://tenant-a.localhost/admin/course-templates/{$templateId}/publish", ['working_revision' => 3])->assertSessionDoesntHaveErrors();
+        $versionId = (int) DB::table('core_course_template_versions')->where('template_id', $templateId)->value('id');
+        $url = "https://tenant-a.localhost/admin/course-templates/{$templateId}/versions/{$versionId}";
+
+        $this->get($url)->assertOk()->assertDontSee('data-version-errors', false)
+            ->assertDontSee(__('lf.LF_course_template_duplicate_confirm_unpublished'));
+        $this->bumpWorkingRevision($templateId);
+        $errors = (new ViewErrorBag)->put('default', new MessageBag(['template' => ['Không chép được.']]));
+        $this->withSession(['errors' => $errors])->get($url)->assertOk()->assertSee('data-version-errors', false)->assertSeeText('Không chép được.')
+            ->assertSee(__('lf.LF_course_template_duplicate_confirm_unpublished'));
     }
 }

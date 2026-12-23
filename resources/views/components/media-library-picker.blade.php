@@ -15,24 +15,27 @@
 <section class="ui-library-view" role="region" aria-labelledby="ui-library-view-title" x-cloak
          x-data="{
              open: false, type: 'video', titles: @js($titles),
-             loading: false, keyword: '', items: [], pending: null, timer: null, seq: 0,
+             loading: false, keyword: '', items: [], counts: { all: 0, mine: 0, shared: 0 }, picked: null, pending: null, timer: null, seq: 0,
              scope: 'all', sort: 'suggested', usageOpen: null, activityName: '', phase: '', caption: '', requester: null,
              get rows() {
-                 const rows = this.items.filter(item => this.scope === 'all' || (this.scope === 'mine' ? item.mine : item.shared && ! item.mine));
+                 const rows = [...this.items];
                  const collator = new Intl.Collator(document.documentElement.lang || 'vi');
                  if (this.sort === 'name') rows.sort((a, b) => collator.compare(a.name, b.name));
                  else if (this.sort === 'used') rows.sort((a, b) => b.usage_count - a.usage_count);
                  else if (this.sort === 'new') rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
                  return rows;
              },
-             scopeCount(scope) { return this.items.filter(item => scope === 'all' || (scope === 'mine' ? item.mine : item.shared && ! item.mine)).length; },
-             get pendingItem() { return this.items.find(item => item.id === this.pending) ?? null; },
+             get partText() { return @js(__('lf.LF_media_pick_part')).replace(':shown', this.items.length).replace(':total', this.counts[this.scope]); },
+             // A choice stays while the user searches or changes the scope, even when the new list does not hold it.
+             get pendingItem() { return this.items.find(item => item.id === this.pending) ?? (this.picked?.id === this.pending ? this.picked : null); },
              initials(name) { return String(name).split(' ').filter(Boolean).map(word => word[0]).join('').slice(0, 2).toUpperCase(); },
              show(detail, requester) {
                  this.type = detail.type;
                  this.caption = detail.caption ?? '';
                  this.requester = requester ?? null;
                  this.pending = detail.chosenId ?? null;
+                 this.picked = null;
+                 this.scope = 'all';
                  this.usageOpen = null;
                  this.keyword = '';
                  this.items = [];
@@ -57,11 +60,14 @@
                  const mine = ++this.seq;
                  this.loading = true;
                  try {
-                     const response = await fetch(@js($pickerUrl) + '?type=' + this.type + '&keyword=' + encodeURIComponent(this.keyword), {
+                     const response = await fetch(@js($pickerUrl) + '?type=' + this.type + '&scope=' + this.scope + '&keyword=' + encodeURIComponent(this.keyword), {
                          headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin',
                      });
-                     const items = response.ok ? (await response.json()).items : [];
-                     if (mine === this.seq) this.items = items;
+                     const data = response.ok ? await response.json() : null;
+                     if (mine === this.seq) {
+                         this.items = data?.items ?? [];
+                         this.counts = data?.counts ?? { all: 0, mine: 0, shared: 0 };
+                     }
                  } catch (error) {
                      if (mine === this.seq) this.items = [];
                  } finally {
@@ -69,7 +75,8 @@
                  }
              },
              search() { clearTimeout(this.timer); this.timer = setTimeout(() => this.load(), 250); },
-             select(item) { this.pending = item.id; this.usageOpen = null; },
+             setScope(scope) { if (this.scope !== scope) { this.scope = scope; this.usageOpen = null; this.load(); } },
+             select(item) { this.pending = item.id; this.picked = item; this.usageOpen = null; },
              step(event, direction) {
                  const sibling = direction > 0 ? event.target.nextElementSibling : event.target.previousElementSibling;
                  sibling?.focus();
@@ -119,10 +126,10 @@
         </div>
         <div class="ui-tabs ui-library-pick__tabs" role="tablist" aria-label="{{ __('lf.LF_media_pick_scope_label') }}">
             @foreach (['all', 'mine', 'shared'] as $scopeKey)
-                <button type="button" role="tab" class="ui-tabs__tab cursor-interaction" x-on:click="scope = '{{ $scopeKey }}'"
+                <button type="button" role="tab" class="ui-tabs__tab cursor-interaction" x-on:click="setScope('{{ $scopeKey }}')"
                         x-bind:aria-selected="(scope === '{{ $scopeKey }}').toString()">
                     {{ __('lf.LF_media_pick_scope_'.$scopeKey) }}
-                    <span class="ui-library-pick__tab-count" x-show="! loading" x-text="scopeCount('{{ $scopeKey }}')"></span>
+                    <span class="ui-library-pick__tab-count" x-show="! loading" x-text="counts.{{ $scopeKey }}"></span>
                 </button>
             @endforeach
         </div>
@@ -144,6 +151,7 @@
             <strong>{{ __('lf.LF_media_pick_empty_title') }}</strong>
             <span class="ui-caption">{{ __('lf.LF_media_pick_empty_hint') }}</span>
         </div>
+        <p class="ui-caption ui-library-pick__part" role="status" x-show="! loading && items.length > 0 && items.length < counts[scope]" x-text="partText" data-library-part></p>
         <div class="ui-library-pick__list" role="radiogroup" aria-labelledby="ui-library-view-title" x-show="! loading">
             <template x-for="item in rows" x-bind:key="item.id">
                 <div class="ui-library-pick__item" role="radio" tabindex="0"

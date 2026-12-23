@@ -10,6 +10,7 @@ use App\Services\MediaThumbnailPresenter;
 use App\Services\ShareRecipients;
 use App\Services\UserAvatarService;
 use App\Support\TenantContext;
+use App\Support\UploadLimit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +36,9 @@ class MediaFileController extends Controller
     private const FILTER_TYPES = ['image', 'video', 'audio', 'document'];
 
     private const USAGE_STATUSES = ['in_use', 'unused'];
+
+    /** How many Media the library picker lists at once. */
+    private const PICKER_LIMIT = 30;
 
     public function __construct(
         private readonly MediaService $mediaService,
@@ -265,11 +269,15 @@ class MediaFileController extends Controller
                 $queryRefs[] = 'course_template_version:'.$id;
             }
         }
-        $mediaFiles = $this->mediaQuery($customerId, $fileType, $keyword, $ownerType, $usageStatus, $queryRefs, $teacherId, $source, $share)
+        $listQuery = $this->mediaQuery($customerId, $fileType, $keyword, $ownerType, $usageStatus, $queryRefs, $teacherId, $source, $share)
             ->orderByDesc('media_files.created_at')
-            ->orderByDesc('media_files.id')
-            ->paginate(10)
-            ->withQueryString();
+            ->orderByDesc('media_files.id');
+        $mediaFiles = (clone $listQuery)->paginate(10);
+        // Deleting the last rows of the last page leaves its number in the URL: show the page that is now the last one.
+        if ($mediaFiles->isEmpty() && $mediaFiles->currentPage() > 1) {
+            $mediaFiles = (clone $listQuery)->paginate(10, ['*'], 'page', $mediaFiles->lastPage());
+        }
+        $mediaFiles->withQueryString();
 
         $usageGroups = $this->usageGroups($customerId, $mediaFiles->getCollection()->pluck('id'), $teacherId);
         $shareStates = $this->shares->stateFor($customerId, $mediaFiles->getCollection()->pluck('id'));
@@ -329,21 +337,32 @@ class MediaFileController extends Controller
 
     /**
      * The Media a form may pick from its library (JSON): ready ones of one type, an admin from the whole tenant, a teacher from
-     * their own and what was shared with them. Newest first, 30 at most; `keyword` narrows by name.
+     * their own and what was shared with them. Newest first, 30 at most; `keyword` narrows by name and `scope` to the
+     * user's own or shared ones. `counts` are the real totals of each scope, so the picker can say when it shows only a part.
      */
     public function picker(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'type' => ['required', 'string', 'in:image,video,audio,document'],
             'keyword' => ['nullable', 'string', 'max:100'],
+            'scope' => ['nullable', 'string', 'in:all,mine,shared'],
         ]);
+        $scope = $validated['scope'] ?? 'all';
         $customerId = $this->customerId();
         $teacherId = $this->teacherId();
         $keyword = trim((string) ($validated['keyword'] ?? ''));
 
-        // Not used yet first (a teacher: not used by them), then the newest.
-        $rows = $this->mediaQuery($customerId, $validated['type'], $keyword !== '' ? $keyword : null, null, null, [], $teacherId)
+        // For an admin the whole tenant's library counts as their own; for a teacher `shared` is what others gave them.
+        $inScope = fn (string $scope) => $this->mediaQuery($customerId, $validated['type'], $keyword !== '' ? $keyword : null, null, null, [], $teacherId,
+            $teacherId !== null && $scope !== 'all' ? $scope : null)
             ->where('media_files.status', 'ready')
+            ->when($teacherId === null && $scope === 'shared', fn ($query) => $query->whereRaw('1 = 0'));
+        $counts = ['all' => $inScope('all')->count()];
+        $counts['mine'] = $teacherId === null ? $counts['all'] : $inScope('mine')->count();
+        $counts['shared'] = $counts['all'] - $counts['mine'];
+
+        // Not used yet first (a teacher: not used by them), then the newest.
+        $rows = $inScope($scope)
             ->when(
                 $teacherId === null,
                 fn ($query) => $query->orderByRaw('CASE WHEN COALESCE(usage_counts.usage_count, 0) = 0 THEN 0 ELSE 1 END'),
@@ -353,13 +372,13 @@ class MediaFileController extends Controller
                 )
             )
             ->orderByDesc('media_files.created_at')->orderByDesc('media_files.id')
-            ->limit(30)->get();
+            ->limit(self::PICKER_LIMIT)->get();
         // Where each one is used: a teacher only hears about their own uses, as on the library page.
         $usageGroups = $this->usageGroups($customerId, $rows->pluck('id'), $teacherId);
         $shareStates = $this->shares->stateFor($customerId, $rows->pluck('id'));
         $ownerTypeOptions = $this->ownerTypeOptions($customerId);
 
-        return response()->json(['items' => $rows->map(function (object $row) use ($teacherId, $usageGroups, $shareStates, $ownerTypeOptions): array {
+        return response()->json(['counts' => $counts, 'items' => $rows->map(function (object $row) use ($teacherId, $usageGroups, $shareStates, $ownerTypeOptions): array {
             $mine = $teacherId === null || (int) $row->uploaded_by === $teacherId;
             $share = $shareStates[(int) $row->id];
             $usages = $usageGroups->get((int) $row->id, collect())->map(fn (object $usage): string => match ($usage->owner_type) {
@@ -374,7 +393,7 @@ class MediaFileController extends Controller
                 'id' => (int) $row->id,
                 'name' => (string) $row->display_name,
                 'file' => (string) $row->original_name,
-                'size' => number_format(((int) $row->file_size_bytes) / 1024, 1).' KB',
+                'size' => UploadLimit::fileSize($row->file_size_bytes),
                 'note' => (string) ($row->share_note ?? ''),
                 'source' => $teacherId !== null && ! $mine
                     ? __('lf.LF_media_source_shared_by', ['name' => $row->uploaded_by_name ?? '—'])
@@ -396,7 +415,7 @@ class MediaFileController extends Controller
                 'duration_seconds' => $row->duration_seconds ? (int) $row->duration_seconds : null,
                 // An image is chosen by sight (its thumbnail in the list and in the form tile it fills); audio and video
                 // can be played from the tile before saving.
-                'preview' => in_array($row->file_type, ['image', 'audio', 'video'], true) ? (string) $this->mediaService->generateSignedUrl((int) $row->id) : '',
+                'preview' => in_array($row->file_type, ['image', 'audio', 'video'], true) ? (string) $this->previewUrl($row) : '',
                 'mime' => (string) ($row->mime_type ?? ''),
                 'usage_count' => $usages->count(),
                 'usages_all' => $places->take(10)->all(),
@@ -970,7 +989,22 @@ class MediaFileController extends Controller
             return null;
         }
 
-        return $this->mediaService->generateSignedUrl((int) $mediaFile->id);
+        // Not the signed URL itself: that one expires in minutes, while a list or a form can stay open for an hour.
+        return route($this->routePrefix().'.media.preview', ['id' => (int) $mediaFile->id]);
+    }
+
+    /** Opens a ready Media the user may see in the library, through a signed URL made at that moment. */
+    public function preview(int $id): RedirectResponse
+    {
+        $customerId = $this->customerId();
+        $teacherId = $this->teacherId();
+        $visible = DB::table('media_files')->where('customer_id', $customerId)->where('id', $id)->where('status', 'ready')
+            ->where(fn ($query) => UserAvatarService::excludeFrom($query, $customerId))
+            ->when($teacherId !== null, fn ($query) => $query->whereIn('id', $this->shares->visibleToTeacher($customerId, $teacherId)->select('media_files.id')))
+            ->exists();
+        abort_unless($visible, 404);
+
+        return redirect()->away($this->mediaService->generateSignedUrl($id))->header('Cache-Control', 'no-store, private');
     }
 
     private function normalizedTab(Request $request): string

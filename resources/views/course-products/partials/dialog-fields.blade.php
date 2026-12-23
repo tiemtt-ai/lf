@@ -12,6 +12,8 @@
     if ($selectedStatus === 'active' && ! ($hasActiveCourseVersion ?? false)) {
         $selectedStatus = 'draft';
     }
+    // `private` is a stored value with the effect of `hidden`: neither is on the learner catalogue.
+    $selectedVisibility = old('visibility', $formProduct?->visibility ?? 'public') === 'public' ? 'public' : 'hidden';
     $customDescription = (bool) old('uses_custom_description', $formProduct?->uses_custom_description ?? false);
     $customMedia = (bool) old('uses_custom_intro_media', $formProduct?->uses_custom_intro_media ?? false);
     $promotion = (bool) old('promotion_enabled', $formProduct?->promotion_enabled ?? false);
@@ -25,7 +27,7 @@
 @endphp
 
 <div x-on:ui-media-preview="openPreview($event.detail)" x-data="{
-    savedVideoSource: @js($formProduct?->intro_video_source), videoFileChosen: false,
+    savedVideoSource: @js($formProduct?->intro_video_source === 'upload' && ! $formProduct?->intro_video_media_file_id ? null : $formProduct?->intro_video_source), videoFileChosen: false,
     embedUrl: @js($formProduct?->intro_video_source === 'embed' ? (string) $formProduct?->intro_video_embed_url : ''),
     previewOpen: false, preview: { name: '', url: '', mimeType: '', mediaType: '' },
     openPreview(detail) {
@@ -124,13 +126,20 @@
             this.discountDisplay = this.formatMoneyInput(this.discount)
             return
         }
-        this.discount = String(value ?? '').replace(/[^\d.]/g, '')
-        if (this.discountType === 'percentage' && Number(this.discount) > 100) this.discount = '100'
-        this.discountDisplay = this.discount
+        this.discount = this.normalizePercent(value)
+        this.discountDisplay = this.formatPercent(this.discount)
     },
+    {{-- A percentage has no thousands: both the comma and the dot are its decimal mark (12,5 is 12.5, never 125). --}}
+    normalizePercent(value) {
+        const [whole, ...fraction] = String(value ?? '').replace(/,/g, '.').replace(/[^\d.]/g, '').split('.')
+        const percent = fraction.length ? `${whole || '0'}.${fraction.join('').slice(0, 2)}` : whole
+        return this.discountType === 'percentage' && Number(percent) > 100 ? '100' : percent
+    },
+    formatPercent(value) { return this.moneyLocale() === 'vi-VN' ? value.replace('.', ',') : value },
     refreshMoneyDisplays() {
         this.priceDisplay = this.formatMoneyInput(this.price)
-        this.discountDisplay = this.discountType === 'fixed_amount' ? this.formatMoneyInput(this.discount) : this.discount
+        if (this.discountType !== 'fixed_amount' && this.discount !== '') this.discount = this.normalizePercent(String(Number(this.discount)))
+        this.discountDisplay = this.discountType === 'fixed_amount' ? this.formatMoneyInput(this.discount) : this.formatPercent(this.discount)
     },
     formatDateTime(value) {
         if (!value) return ''
@@ -552,7 +561,7 @@
 
             <div class="ui-note-card ui-field--full" aria-live="polite">
                 <p class="ui-note-card__title">{{ __('lf.LF_product_v2_selling_price') }}</p>
-                <p class="ui-note-card__text"><strong><span x-text="formatMoney(sellingPrice())"></span> <span x-text="currency"></span></strong><span x-show="promotion && discountType && Number(discount || 0) > 0" x-cloak> · {{ __('lf.LF_product_v2_save') }} <span x-text="formatMoney(discountAmount())"></span> <span x-text="currency"></span><span x-show="discountType === 'percentage'"> · <span x-text="`${Number(discount || 0)}%`"></span></span></span></p>
+                <p class="ui-note-card__text"><strong><span x-text="formatMoney(sellingPrice())"></span> <span x-text="currency"></span></strong><span x-show="promotion && discountType && Number(discount || 0) > 0" x-cloak> · {{ __('lf.LF_product_v2_save') }} <span x-text="formatMoney(discountAmount())"></span> <span x-text="currency"></span><span x-show="discountType === 'percentage'"> · <span x-text="`${formatPercent(String(Number(discount || 0)))}%`"></span></span></span></p>
             </div>
 
             <div class="ui-modal__row-break" aria-hidden="true"></div>
@@ -576,12 +585,25 @@
                         <option value="{{ $statusOption }}" @selected($selectedStatus === $statusOption) @disabled($statusOption === 'active' && ! ($hasActiveCourseVersion ?? false))>{{ __('lf.LF_course_product_common_'.$statusOption) }}</option>
                     @endforeach
                 </select>
-                @if(! ($hasActiveCourseVersion ?? false))
+                @if(! $formProduct)
+                    <span class="ui-field__hint">{{ __('lf.LF_product_v2_new_is_draft') }}</span>
+                @elseif(! ($hasActiveCourseVersion ?? false) && $formProduct->status !== 'archived')
                     <span class="ui-field__hint">{{ __('lf.LF_product_v2_attach_before_activation') }}</span>
                 @endif
-                @if($formProduct && ! in_array('draft', $allowedStatuses ?? [], true) && $formProduct->status !== 'draft')
+                @if($formProduct && ! in_array('draft', $allowedStatuses ?? [], true) && ! in_array($formProduct->status, ['draft', 'archived'], true))
                     <span class="ui-field__hint">{{ __('lf.LF_product_status_used_draft_help') }}</span>
                 @endif
+            </div>
+
+            <div class="ui-field">
+                <label class="ui-field__label" for="product-form-visibility">{!! $star !!}{{ __('lf.LF_course_product_common_visibility') }}</label>
+                <select id="product-form-visibility" name="visibility" data-ui-kit-select required
+                        data-ui-empty-label="{{ __('lf.LF_course_template_index_no_options') }}">
+                    @foreach(['public', 'hidden'] as $visibilityOption)
+                        <option value="{{ $visibilityOption }}" @selected($selectedVisibility === $visibilityOption)>{{ __('lf.LF_course_product_common_visibility_'.$visibilityOption) }}</option>
+                    @endforeach
+                </select>
+                <span class="ui-field__hint">{{ __('lf.LF_course_product_visibility_help') }}</span>
             </div>
 
             <label class="ui-switch-row ui-product-featured">

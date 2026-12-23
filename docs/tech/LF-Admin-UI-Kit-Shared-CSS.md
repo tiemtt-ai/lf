@@ -975,6 +975,10 @@ chưa lưu?", text "Bạn có thay đổi chưa lưu. Nếu đóng bây giờ, c
 category and template popups. Verification: Node 228 tests (confirm flow, 5 mutations killed), PHP limits tests, browser
 check of the layout, the hints (500 MB / 1 GB / 500 MB) and the confirmation. Not verified: a real 1 GB upload.
 
+Change confirmation (2026-12-22): a field whose change clears other data carries `data-ui-confirm-change` (the message),
+`data-ui-confirm-initial` (the saved value), `data-ui-confirm-title` and `data-ui-confirm-label`. On save, a value other than
+the initial one asks through `window.LFConfirm` first; Cancel keeps the form open and sends nothing. Used by Loại khóa học.
+
 ### Template popup: embedded video as a tile — 2026-10-20
 
 Owner asked for the embedded video to look like the media tiles. The popup row is now: image | video (upload) | **embed video** |

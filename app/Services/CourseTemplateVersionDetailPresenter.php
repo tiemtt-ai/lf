@@ -39,8 +39,8 @@ class CourseTemplateVersionDetailPresenter
                 default => __('lf.LF_version_detail_unlock_invalid'),
             };
             $completion = match ($activity->completion_rule) {
-                'view' => __('lf.LF_version_detail_completion_view'),
-                'watch_percent' => __('lf.LF_version_detail_completion_watch', ['threshold' => $activity->completion_threshold]),
+                'view' => __($activity->activity_type === 'audio' ? 'lf.LF_course_template_activity_common_completion_audio_view' : 'lf.LF_version_detail_completion_view'),
+                'watch_percent' => __($activity->activity_type === 'audio' ? 'lf.LF_version_detail_completion_listen' : 'lf.LF_version_detail_completion_watch', ['threshold' => $activity->completion_threshold]),
                 'submit' => __('lf.LF_version_detail_completion_submit'),
                 'pass' => __('lf.LF_version_detail_completion_pass', ['threshold' => $activity->completion_threshold]),
                 'join' => __('lf.LF_version_detail_completion_join'),

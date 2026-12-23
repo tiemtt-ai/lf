@@ -2096,4 +2096,39 @@ class CourseTemplateManagementTest extends TestCase
             $html
         );
     }
+
+    public function test_saving_without_a_change_does_not_ask_for_a_new_version(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $templateId = $this->createTemplate($customerId, 'Programming Basics', 'programming-basics');
+        $url = "https://tenant-a.localhost/admin/course-templates/{$templateId}";
+        $revision = fn (): int => (int) DB::table('core_course_templates')->where('id', $templateId)->value('working_revision');
+        $save = fn (array $data = []) => $this->actingAs($admin)->put($url, array_diff_key($this->validTemplateData($data), ['intro_image_file' => 1]))
+            ->assertSessionHasNoErrors();
+
+        $save();
+        $before = $revision();
+        $save();
+        $this->assertSame($before, $revision());
+        $save(['title' => 'Programming Basics 2']);
+        $this->assertSame($before + 1, $revision());
+    }
+
+    public function test_an_archived_template_shows_its_content_without_edit_actions(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $templateId = $this->createTemplate($customerId, 'Old Course', 'old-course');
+        DB::table('core_course_template_lessons')->insert([
+            'customer_id' => $customerId, 'template_id' => $templateId, 'title' => 'Old Lesson', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $url = "https://tenant-a.localhost/admin/course-templates/{$templateId}";
+        $lessonUrl = "course-templates/{$templateId}/lessons/create";
+
+        $this->actingAs($admin)->get($url.'/edit?tab=content')->assertOk()->assertSee($lessonUrl, false)->assertSee('data-ui-row-delete', false);
+        DB::table('core_course_templates')->where('id', $templateId)->update(['status' => 'archived']);
+        $this->get($url.'/edit?tab=content')->assertOk()->assertSeeText('Old Lesson')
+            ->assertDontSee($lessonUrl, false)->assertDontSee('data-ui-row-delete', false);
+    }
 }

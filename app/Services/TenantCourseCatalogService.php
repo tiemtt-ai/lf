@@ -24,11 +24,11 @@ class TenantCourseCatalogService
         private readonly LearnerMyLearningService $learning,
     ) {}
 
-    /** A price as the learner reads it: whole units for VND, two decimals otherwise. */
+    /** A price as the learner reads it: whole units for VND and KRW, two decimals otherwise. */
     public static function money(string $amount, ?string $currency): string
     {
         $vietnamese = app()->getLocale() === 'vi';
-        $decimals = strtoupper((string) $currency) === 'VND' ? 0 : 2;
+        $decimals = in_array(strtoupper((string) $currency), ['VND', 'KRW'], true) ? 0 : 2;
 
         return number_format((float) $amount, $decimals, $vietnamese ? ',' : '.', $vietnamese ? '.' : ',').' '.$currency;
     }

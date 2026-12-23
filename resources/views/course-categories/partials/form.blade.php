@@ -24,6 +24,7 @@
          slugFollowsName: @js($slugFollowsName),
          slugify(value) {
              return value.toString()
+                 .replace(/[đĐ]/g, 'd')
                  .normalize('NFD')
                  .replace(/[̀-ͯ]/g, '')
                  .toLowerCase()

@@ -40,7 +40,7 @@
          preview: { name: '', url: '', mimeType: '', mediaType: '' },
          usageOpen: false,
          shareOpen: false,
-         shareFor: { id: 0, name: '', meta: '' },
+         shareFor: { id: 0, name: '', meta: '', owner: null },
          shareSaving: false,
          shareUrlTemplate: @js(route($routePrefix.'.media.shares.update', ['id' => '__ID__'])),
          csrf: @js(csrf_token()),
@@ -56,7 +56,7 @@
          // Chia sẻ ba mức (ADR-0041 D6): the shared x-share-audience holds the level and the chosen teachers.
          resetShare(state = null) {
              this.shareScope = state?.scope ?? 'private';
-             this.$dispatch('share-audience-set', { scope: this.shareScope, ids: state?.user_ids ?? [] });
+             this.$dispatch('share-audience-set', { scope: this.shareScope, ids: state?.user_ids ?? [], exclude: this.shareFor.owner });
              this.shareNote = state?.note ?? '';
              this.shareFeedback = '';
          },
@@ -106,8 +106,8 @@
              this.usage = { name, items, meta, note: note || '', others: others || 0 };
              this.usageOpen = true;
          },
-         openShare(id, name, meta, state) {
-             this.shareFor = { id, name, meta };
+         openShare(id, name, meta, state, owner) {
+             this.shareFor = { id, name, meta, owner };
              this.resetShare(state);
              this.shareOpen = true;
          },
@@ -325,7 +325,7 @@
                             @else
                                 {{-- A file in use cannot be deleted: the box is locked and says why. --}}
                                 @php
-                                    $lockReason = $mediaFile->is_mine ? __('lf.LF_media_file_locked_in_use', ['count' => count($usageItems)]) : __('lf.LF_media_file_locked_not_owner');
+                                    $lockReason = $mediaFile->is_mine ? __('lf.LF_media_file_locked_in_use', ['count' => $isTeacher ? max(count($usageItems), (int) $mediaFile->usage_count) : count($usageItems)]) : __('lf.LF_media_file_locked_not_owner');
                                 @endphp
                                 <span class="ui-bulk-lock" tabindex="0" data-tooltip="{{ $lockReason }}" data-tooltip-align="start">
                                     <input type="checkbox" class="ui-bulk-box" disabled aria-label="{{ $lockReason }}">
@@ -358,12 +358,21 @@
                                 <div class="ui-file-identity__text">
                                     <span class="ui-file-title">{{ $mediaFile->display_name }}</span>
                                     <p class="ui-caption">{{ $mediaFile->original_name }}</p>
+                                    {{-- Not ready: why it has no preview and cannot be picked in a form. --}}
+                                    @if ($mediaFile->status === 'processing')
+                                        <span class="ui-status ui-status--draft" tabindex="0" data-media-state="processing" data-tooltip="{{ __('lf.LF_media_file_state_processing_tip') }}" data-tooltip-align="start">{{ __('lf.LF_media_file_state_processing') }}</span>
+                                    @elseif ($mediaFile->status === 'failed')
+                                        @php
+                                            $failedTip = $mediaFile->processing_error_code === 'infected_source' ? __('lf.LF_media_file_state_infected_tip') : __('lf.LF_media_file_state_failed_tip');
+                                        @endphp
+                                        <span class="ui-status ui-status--danger" tabindex="0" data-media-state="failed" data-tooltip="{{ $failedTip }}" data-tooltip-align="start">{{ __('lf.LF_media_file_state_failed') }}</span>
+                                    @endif
                                 </div>
                             </div>
                         </td>
                         <td class="mk-text-cell" data-label="{{ __('lf.LF_media_file_common_type_and_size') }}">
                             {{ $typeLabels[$mediaFile->file_type] ?? __('lf.LF_media_file_common_other') }}
-                            <p class="ui-caption">{{ number_format(((int) $mediaFile->file_size_bytes) / 1024, 1) }} KB</p>
+                            <p class="ui-caption">{{ \App\Support\UploadLimit::fileSize($mediaFile->file_size_bytes) }}</p>
                         </td>
                         <td class="mk-text-cell" data-label="{{ $isTeacher ? __('lf.LF_media_source_filter') : __('lf.LF_media_file_common_upload_information') }}">
                             {{-- A teacher reads this as the Media's origin: whose it is, how it reached them, and when it was uploaded. --}}
@@ -420,7 +429,7 @@
                                     aria-label="{{ __('lf.LF_media_file_action_share') }}: {{ $mediaFile->display_name }}"
                                     data-tooltip="{{ __('lf.LF_media_file_action_share') }}"
                                     @if ($mediaFile->share_state['scope'] !== 'private') data-shared @endif
-                                    x-on:click="openShare(@js((int) $mediaFile->id), @js($mediaFile->display_name), @js(trim(($typeLabels[$mediaFile->file_type] ?? '').' · '.strtoupper((string) $mediaFile->extension), ' ·')), @js($mediaFile->share_state))">
+                                    x-on:click="openShare(@js((int) $mediaFile->id), @js($mediaFile->display_name), @js(trim(($typeLabels[$mediaFile->file_type] ?? '').' · '.strtoupper((string) $mediaFile->extension), ' ·')), @js($mediaFile->share_state), @js((int) $mediaFile->uploaded_by))">
                                 <x-backend-icon name="user-cog" class="ui-icon" />
                             </button>
                             @endif

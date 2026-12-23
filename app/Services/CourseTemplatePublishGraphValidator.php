@@ -8,6 +8,7 @@ use App\Support\ExternalLinkUrl;
 use App\Support\LessonType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Schema;
 
 class CourseTemplatePublishGraphValidator
@@ -45,7 +46,7 @@ class CourseTemplatePublishGraphValidator
         if (! CourseTemplateStatus::canPublish($templateStatus)) {
             $this->add($issues, 'template_status', 'information', [
                 'status' => __('lf.LF_course_template_common_'.$templateStatus),
-            ], 'status');
+            ], 'status', $templateStatus === 'archived' ? 'lf.LF_course_template_publish_integrity_template_archived' : null);
         }
         $this->validateTemplateInformation($customerId, $template, $lessons, $issues, $warnings);
         $this->validateTeacherReadiness($customerId, (int) $template->id, $warnings);
@@ -238,7 +239,9 @@ class CourseTemplatePublishGraphValidator
             $context = [
                 'lesson' => $lesson?->title ?? __('lf.LF_course_template_publish_integrity_unknown_lesson'),
                 'activity' => $activity->title,
-                'type' => $activity->activity_type,
+                'type' => Lang::has('lf.LF_course_template_activity_common_type_'.$activity->activity_type)
+                    ? __('lf.LF_course_template_activity_common_type_'.$activity->activity_type)
+                    : (string) $activity->activity_type,
             ];
             $fragment = $lesson ? $this->lessonFragment($lesson) : null;
             $type = $activity->activity_type;
@@ -674,8 +677,11 @@ class CourseTemplatePublishGraphValidator
 
     private function add(Collection $issues, string $code, string $targetTab, array $context = [], ?string $fragment = null, ?string $messageKey = null): void
     {
-        $dedupeKey = $code.'|'.($context['lesson'] ?? '').'|'.($context['activity'] ?? '').'|'.($context['slot'] ?? '');
-        if ($issues->contains(fn (CourseTemplatePublishIssue $issue) => $issue->code.'|'.($issue->context['lesson'] ?? '').'|'.($issue->context['activity'] ?? '').'|'.($issue->context['slot'] ?? '') === $dedupeKey)) {
+        // The fragment carries the lesson id, so two lessons with the same title each keep their own row.
+        $key = static fn (string $code, array $context, ?string $fragment): string => implode('|', [
+            $code, $context['lesson'] ?? '', $context['activity'] ?? '', $context['slot'] ?? '', $fragment ?? '',
+        ]);
+        if ($issues->contains(fn (CourseTemplatePublishIssue $issue): bool => $key($issue->code, $issue->context, $issue->fragment) === $key($code, $context, $fragment))) {
             return;
         }
         $contextualKey = match (true) {

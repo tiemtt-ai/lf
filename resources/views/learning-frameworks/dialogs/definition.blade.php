@@ -39,6 +39,10 @@
         <div class="ui-field ui-field--full">
             <label class="ui-field__label" for="competency-{{ $definition->id }}-description">{{ __('lf.LF_learning_description') }}</label>
             <textarea id="competency-{{ $definition->id }}-description" name="description" rows="3" maxlength="5000">{{ $definition->description }}</textarea>
+            {{-- Without an open draft the page shows the published Version, which keeps its description. --}}
+            @if ($locked && $versions->firstWhere('status', 'draft_snapshot') === null)
+                <span class="ui-field__hint" data-lf-description-next>{{ __('lf.LF_learning_simple_description_next_hint') }}</span>
+            @endif
         </div>
     </div>
 </x-learning-framework-dialog>

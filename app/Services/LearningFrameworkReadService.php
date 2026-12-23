@@ -198,7 +198,7 @@ final class LearningFrameworkReadService
             ->get([
                 'mappings.id', 'mappings.source_type', 'mappings.source_snapshot', 'mappings.mapping_role',
                 'mappings.invalidated_at', 'mappings.invalidation_reason', 'invalidators.name as invalidated_by_name',
-                'nodes.code_snapshot', 'nodes.name_snapshot',
+                'nodes.code_snapshot', 'nodes.name_snapshot', 'nodes.framework_version_id',
             ])
             ->map(function (object $mapping): object {
                 $mapping->source_label = json_decode((string) $mapping->source_snapshot, true)['label'] ?? '';
@@ -224,7 +224,7 @@ final class LearningFrameworkReadService
             ->where('versions.id', $versionId)->where('versions.status', 'published')->exists();
         if (! $valid) {
             throw ValidationException::withMessages([
-                'framework_version_id' => 'The selected Learning Framework Version is not available for authoring.',
+                'framework_version_id' => __('lf.LF_course_template_learning_version_unavailable'),
             ]);
         }
     }

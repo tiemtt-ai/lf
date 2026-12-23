@@ -1,8 +1,10 @@
 {{-- ADR-0029: the competency links this Version published. An admin marks a wrong one with a reason; nothing is deleted or undone. --}}
 @if ($learningLinks->isNotEmpty())
+    {{-- Valid links per framework: once the last one is marked wrong, teachers no longer judge this course by that framework. --}}
+    @php($validLinksPerFramework = $learningLinks->whereNull('invalidated_at')->countBy('framework_version_id'))
     <section class="mk-section lf-admin-ui lf-admin-ui--list ui-version-links" aria-labelledby="course-version-links-title"
-             x-data="{ action: '', label: '', submitting: false,
-                       ask(action, label) { this.action = action; this.label = label; this.$refs.dialog.showModal(); this.$nextTick(() => this.$refs.reason.focus()) } }">
+             x-data="{ action: '', label: '', last: false, submitting: false,
+                       ask(action, label, last) { this.action = action; this.label = label; this.last = last; this.$refs.dialog.showModal(); this.$nextTick(() => this.$refs.reason.focus()) } }">
         <div class="ui-framework__section-head">
             <h2 id="course-version-links-title">{{ __('lf.LF_course_template_version_links_title') }}</h2>
             <p class="ui-caption">{{ __('lf.LF_course_template_version_links_help') }}</p>
@@ -49,7 +51,7 @@
                                         data-course-version-link-invalidate="{{ $link->id }}"
                                         aria-label="{{ __('lf.LF_course_template_version_links_mark_named', ['name' => $link->name_snapshot, 'source' => $link->source_label]) }}"
                                         data-tooltip="{{ __('lf.LF_course_template_version_links_mark') }}"
-                                        x-on:click="ask(@js(route('admin.course-templates.versions.links.invalidate', [$template->id, $version->id, $link->id])), @js($link->name_snapshot.' — '.$link->source_label))">
+                                        x-on:click="ask(@js(route('admin.course-templates.versions.links.invalidate', [$template->id, $version->id, $link->id])), @js($link->name_snapshot.' — '.$link->source_label), @js(($validLinksPerFramework[$link->framework_version_id] ?? 0) === 1))">
                                     <x-backend-icon name="circle" class="ui-icon" />
                                 </button>
                             @endunless
@@ -72,6 +74,7 @@
                 <div class="ui-modal__body">
                     <p class="ui-enroll-dialog-text" x-text="label"></p>
                     <p class="ui-banner">{{ __('lf.LF_course_template_version_links_mark_body') }}</p>
+                    <p class="ui-banner" x-show="last" x-cloak>{{ __('lf.LF_course_template_version_links_mark_last') }}</p>
                     <div class="ui-field ui-field--full">
                         <label class="ui-field__label" for="course-version-link-reason"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_template_version_links_reason') }}</label>
                         <textarea id="course-version-link-reason" x-ref="reason" name="invalidation_reason" rows="3" maxlength="1000" required></textarea>

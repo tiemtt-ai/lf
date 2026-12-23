@@ -1,12 +1,12 @@
 # LF-Core-Course.md
 
-Version: 3.27
+Version: 3.28
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-12-04
+Last Updated: 2026-12-22
 
 Document Path: core/LF-Core-Course.md
 
@@ -361,7 +361,16 @@ are reviewed before they become immutable. A direct request without
 `working_revision` keeps the readiness-only behaviour.
 Publish also refuses, under the same lock, when the latest Version was made from
 the current `working_revision` (nothing changed since it, so a repeated submit
-creates no duplicate Version); the error reuses the Publish tab "no changes" text.
+creates no duplicate Version); the error reuses the Publish tab "no changes" text
+and the Publish button is off. A Quiz published again since the latest Version froze
+it counts as a change (ADR-0032 D1): the Publish tab names the Quiz and publish makes
+a new Version with the newer Quiz version; older Versions keep theirs.
+The Version page shows, read only, the rules the Version froze: how each Activity is
+completed, whether it is required, what unlocks a Lesson or an Activity, and which
+Quiz version it uses.
+Saving the Template form without changing anything a Version copies does not raise
+`working_revision`. The Version code is numbered across the tenant: when another
+Template takes the number first, the publish runs again with the next one.
 
 ## Course Template Publish — Information Readiness
 
@@ -618,7 +627,10 @@ bản (Product, Cohort, Enrollment, runtime quyền học) đọc loại của *
 * Khi chưa khóa, server kiểm tra mọi working Activity theo giới hạn của loại
   mới. Nếu có Activity không hợp lệ, từ chối và liệt kê từng Activity (Bài học,
   tên Activity, thời điểm đang chọn). Không tự chuyển đổi thời điểm.
-* Template `archived` chỉ đọc. Đổi loại tăng `working_revision`.
+* Nếu đổi loại sẽ xóa thiết lập của Lesson mà loại mới không dùng, form hỏi lại
+  trước khi lưu.
+* Template `archived` chỉ đọc: tab Nội dung và Giáo viên không hiện nút thêm, sửa,
+  xóa, kéo (Giáo viên chỉ còn Gỡ). Đổi loại tăng `working_revision`.
 * Nhân bản Version về draft (ADR-0013): nếu loại của Version khác loại working
   Template, Template nhận loại của Version khi việc đổi loại đang được phép;
   nếu đang bị khóa thì từ chối nhân bản và nêu lý do.
@@ -672,6 +684,20 @@ Product dưới tên khác (ví dụ Nhóm bán hàng), không dùng chung bản
   đóng băng; ghi danh mới dùng Version mới. Cohort giữ Version đã đóng băng lúc
   tạo; Cohort còn nháp gắn Version cũ không kích hoạt được sau khi Product đã
   nâng Version (kiểm tra sẵn có của Cohort, chưa thay đổi).
+
+* **Chuyển sang Version Tự học:** Product chưa có số ngày học thì form đổi phiên
+  bản hỏi và lưu số ngày đó cùng lúc.
+* **Trạng thái khi lưu:** form gửi trạng thái lúc mở (`loaded_status`). Admin không
+  đổi trạng thái mà người khác vừa đổi thì giữ trạng thái đang lưu.
+* **Slug:** hệ thống tự đặt cho Product và Danh mục (`App\Support\UniqueSlug`):
+  trùng thì thêm số (`topik-2`), tên không có chữ Latin dùng `khoa-hoc` hoặc
+  `danh-muc`. Đổi tên Product giữ nguyên slug để đường dẫn trang công khai không đổi. Hai danh mục cùng cha không được trùng tên.
+
+* **Hiển thị:** form Product có hai lựa chọn: Công khai (có trong danh mục khóa học của
+  học viên) và Ẩn. Giá trị `private` đã lưu được hiện và lọc như Ẩn vì tác dụng giống
+  nhau; học viên đã ghi danh vẫn học bình thường.
+* **Nút Thay phiên bản** chỉ hiện khi Product chưa lưu trữ và Template đang hoạt động;
+  ngoài ra trang nêu lý do.
 
 ### Chọn Template trên form Product
 

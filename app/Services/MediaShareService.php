@@ -48,6 +48,8 @@ class MediaShareService
             ->whereIn('media_file_id', $ids)
             ->whereNull('revoked_at')
             ->get(['media_file_id', 'grantee_type', 'grantee_user_id']);
+        // A teacher who is no longer active sees nothing: they are not among who it is shared with.
+        $activeTeachers = $this->activeTeacherIds($customerId, $rows->pluck('grantee_user_id')->filter()->all());
         $notes = DB::table('media_files')->where('customer_id', $customerId)->whereIn('id', $ids)->pluck('share_note', 'id');
 
         foreach ($rows as $row) {
@@ -58,7 +60,9 @@ class MediaShareService
                 if ($state[$id]['scope'] !== self::SCOPE_ALL_TEACHERS) {
                     $state[$id]['scope'] = self::SCOPE_TEACHERS;
                 }
-                $state[$id]['user_ids'][] = (int) $row->grantee_user_id;
+                if (in_array((int) $row->grantee_user_id, $activeTeachers, true)) {
+                    $state[$id]['user_ids'][] = (int) $row->grantee_user_id;
+                }
             }
         }
 
@@ -68,6 +72,16 @@ class MediaShareService
         }
 
         return $state;
+    }
+
+    /**
+     * @param  array<int, int|string>  $ids
+     * @return array<int, int>
+     */
+    private function activeTeacherIds(int $customerId, array $ids): array
+    {
+        return $ids === [] ? [] : DB::table('users')->where('customer_id', $customerId)->where('role', self::ROLE_TEACHER)
+            ->where('status', 'active')->whereIn('id', $ids)->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
     }
 
     /**
@@ -167,13 +181,15 @@ class MediaShareService
             }
 
             $ownerId = (int) $media->uploaded_by;
-            $tenantTeachers = DB::table('users')->where('customer_id', $customerId)->where('role', self::ROLE_TEACHER)
-                ->where('status', 'active')->pluck('id')->map(fn ($id): int => (int) $id)->all();
 
             $chosen = [];
             if ($scope === self::SCOPE_TEACHERS) {
-                $chosen = collect($teacherIds)->map(fn ($id): int => (int) $id)->unique()->reject(fn (int $id): bool => $id === $ownerId)->values()->all();
-                if ($chosen === [] || array_diff($chosen, $tenantTeachers) !== []) {
+                $sent = collect($teacherIds)->map(fn ($id): int => (int) $id)->unique()->reject(fn (int $id): bool => $id === $ownerId)->values()->all();
+                $chosen = $this->activeTeacherIds($customerId, $sent);
+                // Only a teacher deactivated since the dialog was opened is dropped quietly; any other id is refused.
+                $known = DB::table('users')->where('customer_id', $customerId)->where('role', self::ROLE_TEACHER)
+                    ->whereIn('id', $sent)->count();
+                if ($chosen === [] || $known !== count($sent)) {
                     throw ValidationException::withMessages(['user_ids' => __('lf.LF_media_share_feedback_none')]);
                 }
             }

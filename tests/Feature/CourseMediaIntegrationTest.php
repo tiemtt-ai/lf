@@ -1786,7 +1786,7 @@ class CourseMediaIntegrationTest extends TestCase
 
         $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-templates/{$template->id}/versions/{$version->id}")
             ->assertOk()
-            ->assertSeeText('Media snapshot không khả dụng');
+            ->assertSeeText('Media không khả dụng');
         $this->actingAs($admin)->get(route('admin.course-templates.versions.media.preview', [
             $template->id, $version->id, 'image', $invalidMediaId,
         ]))->assertNotFound();
@@ -2449,7 +2449,7 @@ class CourseMediaIntegrationTest extends TestCase
             DB::table('media_files')->where('id', $mediaId)->update(['status' => $status]);
             $this->get($showUrl)->assertOk()
                 ->assertSeeText('Document detail fallback')
-                ->assertSeeText(__('lf.LF_course_template_activity_media_unavailable'))
+                ->assertSeeText(__($status === 'processing' ? 'lf.LF_activity_file_processing' : 'lf.LF_course_template_activity_media_unavailable'))
                 ->assertDontSee('/media/files/'.$mediaId.'/signed', false);
             $this->get($signedUrl)->assertNotFound();
             $this->assertDatabaseHas('media_files', ['id' => $mediaId, 'status' => $status]);

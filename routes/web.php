@@ -139,6 +139,12 @@ Route::middleware([
 
 });
 
+// The ids of the Khóa học menu are whole numbers: any other value is an address that does not exist (404).
+$courseMenuIds = array_fill_keys([
+    'id', 'templateId', 'versionId', 'sectionId', 'lessonId', 'activityId', 'assignmentId', 'mappingId', 'intentId',
+    'productId', 'itemId', 'relationId', 'mediaFileId', 'framework', 'definition', 'version', 'node',
+], '[0-9]{1,18}');
+
 /*
 |--------------------------------------------------------------------------
 | Admin Area
@@ -151,7 +157,7 @@ Route::middleware([
     'verified',
     'tenant.user',
     'role:customer_admin',
-])->prefix('admin')->name('admin.')->group(function () {
+])->prefix('admin')->name('admin.')->group(function () use ($courseMenuIds) {
     Route::get('/', function () {
         return view('admin.dashboard', [
             'tenant' => TenantContext::customer(),
@@ -218,11 +224,13 @@ Route::middleware([
     Route::put('/teacher-permissions/{group}/teachers', [TeacherPermissionGroupController::class, 'assign'])
         ->whereNumber('group')->name('teacher-permissions.assign');
 
-    $registerCourseProductRoutes = true;
-    $registerCourseTemplateLifecycleRoutes = true;
-    require __DIR__.'/modules/course.php';
-    require __DIR__.'/modules/media.php';
-    require __DIR__.'/modules/learning.php';
+    Route::where($courseMenuIds)->group(function (): void {
+        $registerCourseProductRoutes = true;
+        $registerCourseTemplateLifecycleRoutes = true;
+        require __DIR__.'/modules/course.php';
+        require __DIR__.'/modules/media.php';
+        require __DIR__.'/modules/learning.php';
+    });
     require __DIR__.'/modules/assessment.php';
 });
 
@@ -238,7 +246,7 @@ Route::middleware([
     'verified',
     'tenant.user',
     'role:teacher',
-])->prefix('teacher')->name('teacher.')->group(function () {
+])->prefix('teacher')->name('teacher.')->group(function () use ($courseMenuIds) {
     Route::get('/', function () {
         return view('teacher.dashboard');
     })->name('dashboard');
@@ -300,13 +308,16 @@ Route::middleware([
     // Media library for teachers: their own Media and what was shared with them (ADR-0021).
     Route::get('/media', [MediaFileController::class, 'index'])->name('media.index');
     Route::get('/media/picker', [MediaFileController::class, 'picker'])->name('media.picker');
+    Route::get('/media/{id}/preview', [MediaFileController::class, 'preview'])->whereNumber('id')->name('media.preview');
     Route::put('/media/{id}/shares', [MediaFileController::class, 'updateShares'])->whereNumber('id')->name('media.shares.update');
     Route::delete('/media/bulk', [MediaFileController::class, 'bulkDestroy'])->name('media.bulk-destroy');
 
-    $registerCourseProductRoutes = false;
-    $registerCourseTemplateLifecycleRoutes = false;
-    $registerTemplateTeacherManagement = false;
-    require __DIR__.'/modules/course.php';
+    Route::where($courseMenuIds)->group(function (): void {
+        $registerCourseProductRoutes = false;
+        $registerCourseTemplateLifecycleRoutes = false;
+        $registerTemplateTeacherManagement = false;
+        require __DIR__.'/modules/course.php';
+    });
 
     $registerAssessmentCategoryManagement = false;
     require __DIR__.'/modules/assessment.php';

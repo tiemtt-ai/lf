@@ -6,6 +6,7 @@ use App\Services\MediaService;
 use App\Services\MediaThumbnailPresenter;
 use App\Services\TeacherPermissions;
 use App\Support\TenantContext;
+use App\Support\UniqueSlug;
 use App\Support\UploadLimit;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -323,8 +324,8 @@ class CourseCategoryController extends Controller
     }
 
     /**
-     * The slug check runs before the write without a lock, so two admins saving the same name at once
-     * both pass it; the loser hits uk_cc_customer_slug and answers with the usual duplicate-slug error.
+     * The slug is picked before the write without a lock, so two admins saving the same name at once can pick the same
+     * one; the loser hits uk_cc_customer_slug and is told that the name was just taken.
      */
     private function withSlugCollisionAsValidation(callable $write): mixed
     {
@@ -333,7 +334,7 @@ class CourseCategoryController extends Controller
         } catch (UniqueConstraintViolationException $exception) {
             $message = $exception->getMessage();
             if (str_contains($message, 'uk_cc_customer_slug') || str_contains($message, 'core_course_categories.slug')) {
-                throw ValidationException::withMessages(['slug' => __('validation.unique', ['attribute' => 'slug'])]);
+                throw ValidationException::withMessages(['name' => __('lf.LF_course_category_common_name_taken')]);
             }
             throw $exception;
         }
@@ -346,11 +347,8 @@ class CourseCategoryController extends Controller
         ?object $category = null
     ): array {
         $input = $this->validationInput($request);
-        $input['slug'] = $this->systemSlug(
-            (string) $request->input('name', ''),
-            $category,
-            'name'
-        );
+        // The server gives the slug (UniqueSlug), so it is never the admin's error; the save picks it again.
+        $input['slug'] = $this->systemSlug($customerId, is_string($request->input('name')) ? $request->input('name') : '', $category);
 
         $validator = Validator::make($input, [
             'parent_id' => [
@@ -392,6 +390,23 @@ class CourseCategoryController extends Controller
             'meta_keywords' => ['nullable', 'string', 'max:500'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
         ]);
+
+        // Two categories of the same name side by side cannot be told apart in any picker.
+        $validator->after(function ($validator) use ($input, $customerId, $categoryId): void {
+            $name = mb_strtolower(trim((string) (is_string($input['name'] ?? null) ? $input['name'] : '')));
+            if ($name === '' || $validator->errors()->has('parent_id')) {
+                return;
+            }
+            $parentId = (int) ($input['parent_id'] ?? 0);
+            $taken = DB::table('core_course_categories')->where('customer_id', $customerId)
+                ->when($parentId === 0, fn ($query) => $query->whereNull('parent_id'), fn ($query) => $query->where('parent_id', $parentId))
+                ->when($categoryId !== null, fn ($query) => $query->where('id', '!=', $categoryId))
+                ->pluck('name')
+                ->contains(fn ($existing): bool => mb_strtolower(trim((string) $existing)) === $name);
+            if ($taken) {
+                $validator->errors()->add('name', __('lf.LF_course_category_common_name_taken'));
+            }
+        });
 
         if ($categoryId !== null) {
             $validator->after(function ($validator) use ($request, $customerId, $categoryId): void {
@@ -448,22 +463,14 @@ class CourseCategoryController extends Controller
         return $input;
     }
 
-    private function systemSlug(
-        string $source,
-        ?object $existingRecord = null,
-        string $sourceField = 'name'
-    ): string {
-        if ($existingRecord === null) {
-            return Str::slug($source);
+    /** A slug that is not the plain form of the current name (a legacy or numbered one) stays as it is. */
+    private function systemSlug(int $customerId, string $name, ?object $category = null): string
+    {
+        if ($category !== null && ($name === (string) $category->name || (string) $category->slug !== Str::slug((string) $category->name))) {
+            return (string) $category->slug;
         }
 
-        $currentAutoSlug = Str::slug((string) $existingRecord->{$sourceField});
-
-        if ((string) $existingRecord->slug !== $currentAutoSlug) {
-            return (string) $existingRecord->slug;
-        }
-
-        return Str::slug($source);
+        return UniqueSlug::make($customerId, 'core_course_categories', $name, 'danh-muc', $category !== null ? (int) $category->id : null);
     }
 
     private function parentCategories(array $excludedIds = [])

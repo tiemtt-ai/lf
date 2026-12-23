@@ -46,6 +46,25 @@ class CourseTemplateCourseTypeService
             ->values();
     }
 
+    /** Whether {@see resetUnusedLessonFields()} would clear something the author set, so the form asks first. */
+    public function wouldResetLessonFields(int $customerId, int $templateId, ?string $type): bool
+    {
+        $rows = fn (string $table) => DB::table($table)->where('customer_id', $customerId)->where('template_id', $templateId);
+
+        if (CourseType::isClassBased($type)) {
+            return $rows('core_course_template_lessons')
+                ->where(fn ($query) => $query->where('is_preview', true)->orWhere('unlock_rule', '!=', 'none')->orWhere('duration_seconds', '!=', 0))
+                ->exists()
+                || $rows('core_course_template_activities')
+                    ->where(fn ($query) => $query->where('is_preview', true)->orWhere('unlock_rule', '!=', 'none')
+                        ->orWhereNotNull('unlock_after_activity_id')->orWhereNotNull('estimated_duration_seconds'))
+                    ->exists();
+        }
+
+        return $rows('core_course_template_lessons')->where('lesson_type', '!=', 'regular')->exists()
+            || $rows('core_course_template_activities')->where('counts_for_attendance', true)->exists();
+    }
+
     /**
      * Clears the working Lesson fields the type does not use (ADR-0022 Amendment 1.2), so nothing the
      * form no longer shows is published. Run under the Template lock when the type changes or a Version

@@ -1604,8 +1604,8 @@ class CourseTemplateLessonManagementTest extends TestCase
             ->assertSeeText('Sửa')
             ->assertSeeText('Xóa')
             ->assertSee('data-ui-row-delete', false)
-            ->assertSee('data-confirm-title="Xoá bài học?"', false)
-            ->assertSee('data-confirm-message="Bài học «UI Lesson» sẽ bị xoá vĩnh viễn và không thể hoàn tác."', false)
+            ->assertSee('data-confirm-title="Xóa bài học?"', false)
+            ->assertSee('data-confirm-message="Bài học «UI Lesson» sẽ bị xóa vĩnh viễn và không thể hoàn tác."', false)
             ->assertDontSeeText('Bạn có chắc chắn muốn xóa bài học này không?');
 
         $response = $this->actingAs($admin)

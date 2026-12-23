@@ -3,7 +3,7 @@
     Chia sẻ ba mức (ADR-0041 D1, D6), one look wherever a resource is shared: Chỉ mình tôi, Người được chọn (search and
     tick teachers), Cả trung tâm. Sends `share_scope` and `share_user_ids[]`; the ticked ids go as hidden inputs so a
     search that hides a ticked teacher does not drop them. `share-audience-set` (window event, detail {scope, ids}) resets
-    it, for a page that opens one dialog for many rows. An empty scope opens with no level chosen (bulk sharing).
+    it, for a page that opens one dialog for many rows; `exclude` (a user id) leaves out the owner of that row. An empty scope opens with no level chosen (bulk sharing).
     `share-audience-changed` (bubbles, detail {scope, count}) tells the form around it the level and how many teachers
     are ticked, so it can hold its submit until the choice is complete.
 --}}
@@ -12,14 +12,16 @@
          scope: @js($scope ?: null),
          ids: @js(array_values(array_map('intval', $userIds))),
          search: '',
-         people: @js(array_values($recipients)),
+         everyone: @js(array_values($recipients)),
+         exclude: null,
+         get people() { return this.everyone.filter(person => person.id !== this.exclude); },
          get matches() {
              const text = this.search.trim().toLocaleLowerCase();
              return this.people.filter(person => (person.name + ' ' + person.email).toLocaleLowerCase().includes(text));
          },
      }"
      x-effect="$dispatch('share-audience-changed', { scope, count: ids.length })"
-     @share-audience-set.window="scope = $event.detail.scope; ids = [...$event.detail.ids]; search = ''">
+     @share-audience-set.window="scope = $event.detail.scope; exclude = $event.detail.exclude ?? null; ids = [...$event.detail.ids]; search = ''">
     <fieldset class="ui-field ui-field--full">
         <legend class="ui-field__label">{{ __('lf.LF_share_with') }}</legend>
         <div class="ui-framework-setup__choices ui-share-audience__levels">

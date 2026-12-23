@@ -12,6 +12,8 @@
          )">
     @php
         $hasDirectLessons = $directLessons->isNotEmpty();
+        // An archived Template is read-only (CourseTemplateEditable): the content stays readable, without any write action.
+        $contentReadOnly = $template->status === \App\Support\CourseTemplateStatus::ARCHIVED;
         $hasSections = $sections->isNotEmpty();
         $sectionsByParent = $sections->groupBy(
             fn (object $section): string => (string) ($section->parent_section_id ?? 'root')
@@ -73,6 +75,12 @@
         </h2>
         <p>{{ __('lf.LF_course_template_section_common_structure_help') }}</p>
     </header>
+
+    @if ($contentReadOnly)
+        <div class="course-template-structure-note" role="note">
+            <p>{{ __('lf.LF_course_template_status_archived_readonly') }}</p>
+        </div>
+    @endif
 
     @if ($hasDirectLessons && $hasSections)
         <div class="course-template-structure-note" role="status">
@@ -157,16 +165,18 @@
                 @include('course-template-sections.partials.content-search', [
                     'placeholder' => __('lf.LF_course_template_content_search_sections_placeholder'),
                 ])
-                <button type="button" class="btn admin-primary-outline-action ui-button ui-button--outline"
-                        data-ui-dialog-form-open aria-haspopup="dialog"
-                        data-url="{{ route($sectionRoutePrefix.'.create', $template->id) }}">
-                    <x-backend-icon name="plus" class="ui-icon" />
-                    {{ __('lf.LF_course_template_section_common_add_action') }}
-                </button>
+                @unless ($contentReadOnly)
+                    <button type="button" class="btn admin-primary-outline-action ui-button ui-button--outline"
+                            data-ui-dialog-form-open aria-haspopup="dialog"
+                            data-url="{{ route($sectionRoutePrefix.'.create', $template->id) }}">
+                        <x-backend-icon name="plus" class="ui-icon" />
+                        {{ __('lf.LF_course_template_section_common_add_action') }}
+                    </button>
+                @endunless
             @endif
         </div>
 
-        @php $canReorderRootSections = $sectionsByParent->get('root', collect())->count() > 1; @endphp
+        @php $canReorderRootSections = ! $contentReadOnly && $sectionsByParent->get('root', collect())->count() > 1; @endphp
         <div class="course-template-outline-sections"
              @if ($canReorderRootSections)
                  data-reorder-url="{{ route($sectionRoutePrefix.'.reorder', $template->id) }}"
@@ -189,13 +199,15 @@
                         <x-backend-icon name="hierarchy" />
                     </span>
                     <strong>{{ __('lf.LF_course_template_section_common_empty_title') }}</strong>
-                    <p>{{ __('lf.LF_course_template_section_common_empty') }}</p>
-                    <button type="button" class="btn admin-primary-outline-action ui-button ui-button--outline"
-                            data-ui-dialog-form-open aria-haspopup="dialog"
-                            data-url="{{ route($sectionRoutePrefix.'.create', $template->id) }}">
-                        <x-backend-icon name="plus" class="ui-icon" />
-                        {{ __('lf.LF_course_template_section_common_add_action') }}
-                    </button>
+                    @unless ($contentReadOnly)
+                        <p>{{ __('lf.LF_course_template_section_common_empty') }}</p>
+                        <button type="button" class="btn admin-primary-outline-action ui-button ui-button--outline"
+                                data-ui-dialog-form-open aria-haspopup="dialog"
+                                data-url="{{ route($sectionRoutePrefix.'.create', $template->id) }}">
+                            <x-backend-icon name="plus" class="ui-icon" />
+                            {{ __('lf.LF_course_template_section_common_add_action') }}
+                        </button>
+                    @endunless
                 </div>
             @endforelse
         </div>
@@ -203,12 +215,14 @@
             <p class="course-template-content-no-results" x-show="noResults" x-cloak role="status">
                 {{ __('lf.LF_course_template_content_search_empty') }}
             </p>
-            <button type="button" class="course-template-content-add-row"
-                    data-ui-dialog-form-open aria-haspopup="dialog"
-                    data-url="{{ route($sectionRoutePrefix.'.create', $template->id) }}">
-                <x-backend-icon name="plus" class="ui-icon" />
-                {{ __('lf.LF_course_template_content_add_root_section') }}
-            </button>
+            @unless ($contentReadOnly)
+                <button type="button" class="course-template-content-add-row"
+                        data-ui-dialog-form-open aria-haspopup="dialog"
+                        data-url="{{ route($sectionRoutePrefix.'.create', $template->id) }}">
+                    <x-backend-icon name="plus" class="ui-icon" />
+                    {{ __('lf.LF_course_template_content_add_root_section') }}
+                </button>
+            @endunless
         @endif
     </div>
 

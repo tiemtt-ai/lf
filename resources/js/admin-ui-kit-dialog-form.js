@@ -6,7 +6,8 @@
  *
  * Contract: openers carry [data-ui-dialog-form-open][data-url]; the fragment is one <form class="ui-modal__form">
  * (X-Requested-With request); a successful save answers 2xx JSON {message}, a validation failure 422 JSON
- * {errors}. Closing a form that has unsaved changes asks first through the shared LF confirmation dialog (window.LFConfirm). Only the latest open request may touch the page; one submit at a time.
+ * {errors}. A field with [data-ui-confirm-change] asks before a save whose value differs from [data-ui-confirm-initial]
+ * (the change clears other data). Closing a form that has unsaved changes asks first through the shared LF confirmation dialog (window.LFConfirm). Only the latest open request may touch the page; one submit at a time.
  */
 import { initUiKitSelect, initUiKitDateInputs, initUiKitMediaSlots, initUiKitEmbedSlots, showUiToast, hideUiToast, claimOnce, releaseClaim, followRedirect } from './admin-ui-kit-controls.js';
 
@@ -317,10 +318,25 @@ export function initUiKitDialogForm(scope, deps = {}) {
         }
     }
 
+    // A changed field whose change clears other data explains it before the save; Cancel keeps the form open.
+    async function confirmChanges() {
+        for (const control of form.querySelectorAll('[data-ui-confirm-change]')) {
+            const initial = control.getAttribute('data-ui-confirm-initial') ?? '';
+            if (String(control.value ?? '') === initial) continue;
+            if (!await confirmAction({
+                title: control.getAttribute('data-ui-confirm-title') || '',
+                message: control.getAttribute('data-ui-confirm-change'),
+                confirmLabel: control.getAttribute('data-ui-confirm-label') || '',
+                tone: 'danger',
+            })) return false;
+        }
+        return true;
+    }
+
     async function submit(event) {
         if (!form || event.target !== form) return;
         event.preventDefault();
-        if (submitting) return;
+        if (submitting || confirming) return;
         const mine = ++seq;
         const current = form;
         abortInFlight();
@@ -328,6 +344,12 @@ export function initUiKitDialogForm(scope, deps = {}) {
         clearErrors();
         const missing = requiredErrors();
         if (Object.keys(missing).length > 0) { showErrors(missing); return; }
+        if (current.querySelectorAll('[data-ui-confirm-change]').length > 0) {
+            confirming = true;
+            let agreed = false;
+            try { agreed = await confirmChanges(); } finally { confirming = false; }
+            if (!agreed || mine !== seq || form !== current) return;
+        }
         setSubmitting(true);
         try {
             const response = Xhr && hasUpload(current)

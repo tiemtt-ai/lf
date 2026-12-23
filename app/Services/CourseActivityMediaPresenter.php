@@ -52,9 +52,14 @@ class CourseActivityMediaPresenter
         if (! $media
             || ! $media->id
             || (int) $media->customer_id !== $customerId
-            || $media->status !== 'ready'
+            || ! in_array($media->status, ['ready', 'processing'], true)
             || ! CourseActivityMediaRules::isCompatible($media, $type)) {
             return $this->result('unavailable', $type);
+        }
+
+        // Still being checked: the file is there and kept, only its preview is not open yet.
+        if ($media->status === 'processing') {
+            return $this->result('processing', $type, $media);
         }
 
         $thumbnail = match ($type) {

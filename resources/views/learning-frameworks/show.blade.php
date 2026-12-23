@@ -42,7 +42,7 @@
         ? $masteryScale['levels']
         : (json_decode((string) $version->mastery_scale_snapshot, true)['levels'] ?? []);
     $levelText = fn (array $level) => (float) $level['threshold'] > 0
-        ? __('lf.LF_learning_simple_scale_level', ['label' => $levelLabel($level['key']), 'percent' => round((float) $level['threshold'] * 100)])
+        ? __('lf.LF_learning_simple_scale_level', ['label' => $levelLabel($level['key']), 'percent' => \App\Support\ScoreNumber::format((float) $level['threshold'] * 100)])
         : $levelLabel($level['key']);
     $levelSignature = fn (array $levels) => collect($levels)->map(fn ($l) => $l['key'].'@'.(float) $l['threshold'])->implode('|');
     $workingVersion = $draft ?? $published;
@@ -272,7 +272,7 @@
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $loop->iteration }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_learning_simple_scale_col_level') }}"><span class="mk-name-text">{{ $levelLabel($level['key']) }}</span></td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_learning_simple_scale_level_code') }}">{{ $level['key'] }}</td>
-                            <td class="mk-text-cell" data-label="{{ __('lf.LF_learning_threshold_percent') }}">{{ (float) $level['threshold'] > 0 ? '≥ '.round((float) $level['threshold'] * 100).'%' : '0%' }}</td>
+                            <td class="mk-text-cell" data-label="{{ __('lf.LF_learning_threshold_percent') }}">{{ (float) $level['threshold'] > 0 ? '≥ '.\App\Support\ScoreNumber::format((float) $level['threshold'] * 100).'%' : '0%' }}</td>
                         </tr>
                     @endforeach
                     </tbody>

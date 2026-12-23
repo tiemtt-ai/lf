@@ -1,6 +1,8 @@
 @php
     // Only admins assign teachers; a teacher reads who is assigned.
     $canAssign = str_starts_with($teacherRoutePrefix, 'admin');
+    // An archived Template is read-only; removing a teacher stays possible, it only takes access away (CourseTemplateEditable).
+    $templateArchived = $template->status === \App\Support\CourseTemplateStatus::ARCHIVED;
     $activeAssignments = $teacherAssignments->where('status', 'active');
     $removedAssignments = $teacherAssignments->where('status', '!=', 'active');
     $columnCount = $canAssign ? 5 : 4;
@@ -15,9 +17,9 @@
         <div class="ui-summary-head">
             <div>
                 <h2 id="course-template-teachers-title">{{ __('lf.LF_course_template_teacher_common_list_title') }}</h2>
-                <p class="ui-caption">{{ __('lf.LF_course_template_teacher_common_list_help') }}</p>
+                <p class="ui-caption">{{ $templateArchived && $canAssign ? __('lf.LF_course_template_teacher_archived_note') : __('lf.LF_course_template_teacher_common_list_help') }}</p>
             </div>
-            @if ($canAssign)
+            @if ($canAssign && ! $templateArchived)
                 <button type="button" class="ui-button ui-button--outline cursor-interaction"
                         data-ui-dialog-form-open aria-haspopup="dialog"
                         data-url="{{ route($teacherRoutePrefix.'.create', $template->id) }}">
@@ -62,12 +64,14 @@
                         @if ($canAssign)
                             <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
                                 @if ($isActive)
-                                    <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open aria-haspopup="dialog"
-                                            data-url="{{ route($teacherRoutePrefix.'.edit', [$template->id, $assignment->id]) }}"
-                                            aria-label="{{ __('lf.LF_course_template_teacher_common_edit') }}: {{ $assignment->teacher_name }}"
-                                            data-tooltip="{{ __('lf.LF_course_template_teacher_common_edit') }}">
-                                        <x-backend-icon name="square-pen" class="ui-icon" />
-                                    </button>
+                                    @unless ($templateArchived)
+                                        <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open aria-haspopup="dialog"
+                                                data-url="{{ route($teacherRoutePrefix.'.edit', [$template->id, $assignment->id]) }}"
+                                                aria-label="{{ __('lf.LF_course_template_teacher_common_edit') }}: {{ $assignment->teacher_name }}"
+                                                data-tooltip="{{ __('lf.LF_course_template_teacher_common_edit') }}">
+                                            <x-backend-icon name="square-pen" class="ui-icon" />
+                                        </button>
+                                    @endunless
                                     <button type="button" class="ux-row-edit ui-row-action--danger cursor-interaction" data-ui-row-delete
                                             data-url="{{ route($teacherRoutePrefix.'.destroy', [$template->id, $assignment->id]) }}"
                                             data-confirm-title="{{ __('lf.LF_course_template_teacher_common_remove') }}"
@@ -89,7 +93,7 @@
                             <div role="status">
                                 <strong>{{ trans_choice('lf.LF_course_template_teacher_common_count', 0, ['count' => 0]) }}</strong>
                                 <p class="ui-caption">{{ __('lf.LF_course_template_teacher_common_empty') }}</p>
-                                @if ($canAssign)
+                                @if ($canAssign && ! $templateArchived)
                                     <button type="button" class="ui-button ui-button--outline cursor-interaction"
                                             data-ui-dialog-form-open aria-haspopup="dialog"
                                             data-url="{{ route($teacherRoutePrefix.'.create', $template->id) }}">
