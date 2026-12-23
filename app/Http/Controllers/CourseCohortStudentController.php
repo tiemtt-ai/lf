@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\AuthorizesCourseCohortAdmin;
+use App\Http\Controllers\Concerns\ReturnsRefusedCohortWrites;
 use App\Services\CourseCohortMembershipHistory;
 use App\Services\CourseCohortMutationPolicy;
 use App\Services\CourseCohortVersionResolver;
 use App\Services\CourseEnrollmentLifecycleService;
 use App\Services\LiveClassWhiteboardLiveState;
+use App\Support\EnrolledStudentSearch;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +22,9 @@ use Illuminate\Validation\ValidationException;
 
 class CourseCohortStudentController extends Controller
 {
-    use AuthorizesCourseCohortAdmin;
+    use AuthorizesCourseCohortAdmin, ReturnsRefusedCohortWrites;
+
+    public const MAX_NOTE = 2000;
 
     private const STATUSES = [
         'active',
@@ -103,20 +107,10 @@ class CourseCohortStudentController extends Controller
         );
 
         $query = trim((string) $request->query('q', ''));
-        $numericQuery = preg_replace('/\D+/', '', $query);
         $enrollments = ($managing
             ? $this->manageableEnrollmentsQuery($customerId, $contextCohort)
             : $this->eligibleEnrollmentsQuery($customerId, $contextCohort))
-            ->when($query !== '', function ($builder) use ($query, $numericQuery): void {
-                $builder->where(function ($builder) use ($query, $numericQuery): void {
-                    $builder->where('students.name', 'like', '%'.$query.'%')
-                        ->orWhere('students.email', 'like', '%'.$query.'%');
-
-                    if ($numericQuery !== '') {
-                        $builder->orWhere('enrollments.id', (int) $numericQuery);
-                    }
-                });
-            })
+            ->when($query !== '', fn ($builder) => EnrolledStudentSearch::apply($builder, $query))
             ->orderBy('students.name')
             ->orderBy('enrollments.id')
             ->paginate(10);
@@ -158,7 +152,7 @@ class CourseCohortStudentController extends Controller
         $validated = Validator::make($request->all(), [
             'enrollment_ids' => ['required', 'array', 'min:1'],
             'enrollment_ids.*' => ['integer', 'min:1', 'distinct'],
-            'note' => ['nullable', 'string'],
+            'note' => ['nullable', 'string', 'max:'.self::MAX_NOTE],
             'cohort_id' => ['prohibited'],
             'customer_id' => ['prohibited'],
             'product_id' => ['prohibited'],
@@ -440,7 +434,7 @@ class CourseCohortStudentController extends Controller
             'left_at' => ['nullable', 'date', 'after_or_equal:joined_at'],
             'status' => ['required', Rule::in(self::STATUSES)],
             'transfer_reason' => ['nullable', 'string', 'max:500'],
-            'note' => ['nullable', 'string'],
+            'note' => ['nullable', 'string', 'max:'.self::MAX_NOTE],
         ]);
 
         $validator->after(function ($validator) use ($request, $customerId, $membership): void {

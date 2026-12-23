@@ -4,7 +4,7 @@
             $showStructureSwitch = ! isset($sessionTree) || ($directLessons->isNotEmpty() && $sections->isNotEmpty());
         @endphp
         <section id="course-version-content"
-                 @class(['admin-card admin-form-card course-template-section-card lf-admin-ui lf-admin-ui--list ui-structure ui-version-content', 'ui-structure--one-kind' => ! $showStructureSwitch, 'ui-structure--cohort' => isset($sessionTree)])
+                 @class(['admin-card admin-form-card course-template-section-card' => ! isset($sessionTree), 'lf-admin-ui lf-admin-ui--list ui-structure ui-version-content', 'ui-structure--one-kind' => ! $showStructureSwitch, 'ui-structure--cohort' => isset($sessionTree)])
                  aria-labelledby="course-version-content-title"
                  x-data="courseTemplateStructure(
                      @js($sections->isNotEmpty() && $directLessons->isEmpty() ? 'sections' : 'direct'),
@@ -60,7 +60,7 @@
             @endphp
 
             <header class="course-template-section-header course-version-structure-header">
-                <h2 id="course-version-content-title" class="admin-form-section-title">
+                <h2 id="course-version-content-title" @class(['admin-form-section-title' => ! isset($sessionTree)])>
                     {{ __('lf.LF_course_template_version_detail_content') }}
                 </h2>
                 <p>{{ $structureHelp ?? __('lf.LF_version_detail_content_help') }}</p>

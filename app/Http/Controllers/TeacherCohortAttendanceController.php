@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ReturnsRefusedCohortWrites;
 use App\Services\LiveClassAttendanceCheckIn;
 use App\Services\LiveClassAttendancePolicies;
 use App\Services\LiveClassAttendanceRecorder;
@@ -25,6 +26,8 @@ use Illuminate\View\View;
  */
 final class TeacherCohortAttendanceController extends Controller
 {
+    use ReturnsRefusedCohortWrites;
+
     public function __construct(
         private readonly LiveClassAttendanceRecorder $recorder,
         private readonly LiveClassAttendancePolicies $policies,
@@ -82,6 +85,11 @@ final class TeacherCohortAttendanceController extends Controller
         }
 
         return redirect()->route('teacher.cohorts.attendance', ['cohort' => $cohort, 'session_id' => $session])->with('success', $message);
+    }
+
+    protected function refusedWriteFallback(Request $request): string
+    {
+        return route('teacher.cohorts.attendance', ['cohort' => $request->route('cohort'), 'session_id' => $request->route('session')]);
     }
 
     /** @return array{0: int, 1: object} the tenant and the Cohort, for a teacher with an active assignment to it */

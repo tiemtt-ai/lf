@@ -81,12 +81,13 @@ class CourseTemplateTeacherManagementTest extends TestCase
 
             // Only admins can assign: a teacher reads the list without any control to change it.
             if ($canAssign) {
-                $response->assertSeeText('+ Phân công giáo viên')
+                $response->assertSeeText('Phân công giáo viên')
+                    ->assertSeeInOrder(['<th scope="col" class="mk-sequence">', '<td class="mk-sequence"'], false)
                     ->assertSee('data-ui-row-delete', false)
                     ->assertSee(e(__('lf.LF_course_template_teacher_remove_confirm_named', ['name' => 'Assigned Teacher'])), false)
                     ->assertSee($this->assignmentCollectionUrl($area, $templateId)."/{$assignmentId}/edit", false);
             } else {
-                $response->assertDontSeeText('+ Phân công giáo viên')
+                $response->assertDontSeeText('Phân công giáo viên')
                     ->assertDontSee('data-ui-row-delete', false)
                     ->assertDontSee($this->assignmentCollectionUrl($area, $templateId)."/{$assignmentId}/edit", false);
             }
@@ -95,7 +96,7 @@ class CourseTemplateTeacherManagementTest extends TestCase
             @$document->loadHTML($response->getContent());
             $xpath = new \DOMXPath($document);
 
-            $this->assertSame($canAssign ? 5 : 4, $xpath->query(
+            $this->assertSame($canAssign ? 6 : 5, $xpath->query(
                 '//section[@id="course-template-teachers"]//table/thead/tr/th'
             )->length);
             $this->assertSame(0, $xpath->query(
@@ -486,7 +487,6 @@ class CourseTemplateTeacherManagementTest extends TestCase
             ->assertSeeText('Nhóm phụ trách Template')
             ->assertSeeText('Chưa có giáo viên')
             ->assertSeeText('Phân công giáo viên và xác định vai trò của họ trên Template này.')
-            ->assertSeeText('+ Phân công giáo viên')
             ->getContent();
 
         // The tab is a UI Kit list: an empty-state row in the table, and Add opens the assignment popup.

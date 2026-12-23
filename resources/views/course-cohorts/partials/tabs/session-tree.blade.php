@@ -33,7 +33,7 @@
 @endif
 
 {{-- Same preview popup as the Version page; x-if drops the player on close, which stops playback. --}}
-<div class="lf-admin-ui">
+<div>
     <x-media-preview-modal ui-kit id="cohort-session-media-preview-title" show="previewOpen" close="closeVersionPreview()" title="preview.name" compact="false">
         <template x-if="previewOpen && preview.type === 'image'">
             <img x-bind:src="preview.url" x-bind:alt="preview.name">

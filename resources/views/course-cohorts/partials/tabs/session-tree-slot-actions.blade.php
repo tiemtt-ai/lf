@@ -10,11 +10,11 @@
     $cohortAdminArea = $cohortAdmin ?? true;
     $sessionLifecycle = $cohort->status !== 'active' || $slotProposal ? [] : array_filter([
         // Buổi chưa có giáo viên không bắt đầu được (LiveClassSessionLifecycleService).
-        'start' => $cohortAdminArea && $session->status === 'scheduled' && collect($session->teacher_ids ?? [])->isNotEmpty(),
+        'start' => $cohortAdminArea && ($session->can_start ?? false) && collect($session->teacher_ids ?? [])->isNotEmpty(),
         'complete' => $cohortAdminArea && $session->status === 'live',
         'cancel' => $sessionEndsLifecycleOpen,
         // Nobody teaches a self-study session, so it cannot "not take place"; it is cancelled or ends by its timetable.
-        'no-show' => $sessionEndsLifecycleOpen && ! \App\Services\LiveClassSelfStudySession::is($session),
+        'no-show' => ($session->can_no_show ?? false) && ! \App\Services\LiveClassSelfStudySession::is($session),
     ]);
 @endphp
 <button type="button" class="ux-row-edit cursor-interaction" aria-haspopup="dialog"

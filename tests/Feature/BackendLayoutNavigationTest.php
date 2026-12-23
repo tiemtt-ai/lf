@@ -710,7 +710,7 @@ class BackendLayoutNavigationTest extends TestCase
         );
 
         $this->assertSame(1, substr_count($editView, 'class="course-template-authoring"'));
-        $this->assertSame(1, substr_count($editView, 'class="course-template-tabs"'));
+        $this->assertSame(1, substr_count($editView, 'class="course-template-tabs ui-slide-tabs"'));
         // Six panels since the Learning Mapping Intent tab shipped.
         $this->assertSame(6, substr_count($editView, 'class="course-template-tab-panel"'));
         $this->assertStringContainsString(

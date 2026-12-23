@@ -387,7 +387,7 @@
             <button type="button" class="ui-button cursor-interaction" x-on:click="dismiss()" :disabled="submitting">{{ __('lf.LF_common_button_cancel') }}</button>
             <button type="submit" class="ui-button ui-button--primary cursor-interaction" :disabled="submitting" :aria-busy="submitting">
                 <x-backend-icon name="check" class="ui-icon" />
-                {{ $editing ? __('lf.LF_common_button_save_changes') : __('lf.LF_course_cohort_schedule_save') }}
+                {{ $editing ? __('lf.LF_common_button_confirm') : __('lf.LF_course_cohort_schedule_save') }}
             </button>
         </footer>
     </form>

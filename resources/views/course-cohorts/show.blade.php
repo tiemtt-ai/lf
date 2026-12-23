@@ -35,10 +35,11 @@
             // The class ends by itself after its end date (ADR-0022 Amendment 1.4); the last week reads as a warning.
             $autoEndDate = \Illuminate\Support\Carbon::parse($cohort->end_date, config('app.timezone'));
             $autoEndSoon = $autoEndDate->toDateString() <= now(config('app.timezone'))->addDays(7)->toDateString();
+            $autoEndPassed = $autoEndDate->toDateString() < now(config('app.timezone'))->toDateString();
         @endphp
-        <div class="ui-banner ui-cohort-auto-end @unless ($autoEndSoon) ui-banner--info @endunless" role="status" data-cohort-auto-end="{{ $autoEndSoon ? 'soon' : 'later' }}">
+        <div class="ui-banner ui-cohort-auto-end @unless ($autoEndSoon) ui-banner--info @endunless" role="status" data-cohort-auto-end="{{ $autoEndPassed ? 'passed' : ($autoEndSoon ? 'soon' : 'later') }}">
             <x-backend-icon name="calendar" class="ui-icon ui-banner__icon" />
-            <span class="ui-banner__text">{{ __('lf.LF_course_cohort_auto_end_notice', ['date' => $autoEndDate->format('d/m/Y')]) }}</span>
+            <span class="ui-banner__text">{{ __($autoEndPassed ? 'lf.LF_course_cohort_auto_end_passed' : 'lf.LF_course_cohort_auto_end_notice', ['date' => $autoEndDate->format('d/m/Y')]) }}</span>
         </div>
     @endif
 
@@ -134,6 +135,7 @@
                 @if ($cohort->is_mutable && $cohortAdmin)
                     <button type="button" class="ui-button ui-button--outline cursor-interaction"
                             aria-haspopup="dialog" x-on:click="formOpen = true">
+                        <x-backend-icon name="users" class="ui-icon" />
                         {{ __('lf.LF_course_cohort_student_manage_heading') }}
                     </button>
                 @endif
@@ -275,7 +277,7 @@
                                         'name' => $student->student_name,
                                         'email' => $student->student_email,
                                         'code' => 'ENR-'.str_pad((string) $student->enrollment_id, 6, '0', STR_PAD_LEFT),
-                                        'status' => $student->enrollment_status,
+                                        'status_tone' => $studentTone,
                                         'status_label' => __('lf.LF_course_enrollment_common_'.$student->enrollment_status),
                                         'source_label' => __('lf.LF_course_enrollment_common_source_'.$student->enrollment_source),
                                         'enrolled_at' => $student->enrolled_at ? \Illuminate\Support\Carbon::parse($student->enrolled_at)->format('d/m/Y H:i') : '—',

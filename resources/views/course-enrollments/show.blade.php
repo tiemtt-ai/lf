@@ -48,7 +48,7 @@
 
     <section class="mk-section ui-framework__identity" aria-labelledby="enrollment-identity-title">
         <div class="ui-version__identity">
-            <p class="ui-version__eyebrow">ENR-{{ str_pad((string) $enrollment->id, 6, '0', STR_PAD_LEFT) }}</p>
+            <p class="ui-version__eyebrow">{{ \App\Support\EnrollmentCode::format($enrollment->id) }}</p>
             <h2 id="enrollment-identity-title">{{ $enrollment->student_name }}</h2>
             <p class="ui-caption">{{ $enrollment->student_email }}</p>
             <div class="ui-version__chips">
@@ -69,13 +69,13 @@
                     {{ __('lf.LF_common_button_edit') }}
                 </button>
                 @if ($enrollment->status === 'pending')
-                    @include('course-enrollments.partials.lifecycle-action', ['dialogId' => 'enrollment-activate', 'action' => route($routePrefix.'.activate', $enrollment->id), 'triggerClass' => 'ui-button ui-button--primary cursor-interaction', 'triggerLabel' => __('lf.LF_course_enrollment_lifecycle_activate'), 'title' => __('lf.LF_course_enrollment_lifecycle_activate_title'), 'body' => __('lf.LF_course_enrollment_lifecycle_activate_body'), 'confirmClass' => 'ui-button ui-button--primary cursor-interaction', 'confirmLabel' => __('lf.LF_course_enrollment_lifecycle_activate'), 'blockedReason' => $canActivate ? null : $activationBlocked])
+                    @include('course-enrollments.partials.lifecycle-action', ['dialogId' => 'enrollment-activate', 'action' => route($routePrefix.'.activate', $enrollment->id), 'triggerClass' => 'ui-button ui-button--primary cursor-interaction', 'triggerLabel' => __('lf.LF_course_enrollment_lifecycle_activate'), 'title' => __('lf.LF_course_enrollment_lifecycle_activate_title'), 'body' => __('lf.LF_course_enrollment_lifecycle_activate_body'), 'confirmClass' => 'ui-button ui-button--primary cursor-interaction', 'confirmLabel' => __('lf.LF_common_button_confirm'), 'blockedReason' => $canActivate ? null : $activationBlocked])
                 @elseif ($enrollment->status === 'active')
-                    @include('course-enrollments.partials.lifecycle-action', ['dialogId' => 'enrollment-suspend', 'action' => route($routePrefix.'.suspend', $enrollment->id), 'triggerClass' => 'ui-button ui-button--outline cursor-interaction', 'triggerLabel' => __('lf.LF_course_enrollment_lifecycle_suspend'), 'title' => __('lf.LF_course_enrollment_lifecycle_suspend_title'), 'body' => __('lf.LF_course_enrollment_lifecycle_suspend_body'), 'confirmClass' => 'ui-button ui-button--primary cursor-interaction', 'confirmLabel' => __('lf.LF_course_enrollment_lifecycle_suspend')])
+                    @include('course-enrollments.partials.lifecycle-action', ['dialogId' => 'enrollment-suspend', 'action' => route($routePrefix.'.suspend', $enrollment->id), 'triggerClass' => 'ui-button ui-button--outline cursor-interaction', 'triggerLabel' => __('lf.LF_course_enrollment_lifecycle_suspend'), 'title' => __('lf.LF_course_enrollment_lifecycle_suspend_title'), 'body' => __('lf.LF_course_enrollment_lifecycle_suspend_body'), 'confirmClass' => 'ui-button ui-button--primary cursor-interaction', 'confirmLabel' => __('lf.LF_common_button_confirm')])
                 @elseif ($enrollment->status === 'suspended')
-                    @include('course-enrollments.partials.lifecycle-action', ['dialogId' => 'enrollment-reactivate', 'action' => route($routePrefix.'.reactivate', $enrollment->id), 'triggerClass' => 'ui-button ui-button--primary cursor-interaction', 'triggerLabel' => __('lf.LF_course_enrollment_lifecycle_reactivate'), 'title' => __('lf.LF_course_enrollment_lifecycle_reactivate_title'), 'body' => __('lf.LF_course_enrollment_lifecycle_reactivate_body'), 'confirmClass' => 'ui-button ui-button--primary cursor-interaction', 'confirmLabel' => __('lf.LF_course_enrollment_lifecycle_reactivate'), 'blockedReason' => $canReactivate ? null : $activationBlocked])
+                    @include('course-enrollments.partials.lifecycle-action', ['dialogId' => 'enrollment-reactivate', 'action' => route($routePrefix.'.reactivate', $enrollment->id), 'triggerClass' => 'ui-button ui-button--primary cursor-interaction', 'triggerLabel' => __('lf.LF_course_enrollment_lifecycle_reactivate'), 'title' => __('lf.LF_course_enrollment_lifecycle_reactivate_title'), 'body' => __('lf.LF_course_enrollment_lifecycle_reactivate_body'), 'confirmClass' => 'ui-button ui-button--primary cursor-interaction', 'confirmLabel' => __('lf.LF_common_button_confirm'), 'blockedReason' => $canReactivate ? null : $activationBlocked])
                 @endif
-                @include('course-enrollments.partials.lifecycle-action', ['dialogId' => 'enrollment-cancel', 'action' => route($routePrefix.'.cancel', $enrollment->id), 'triggerClass' => 'ui-button ui-button--danger-outline cursor-interaction', 'triggerLabel' => __('lf.LF_course_enrollment_lifecycle_cancel'), 'title' => __('lf.LF_course_enrollment_lifecycle_cancel_title'), 'body' => __('lf.LF_course_enrollment_lifecycle_cancel_body'), 'confirmClass' => 'ui-button ui-button--danger-outline cursor-interaction', 'confirmLabel' => __('lf.LF_course_enrollment_lifecycle_cancel')])
+                @include('course-enrollments.partials.lifecycle-action', ['dialogId' => 'enrollment-cancel', 'action' => route($routePrefix.'.cancel', $enrollment->id), 'triggerClass' => 'ui-button ui-button--danger-outline cursor-interaction', 'triggerLabel' => __('lf.LF_course_enrollment_lifecycle_cancel'), 'title' => __('lf.LF_course_enrollment_lifecycle_cancel_title'), 'body' => __('lf.LF_course_enrollment_lifecycle_cancel_body'), 'confirmClass' => 'ui-button ui-button--danger-outline cursor-interaction', 'confirmLabel' => __('lf.LF_common_button_confirm')])
             </div>
         @endif
     </section>
@@ -108,7 +108,7 @@
             @if ($previousEnrollmentId)
                 <div class="ui-summary__item">
                     <dt>{{ __('lf.LF_bulk_enrollment_design_reenroll') }}</dt>
-                    <dd><a class="ui-enroll-link" href="{{ route($routePrefix.'.show', $previousEnrollmentId) }}">{{ __('lf.LF_course_enrollment_detail_reenrolled_from', ['id' => '#'.$previousEnrollmentId]) }}</a></dd>
+                    <dd><a class="ui-enroll-link" href="{{ route($routePrefix.'.show', $previousEnrollmentId) }}">{{ __('lf.LF_course_enrollment_detail_reenrolled_from', ['id' => \App\Support\EnrollmentCode::format($previousEnrollmentId)]) }}</a></dd>
                 </div>
             @endif
             @if ($endedAt && $endedAt[1])

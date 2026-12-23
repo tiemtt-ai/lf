@@ -39,7 +39,7 @@
         </button>
         <button type="submit" class="ui-button ui-button--primary cursor-interaction" data-ui-dialog-form-submit>
             <x-backend-icon name="check" class="ui-icon" />
-            {{ __('lf.LF_activity_save') }}
+            {{ __('lf.LF_common_button_confirm') }}
         </button>
     </footer>
 </form>

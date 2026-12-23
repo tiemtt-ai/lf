@@ -120,12 +120,12 @@
                                 </td>
                                 <td data-label="{{ __('lf.LF_bulk_enrollment_design_result') }}">
                                     @if (($item['status'] ?? null) === 'reenrolled')
-                                        <span class="enr-badge enr-badge--warn"><x-backend-icon name="rotate-ccw" class="ui-icon" />{{ ($item['previous_enrollment_id'] ?? null) ? __('lf.LF_bulk_enrollment_design_reenroll_from', ['id' => '#'.$item['previous_enrollment_id']]) : __('lf.LF_bulk_enrollment_design_reenroll') }}</span>
+                                        <span class="enr-badge enr-badge--warn"><x-backend-icon name="rotate-ccw" class="ui-icon" />{{ ($item['previous_enrollment_id'] ?? null) ? __('lf.LF_bulk_enrollment_design_reenroll_from', ['id' => \App\Support\EnrollmentCode::format($item['previous_enrollment_id'])]) : __('lf.LF_bulk_enrollment_design_reenroll') }}</span>
                                     @else
                                         <span class="enr-new"><x-backend-icon name="plus" class="ui-icon" />{{ __('lf.LF_bulk_enrollment_design_new') }}</span>
                                     @endif
                                 </td>
-                                <td class="enr-col-id" data-label="{{ __('lf.LF_bulk_enrollment_enrollment_id') }}"><a class="enr-link" href="{{ route($routePrefix.'.show', $item['enrollment_id']) }}">#{{ $item['enrollment_id'] }}</a></td>
+                                <td class="enr-col-id" data-label="{{ __('lf.LF_bulk_enrollment_enrollment_id') }}"><a class="enr-link" href="{{ route($routePrefix.'.show', $item['enrollment_id']) }}">{{ \App\Support\EnrollmentCode::format($item['enrollment_id']) }}</a></td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -160,6 +160,7 @@
              preflightUrl: @js(route($routePrefix.'.bulk-preflight')),
              invalidateUrl: @js(route($routePrefix.'.bulk-invalidate')),
              csrf: @js(csrf_token()),
+             restored: @js($restored),
          })">
         <template x-teleport="#enr-stepper-slot">
             <nav class="enr-stepper" aria-label="{{ __('lf.LF_bulk_enrollment_progress') }}"><ol>
@@ -204,8 +205,8 @@
                     <div class="enr-setup">
                         <label class="ui-field__label ui-field__label--tip" for="bulk-enrolled-at"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_course_enrollment_common_enrolled_at') }}</span>
                             <x-info-tip :text="__('lf.LF_bulk_enrollment_design_date_hint')" /></label>
-                        <input id="bulk-enrolled-at" name="configuration[enrolled_at]" type="datetime-local" x-model="configuration.enrolled_at"
-                               x-on:change="enrollmentDateChanged" required>
+                        <x-ui-date-input time id="bulk-enrolled-at" name="configuration[enrolled_at]" :value="$restored['enrolled_at'] ?? now()->format('Y-m-d\TH:i')"
+                                         x-model="configuration.enrolled_at" x-on:change="enrollmentDateChanged" required />
                     </div>
                 </section>
 
@@ -249,6 +250,10 @@
                                 </template>
                             </div>
                         </div>
+                        <div class="enr-alert enr-alert--danger enr-alert--inline" role="alert" x-show="studentError" x-cloak>
+                            <x-backend-icon name="circle-alert" class="ui-icon" />
+                            <div><span>{{ __('lf.LF_bulk_enrollment_search_error') }}</span> <button type="button" class="enr-link" x-on:click="loadStudents(1)">{{ __('lf.LF_bulk_enrollment_retry') }}</button></div>
+                        </div>
                         <ul class="enr-list">
                             <template x-for="item in studentResults" :key="item.id">
                                 <li><label class="enr-row">
@@ -257,7 +262,7 @@
                                     <span class="enr-row__body"><span class="enr-row__name" x-text="item.name"></span><span class="enr-row__sub" x-text="item.email"></span></span>
                                 </label></li>
                             </template>
-                            <li class="enr-empty" x-show="!studentLoading && studentResults.length === 0" x-cloak>{{ __('lf.LF_bulk_enrollment_design_no_students') }}</li>
+                            <li class="enr-empty" x-show="!studentLoading && !studentError && studentResults.length === 0" x-cloak>{{ __('lf.LF_bulk_enrollment_design_no_students') }}</li>
                         </ul>
                         <div class="enr-panel__foot">
                             <nav class="mk-pages" aria-label="{{ __('lf.LF_bulk_enrollment_students_pagination') }}">
@@ -288,7 +293,7 @@
                                 <label class="ui-check"><input type="checkbox" x-on:change="toggleVisibleProducts($event.target.checked)"
                                        :checked="eligibleVisibleProducts.length > 0 && eligibleVisibleProducts.every(item => hasProduct(item.id))"
                                        :disabled="!productEligibilityReady || eligibleVisibleProducts.length === 0">{{ __('lf.LF_bulk_enrollment_design_select_all_eligible') }}</label>
-                                <span class="ui-caption" title="{{ __('lf.LF_bulk_enrollment_design_version_locked_help') }}"><x-backend-icon name="lock" class="ui-icon enr-inline-icon" /> {{ __('lf.LF_bulk_enrollment_design_version_locked') }}</span>
+                                <span class="ui-caption ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_bulk_enrollment_design_version_locked_help') }}"><x-backend-icon name="lock" class="ui-icon enr-inline-icon" /> {{ __('lf.LF_bulk_enrollment_design_version_locked') }}</span>
                             </div>
                         </div>
                         <p class="ui-caption" role="note" x-show="productResultsLimited" x-cloak>{{ __('lf.LF_bulk_enrollment_products_limited', ['count' => \App\Http\Controllers\CourseEnrollmentController::PRODUCT_SEARCH_LIMIT]) }}</p>
@@ -360,7 +365,8 @@
                         <div>
                             <h3 id="enr-pairs-title">{{ __('lf.LF_bulk_enrollment_design_pairs_title') }}</h3>
                             <p>
-                                <span x-text="@js(__('lf.LF_bulk_enrollment_design_summary_new')).replace(':count', pairs.length - reenrollmentPairs.length)"></span>
+                                <span x-text="@js(__('lf.LF_bulk_enrollment_design_summary_new')).replace(':count', pairs.length - reenrollmentPairs.length - blockedPairs.length)"></span>
+                                <span class="enr-need-fix" x-show="blockedPairs.length > 0" x-cloak x-text="`· ${@js(__('lf.LF_bulk_enrollment_design_summary_blocked')).replace(':count', blockedPairs.length)}`"></span>
                                 <span class="enr-summary-warn" x-show="reenrollmentPairs.length > 0" x-cloak x-text="`· ${reenrollmentSummary}`"></span>
                             </p>
                         </div>
@@ -388,7 +394,7 @@
                                     <span class="enr-prod__count" x-text="@js(__('lf.LF_bulk_enrollment_design_group_students')).replace(':count', group.count)"></span>
                                 </div></td></tr>
                                 <template x-for="row in group.rows" :key="`${row.student_id}:${row.product_id}`">
-                                    <tr :class="{ 'is-attention': row.status === 'reenrollment_eligible' && !isConfirmed(row) }">
+                                    <tr :class="{ 'is-attention': (row.status === 'reenrollment_eligible' && !isConfirmed(row)) || isBlocked(row) }">
                                         <td class="enr-col-no" x-text="row.number"></td>
                                         <td data-label="{{ __('lf.LF_course_enrollment_common_student') }}">
                                             <span class="enr-cell-title" x-text="row.student_name"></span>
@@ -399,7 +405,7 @@
                                             <div class="enr-reenroll" x-show="row.status === 'reenrollment_eligible'">
                                                 <span class="enr-badge enr-badge--warn enr-badge--start"><x-backend-icon name="rotate-ccw" class="ui-icon" />{{ __('lf.LF_bulk_enrollment_design_reenroll') }}</span>
                                                 <label class="ui-check"><input type="checkbox" x-model="confirmedPairKeys" :value="`${row.student_id}:${row.product_id}`">{{ __('lf.LF_bulk_enrollment_confirm_reenroll') }}</label>
-                                                <p x-text="@js(__('lf.LF_bulk_enrollment_design_reenroll_help')).replace(':id', `#${row.previous_enrollment_id}`)"></p>
+                                                <p x-text="@js(__('lf.LF_bulk_enrollment_design_reenroll_help')).replace(':id', enrollmentCode(row.previous_enrollment_id))"></p>
                                             </div>
                                             <span class="enr-reason" x-show="row.reason && row.status !== 'reenrollment_eligible'" x-text="row.reason"></span>
                                         </td>
@@ -423,7 +429,7 @@
                     <button type="button" class="enr-link" x-show="!notesOpen" x-on:click="notesOpen = true; $nextTick(() => $refs.notes.focus())" aria-controls="enr-notes-field" :aria-expanded="notesOpen.toString()"><x-backend-icon name="plus" class="ui-icon enr-inline-icon" /> {{ __('lf.LF_bulk_enrollment_design_add_notes') }} <span class="ui-caption">{{ __('lf.LF_bulk_enrollment_design_notes_hint') }}</span></button>
                     <div class="ui-field" id="enr-notes-field" x-show="notesOpen" x-cloak>
                         <label class="ui-field__label" for="bulk-notes">{{ __('lf.LF_course_enrollment_internal_notes') }}</label>
-                        <textarea id="bulk-notes" x-ref="notes" name="configuration[notes]" rows="3" placeholder="{{ __('lf.LF_bulk_enrollment_design_notes_placeholder') }}" x-model="configuration.notes"></textarea>
+                        <textarea id="bulk-notes" x-ref="notes" name="configuration[notes]" rows="3" maxlength="{{ \App\Http\Requests\BulkEnrollmentPreflightRequest::MAX_NOTES }}" placeholder="{{ __('lf.LF_bulk_enrollment_design_notes_placeholder') }}" x-model="configuration.notes"></textarea>
                     </div>
                 </section>
             </div>
@@ -443,7 +449,7 @@
                     <a href="{{ route($routePrefix.'.index') }}" class="ui-button cursor-interaction">{{ __('lf.LF_common_button_cancel') }}</a>
                     <button x-show="step === 2" type="button" class="ui-button cursor-interaction" x-on:click="backToSelection" x-cloak><x-backend-icon name="arrow-left" class="ui-icon" />{{ __('lf.LF_bulk_enrollment_back') }}</button>
                     <button x-show="step === 1" type="button" class="ui-button ui-button--primary cursor-interaction" x-on:click="continueToSetup" :disabled="!canContinue">{{ __('lf.LF_bulk_enrollment_continue') }}<x-backend-icon name="arrow-right" class="ui-icon" /></button>
-                    <button x-show="step === 2" type="submit" class="ui-button ui-button--primary cursor-interaction" :disabled="loading || submitting || pendingPairs.length > 0" x-cloak>
+                    <button x-show="step === 2" type="submit" class="ui-button ui-button--primary cursor-interaction" :disabled="loading || submitting || pendingPairs.length > 0 || blockedPairs.length > 0" x-cloak>
                         <x-backend-icon name="check" class="ui-icon" />
                         <span x-show="!submitting" x-text="@js(__('lf.LF_bulk_enrollment_design_create_count')).replace(':count', pairs.length)"></span>
                         <span x-show="submitting">{{ __('lf.LF_course_enrollment_update_saving') }}</span>
@@ -461,7 +467,7 @@
                 <div class="ui-modal__body"><p class="enr-modal-lead" x-text="@js(__('lf.LF_bulk_enrollment_design_confirm_all_text')).replace(':count', pendingPairs.length)"></p></div>
                 <footer class="ui-modal__footer">
                     <button type="button" class="ui-button cursor-interaction" x-on:click="$refs.confirmAll.close()">{{ __('lf.LF_common_button_cancel') }}</button>
-                    <button type="submit" class="ui-button ui-button--primary cursor-interaction"><x-backend-icon name="check" class="ui-icon" />{{ __('lf.LF_bulk_enrollment_design_confirm_all_action') }}</button>
+                    <button type="submit" class="ui-button ui-button--primary cursor-interaction"><x-backend-icon name="check" class="ui-icon" />{{ __('lf.LF_common_button_confirm') }}</button>
                 </footer>
             </form>
         </dialog>
@@ -472,12 +478,13 @@
             return {
                 step: 1, selectedStudents: [], selectedProducts: [], studentResults: [], productResults: [], ineligibleProductResults: [],
                 studentQuery: '', productQuery: '', studentPage: 1, productPage: 1, studentLastPage: 1, productLastPage: 1, ineligibleProductPage: 1, ineligibleProductLastPage: 1, studentTotal: 0,
-                studentLoading: false, productLoading: false, loading: false, submitting: false, pairs: [], confirmationPage: 1, confirmationPerPage: 10, pairFilter: 'all', notesOpen: false,
+                studentLoading: false, studentError: false, studentRequestVersion: 0, studentAbortController: null, productLoading: false, loading: false, submitting: false, pairs: [], confirmationPage: 1, confirmationPerPage: 10, pairFilter: 'all', notesOpen: false,
                 confirmedPairKeys: [], submissionToken: '', errorMessage: '', productEligibilityError: false,
                 productEligibilityReady: false, productRequestVersion: 0, productEligibilityTimer: null, productAbortController: null,
                 eligibleProductCount: 0, ineligibleProductCount: 0, productResultsLimited: false, ineligibleProductsVisible: false,
-                configuration: { enrolled_at: @js(now()->format('Y-m-d\TH:i')), notes: null },
-                init() { this.loadStudents(1); this.loadProducts(1) },
+                configuration: { enrolled_at: config.restored.enrolled_at || @js(now()->format('Y-m-d\TH:i')), notes: config.restored.notes },
+                // After a refused submission the page opens with the earlier choices; the products are checked again.
+                init() { this.selectedStudents = config.restored.students; this.selectedProducts = config.restored.products; this.notesOpen = Boolean(this.configuration.notes); this.loadStudents(1); this.loadProducts(1) },
                 get pairCount() { return this.selectedStudents.length * this.selectedProducts.length },
                 get eligibleVisibleProducts() { return this.productResults.filter(item => item.eligibility === 'eligible') },
                 get invalidProducts() { return this.productEligibilityReady ? this.selectedProducts.filter(item => item.eligibility === 'ineligible') : [] },
@@ -490,15 +497,19 @@
                 get productsFootLabel() { return this.productEligibilityReady ? @js(__('lf.LF_bulk_enrollment_design_products_summary')).replace(':eligible', this.eligibleProductCount).replace(':ineligible', this.ineligibleProductCount) : @js(__('lf.LF_bulk_enrollment_design_products_total')).replace(':count', this.productResults.length) },
                 get productEligibilityAnnouncement() { if (this.productLoading && this.selectedStudents.length) return @js(__('lf.LF_bulk_enrollment_eligibility_loading')); if (!this.productEligibilityReady) return ''; return @js(__('lf.LF_bulk_enrollment_eligibility_result')).replace(':eligible', this.eligibleProductCount).replace(':total', this.eligibleProductCount + this.ineligibleProductCount) },
                 get canContinue() { return !this.loading && Boolean(this.configuration.enrolled_at) && this.productEligibilityReady && this.invalidProducts.length === 0 && this.pairCount >= 1 && this.pairCount <= 100 },
-                get actionMessage() { if (this.step === 2) return this.pendingPairs.length ? @js(__('lf.LF_bulk_enrollment_design_msg_pending')).replace(':count', this.pendingPairs.length) : @js(__('lf.LF_bulk_enrollment_design_msg_ready')).replace(':date', this.formatDateTime(this.configuration.enrolled_at)); if (!this.configuration.enrolled_at) return @js(__('lf.LF_bulk_enrollment_design_msg_date')); if (this.selectedStudents.length === 0) return @js(__('lf.LF_bulk_enrollment_design_msg_student')); if (this.productLoading) return @js(__('lf.LF_bulk_enrollment_design_msg_checking')); if (this.selectedProducts.length === 0) return @js(__('lf.LF_bulk_enrollment_design_msg_product')); if (this.invalidProducts.length) return @js(__('lf.LF_bulk_enrollment_design_msg_invalid')); return this.pairCount > 100 ? @js(__('lf.LF_bulk_enrollment_design_msg_limit')) : '' },
-                get actionMessageIsError() { return this.step === 2 ? this.pendingPairs.length > 0 : (!this.configuration.enrolled_at || this.invalidProducts.length > 0 || this.pairCount > 100) },
+                get actionMessage() { if (this.step === 2 && this.blockedPairs.length) return @js(__('lf.LF_bulk_enrollment_design_msg_blocked')); if (this.step === 2) return this.pendingPairs.length ? @js(__('lf.LF_bulk_enrollment_design_msg_pending')).replace(':count', this.pendingPairs.length) : @js(__('lf.LF_bulk_enrollment_design_msg_ready')).replace(':date', this.formatDateTime(this.configuration.enrolled_at)); if (!this.configuration.enrolled_at) return @js(__('lf.LF_bulk_enrollment_design_msg_date')); if (this.selectedStudents.length === 0) return @js(__('lf.LF_bulk_enrollment_design_msg_student')); if (this.productLoading) return @js(__('lf.LF_bulk_enrollment_design_msg_checking')); if (this.selectedProducts.length === 0) return @js(__('lf.LF_bulk_enrollment_design_msg_product')); if (this.invalidProducts.length) return @js(__('lf.LF_bulk_enrollment_design_msg_invalid')); return this.pairCount > 100 ? @js(__('lf.LF_bulk_enrollment_design_msg_limit')) : '' },
+                get actionMessageIsError() { return this.step === 2 ? this.pendingPairs.length > 0 || this.blockedPairs.length > 0 : (!this.configuration.enrolled_at || this.invalidProducts.length > 0 || this.pairCount > 100) },
                 get reenrollmentPairs() { return this.pairs.filter(pair => pair.status === 'reenrollment_eligible') },
+                // Pairs the last check refused after the selection had passed (a product was paused, someone else enrolled the student).
+                get blockedPairs() { return this.pairs.filter(pair => this.isBlocked(pair)) },
                 get pendingPairs() { return this.reenrollmentPairs.filter(pair => !this.isConfirmed(pair)) },
                 get reenrollmentSummary() { return this.pendingPairs.length ? @js(__('lf.LF_bulk_enrollment_design_summary_re_pending')).replace(':count', this.reenrollmentPairs.length).replace(':pending', this.pendingPairs.length) : @js(__('lf.LF_bulk_enrollment_design_summary_re_done')).replace(':count', this.reenrollmentPairs.length) },
                 get filteredPairs() { return this.pairFilter === 'pending' ? this.pendingPairs : this.pairs },
                 get confirmationLastPage() { return Math.max(1, Math.ceil(this.filteredPairs.length / this.confirmationPerPage)) },
                 get reviewGroups() { const offset = (Math.min(this.confirmationPage, this.confirmationLastPage) - 1) * this.confirmationPerPage; const groups = []; this.filteredPairs.slice(offset, offset + this.confirmationPerPage).forEach((pair, index) => { let group = groups.find(item => item.productId === pair.product_id); if (!group) { const product = this.selectedProducts.find(item => String(item.id) === String(pair.product_id)) || {}; group = { productId: pair.product_id, title: pair.product_title, meta: this.productCode({ code: product.code, version: { number: pair.version_number, code: pair.version_code } }), timeLines: this.timeLines(pair.time_windows), count: this.pairs.filter(item => item.product_id === pair.product_id).length, rows: [] }; groups.push(group) } group.rows.push({ ...pair, number: offset + index + 1 }) }); return groups },
                 get confirmedPairs() { return this.reenrollmentPairs.filter(pair => this.isConfirmed(pair)).map(pair => ({ student_id: pair.student_id, product_id: pair.product_id, previous_enrollment_id: pair.previous_enrollment_id })) },
+                isBlocked(pair) { return ['ineligible', 'existing_non_terminal'].includes(pair.status) },
+                enrollmentCode(id) { return `ENR-${String(id).padStart(6, '0')}` },
                 isConfirmed(pair) { return this.confirmedPairKeys.includes(`${pair.student_id}:${pair.product_id}`) },
                 hasStudent(id) { return this.selectedStudents.some(item => String(item.id) === String(id)) },
                 hasProduct(id) { return this.selectedProducts.some(item => String(item.id) === String(id)) },
@@ -517,7 +528,7 @@
                 toggleVisibleStudents(checked) { for (const item of this.studentResults) { if (checked && !this.hasStudent(item.id)) this.toggleStudent(item, true); if (!checked && this.hasStudent(item.id)) this.toggleStudent(item, false) } },
                 toggleVisibleProducts(checked) { for (const item of this.eligibleVisibleProducts) { if (checked && !this.hasProduct(item.id)) this.toggleProduct(item, true); if (!checked && this.hasProduct(item.id)) this.toggleProduct(item, false) } },
                 enrollmentDateChanged() { this.resetPreflight(); this.scheduleProductEligibility() },
-                focusEnrollmentDate() { const field = document.getElementById('bulk-enrolled-at'); field?.scrollIntoView({ block: 'center', behavior: 'smooth' }); field?.focus() },
+                focusEnrollmentDate() { const field = document.getElementById('bulk-enrolled-at-ui-kit') || document.getElementById('bulk-enrolled-at'); field?.scrollIntoView({ block: 'center', behavior: 'smooth' }); field?.focus() },
                 formatDateTime(value) { if (!value) return '—'; const date = new Date(value); const pad = number => String(number).padStart(2, '0'); return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}` },
                 formatDay(value) { return value ? this.formatDateTime(value).slice(0, 10) : '—' },
                 setPairFilter(filter) { this.pairFilter = filter; this.confirmationPage = 1 },
@@ -526,17 +537,18 @@
                 resetPreflight() { this.errorMessage = ''; this.pairs = []; this.confirmedPairKeys = []; this.invalidateToken() },
                 scheduleProductEligibility() { clearTimeout(this.productEligibilityTimer); this.productRequestVersion++; this.productAbortController?.abort(); this.productEligibilityReady = false; this.productEligibilityError = false; this.productLoading = this.selectedStudents.length > 0; this.productEligibilityTimer = setTimeout(() => this.loadProducts(1), 300) },
                 removeInvalidProducts() { this.selectedProducts = this.selectedProducts.filter(item => item.eligibility !== 'ineligible'); this.resetPreflight() },
-                eligibilityReason(item, withWindow = false) { const window = this.windowState(item); if (withWindow && window.blocks) return window.reason; if (!item.invalid_pairs?.length) return @js(__('lf.LF_bulk_enrollment_ineligible_generic')); const enrolled = @js(__('lf.LF_bulk_enrollment_already_enrolled')); const active = item.invalid_pairs.filter(pair => pair.reason === enrolled); const lines = []; if (active.length) lines.push(@js(__('lf.LF_bulk_enrollment_design_active_enrollment')).replace(':students', active.map(pair => pair.student_name).join(', ')).replace(':id', active.length === 1 && active[0].previous_enrollment_id ? ` (#${active[0].previous_enrollment_id})` : '')); const groups = item.invalid_pairs.filter(pair => pair.reason !== enrolled).reduce((result, pair) => { const reason = pair.reason || @js(__('lf.LF_bulk_enrollment_ineligible_generic')); if (!result[reason]) result[reason] = []; result[reason].push(pair.student_name); return result }, {}); Object.entries(groups).forEach(([reason, students]) => lines.push(students.length === this.selectedStudents.length ? reason : `${students.join(', ')}: ${reason}`)); return lines.join(' · ') },
-                async loadStudents(page) { if (page < 1) return; this.studentLoading = true; try { const data = await this.fetchSearch(config.studentUrl, this.studentQuery, page); this.studentResults = data.data; this.studentPage = data.pagination.current_page; this.studentLastPage = data.pagination.last_page; this.studentTotal = data.pagination.total } finally { this.studentLoading = false } },
+                eligibilityReason(item, withWindow = false) { const window = this.windowState(item); if (withWindow && window.blocks) return window.reason; if (!item.invalid_pairs?.length) return @js(__('lf.LF_bulk_enrollment_ineligible_generic')); const enrolled = @js(__('lf.LF_bulk_enrollment_already_enrolled')); const active = item.invalid_pairs.filter(pair => pair.reason === enrolled); const lines = []; if (active.length) lines.push(@js(__('lf.LF_bulk_enrollment_design_active_enrollment')).replace(':students', active.map(pair => pair.student_name).join(', ')).replace(':id', active.length === 1 && active[0].previous_enrollment_id ? ` (${this.enrollmentCode(active[0].previous_enrollment_id)})` : '')); const groups = item.invalid_pairs.filter(pair => pair.reason !== enrolled).reduce((result, pair) => { const reason = pair.reason || @js(__('lf.LF_bulk_enrollment_ineligible_generic')); if (!result[reason]) result[reason] = []; result[reason].push(pair.student_name); return result }, {}); Object.entries(groups).forEach(([reason, students]) => lines.push(students.length === this.selectedStudents.length ? reason : `${students.join(', ')}: ${reason}`)); return lines.join(' · ') },
+                // Only the newest search may fill the list: an older answer that arrives late is dropped, a failed one says so.
+                async loadStudents(page) { if (page < 1) return; const requestVersion = ++this.studentRequestVersion; this.studentAbortController?.abort(); this.studentAbortController = new AbortController(); this.studentLoading = true; this.studentError = false; try { const data = await this.fetchSearch(config.studentUrl, this.studentQuery, page, this.studentAbortController.signal); if (requestVersion !== this.studentRequestVersion) return; this.studentResults = data.data; this.studentPage = data.pagination.current_page; this.studentLastPage = data.pagination.last_page; this.studentTotal = data.pagination.total } catch (error) { if (requestVersion !== this.studentRequestVersion) return; this.studentError = true; this.studentResults = []; this.studentTotal = 0; this.studentPage = 1; this.studentLastPage = 1 } finally { if (requestVersion === this.studentRequestVersion) this.studentLoading = false } },
                 async loadProducts(page, ineligiblePage = 1) { if (page < 1 || ineligiblePage < 1) return; const requestVersion = ++this.productRequestVersion; this.productAbortController?.abort(); this.productAbortController = new AbortController(); this.productLoading = true; this.productEligibilityReady = false; this.productEligibilityError = false; try { const params = new URLSearchParams({ q: this.productQuery, page: String(page), ineligible_page: String(ineligiblePage), enrolled_at: this.configuration.enrolled_at }); [...this.selectedStudents].map(item => Number(item.id)).sort((a, b) => a - b).forEach(id => params.append('student_ids[]', String(id))); [...this.selectedProducts].map(item => Number(item.id)).sort((a, b) => a - b).forEach(id => params.append('selected_product_ids[]', String(id))); const response = await fetch(`${config.productUrl}?${params}`, { headers: { Accept: 'application/json' }, signal: this.productAbortController.signal }); if (!response.ok) throw new Error(); const data = await response.json(); if (requestVersion !== this.productRequestVersion) return; this.productResults = data.data; this.ineligibleProductResults = data.ineligible?.data || []; this.productPage = data.pagination.current_page; this.productLastPage = data.pagination.last_page; this.ineligibleProductPage = data.ineligible?.pagination?.current_page || 1; this.ineligibleProductLastPage = data.ineligible?.pagination?.last_page || 1; this.eligibleProductCount = data.counts?.eligible || 0; this.productResultsLimited = data.limited === true; this.ineligibleProductCount = data.counts?.ineligible || 0; const refreshedProducts = [...this.productResults, ...this.ineligibleProductResults]; this.selectedProducts = this.selectedProducts.map(item => ({ ...item, ...(refreshedProducts.find(product => String(product.id) === String(item.id)) || {}), ...(this.selectedStudents.length === 0 ? { eligibility: null, invalid_pairs: [] } : (data.selected_eligibility?.[String(item.id)] || { eligibility: 'ineligible', invalid_pair_count: this.selectedStudents.length, invalid_pairs: [] })) })); this.productEligibilityReady = this.selectedStudents.length > 0 } catch (error) { if (error.name === 'AbortError' || requestVersion !== this.productRequestVersion) return; this.productEligibilityError = true; this.productEligibilityReady = false } finally { if (requestVersion === this.productRequestVersion) this.productLoading = false } },
-                async fetchSearch(url, query, page) { const response = await fetch(`${url}?q=${encodeURIComponent(query)}&page=${page}`, { headers: { Accept: 'application/json' } }); if (!response.ok) throw new Error(); return response.json() },
+                async fetchSearch(url, query, page, signal) { const response = await fetch(`${url}?q=${encodeURIComponent(query)}&page=${page}`, { headers: { Accept: 'application/json' }, signal }); if (!response.ok) throw new Error(); return response.json() },
                 payload(finalize) { return { student_ids: this.selectedStudents.map(item => item.id), product_ids: this.selectedProducts.map(item => item.id), reenrollment_confirmations: this.confirmedPairs, configuration: this.configuration, finalize } },
                 async runPreflight(finalize) { if (!this.configuration.enrolled_at) { this.focusEnrollmentDate(); return null } this.loading = true; this.errorMessage = ''; try { const response = await fetch(config.preflightUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': config.csrf }, body: JSON.stringify(this.payload(finalize)) }); const data = await response.json(); if (!response.ok) { this.errorMessage = Object.values(data.errors || {}).flat().join(' '); return null } return data } catch (error) { this.errorMessage = @js(__('lf.LF_bulk_enrollment_search_error')); return null } finally { this.loading = false } },
                 sortedByProduct(pairs) { const order = this.selectedProducts.map(item => String(item.id)); return [...pairs].sort((a, b) => order.indexOf(String(a.product_id)) - order.indexOf(String(b.product_id))) },
                 async continueToSetup() { if (this.invalidProducts.length) { await this.$nextTick(); this.$refs.selectionError.focus(); return } const result = await this.runPreflight(false); if (!result) return; this.pairs = this.sortedByProduct(result.pairs); this.confirmationPage = 1; this.pairFilter = 'all'; if (!result.can_continue) { this.errorMessage = @js(__('lf.LF_bulk_enrollment_preflight_blocked')); return } this.step = 2; window.scrollTo({ top: 0, behavior: 'smooth' }) },
                 confirmAllReenrollments() { this.confirmedPairKeys = this.reenrollmentPairs.map(pair => `${pair.student_id}:${pair.product_id}`); this.$refs.confirmAll.close() },
-                async commit() { if (this.step !== 2 || this.submitting || this.pendingPairs.length) return; this.submitting = true; const result = await this.runPreflight(true); if (!result || !result.valid || !result.submission_token) { if (result) { this.pairs = this.sortedByProduct(result.pairs); this.errorMessage = @js(__('lf.LF_bulk_enrollment_confirmation_required')) } this.submitting = false; return } this.submissionToken = result.submission_token; await this.$nextTick(); this.$refs.form.submit() },
-                async backToSelection() { await this.invalidateToken(); this.step = 1; this.submitting = false; window.scrollTo({ top: 0, behavior: 'smooth' }) },
+                async commit() { if (this.step !== 2 || this.submitting || this.pendingPairs.length || this.blockedPairs.length) return; this.submitting = true; const result = await this.runPreflight(true); if (!result || !result.valid || !result.submission_token) { if (result) { const pairs = this.sortedByProduct(result.pairs); const blocked = pairs.filter(pair => this.isBlocked(pair)); this.pairs = [...blocked, ...pairs.filter(pair => !this.isBlocked(pair))]; this.setPairFilter('all'); this.errorMessage = blocked.length ? @js(__('lf.LF_bulk_enrollment_commit_blocked')) : @js(__('lf.LF_bulk_enrollment_confirmation_required')) } this.submitting = false; return } this.submissionToken = result.submission_token; await this.$nextTick(); this.$refs.form.submit() },
+                async backToSelection() { await this.invalidateToken(); if (this.blockedPairs.length) { this.resetPreflight(); this.scheduleProductEligibility() } this.step = 1; this.submitting = false; window.scrollTo({ top: 0, behavior: 'smooth' }) },
                 async invalidateToken() { if (!this.submissionToken) return; const token = this.submissionToken; this.submissionToken = ''; await fetch(config.invalidateUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': config.csrf }, body: JSON.stringify({ submission_token: token }) }) },
             }
         }

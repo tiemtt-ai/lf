@@ -8,7 +8,6 @@
     :action="$isEdit ? route($routePrefix.'.update', [$template->id, $assignment->id]) : route($routePrefix.'.store', $template->id)"
     :method="$isEdit ? 'PUT' : 'POST'"
     :title="$isEdit ? __('lf.LF_course_template_teacher_common_edit_title') : __('lf.LF_course_template_teacher_common_create')"
-    :submit-label="$isEdit ? __('lf.LF_common_button_save_changes') : __('lf.LF_course_template_teacher_assign_submit')"
     title-id="teacher-dialog-title">
     <div class="ui-modal__grid">
         <div class="ui-field ui-field--full">

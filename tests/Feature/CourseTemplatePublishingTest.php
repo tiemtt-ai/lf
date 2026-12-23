@@ -2095,7 +2095,7 @@ class CourseTemplatePublishingTest extends TestCase
             ->assertSeeText('Hangul')
             ->assertSeeText('Section Snapshot Lesson')
             ->assertSeeText('Section Snapshot Activity')
-            ->assertSeeText('Quay lại lịch sử khóa học')
+            ->assertSeeText('Lịch sử phiên bản')
             ->assertSeeText('Sao chép vào bản nháp')
             ->assertSee('class="course-template-version-detail"', false)
             ->assertSee('class="course-version-copy-label"', false)

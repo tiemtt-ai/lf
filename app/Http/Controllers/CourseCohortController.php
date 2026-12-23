@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\AuthorizesCourseCohortAdmin;
+use App\Http\Controllers\Concerns\ReturnsRefusedCohortWrites;
 use App\Services\CourseCohortContentOrder;
 use App\Services\CourseCohortContentTree;
 use App\Services\CourseCohortLifecycleService;
@@ -18,6 +19,8 @@ use App\Services\LiveClassSelfStudySession;
 use App\Services\LiveClassSessionPolicy;
 use App\Services\LiveClassSessionTime;
 use App\Support\CourseType;
+use App\Support\EnrolledStudentSearch;
+use App\Support\LikePattern;
 use App\Support\SequentialCodeGenerator;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -28,11 +31,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Validator as ValidatorInstance;
 use Illuminate\View\View;
 
 class CourseCohortController extends Controller
 {
-    use AuthorizesCourseCohortAdmin;
+    use AuthorizesCourseCohortAdmin, ReturnsRefusedCohortWrites;
+
+    public const MAX_CAPACITY = 10000;
+
+    public const MAX_NOTES = 5000;
+
+    private const MAX_PERIOD_YEARS = 5;
 
     private const STATUSES = [
         'draft',
@@ -76,11 +86,20 @@ class CourseCohortController extends Controller
             ->where('cohorts.customer_id', $customerId)
             ->when($keyword !== '', function ($query) use ($keyword): void {
                 $query->where(function ($query) use ($keyword): void {
-                    $query->where('cohorts.name', 'like', '%'.$keyword.'%')
-                        ->orWhere('cohorts.code', 'like', '%'.$keyword.'%')
-                        ->orWhere('products.title', 'like', '%'.$keyword.'%')
-                        ->orWhere('products.product_code', 'like', '%'.$keyword.'%')
-                        ->orWhere('versions.version_code', 'like', '%'.$keyword.'%');
+                    $like = LikePattern::contains($keyword);
+                    $query->where('cohorts.name', 'like', $like)
+                        ->orWhere('cohorts.code', 'like', $like)
+                        ->orWhere('products.title', 'like', $like)
+                        ->orWhere('products.product_code', 'like', $like)
+                        ->orWhere('versions.version_code', 'like', $like)
+                        ->orWhereExists(fn ($teachers) => $teachers->selectRaw('1')
+                            ->from('core_course_cohort_teachers as assignments')
+                            ->join('users as teachers', fn ($join) => $join->on('teachers.id', '=', 'assignments.teacher_id')
+                                ->on('teachers.customer_id', '=', 'assignments.customer_id'))
+                            ->whereColumn('assignments.cohort_id', 'cohorts.id')
+                            ->whereColumn('assignments.customer_id', 'cohorts.customer_id')
+                            ->where('assignments.status', 'active')
+                            ->where('teachers.name', 'like', $like));
                 });
             })
             ->when($status, function ($query) use ($status): void {
@@ -105,7 +124,19 @@ class CourseCohortController extends Controller
             $customerId,
             $cohorts->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all()
         );
-        $cohorts->getCollection()->each(function (object $cohort) use ($cohortIdsWithRecords): void {
+        $cohortIds = $cohorts->getCollection()->pluck('id');
+        $studentCounts = DB::table('core_course_cohort_students')->where('customer_id', $customerId)
+            ->whereIn('cohort_id', $cohortIds)->where('status', 'active')
+            ->groupBy('cohort_id')->selectRaw('cohort_id, COUNT(*) as total')->pluck('total', 'cohort_id');
+        $primaryTeachers = DB::table('core_course_cohort_teachers as assignments')
+            ->join('users as teachers', fn ($join) => $join->on('teachers.id', '=', 'assignments.teacher_id')
+                ->where('teachers.customer_id', $customerId))
+            ->where('assignments.customer_id', $customerId)->whereIn('assignments.cohort_id', $cohortIds)
+            ->where('assignments.role', 'primary_teacher')->where('assignments.status', 'active')
+            ->pluck('teachers.name', 'assignments.cohort_id');
+        $cohorts->getCollection()->each(function (object $cohort) use ($cohortIdsWithRecords, $studentCounts, $primaryTeachers): void {
+            $cohort->student_count = (int) ($studentCounts[$cohort->id] ?? 0);
+            $cohort->primary_teacher_name = $primaryTeachers[$cohort->id] ?? null;
             $cohort->delete_blocker = match (true) {
                 $cohort->status !== 'draft' => __('lf.LF_course_cohort_delete_blocked_status'),
                 in_array((int) $cohort->id, $cohortIdsWithRecords, true) => __('lf.LF_course_cohort_delete_blocked_records'),
@@ -323,11 +354,7 @@ class CourseCohortController extends Controller
             ->where('memberships.cohort_id', $id)
             ->where('memberships.status', 'active')
             ->when($studentKeyword !== '', function ($query) use ($studentKeyword): void {
-                $query->where(function ($query) use ($studentKeyword): void {
-                    $query->where('students.name', 'like', '%'.$studentKeyword.'%')
-                        ->orWhere('students.email', 'like', '%'.$studentKeyword.'%')
-                        ->orWhere('enrollments.id', preg_replace('/\D+/', '', $studentKeyword) ?: 0);
-                });
+                EnrolledStudentSearch::apply($query, $studentKeyword);
             })
             ->orderByDesc('memberships.joined_at')
             ->orderByDesc('memberships.id')
@@ -708,6 +735,9 @@ class CourseCohortController extends Controller
                     'assigned_to' => $values['end_date'],
                     'updated_at' => now(),
                 ]);
+            if ($values['start_date'] && $values['end_date']) {
+                $this->fitTeacherPeriods($customerId, $id, Carbon::parse($values['start_date'])->toDateString(), Carbon::parse($values['end_date'])->toDateString());
+            }
         }, 3);
 
         return redirect()
@@ -810,10 +840,10 @@ class CourseCohortController extends Controller
         $validator = Validator::make($input, [
             'product_id' => ['required', 'integer', 'min:1'],
             'name' => ['required', 'string', 'max:255'],
-            'capacity' => ['nullable', 'integer', 'min:1'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_CAPACITY],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:'.self::MAX_NOTES],
         ], [], $this->cohortFieldLabels());
 
         $validator->after(function ($validator) use ($request, $customerId): void {
@@ -825,6 +855,8 @@ class CourseCohortController extends Controller
                     $validator->errors()->add($managed, __('lf.LF_course_cohort_validation_managed'));
                 }
             }
+
+            $this->validatePeriodLength($validator);
 
             $productId = (int) $request->input('product_id');
             $resolved = $productId > 0 ? $this->versionResolver->resolve($customerId, $productId) : null;
@@ -846,10 +878,11 @@ class CourseCohortController extends Controller
 
         $validator = Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
-            'capacity' => ['nullable', 'integer', 'min:1'],
-            'start_date' => ['nullable', 'required_with:end_date', 'date'],
-            'end_date' => ['nullable', 'required_with:start_date', 'date', 'after_or_equal:start_date'],
-            'notes' => ['nullable', 'string'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_CAPACITY],
+            // Only an older class still without its operating period may stay without one.
+            'start_date' => [$cohort->start_date && $cohort->end_date ? 'required' : 'nullable', 'required_with:end_date', 'date'],
+            'end_date' => [$cohort->start_date && $cohort->end_date ? 'required' : 'nullable', 'required_with:start_date', 'date', 'after_or_equal:start_date'],
+            'notes' => ['nullable', 'string', 'max:'.self::MAX_NOTES],
             'default_meeting_url' => ['nullable', 'string', 'max:2000', 'url:http,https'],
             // Only a policy of this tenant; the tenant default is stored as NULL so the Cohort keeps following it.
             'attendance_policy_id' => ['nullable', 'integer', Rule::exists(LiveClassAttendancePolicies::TABLE, 'id')
@@ -892,6 +925,11 @@ class CourseCohortController extends Controller
                 $validator->errors()->add('start_date', __('lf.LF_course_cohort_teacher_validation_primary_period_required'));
             }
 
+            $data = $validator->getData();
+            if (($data['start_date'] ?? null) !== $cohort->start_date || ($data['end_date'] ?? null) !== $cohort->end_date) {
+                $this->validatePeriodLength($validator);
+            }
+
             // A running class ends by itself after its end date: moving that date into the past would end it at
             // once, so a changed end date starts today at the earliest (ADR-0022 Amendment 1.4, 2026-11-19).
             $newEnd = $cohort->status === 'active' && ! $validator->errors()->has('end_date') && ! empty($input['end_date'])
@@ -919,6 +957,50 @@ class CourseCohortController extends Controller
         });
 
         return $validator->validate();
+    }
+
+    /** A mistyped year would make a class that never ends and a schedule preview of thousands of dates. */
+    private function validatePeriodLength(ValidatorInstance $validator): void
+    {
+        ['start_date' => $start, 'end_date' => $end] = $validator->getData() + ['start_date' => null, 'end_date' => null];
+        if ($start && $end && ! $validator->errors()->hasAny(['start_date', 'end_date'])
+            && CarbonImmutable::parse((string) $end)->gt(CarbonImmutable::parse((string) $start)->addYears(self::MAX_PERIOD_YEARS))) {
+            $validator->errors()->add('end_date', __('lf.LF_course_cohort_validation_period_max', ['years' => self::MAX_PERIOD_YEARS]));
+        }
+    }
+
+    /**
+     * The other teachers' periods stay inside the class's (core_course_cohort_teachers): a date the class no longer
+     * covers moves to its new edge. A teacher left with no day at all is for the admin to change first.
+     */
+    private function fitTeacherPeriods(int $customerId, int $cohortId, string $startsOn, string $endsOn): void
+    {
+        $assignments = DB::table('core_course_cohort_teachers as assignments')
+            ->join('users as teachers', fn ($join) => $join->on('teachers.id', '=', 'assignments.teacher_id')
+                ->where('teachers.customer_id', $customerId))
+            ->where('assignments.customer_id', $customerId)->where('assignments.cohort_id', $cohortId)
+            ->where('assignments.role', '!=', 'primary_teacher')->where('assignments.status', 'active')
+            ->orderBy('assignments.id')
+            ->get(['assignments.id', 'assignments.assigned_from', 'assignments.assigned_to', 'teachers.name']);
+
+        foreach ($assignments as $assignment) {
+            $from = $assignment->assigned_from ? substr((string) $assignment->assigned_from, 0, 10) : null;
+            $to = $assignment->assigned_to ? substr((string) $assignment->assigned_to, 0, 10) : null;
+            if (($from !== null && $from > $endsOn) || ($to !== null && $to < $startsOn)) {
+                $date = fn (?string $value): string => $value ? Carbon::parse($value)->format('d/m/Y') : '…';
+                throw ValidationException::withMessages(['start_date' => __('lf.LF_course_cohort_validation_teacher_outside_operation', [
+                    'name' => $assignment->name, 'from' => $date($from), 'to' => $date($to),
+                ])]);
+            }
+            $fitted = [
+                'assigned_from' => $from !== null ? max($from, $startsOn) : null,
+                'assigned_to' => $to !== null ? min($to, $endsOn) : null,
+            ];
+            if ($fitted !== ['assigned_from' => $from, 'assigned_to' => $to]) {
+                DB::table('core_course_cohort_teachers')->where('customer_id', $customerId)->where('id', $assignment->id)
+                    ->update($fitted + ['updated_at' => now()]);
+            }
+        }
     }
 
     private function scheduleWindowErrors(

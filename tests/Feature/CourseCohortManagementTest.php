@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Js;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -1226,7 +1227,7 @@ class CourseCohortManagementTest extends TestCase
             $this->actingAs($admin)->put(
                 "https://tenant-a.localhost/admin/course-cohorts/{$ids[$status]}",
                 ['name' => 'Forged Update']
-            )->assertUnprocessable();
+            )->assertRedirect()->assertSessionHasErrors(['lifecycle' => __('lf.LF_course_cohort_write_refused')]);
             $this->assertDatabaseMissing('core_course_cohorts', ['id' => $ids[$status], 'name' => 'Forged Update']);
         }
     }
@@ -1651,18 +1652,18 @@ class CourseCohortManagementTest extends TestCase
         ]]];
         $this->actingAs($admin)
             ->put("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions/{$sessionId}/attendance", $attendancePayload)
-            ->assertUnprocessable();
+            ->assertRedirect()->assertSessionHasErrors('lifecycle');
         $this->actingAs($admin)
             ->post("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions/{$sessionId}/recordings", [
                 'title' => 'Too early', 'recording_url' => 'https://example.com/future-replay',
-            ])->assertUnprocessable();
+            ])->assertRedirect()->assertSessionHasErrors('lifecycle');
 
         DB::table('core_liveclass_sessions')->where('id', $sessionId)->update(['status' => 'cancelled']);
         $this->actingAs($admin)
             ->put("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions/{$sessionId}/schedule", [
                 'scheduled_start_at' => now()->addDays(2),
                 'scheduled_end_at' => now()->addDays(2)->addHour(),
-            ])->assertUnprocessable();
+            ])->assertRedirect()->assertSessionHasErrors('lifecycle');
 
         $this->assertDatabaseCount('core_liveclass_attendances', 0);
         $this->assertDatabaseCount('core_liveclass_recordings', 0);
@@ -1746,7 +1747,7 @@ class CourseCohortManagementTest extends TestCase
             ->assertSee('x-bind:disabled="String('.$lessonId.') !== String(lessonId)"', false)
             ->assertDontSee('<template x-for="activity in availableActivities()"', false)
             // The meeting-link tip switches to the operational text through its Alpine expression.
-            ->assertSee(e((string) \Illuminate\Support\Js::from(__('lf.LF_course_cohort_session_operational_meeting_help'))), false);
+            ->assertSee(e((string) Js::from(__('lf.LF_course_cohort_session_operational_meeting_help'))), false);
         $this->assertNotContains((int) $videoActivityId, $tab->viewData('versionActivities')->pluck('id')->map(fn ($id): int => (int) $id)->all());
         $tab->assertDontSeeText(__('lf.LF_course_cohort_session_manual_open'))
             ->assertDontSee("sourceMode === 'schedule'", false);
@@ -1882,10 +1883,10 @@ class CourseCohortManagementTest extends TestCase
         ]))->assertSessionHasErrors('version_lesson_id');
         $this->actingAs($admin)->post("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions", array_merge($payload, [
             'version_activity_id' => $otherLessonActivityId,
-        ]))->assertUnprocessable();
+        ]))->assertRedirect()->assertSessionHasErrors('lifecycle');
         $this->actingAs($admin)->post("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions", array_merge($payload, [
             'version_activity_id' => $videoActivityId,
-        ]))->assertUnprocessable();
+        ]))->assertRedirect()->assertSessionHasErrors('lifecycle');
         $this->actingAs($admin)->post("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions", array_merge($payload, [
             'version_lesson_id' => $crossLessonId,
         ]))->assertSessionHasErrors('version_lesson_id');
@@ -1993,10 +1994,10 @@ class CourseCohortManagementTest extends TestCase
 
         $this->actingAs($admin)
             ->put("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions/999/attendance", ['attendance' => []])
-            ->assertStatus(422);
+            ->assertRedirect()->assertSessionHasErrors('lifecycle');
         $this->actingAs($admin)
             ->post("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions/999/recordings", ['title' => 'Draft recording'])
-            ->assertStatus(422);
+            ->assertRedirect()->assertSessionHasErrors('lifecycle');
     }
 
     public function test_activation_revalidates_memberships_and_keeps_draft_on_failure(): void
@@ -2867,6 +2868,24 @@ class CourseCohortManagementTest extends TestCase
         DB::table('core_liveclass_sessions')->where('id', $sessionId)->update(['primary_teacher_id' => $this->createUser($customerId, 'teacher')->id]);
         $base = "https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions/{$sessionId}";
 
+        // Trước ngày học chỉ hủy được; ngày học mới bắt đầu, sau giờ bắt đầu mới ghi không diễn ra (Owner 2026-12-23).
+        Carbon::setTestNow('2026-08-09 23:00:00');
+        $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}?tab=sessions")->assertOk()
+            ->assertDontSee(route('admin.course-cohorts.sessions.start', [$cohortId, $sessionId]), false)
+            ->assertSee(route('admin.course-cohorts.sessions.cancel', [$cohortId, $sessionId]), false)
+            ->assertDontSee(route('admin.course-cohorts.sessions.no-show', [$cohortId, $sessionId]), false);
+        $this->actingAs($admin)->post("{$base}/start")
+            ->assertSessionHasErrors(['lifecycle' => __('lf.LF_course_cohort_session_lifecycle_start_not_today', ['date' => '10/08/2026'])]);
+        $this->actingAs($admin)->post("{$base}/no-show")
+            ->assertSessionHasErrors(['lifecycle' => __('lf.LF_course_cohort_session_lifecycle_no_show_too_early')]);
+        Carbon::setTestNow('2026-08-10 08:00:00');
+        $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}?tab=sessions")->assertOk()
+            ->assertSee(route('admin.course-cohorts.sessions.start', [$cohortId, $sessionId]), false)
+            ->assertDontSee(route('admin.course-cohorts.sessions.no-show', [$cohortId, $sessionId]), false)
+            ->assertDontSee('data-lesson-past-due', false);
+        $this->assertDatabaseHas('core_liveclass_sessions', ['id' => $sessionId, 'status' => 'scheduled']);
+        Carbon::setTestNow('2026-08-10 19:05:00');
+
         // UI chỉ chào đúng các chuyển tiếp hợp lệ của trạng thái hiện tại.
         $this->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}?tab=sessions")
@@ -2948,7 +2967,11 @@ class CourseCohortManagementTest extends TestCase
 
         // Cohort quay về draft: Session là dữ liệu setup, không phải vận hành.
         DB::table('core_course_cohorts')->where('id', $cohortId)->update(['status' => 'draft']);
-        $this->actingAs($admin)->post("{$base}/start")->assertStatus(422);
+        $this->actingAs($admin)->from("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}?tab=sessions")->post("{$base}/start")
+            ->assertRedirect("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}?tab=sessions")
+            ->assertSessionHasErrors(['lifecycle' => __('lf.LF_course_cohort_runtime_requires_active')]);
+        // A JSON caller still gets the refusal itself.
+        $this->actingAs($admin)->postJson("{$base}/start")->assertStatus(422);
         $this->assertDatabaseHas('core_liveclass_sessions', ['id' => $sessionId, 'status' => 'scheduled']);
 
         // Tenant khác không thấy Session này.
@@ -3255,6 +3278,114 @@ class CourseCohortManagementTest extends TestCase
         return $teacher;
     }
 
+    public function test_a_class_keeps_its_operating_period_and_the_other_teachers_periods_stay_inside_it(): void
+    {
+        [$customerId, $admin, $cohortId] = $this->lifecycleCohort();
+        $url = "https://tenant-a.localhost/admin/course-cohorts/{$cohortId}";
+        $save = fn (array $data) => $this->actingAs($admin)->put($url, $this->validCohortData($data));
+
+        // Without dates the class would never end by itself (Owner 2026-12-23).
+        $save(['start_date' => null, 'end_date' => null])->assertSessionHasErrors(['start_date', 'end_date']);
+        $save(['end_date' => '2031-08-02'])
+            ->assertSessionHasErrors(['end_date' => __('lf.LF_course_cohort_validation_period_max', ['years' => 5])]);
+        $save(['capacity' => 10001, 'notes' => str_repeat('a', 5001)])->assertSessionHasErrors(['capacity', 'notes']);
+
+        $assign = fn (string $role, ?string $from, ?string $to): int => (int) DB::table('core_course_cohort_teachers')->insertGetId([
+            'customer_id' => $customerId, 'cohort_id' => $cohortId, 'teacher_id' => $this->createUser($customerId, 'teacher')->id,
+            'role' => $role, 'assigned_from' => $from, 'assigned_to' => $to, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $teacher = $assign('teacher', '2026-08-01', '2026-08-31');
+        $assistant = $assign('assistant', null, '2026-08-20');
+        $save(['start_date' => '2026-08-05', 'end_date' => '2026-08-25'])->assertSessionHasNoErrors();
+        $period = fn (int $id): array => array_map(
+            fn ($value) => $value === null ? null : substr((string) $value, 0, 10),
+            array_values((array) DB::table('core_course_cohort_teachers')->where('id', $id)->first(['assigned_from', 'assigned_to']))
+        );
+        $this->assertSame(['2026-08-05', '2026-08-25'], $period($teacher));
+        $this->assertSame([null, '2026-08-20'], $period($assistant));
+
+        // A teacher left with no day in the class is changed by the admin first, and nothing is saved.
+        $save(['start_date' => '2026-08-21', 'end_date' => '2026-08-25'])->assertSessionHasErrors('start_date');
+        $this->assertDatabaseHas('core_course_cohorts', ['id' => $cohortId, 'start_date' => '2026-08-05']);
+
+        // An older class still without dates stays editable.
+        DB::table('core_course_cohorts')->where('id', $cohortId)->update(['start_date' => null, 'end_date' => null]);
+        $save(['name' => 'Older class', 'start_date' => null, 'end_date' => null])->assertSessionHasNoErrors();
+    }
+
+    public function test_a_session_starts_later_than_now_lasts_a_day_at_most_and_takes_web_links_only(): void
+    {
+        [, $admin, $cohortId] = $this->lifecycleCohort();
+        Carbon::setTestNow('2026-08-04 12:00:00');
+        $post = fn (string $start, string $end, array $more = []) => $this->actingAs($admin)->post(
+            "https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions", $more + $this->operationalPayload('Class today', $start, $end)
+        );
+
+        $post('2026-08-04 11:00:00', '2026-08-04 13:00:00')
+            ->assertSessionHasErrors(['scheduled_start_at' => __('lf.LF_course_cohort_session_schedule_before_minimum')]);
+        $post('2026-08-05 09:00:00', '2026-08-06 09:01:00')
+            ->assertSessionHasErrors(['scheduled_end_at' => __('lf.LF_course_cohort_session_too_long')]);
+        $post('2026-08-05 09:00:00', '2026-08-05 10:00:00', ['meeting_url' => 'ftp://meet.example.test/a'])->assertSessionHasErrors('meeting_url');
+        $post('2026-08-04 13:00:00', '2026-08-04 14:00:00', ['meeting_url' => 'https://meet.example.test/a'])->assertSessionHasNoErrors();
+
+        $sessionId = (int) DB::table('core_liveclass_sessions')->where('cohort_id', $cohortId)->value('id');
+        $this->actingAs($admin)->put("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions/{$sessionId}/schedule", [
+            'scheduled_start_at' => '2026-08-06 09:00:00', 'scheduled_end_at' => '2026-08-08 09:00:00',
+        ])->assertSessionHasErrors('scheduled_end_at');
+        $this->assertSame(1, DB::table('core_liveclass_sessions')->where('cohort_id', $cohortId)->count());
+    }
+
+    public function test_the_class_list_shows_period_students_and_teacher_and_searches_exactly(): void
+    {
+        [$customerId, $admin, $cohortId] = $this->lifecycleCohort();
+        $cohort = DB::table('core_course_cohorts')->find($cohortId);
+        DB::table('core_course_cohorts')->where('id', $cohortId)->update(['capacity' => 12]);
+        $teacher = $this->createUser($customerId, 'teacher');
+        $teacher->forceFill(['name' => 'Nguyễn Thị Hạnh'])->save();
+        DB::table('core_course_cohort_teachers')->insert([
+            'customer_id' => $customerId, 'cohort_id' => $cohortId, 'teacher_id' => $teacher->id, 'role' => 'primary_teacher',
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        foreach ([['an@example.test', '0912000111'], ['binh2@example.test', '0987654321']] as [$email, $phone]) {
+            $student = $this->createUser($customerId, 'student');
+            $student->forceFill(['email' => $email, 'phone' => $phone])->save();
+            $enrollment = $this->createEnrollment($customerId, $student->id, (int) $cohort->product_id, (int) $cohort->version_id);
+            $this->createMembership($customerId, $cohortId, $enrollment, (int) $cohort->product_id, $student->id);
+        }
+        $second = $this->createCohort($customerId, 'Second class');
+        $list = 'https://tenant-a.localhost/admin/course-cohorts';
+
+        $this->actingAs($admin)->get($list)->assertOk()->assertSeeText('Second class')
+            ->assertSeeText('01/08/2026 →')->assertSeeText('31/08/2026')->assertSeeText('2/12')->assertSeeText('Nguyễn Thị Hạnh');
+        $found = fn (string $keyword) => $this->actingAs($admin)->get($list.'?keyword='.urlencode($keyword))->assertOk()
+            ->viewData('cohorts')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $this->assertSame([$cohortId], $found('Hạnh'));
+        $this->assertSame([$second], $found('Second'));
+        $this->assertSame([], $found('%'));
+
+        // Students tab: phone and enrollment code find their learner, a digit inside an email no longer does.
+        $students = fn (string $keyword) => $this->actingAs($admin)->get("{$list}/{$cohortId}?tab=students&student_keyword=".urlencode($keyword))->assertOk()
+            ->viewData('students')->pluck('student_email')->all();
+        $this->assertSame(['an@example.test'], $students('0912000'));
+        $this->assertSame(['binh2@example.test'], $students('binh2@'));
+        $this->assertSame([], $students('zz1@'));
+        $this->assertSame([], $students('%'));
+        $first = (int) DB::table('core_course_enrollments')->where('customer_id', $customerId)->min('id');
+        $this->assertSame(['an@example.test'], $students(sprintf('ENR-%06d', $first)));
+    }
+
+    public function test_the_end_notice_changes_once_the_end_date_has_passed(): void
+    {
+        [, $admin, $cohortId] = $this->lifecycleCohort();
+        $url = "https://tenant-a.localhost/admin/course-cohorts/{$cohortId}";
+        Carbon::setTestNow('2026-08-31 10:00:00');
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('data-cohort-auto-end="soon"', false);
+        Carbon::setTestNow('2026-09-01 10:00:00');
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('data-cohort-auto-end="passed"', false)
+            ->assertSeeText(__('lf.LF_course_cohort_auto_end_passed', ['date' => '31/08/2026']));
+    }
+
     private function lifecycleCohort(): array
     {
         $customerId = $this->createTenant();
@@ -3448,8 +3579,8 @@ class CourseCohortManagementTest extends TestCase
         $later = now()->addDays(2);
         $interval = ['scheduled_start_at' => $later->format('Y-m-d H:i:s'), 'scheduled_end_at' => $later->copy()->addHour()->format('Y-m-d H:i:s')];
 
-        $this->actingAs($admin)->put("{$url}/schedule", $interval)->assertUnprocessable();
-        $this->actingAs($admin)->put($url, $this->operationalPayload('Lifecycle class', $interval['scheduled_start_at'], $interval['scheduled_end_at']) + ['apply_schedule' => '1'])->assertUnprocessable();
+        $this->actingAs($admin)->put("{$url}/schedule", $interval)->assertRedirect()->assertSessionHasErrors('lifecycle');
+        $this->actingAs($admin)->put($url, $this->operationalPayload('Lifecycle class', $interval['scheduled_start_at'], $interval['scheduled_end_at']) + ['apply_schedule' => '1'])->assertRedirect()->assertSessionHasErrors('lifecycle');
 
         $this->assertDatabaseHas('core_liveclass_sessions', ['id' => $sessionId, 'scheduled_start_at' => $start->format('Y-m-d H:i:s')]);
         $this->assertSame(0, DB::table('core_liveclass_session_schedule_changes')->where('session_id', $sessionId)->count());
@@ -3671,7 +3802,7 @@ class CourseCohortManagementTest extends TestCase
 
         // The admin detail never offers the meeting of an in-class session.
         $this->actingAs($admin)->get("{$cohortUrl}?tab=sessions")->assertOk()
-            ->assertSee("data-session-meeting-link x-show=\"detailSession?.delivery_mode !== 'offline'", false);
+            ->assertSee("data-session-meeting-link x-show=\"['online', 'hybrid'].includes(detailSession?.delivery_mode)", false);
 
         // A session's own link wins; one left without a link reads the class's at join time, an in-class one never.
         $read = fn (?string $own, string $mode) => LiveClassWhiteboardService::meetingUrl((object) [
@@ -4551,7 +4682,7 @@ class CourseCohortManagementTest extends TestCase
         ]))->assertSessionHasNoErrors();
         $session = DB::table('core_liveclass_sessions')->where('cohort_id', $cohortId)->first();
         $label = __('lf.LF_course_cohort_session_date_edited');
-        $marked = '<span class="ui-status ui-status--draft ui-cohort-session-edited"';
+        $marked = '<span class="ui-status ui-status--draft ui-cohort-session-edited ui-tip"';
         $this->actingAs($admin)->get("{$base}?tab=sessions")->assertOk()->assertDontSee($marked, false)->assertSee('2026-08-10T09:00', false);
 
         $save = fn (string $start, string $end) => $this->actingAs($admin)->put("{$base}/sessions/{$session->id}", [
@@ -5134,7 +5265,7 @@ class CourseCohortManagementTest extends TestCase
         $this->actingAs($admin)->put("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions/{$sessionId}/schedule", [
             'scheduled_start_at' => '2026-08-11T19:00',
             'scheduled_end_at' => '2026-08-11T21:00',
-        ])->assertStatus(422)->assertSeeText(__('lf.LF_course_cohort_session_reschedule_has_evidence'));
+        ])->assertRedirect()->assertSessionHasErrors(['lifecycle' => __('lf.LF_course_cohort_session_reschedule_has_evidence')]);
 
         $this->assertSame('2026-08-10 19:00:00', DB::table('core_liveclass_sessions')->where('id', $sessionId)->value('scheduled_start_at'));
         $this->assertSame(0, DB::table('core_liveclass_session_schedule_changes')->where('session_id', $sessionId)->count());
@@ -5360,7 +5491,7 @@ class CourseCohortManagementTest extends TestCase
 
         // Lớp đã kết thúc không thuộc ngoại lệ này.
         DB::table('core_course_cohorts')->where('id', $cohortId)->update(['status' => 'completed']);
-        $this->actingAs($admin)->put($url, ['teacher_ids' => [$teacher->id]])->assertStatus(422);
+        $this->actingAs($admin)->put($url, ['teacher_ids' => [$teacher->id]])->assertRedirect()->assertSessionHasErrors('lifecycle');
         DB::table('core_course_cohorts')->where('id', $cohortId)->update(['status' => 'draft']);
 
         $before = DB::table('core_liveclass_sessions')->where('id', $sessionId)->first();
@@ -5375,7 +5506,7 @@ class CourseCohortManagementTest extends TestCase
 
         // Đã có giáo viên thì hành động đóng lại, kể cả khi gọi trực tiếp.
         $this->actingAs($admin)->get("{$base}?tab=sessions")->assertOk()->assertDontSee('x-on:click="openAssign(', false);
-        $this->actingAs($admin)->put($url, ['teacher_ids' => [$teacher->id]])->assertStatus(422);
+        $this->actingAs($admin)->put($url, ['teacher_ids' => [$teacher->id]])->assertRedirect()->assertSessionHasErrors('lifecycle');
     }
 
     public function test_an_unassigned_session_of_an_active_class_cannot_start_until_it_receives_a_teacher(): void
@@ -5947,12 +6078,13 @@ class CourseCohortManagementTest extends TestCase
         [$customerId, $admin, $cohortId] = $this->lifecycleCohort();
         $sessionId = $this->operationalSession($customerId, $cohortId, $admin, '2026-08-10 19:00:00', '2026-08-10 21:00:00');
         DB::table('core_liveclass_sessions')->where('id', $sessionId)->update([
+            'scheduled_start_at' => '2026-07-03 19:00:00', 'scheduled_end_at' => '2026-07-03 21:00:00',
             'timezone' => 'America/Los_Angeles',
             'primary_teacher_id' => $this->createUser($customerId, 'teacher')->id,
         ]);
         $base = "https://tenant-a.localhost/admin/course-cohorts/{$cohortId}/sessions/{$sessionId}";
 
-        // now() is 2026-07-04 09:00 in Asia/Ho_Chi_Minh, i.e. 2026-07-03 19:00 in Los Angeles.
+        // now() is 2026-07-04 09:00 in Asia/Ho_Chi_Minh, i.e. 2026-07-03 19:00 in Los Angeles: the Session's own day.
         $this->actingAs($admin)->post("{$base}/start")->assertRedirect();
         $this->assertSame('2026-07-03 19:00:00', (string) DB::table('core_liveclass_sessions')->where('id', $sessionId)->value('actual_start_at'));
 

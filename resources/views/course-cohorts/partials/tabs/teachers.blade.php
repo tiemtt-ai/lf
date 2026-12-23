@@ -47,6 +47,7 @@
                     <span class="ui-caption">{{ trans_choice('lf.LF_course_cohort_teacher_count', $teachers->count(), ['count' => $teachers->count()]) }}</span>
                     @if ($cohort->is_mutable && ($cohortAdmin ?? true))
                         <button type="button" class="ui-button ui-button--outline cursor-interaction" aria-haspopup="dialog" x-on:click="open = true">
+                            <x-backend-icon name="user-plus" class="ui-icon" />
                             {{ __('lf.LF_course_cohort_teacher_assign') }}
                         </button>
                     @endif

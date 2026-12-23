@@ -88,7 +88,7 @@
                 <button type="button" class="ui-button cursor-interaction" x-on:click="$refs.editDialog.close()" :disabled="submitting">{{ __('lf.LF_common_button_cancel') }}</button>
                 <button class="ui-button ui-button--primary cursor-interaction" type="submit" :disabled="submitting" :aria-busy="submitting">
                     <x-backend-icon name="check" class="ui-icon" />
-                    {{ __('lf.LF_common_button_save') }}
+                    {{ __('lf.LF_common_button_confirm') }}
                 </button>
             </footer>
         </form>

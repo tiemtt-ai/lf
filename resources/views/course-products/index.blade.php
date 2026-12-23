@@ -173,10 +173,10 @@
                                 —
                             @endif
                         </td>
-                        <td class="mk-text-cell" data-label="{{ __('lf.LF_course_product_common_price') }}">
+                        <td class="mk-text-cell mk-text-cell--nowrap" data-label="{{ __('lf.LF_course_product_common_price') }}">
                             {{ \App\Services\TenantCourseCatalogService::money($product->price, $product->currency) }}
                         </td>
-                        <td class="mk-text-cell" data-label="{{ __('lf.LF_course_product_common_visibility') }}">
+                        <td class="mk-text-cell mk-text-cell--nowrap" data-label="{{ __('lf.LF_course_product_common_visibility') }}">
                             {{ __('lf.LF_course_product_common_visibility_'.($product->visibility === 'public' ? 'public' : 'hidden')) }}
                         </td>
                         <td class="ux-action-cell" data-label="{{ __('lf.LF_course_product_common_status') }}">
@@ -202,12 +202,6 @@
                             <div role="status">
                                 <strong>{{ $hasActiveFilters ? __('lf.LF_course_product_filter_empty') : __('lf.LF_course_product_common_empty') }}</strong>
                                 <p class="ui-caption">{{ $hasActiveFilters ? __('lf.LF_course_product_filter_empty_help') : __('lf.LF_course_product_empty_help') }}</p>
-                                @unless ($hasActiveFilters)
-                                    <button type="button" class="ui-button ui-button--outline cursor-interaction"
-                                            data-ui-dialog-form-open data-url="{{ route($routePrefix.'.create') }}" aria-haspopup="dialog">
-                                        {{ __('lf.LF_course_product_common_create_short') }}
-                                    </button>
-                                @endunless
                             </div>
                         </td>
                     </tr>

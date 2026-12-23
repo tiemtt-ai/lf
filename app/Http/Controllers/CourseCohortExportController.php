@@ -7,6 +7,7 @@ use App\Services\CourseCohortMembershipHistory;
 use App\Services\LiveClassCohortSessionReadModel;
 use App\Services\LiveClassSessionPolicy;
 use App\Services\LiveClassSessionTime;
+use App\Support\EnrolledStudentSearch;
 use App\Support\XlsxDownload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,11 +38,7 @@ class CourseCohortExportController extends Controller
 
         $students = $this->activeRoster($customerId, $id)
             ->when($keyword !== '', function ($query) use ($keyword): void {
-                $query->where(function ($query) use ($keyword): void {
-                    $query->where('students.name', 'like', '%'.$keyword.'%')
-                        ->orWhere('students.email', 'like', '%'.$keyword.'%')
-                        ->orWhere('enrollments.id', preg_replace('/\D+/', '', $keyword) ?: 0);
-                });
+                EnrolledStudentSearch::apply($query, $keyword);
             })
             ->orderByDesc('memberships.joined_at')
             ->orderByDesc('memberships.id')

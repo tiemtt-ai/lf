@@ -1,12 +1,12 @@
 # LF-Core-Course.md
 
-Version: 3.28
+Version: 3.29
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-12-22
+Last Updated: 2026-12-23
 
 Document Path: core/LF-Core-Course.md
 
@@ -1048,7 +1048,13 @@ Admin assignment follows the same Product registration-window and automatic
 Enrollment time-projection policy as every other creation source. No source
 may bypass that policy unless a separate bypass is explicitly approved.
 
-Step 2 review and confirmation may define an internal note for the submission.
+A refused submission creates nothing and keeps the admin's choices: the page
+opens with the same Students, Products, date and note, re-checks every Product
+and names the reason. A pair refused by the final check blocks the submission
+until the selection changes.
+
+Step 2 review and confirmation may define an internal note for the submission,
+at most 5000 characters (the same limit applies when an Enrollment is edited).
 Enrollment, access and review timestamps remain server-owned canonical values
 calculated from Product duration configuration and the official enrollment
 time; clients cannot override them.

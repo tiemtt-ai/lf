@@ -27,7 +27,7 @@
              },
          }">
         {{-- UI Kit header and saved information; the published content below mirrors the authoring Content tab. --}}
-        <div class="lf-admin-ui"><x-ui-list-toasts /></div>
+        <div class="lf-admin-ui ui-page-toasts"><x-ui-list-toasts /></div>
         {{-- A refused action on this page (e.g. copy into the draft) says why; the link dialog's own error sits in its section. --}}
         @php
             $pageErrors = collect($errors->getMessages())->except('invalidation_reason')->flatten()->unique();
@@ -50,7 +50,7 @@
                         <div class="ui-version__chips">
                             {{-- The type frozen into this Version (ADR-0022), not the one the working Template has now. --}}
                             @if ($version->course_type_snapshot ?? null)
-                                <span class="ui-course-type ui-course-type--{{ \App\Support\CourseType::normalize($version->course_type_snapshot) }}" data-course-type="{{ \App\Support\CourseType::normalize($version->course_type_snapshot) }}" title="{{ __('lf.LF_course_type_label') }}">{{ __(\App\Support\CourseType::labelKey($version->course_type_snapshot)) }}</span>
+                                <span class="ui-course-type ui-course-type--{{ \App\Support\CourseType::normalize($version->course_type_snapshot) }}" data-course-type="{{ \App\Support\CourseType::normalize($version->course_type_snapshot) }}">{{ __(\App\Support\CourseType::labelKey($version->course_type_snapshot)) }}</span>
                             @endif
                             @if ($version->is_current)
                                 <span class="ui-status ui-status--active">{{ __('lf.LF_version_detail_current_published') }}</span>

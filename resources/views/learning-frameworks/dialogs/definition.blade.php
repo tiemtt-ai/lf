@@ -1,5 +1,5 @@
 @php($locked = (bool) $definition->identity_locked)
-<x-learning-framework-dialog :title="__('lf.LF_learning_simple_edit_named', ['name' => $definition->canonical_name])"
+<x-learning-framework-dialog :title="__('lf.LF_learning_simple_edit')"
     :help="$locked ? __('lf.LF_learning_simple_locked_hint') : null"
     :action="route('admin.learning-frameworks.definitions.update', [$definition->framework_id, $definition->id])">
     <x-slot:hidden>
@@ -21,7 +21,7 @@
         @else
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label" for="competency-{{ $definition->id }}-name"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_learning_simple_field_name') }}</label>
-                <input id="competency-{{ $definition->id }}-name" type="text" name="canonical_name" required maxlength="255" value="{{ $definition->canonical_name }}">
+                <input id="competency-{{ $definition->id }}-name" type="text" name="canonical_name" required maxlength="255" placeholder="{{ __('lf.LF_learning_simple_name_placeholder') }}" value="{{ $definition->canonical_name }}">
             </div>
             <div class="ui-field">
                 <label class="ui-field__label" for="competency-{{ $definition->id }}-type"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_learning_type') }}</label>
@@ -33,12 +33,12 @@
             </div>
             <div class="ui-field">
                 <label class="ui-field__label" for="competency-{{ $definition->id }}-code"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_learning_code') }}</label>
-                <input id="competency-{{ $definition->id }}-code" type="text" name="code" required maxlength="120" autocomplete="off" value="{{ $definition->code }}">
+                <input id="competency-{{ $definition->id }}-code" type="text" name="code" required maxlength="120" autocomplete="off" placeholder="{{ __('lf.LF_learning_simple_code_placeholder') }}" value="{{ $definition->code }}">
             </div>
         @endif
         <div class="ui-field ui-field--full">
             <label class="ui-field__label" for="competency-{{ $definition->id }}-description">{{ __('lf.LF_learning_description') }}</label>
-            <textarea id="competency-{{ $definition->id }}-description" name="description" rows="3" maxlength="5000">{{ $definition->description }}</textarea>
+            <textarea id="competency-{{ $definition->id }}-description" name="description" rows="3" maxlength="5000" placeholder="{{ __('lf.LF_learning_simple_description_placeholder') }}">{{ $definition->description }}</textarea>
             {{-- Without an open draft the page shows the published Version, which keeps its description. --}}
             @if ($locked && $versions->firstWhere('status', 'draft_snapshot') === null)
                 <span class="ui-field__hint" data-lf-description-next>{{ __('lf.LF_learning_simple_description_next_hint') }}</span>

@@ -2024,7 +2024,7 @@
 .lf-admin-ui .mk-col-secondary { width: 26%; }
 .lf-admin-ui .mk-col-count { width: 120px; }
 .lf-admin-ui .mk-col-status { width: 150px; }
-.lf-admin-ui :is(th, td).mk-count-cell { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lf-admin-ui :is(th, td).mk-count-cell { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lf-admin-ui .mk-col-action { width: 96px; }
 .lf-admin-ui .mk-col-action-wide { width: 132px; }
 .lf-admin-ui :is(th, td).mk-sequence { text-align: center; }
@@ -2286,6 +2286,8 @@
     .lf-admin-ui.ui-structure > .course-template-content-toc { grid-row: auto; position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 640px) {
+    .lf-admin-ui.ui-structure .course-template-content-toolbar { align-items: stretch; }
+    .lf-admin-ui.ui-structure .course-template-content-toolbar > .btn { justify-content: center; }
     .lf-admin-ui.ui-structure .course-template-content-tools { flex: 1 1 100%; }
     .lf-admin-ui.ui-structure .course-template-content-search { flex: 1; width: auto; }
     .lf-admin-ui.ui-structure .course-template-lesson-summary { flex-wrap: wrap; gap: 8px 12px; }
@@ -3166,7 +3168,6 @@
 .lf-admin-ui .ui-product-binding__value { display: block; min-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
 .lf-admin-ui .ui-product-binding .ui-course-type-readonly { min-height: 20px; }
 .lf-admin-ui .ui-product-binding__version .ui-caption { display: block; margin-top: 2px; }
-.lf-admin-ui .ui-product-binding__hint { grid-column: 1 / -1; }
 .lf-admin-ui .ui-product-binding__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
 .lf-admin-ui .ui-product-binding__link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 400; white-space: nowrap; }
 .lf-admin-ui .ui-product-binding__link .ui-icon { width: 14px; height: 14px; }
@@ -3212,14 +3213,33 @@
 /* Holds only the fixed toast region, so it adds nothing to the page flow. */
 .lf-admin-ui.ui-page-toasts { display: contents; }
 
+/* A count beside a card title stays on one line; the title gives way. */
+.lf-admin-ui .ui-summary-head > .ui-caption { flex: none; white-space: nowrap; }
+.lf-admin-ui .ui-version__head > form { flex: none; }
+@media (max-width: 640px) { .lf-admin-ui .ui-summary-head:has(> .ui-caption) { flex-direction: column; align-items: flex-start; gap: 6px; } }
+.lf-admin-ui :is(.ui-framework__identity, .ui-framework__section-head--actions) > .ui-button { flex: none; white-space: nowrap; }
+/* A checkbox whose help is an i-tip: the tip sits beside the label, outside it. */
+.lf-admin-ui .ui-check-line { display: flex; align-items: center; gap: 6px; }
+/* The open Template, under the page title on every tab. */
+.lf-admin-ui.ui-template-head { padding: 0; background: transparent; }
+.lf-admin-ui .ui-template-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 12px; }
+.lf-admin-ui .ui-template-identity__name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+/* Page tabs of the course menu: one line that slides sideways when it does not fit (phone, tablet), the open tab brought
+   into view by admin-ui-kit-controls.js. */
+@media (max-width: 1024px) {
+    .lf-admin-ui .course-template-tabs.ui-slide-tabs { flex-wrap: nowrap; gap: 2px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-width: none; }
+    .lf-admin-ui .course-template-tabs.ui-slide-tabs > .course-template-tab { flex: none; }
+}
+
 /* Course Product workspace: identity card, underline tabs as buttons, version and related Product panels. */
-.lf-admin-ui.course-product-editor { max-width: none; }
+.lf-admin-ui.course-product-editor { width: 100%; max-width: none; }
 .lf-admin-ui.course-product-editor > .ui-product-identity { margin: 0 0 16px; padding: 16px 20px; }
 .lf-admin-ui button.course-template-tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; font: inherit; }
 .lf-admin-ui button.course-template-tab.is-active { border-bottom-color: var(--ui-primary); color: var(--ui-primary); }
 .lf-admin-ui .ui-product-version__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .lf-admin-ui .ui-product-version__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .lf-admin-ui .ui-product-version__summary .ui-caption { display: block; margin-top: 2px; }
+.lf-admin-ui .ui-product-version__note { margin: 0; padding: 0 20px 16px; }
 .lf-admin-ui .ui-product-version__form { display: grid; gap: 12px; max-width: 640px; padding: 0 20px 20px; }
 .lf-admin-ui .ui-product-version__form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .lf-admin-ui .ui-product-version__empty { margin: 0; padding: 16px 20px; }
@@ -3274,6 +3294,7 @@
 .lf-admin-ui .ui-enroll-table { min-width: 900px; table-layout: fixed; }
 .lf-admin-ui .ui-enroll-table .mk-col-status { width: 124px; }
 .lf-admin-ui .ui-enroll-table td { overflow-wrap: anywhere; }
+.lf-admin-ui .ui-enroll-table .mk-name-text { display: block; white-space: normal; }
 .lf-admin-ui .ui-enroll-col-student { width: 160px; }
 .lf-admin-ui .ui-enroll-col-source { width: 110px; }
 .lf-admin-ui .ui-enroll-col-date { width: 136px; }
@@ -3304,7 +3325,7 @@
 .lf-admin-ui .ui-cohort-alert .ui-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
 .lf-admin-ui .ui-cohort-capacity { display: block; height: 4px; margin-top: 6px; overflow: hidden; border-radius: 2px; background: var(--ui-color-eef0f5); }
 .lf-admin-ui .ui-cohort-capacity > span { display: block; height: 100%; background: var(--ui-primary); }
-.lf-admin-ui.ui-cohort .ui-summary-head h2 { font-size: 16px; font-weight: 600; }
+.lf-admin-ui:is(.ui-cohort, .ui-attendance-policies) .ui-summary-head h2 { font-size: 16px; font-weight: 600; }
 .lf-admin-ui.ui-cohort .course-template-tabs { margin-top: 16px; }
 .lf-admin-ui.ui-cohort .course-cohort-detail-tabs-help { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 0; border: 0; background: transparent; }
 .lf-admin-ui.ui-cohort .ui-summary .ui-framework-description { font-size: 12px; line-height: 17.4px; font-weight: 400; }
@@ -3322,6 +3343,19 @@
 .lf-admin-ui .ui-cohort-inline-form { margin: 0 20px 16px; border: 1px solid var(--ui-border); border-radius: 7px; }
 .lf-admin-ui .ui-cohort-row-form { display: inline-flex; vertical-align: middle; }
 .lf-admin-ui .ui-cohort-teacher-blocked { max-height: 120px; margin: 4px 0 0; padding-left: 18px; overflow-y: auto; list-style: disc; color: var(--ui-invalid); font-size: 13px; line-height: 20px; }
+/* Class list: teacher, operating period and head count next to the class and its course. */
+.lf-admin-ui .ui-cohort-list { min-width: 980px; table-layout: fixed; }
+.lf-admin-ui .ui-cohort-list thead th { white-space: normal; }
+.lf-admin-ui .ui-cohort-list .mk-col-sequence { width: 56px; }
+.lf-admin-ui .ui-cohort-list .mk-col-status { width: 146px; }
+.lf-admin-ui .ui-cohort-list .mk-name-text { white-space: normal; overflow-wrap: anywhere; }
+.lf-admin-ui .ui-cohort-list__teacher { width: 136px; }
+.lf-admin-ui .ui-cohort-list__period { width: 128px; }
+.lf-admin-ui .ui-cohort-list__students { width: 92px; }
+@media (max-width: 640px) {
+    .lf-admin-ui .ui-cohort-list { min-width: 0; }
+    .lf-admin-ui .ui-cohort-session-tree .course-template-activity-title-text { white-space: normal; overflow-wrap: anywhere; }
+}
 .lf-admin-ui .ui-cohort-col-role { width: 170px; }
 .lf-admin-ui .ui-cohort-col-period { width: 200px; }
 .lf-admin-ui .ui-cohort-col-taught { width: 120px; }
@@ -3342,6 +3376,7 @@
 .lf-admin-ui .ui-cohort-schedule-line__day { flex: none; width: 22px; color: var(--ui-muted); }
 .lf-admin-ui .ui-cohort-schedule-line__times { display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; }
 .lf-admin-ui.ui-cohort .ui-summary-head .mk-table-top__actions { flex: none; flex-wrap: nowrap; white-space: nowrap; }
+.lf-admin-ui.ui-cohort .ui-summary-head .mk-table-top__actions dialog { white-space: normal; }
 .lf-admin-ui .ui-cohort-col-session-time { width: 210px; }
 /* Recordings tab: the session and the replay window keep their width, the name wraps; the link sits under it. */
 .lf-admin-ui .ui-cohort-col-session { width: 260px; }
@@ -3492,7 +3527,12 @@
 .lf-admin-ui .ui-cohort-schedule-detail__monthbar strong { min-width: 110px; font-size: 14px; font-weight: 500; text-align: center; }
 .lf-admin-ui .ui-cohort-schedule-detail__monthbar .ui-caption { margin-left: auto; }
 .lf-admin-ui .ui-cohort-schedule-detail__monthbar .ux-row-edit:disabled { color: var(--ui-color-a0a6b1); background: transparent; cursor: not-allowed; }
-.lf-admin-ui .ui-cohort-schedule-detail__calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--ui-color-e6e8ee); border-radius: 7px; }
+.lf-admin-ui .ui-cohort-schedule-detail__calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--ui-color-e6e8ee); border-radius: 7px; }
+/* A mark's hint opens inwards: the first days of the week towards the right. */
+.lf-admin-ui .ui-cohort-schedule-detail__day > .ui-tip { display: block; min-width: 0; cursor: default; }
+.lf-admin-ui .ui-cohort-schedule-detail__day:is(:nth-child(7n + 1), :nth-child(7n + 2), :nth-child(7n + 3)) > .ui-tip[data-tooltip]::after { right: auto; left: 0; }
+.lf-admin-ui .ui-cohort-schedule-detail__day:is(:nth-child(7n + 1), :nth-child(7n + 2), :nth-child(7n + 3)) > .ui-tip[data-tooltip]:not([data-shared])::before { right: auto; left: 11px; }
+.lf-admin-ui .ui-cohort-schedule-detail__zone { white-space: nowrap; }
 .lf-admin-ui .ui-cohort-schedule-detail__dow { padding: 6px 8px; border-bottom: 1px solid var(--ui-color-e6e8ee); background: var(--ui-color-f7f8fa); color: var(--ui-muted); font-size: 12px; }
 .lf-admin-ui .ui-cohort-schedule-detail__day { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 66px; padding: 6px 8px; border-top: 1px solid var(--ui-color-eceef3); border-left: 1px solid var(--ui-color-eceef3); }
 .lf-admin-ui .ui-cohort-schedule-detail__day:nth-child(7n + 1) { border-left: 0; }
@@ -3579,7 +3619,8 @@
 }
 @media (max-width: 680px) {
     .lf-admin-ui.ui-cohort .ui-summary-head { flex-direction: column; align-items: stretch; gap: 10px; }
-    .lf-admin-ui.ui-cohort .ui-summary-head .mk-table-top__actions { justify-content: space-between; }
+    .lf-admin-ui.ui-cohort .ui-summary-head .mk-table-top__actions { justify-content: flex-start; }
+    .lf-admin-ui.ui-cohort .ui-summary-head .mk-table-top__actions > .ui-button { flex: none; width: auto; }
     .lf-admin-ui .course-cohort-teachers table { min-width: 760px; }
 }
 .lf-admin-ui.ui-cohort .ui-modal .ui-field__error { color: var(--ui-invalid); }
@@ -3767,6 +3808,7 @@
   .lf-admin-ui .enr-panels{grid-template-columns:1fr 1fr}
 }
 @media(max-width:860px){
+  .lf-admin-ui .enr-step+.enr-step::before{width:20px}
   .lf-admin-ui .enr-setup{grid-template-columns:1fr}
   .lf-admin-ui .enr-panels{grid-template-columns:1fr}
   .lf-admin-ui .enr-list{height:auto;max-height:420px}
@@ -3776,10 +3818,12 @@
   .lf-admin-ui .enr-stepper .enr-step__label{display:none}
   .lf-admin-ui .enr-stepper .enr-step[aria-current=step] .enr-step__label{display:inline}
   .lf-admin-ui .enr-step+.enr-step::before{width:20px;margin:0 6px}
-  .lf-admin-ui .enr-actionbar{gap:8px;padding:10px 12px}
+  .lf-admin-ui .enr-actionbar{gap:6px 8px;padding:8px 12px}
+  .lf-admin-ui .enr-actionbar__msg:empty{display:none}
   .lf-admin-ui .enr-actionbar__buttons{width:100%;margin-left:0}
-  .lf-admin-ui .enr-actionbar__buttons .ui-button{flex:1}
+  .lf-admin-ui .enr-actionbar__buttons .ui-button{flex:1 1 auto;white-space:nowrap}
   .lf-admin-ui .enr-limit{width:100%}
+  .lf-admin-ui .enr-limit:not(.is-near,.is-over){display:none!important}
   .lf-admin-ui .enr-meter{flex:1}
   .lf-admin-ui .enr-table{min-width:0}
   .lf-admin-ui .enr-table thead{display:none}
@@ -3795,12 +3839,12 @@
 .lf-admin-ui .enr-setup-card{padding:12px 16px}
 .lf-admin-ui .enr-setup{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;grid-template-columns:none}
 .lf-admin-ui .enr-setup .ui-field__label{white-space:nowrap}
-.lf-admin-ui .enr-setup input{width:240px!important;flex:none}
+.lf-admin-ui .enr-setup .ux-date{flex:0 0 240px}
 .lf-admin-ui .enr-setup .ui-caption{flex:1;min-width:200px}
 .lf-admin-ui .enr-panel__icon{width:28px;height:28px;border-radius:6px;background:var(--enr-soft);color:var(--ui-primary);display:inline-flex;align-items:center;justify-content:center}
 .lf-admin-ui .enr-panel.is-locked .enr-panel__icon{background:var(--enr-c-f1f2f5);color:var(--enr-c-a0a6b1)}
 .lf-admin-ui .enr-panel.is-locked .enr-list .enr-row{opacity:.6}
-@media(max-width:680px){.lf-admin-ui .enr-setup input{width:100%!important}.lf-admin-ui .enr-setup .ui-caption{min-width:0}}
+@media(max-width:680px){.lf-admin-ui .enr-setup .ux-date{flex:1 1 180px}.lf-admin-ui .enr-setup .ui-caption{min-width:0}}
 .lf-admin-ui .enr-alert__actions .ui-button{background:var(--ui-white)}
 .lf-admin-ui .enr-group-label--danger{color:var(--enr-danger);background:var(--enr-danger-bg);font-weight:500}
 .lf-admin-ui .enr-list li.is-invalid-selected{box-shadow:inset 3px 0 0 var(--enr-danger);background:var(--enr-c-fffafa)}
@@ -4480,6 +4524,10 @@
 .lf-admin-ui .ui-attendance-policy-apply__summary p { margin: 4px 0 0; }
 @media (max-width: 640px) {
     .lf-admin-ui .ui-attendance-policy-apply__filters { grid-template-columns: 1fr; }
+    /* The class's current policy goes under its name instead of squeezing it. */
+    .lf-admin-ui .ui-attendance-policy-apply__row { grid-template-columns: 16px minmax(0, 1fr); gap: 2px 12px; }
+    .lf-admin-ui .ui-attendance-policy-apply__row > .ui-caption { grid-column: 2; }
+    .lf-admin-ui .ui-attendance-policy-apply__copy b { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* Attendance roster shared by the Cohort tab and the teacher page (liveclass-attendance/partials/roster). */

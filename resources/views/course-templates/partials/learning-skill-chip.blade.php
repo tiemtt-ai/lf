@@ -4,14 +4,14 @@
     $activityPage = $skill->source_type === 'course_template_activity' ? $activityPages->get((int) $skill->source_id) : null;
     $roleLabel = $roleLabels[$skill->mapping_role] ?? null;
 @endphp
-<li class="ui-learning-chip" data-course-learning-intent="{{ $skill->id }}" @if ($skill->description_snapshot ?? null) title="{{ $skill->description_snapshot }}" @endif>
+<li class="ui-learning-chip" data-course-learning-intent="{{ $skill->id }}">
     @if ($skill->code_snapshot ?? null)<span class="ui-learning-code">{{ $skill->code_snapshot }}</span>@endif
     <span class="ui-learning-chip__text">
-        <span class="ui-learning-chip__name">{{ $skillName }}</span>
+        <span @class(['ui-learning-chip__name', 'ui-tip' => $skill->description_snapshot ?? null]) @if ($skill->description_snapshot ?? null) data-tooltip-align="start" data-tooltip="{{ $skill->description_snapshot }}" @endif>{{ $skillName }}</span>
         @if ($activityTitle || $roleLabel)
             <span class="ui-learning-chip__meta">
                 @if ($activityTitle && $activityPage)
-                    <a class="course-learning__skill-link ui-learning-link" href="{{ $activityPage }}" title="{{ __('lf.LF_learning_mapping_open_activity') }}">{{ __('lf.LF_course_template_learning_activity_scope', ['title' => $activityTitle]) }}</a>
+                    <a class="course-learning__skill-link ui-learning-link" href="{{ $activityPage }}">{{ __('lf.LF_course_template_learning_activity_scope', ['title' => $activityTitle]) }}</a>
                 @elseif ($activityTitle)
                     {{ __('lf.LF_course_template_learning_activity_scope', ['title' => $activityTitle]) }}
                 @endif

@@ -16,7 +16,7 @@
                 </div>
                 <div class="ui-summary__item">
                     <dt>{{ __('lf.LF_course_cohort_student_common_status') }}</dt>
-                    <dd><span class="ui-status" :class="detail?.status === 'active' ? 'ui-status--active' : 'ui-status--danger'" x-text="detail?.status_label"></span></dd>
+                    <dd><span class="ui-status" :class="`ui-status--${detail?.status_tone || 'archived'}`" x-text="detail?.status_label"></span></dd>
                 </div>
                 <div class="ui-summary__item">
                     <dt>{{ __('lf.LF_course_enrollment_common_product') }}</dt>

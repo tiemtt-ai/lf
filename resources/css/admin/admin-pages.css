@@ -3986,64 +3986,6 @@
     font-size: 20px;
 }
 
-.course-enrollment-lifecycle-modal {
-    width: min(600px, 100%);
-    overflow: hidden;
-}
-
-.course-enrollment-lifecycle-modal__body {
-    padding: 20px 22px;
-}
-
-.course-enrollment-lifecycle-modal__body p {
-    margin: 0;
-    color: var(--admin-text-muted);
-    line-height: 1.6;
-}
-
-.course-enrollment-lifecycle-modal__close {
-    display: grid;
-    flex: 0 0 34px;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    place-items: center;
-    border: 0;
-    border-radius: 999px;
-    color: var(--admin-text-muted);
-    background: transparent;
-    cursor: pointer;
-    font-size: 24px;
-    line-height: 1;
-}
-
-.course-enrollment-lifecycle-modal__close:hover,
-.course-enrollment-lifecycle-modal__close:focus-visible {
-    color: var(--admin-text);
-    background: var(--admin-surface-subtle);
-}
-
-.course-enrollment-lifecycle-modal__close:focus-visible {
-    outline: 2px solid var(--admin-primary);
-    outline-offset: 2px;
-}
-
-.course-enrollment-lifecycle-modal__close:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.course-enrollment-lifecycle-modal__footer {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 14px 20px 16px;
-}
-
-.course-enrollment-lifecycle-modal__footer .admin-form-footer-primary {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-}
-
 @media (max-width: 900px) {
     .course-enrollment-filter-grid,
     .course-enrollment-advanced-filter-grid {
@@ -4117,11 +4059,6 @@
     .course-enrollment-bulk-bar .admin-form-actions {
         align-items: stretch;
         flex-direction: column;
-    }
-
-    .course-enrollment-lifecycle-modal__footer .admin-form-footer-primary,
-    .course-enrollment-lifecycle-modal__footer .btn {
-        width: 100%;
     }
 
     .admin-modal-backdrop {

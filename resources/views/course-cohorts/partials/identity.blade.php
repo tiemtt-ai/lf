@@ -9,7 +9,7 @@
             @if ($cohort->code)
                 <button type="button" class="ux-row-edit cursor-interaction"
                         x-bind:aria-label="copied ? @js(__('lf.LF_course_cohort_edit_copied')) : @js(__('lf.LF_course_cohort_edit_copy_code'))"
-                        x-bind:title="copied ? @js(__('lf.LF_course_cohort_edit_copied')) : @js(__('lf.LF_course_cohort_edit_copy_code'))"
+                        x-bind:data-tooltip="copied ? @js(__('lf.LF_course_cohort_edit_copied')) : @js(__('lf.LF_course_cohort_edit_copy_code'))"
                         x-on:click="navigator.clipboard.writeText(@js($cohort->code)).then(() => { copied = true; setTimeout(() => copied = false, 1600) })">
                     <span x-show="!copied"><x-backend-icon name="copy" class="ui-icon" /></span>
                     <span x-cloak x-show="copied"><x-backend-icon name="check" class="ui-icon" /></span>

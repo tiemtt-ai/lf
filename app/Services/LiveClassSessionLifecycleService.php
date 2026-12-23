@@ -41,7 +41,10 @@ class LiveClassSessionLifecycleService
         'scheduled' => ['completed', 'cancelled'],
     ];
 
-    public function __construct(private readonly LiveClassWhiteboardLiveState $boards) {}
+    public function __construct(
+        private readonly LiveClassWhiteboardLiveState $boards,
+        private readonly LiveClassSessionPolicy $policy,
+    ) {}
 
     public function start(int $customerId, int $cohortId, int $sessionId): void
     {
@@ -200,6 +203,19 @@ class LiveClassSessionLifecycleService
             }
 
             $now = now();
+            if ($targetStatus === 'live' && ! $this->policy->canStart($session, $now)) {
+                throw ValidationException::withMessages([
+                    'lifecycle' => __('lf.LF_course_cohort_session_lifecycle_start_not_today', [
+                        'date' => Carbon::parse((string) $session->scheduled_start_at)->format('d/m/Y'),
+                    ]),
+                ]);
+            }
+            if ($targetStatus === 'no_show' && ! $this->policy->canMarkNoShow($session, $now)) {
+                throw ValidationException::withMessages([
+                    'lifecycle' => __('lf.LF_course_cohort_session_lifecycle_no_show_too_early'),
+                ]);
+            }
+
             $values = ['status' => $targetStatus, 'updated_at' => $now];
 
             // `actual_*` record what really happened and are written once by the

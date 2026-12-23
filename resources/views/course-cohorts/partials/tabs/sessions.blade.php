@@ -162,6 +162,7 @@
              if (!start) { this.timeError(startField, @js(__('lf.LF_course_cohort_session_time_required'))); return true }
              if (!end) { this.timeError(endField, @js(__('lf.LF_course_cohort_session_time_required'))); return true }
              if (String(end) <= String(start)) { this.timeError(endField, @js(__('lf.LF_course_cohort_session_end_after_start'))); return true }
+             if (new Date(end) - new Date(start) > 86400000) { this.timeError(endField, @js(__('lf.LF_course_cohort_session_too_long'))); return true }
              return false
          },
          curriculumMeetingUrl() {

@@ -57,7 +57,7 @@ class CourseCategoryManagementTest extends TestCase
             ->assertSee('mk-tablebar', false)
             ->assertSee('ui-caption', false)
             ->assertSee('mk-table-scroll', false)
-            ->assertSee('ux-combo__control', false)
+            ->assertSee('<select id="status" name="status" data-ui-kit-select', false)
             ->assertSee('mk-table-foot', false)
             ->assertDontSee('ui-list-', false)
             ->assertSee('ux-row-edit', false)
@@ -94,8 +94,7 @@ class CourseCategoryManagementTest extends TestCase
             ->assertSee('data-ui-live-filter', false)
             ->assertSee('data-ui-live-region="table"', false)
             ->assertSee('data-ui-live-region="foot"', false)
-            ->assertSee('data-ui-live-region="clear-filters"', false)
-            ->assertSee('requestSubmit()', false);
+            ->assertSee('data-ui-live-region="clear-filters"', false);
         $css = file_get_contents(resource_path('css/admin/admin-ui-kit.css'));
         $this->assertStringContainsString(
             '.lf-admin-ui .mk-text-cell',
@@ -140,7 +139,7 @@ class CourseCategoryManagementTest extends TestCase
         foreach ($xpath->query('//table/tbody/tr') as $row) {
             $name = trim($xpath->query('./td[3]/span', $row)->item(0)->textContent);
             $counts[$name] = trim($xpath->query('./td[5]', $row)->item(0)->textContent);
-            $switch = $xpath->query('./td[6]/form/button[@role="switch"]', $row)->item(0);
+            $switch = $xpath->query('./td[6]/form/span[@data-tooltip]/button[@role="switch"]', $row)->item(0);
             $statuses[$name] = [
                 $switch->getAttribute('class'),
                 $switch->getAttribute('aria-checked'),
@@ -427,7 +426,7 @@ class CourseCategoryManagementTest extends TestCase
             $this->htmlElementCount(
                 $content,
                 '//span[contains(@class, "mk-name-line")][span[contains(@class, "mk-name-text") and normalize-space(.)="Starred category"]]'
-                .'/span[contains(@class, "mk-featured") and @title="'.$label.'"][svg[@aria-hidden="true"]][span[contains(@class, "ui-sr-only") and normalize-space(.)="'.$label.'"]]'
+                .'/span[contains(@class, "mk-featured") and @data-tooltip="'.$label.'"][svg[@aria-hidden="true"]][span[contains(@class, "ui-sr-only") and normalize-space(.)="'.$label.'"]]'
             )
         );
         $this->assertSame(

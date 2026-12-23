@@ -45,10 +45,13 @@
     @if (in_array($treeLessonStatus, ['live', 'completed', 'no_show'], true))
         <span class="ui-status ui-status--{{ ['live' => 'active', 'completed' => 'completed', 'no_show' => 'archived'][$treeLessonStatus] }}" data-lesson-session-status="{{ $treeLessonStatus }}">{{ __('lf.LF_course_cohort_session_status_'.$treeLessonStatus) }}</span>
     @endif
+    @if ($treeLessonSessions->first()?->is_past_due)
+        <span class="ui-cohort-session-unassigned" data-lesson-past-due>{{ __('lf.LF_course_cohort_session_past_due') }}</span>
+    @endif
     @if ($treeLessonCancelled && ($treeLessonSessions->isNotEmpty() || $treeLessonProposal))
         @php $makeupFor = \Illuminate\Support\Carbon::parse($treeLessonCancelled->scheduled_start_at); @endphp
-        <span class="ui-status ui-status--draft ui-cohort-session-edited" data-session-makeup
-              title="{{ __('lf.LF_course_cohort_session_makeup_for', ['date' => $makeupFor->format('d/m/Y').' · '.$makeupFor->format('H:i')]) }}">{{ __('lf.LF_course_cohort_session_makeup') }}</span>
+        <span class="ui-status ui-status--draft ui-cohort-session-edited ui-tip" data-session-makeup
+              data-tooltip-align="start" tabindex="0" data-tooltip="{{ __('lf.LF_course_cohort_session_makeup_for', ['date' => $makeupFor->format('d/m/Y').' · '.$makeupFor->format('H:i')]) }}">{{ __('lf.LF_course_cohort_session_makeup') }}</span>
     @endif
     @if ($treeLessonSessions->first()?->schedule_relation === 'rescheduled')
         @include('course-cohorts.partials.tabs.session-tree-date-edited', ['session' => $treeLessonSessions->first()])

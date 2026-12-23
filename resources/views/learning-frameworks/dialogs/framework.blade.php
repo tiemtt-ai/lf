@@ -7,11 +7,11 @@
     <div class="ui-modal__grid">
         <div class="ui-field ui-field--full">
             <label class="ui-field__label" for="framework-form-name"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_learning_name') }}</label>
-            <input id="framework-form-name" type="text" name="name" required maxlength="255" value="{{ $framework->name }}">
+            <input id="framework-form-name" type="text" name="name" required maxlength="255" placeholder="{{ __('lf.LF_learning_simple_create_name_placeholder') }}" value="{{ $framework->name }}">
         </div>
         <div class="ui-field ui-field--full">
             <label class="ui-field__label" for="framework-form-description">{{ __('lf.LF_learning_description') }}</label>
-            <textarea id="framework-form-description" name="description" rows="3" maxlength="5000">{{ $framework->description }}</textarea>
+            <textarea id="framework-form-description" name="description" rows="3" maxlength="5000" placeholder="{{ __('lf.LF_learning_simple_framework_description_placeholder') }}">{{ $framework->description }}</textarea>
         </div>
     </div>
 </x-learning-framework-dialog>

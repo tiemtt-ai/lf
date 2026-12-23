@@ -85,12 +85,15 @@
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ __('lf.LF_course_cohort_common_title') }}" tabindex="0">
-            <table aria-labelledby="admin-page-title">
+            <table class="ui-cohort-list" aria-labelledby="admin-page-title">
                 <colgroup>
                     <col class="ui-col-check">
                     <col class="mk-col-sequence">
                     <col>
                     <col>
+                    <col class="ui-cohort-list__teacher">
+                    <col class="ui-cohort-list__period">
+                    <col class="ui-cohort-list__students">
                     <col class="mk-col-status">
                     <col class="mk-col-action">
                 </colgroup>
@@ -102,6 +105,9 @@
                     <th scope="col" class="mk-sequence">{{ __('lf.table_no') }}</th>
                     <th scope="col" class="mk-text-cell">{{ __('lf.LF_course_cohort_common_name') }}</th>
                     <th scope="col" class="mk-text-cell">{{ __('lf.LF_course_cohort_common_product') }} / {{ __('lf.LF_course_cohort_common_version') }}</th>
+                    <th scope="col" class="mk-text-cell">{{ __('lf.LF_course_cohort_teacher_role_primary_teacher') }}</th>
+                    <th scope="col" class="mk-text-cell">{{ __('lf.LF_course_cohort_index_period') }}</th>
+                    <th scope="col" class="ux-action-cell">{{ __('lf.LF_course_cohort_index_students') }}</th>
                     <th scope="col" class="ux-action-cell">{{ __('lf.LF_course_cohort_common_status') }}</th>
                     <th scope="col" class="ux-action-cell">{{ __('lf.table_actions') }}</th>
                 </tr>
@@ -135,6 +141,16 @@
                                 —
                             @endif
                         </td>
+                        <td class="mk-text-cell" data-label="{{ __('lf.LF_course_cohort_teacher_role_primary_teacher') }}">{{ $cohort->primary_teacher_name ?? '—' }}</td>
+                        <td class="mk-text-cell" data-label="{{ __('lf.LF_course_cohort_index_period') }}">
+                            @if ($cohort->start_date && $cohort->end_date)
+                                <span class="ui-enroll-nowrap">{{ \Illuminate\Support\Carbon::parse($cohort->start_date)->format('d/m/Y') }} →</span>
+                                <span class="ui-enroll-nowrap">{{ \Illuminate\Support\Carbon::parse($cohort->end_date)->format('d/m/Y') }}</span>
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td class="ux-action-cell" data-label="{{ __('lf.LF_course_cohort_index_students') }}">{{ $cohort->capacity ? $cohort->student_count.'/'.$cohort->capacity : $cohort->student_count }}</td>
                         <td class="ux-action-cell" data-label="{{ __('lf.LF_course_cohort_common_status') }}">
                             <span class="ui-status ui-status--{{ $cohortStatusTone($cohort->status) }}">{{ __('lf.LF_course_cohort_common_'.$cohort->status) }}</span>
                         </td>
@@ -148,7 +164,7 @@
                     </tr>
                 @empty
                     <tr class="mk-empty-row">
-                        <td class="mk-empty" colspan="6">
+                        <td class="mk-empty" colspan="9">
                             <div role="status">
                                 <strong>{{ $hasActiveFilters ? __('lf.LF_course_cohort_filter_empty') : __('lf.LF_course_cohort_common_empty') }}</strong>
                                 <p class="ui-caption">{{ $hasActiveFilters ? __('lf.LF_course_cohort_filter_empty_help') : __('lf.LF_course_cohort_empty_help') }}</p>

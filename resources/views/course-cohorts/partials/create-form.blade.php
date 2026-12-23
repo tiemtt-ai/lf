@@ -74,7 +74,7 @@
     <div class="ui-field">
         <label class="ui-field__label ui-field__label--tip" for="capacity"><span>{{ __('lf.LF_course_cohort_common_capacity') }}</span>
             <x-info-tip :text="__('lf.LF_course_cohort_create_capacity_help')" /></label>
-        <input id="capacity" type="number" name="capacity" value="{{ old('capacity') }}" min="1" step="1" inputmode="numeric"
+        <input id="capacity" type="number" name="capacity" value="{{ old('capacity') }}" min="1" max="{{ \App\Http\Controllers\CourseCohortController::MAX_CAPACITY }}" step="1" inputmode="numeric"
                placeholder="{{ __('lf.LF_course_cohort_create_capacity_placeholder') }}"
                @error('capacity') aria-invalid="true" aria-describedby="capacity_error" @enderror>
         @error('capacity')<p class="ui-field__error">{{ $message }}</p>@enderror
@@ -92,7 +92,7 @@
     <div class="ui-field ui-field--full">
         <label class="ui-field__label ui-field__label--tip" for="notes"><span>{{ __('lf.LF_course_cohort_create_internal_notes') }}</span>
             <x-info-tip :text="__('lf.LF_course_cohort_create_notes_help')" /></label>
-        <textarea id="notes" name="notes" rows="3" placeholder="{{ __('lf.LF_course_cohort_create_notes_placeholder') }}"
+        <textarea id="notes" name="notes" rows="3" maxlength="{{ \App\Http\Controllers\CourseCohortController::MAX_NOTES }}" placeholder="{{ __('lf.LF_course_cohort_create_notes_placeholder') }}"
                   @error('notes') aria-invalid="true" aria-describedby="notes_error" @enderror>{{ old('notes') }}</textarea>
         @error('notes')<p class="ui-field__error">{{ $message }}</p>@enderror
     </div>
@@ -101,6 +101,7 @@
 <footer class="ui-cohort-form__actions">
     <a href="{{ $cohortIndexUrl }}" class="ui-button cursor-interaction">{{ __('lf.LF_common_button_cancel') }}</a>
     <button type="submit" class="ui-button ui-button--primary cursor-interaction" x-bind:disabled="submitting" aria-live="polite">
+        <x-backend-icon name="check" class="ui-icon" x-show="!submitting" />
         <span x-show="!submitting">{{ __('lf.LF_course_cohort_create_and_continue') }}</span>
         <span x-show="submitting" x-cloak>{{ __('lf.LF_course_cohort_create_submitting') }}</span>
     </button>

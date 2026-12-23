@@ -43,6 +43,22 @@ class LiveClassSessionPolicy
             && $this->startsAt($session)->lte($now);
     }
 
+    /** Going live belongs to the Session's own day, in its timezone, and cannot be undone (Owner 2026-12-23). */
+    public function canStart(object $session, CarbonInterface $now): bool
+    {
+        $timezone = ($session->timezone ?? null) ?: config('app.timezone');
+
+        return $session->status === 'scheduled'
+            && $this->startsAt($session)->setTimezone($timezone)->startOfDay()->lte($now)
+            && $this->endsAt($session)->setTimezone($timezone)->endOfDay()->gte($now);
+    }
+
+    /** "Không diễn ra" is said of a Session whose start has passed; one known to be off beforehand is cancelled. */
+    public function canMarkNoShow(object $session, CarbonInterface $now): bool
+    {
+        return in_array($session->status, ['scheduled', 'live'], true) && $this->startsAt($session)->lte($now);
+    }
+
     /**
      * A Session whose start has passed stays where it is (Owner decision 2026-11-05), and so does one with
      * Attendance or Recording, which an early check-in can leave before the start (Owner decision 2026-11-19).

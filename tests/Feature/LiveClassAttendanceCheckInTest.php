@@ -604,7 +604,11 @@ class LiveClassAttendanceCheckInTest extends TestCase
         $this->actingAs($setup['teacher'])->put($saveUrl, $payload('late', 'present'))->assertSessionHasNoErrors();
         $this->assertSame('late', $status());
         Carbon::setTestNow(CarbonImmutable::parse('2026-07-11 17:31:00', self::TZ));
-        $this->actingAs($setup['teacher'])->put($saveUrl, $payload('absent', 'late'))->assertStatus(422);
+        $this->actingAs($setup['teacher'])->from($page.'?session_id='.$session)->put($saveUrl, $payload('absent', 'late'))
+            ->assertRedirect($page.'?session_id='.$session)->assertSessionHasErrors(['lifecycle' => __('lf.LF_teacher_attendance_closed_error')]);
+        // The page itself says why nothing was saved; a JSON caller gets the refusal.
+        $this->actingAs($setup['teacher'])->get($page.'?session_id='.$session)->assertOk()->assertSeeText(__('lf.LF_teacher_attendance_closed_error'));
+        $this->actingAs($setup['teacher'])->putJson($saveUrl, $payload('absent', 'late'))->assertStatus(422);
         $this->assertSame('late', $status());
         $this->actingAs($setup['teacher'])->get($page.'?session_id='.$session)->assertOk()
             ->assertSee(__('lf.LF_teacher_attendance_closed', ['time' => '11/07/2026 17:30']))
@@ -621,7 +625,7 @@ class LiveClassAttendanceCheckInTest extends TestCase
             'scheduled_start_at' => '2026-07-20 16:00:00', 'scheduled_end_at' => '2026-07-20 17:30:00',
         ]);
         $this->actingAs($setup['teacher'])->put(self::HOST."/teacher/cohorts/{$setup['cohort']}/sessions/{$future}/attendance", $payload('present'))
-            ->assertStatus(422);
+            ->assertRedirect()->assertSessionHasErrors('lifecycle');
         config(['liveclass.attendance_enabled' => false]);
         $this->actingAs($setup['teacher'])->get($page)->assertNotFound();
     }
@@ -663,7 +667,7 @@ class LiveClassAttendanceCheckInTest extends TestCase
 
         // After the window the teacher only reads; the administrator corrects without a limit, and progress follows.
         Carbon::setTestNow(CarbonImmutable::parse('2026-08-30 09:00:00', self::TZ));
-        $this->actingAs($setup['teacher'])->put($teacherSave, $payload('present', 'absent'))->assertStatus(422);
+        $this->actingAs($setup['teacher'])->put($teacherSave, $payload('present', 'absent'))->assertRedirect()->assertSessionHasErrors('lifecycle');
         $this->actingAs($setup['admin'])->get($adminPage)->assertOk()
             ->assertSee(__('lf.LF_course_cohort_attendance_save'))
             ->assertSeeText(__('lf.LF_attendance_completed_class_note'))
@@ -676,11 +680,11 @@ class LiveClassAttendanceCheckInTest extends TestCase
         // An archived class only reads, for both.
         DB::table('core_course_cohorts')->where('id', $setup['cohort'])->update(['status' => 'archived']);
         Carbon::setTestNow(CarbonImmutable::parse('2026-07-05 09:00:00', self::TZ));
-        $this->actingAs($setup['teacher'])->put($teacherSave, $payload('late', 'present'))->assertStatus(422);
+        $this->actingAs($setup['teacher'])->put($teacherSave, $payload('late', 'present'))->assertRedirect()->assertSessionHasErrors(['lifecycle' => __('lf.LF_teacher_attendance_closed_cohort')]);
         $this->actingAs($setup['teacher'])->get($teacherPage)->assertOk()
             ->assertSeeText(__('lf.LF_teacher_attendance_closed_cohort'))
             ->assertDontSee(__('lf.LF_course_cohort_attendance_save'));
-        $this->actingAs($setup['admin'])->put($adminSave, $payload('late', 'present'))->assertStatus(422);
+        $this->actingAs($setup['admin'])->put($adminSave, $payload('late', 'present'))->assertRedirect()->assertSessionHasErrors('lifecycle');
         $this->actingAs($setup['admin'])->get($adminPage)->assertOk()
             ->assertSeeText(__('lf.LF_course_cohort_attendance_read_only'))
             ->assertDontSeeText(__('lf.LF_attendance_completed_class_note'));
@@ -946,9 +950,9 @@ class LiveClassAttendanceCheckInTest extends TestCase
 
         // After the planned end nothing changes any more.
         Carbon::setTestNow(CarbonImmutable::parse('2026-07-04 17:31:00', self::TZ));
-        $this->actingAs($setup['teacher'])->put($url, ['meeting_url' => 'https://meet.example.test/late'])->assertStatus(422);
+        $this->actingAs($setup['teacher'])->put($url, ['meeting_url' => 'https://meet.example.test/late'])->assertRedirect()->assertSessionHasErrors('lifecycle');
         $this->actingAs($setup['admin'])->put(self::HOST."/admin/course-cohorts/{$setup['cohort']}/sessions/{$session}/meeting-link",
-            ['meeting_url' => 'https://meet.example.test/late'])->assertStatus(422);
+            ['meeting_url' => 'https://meet.example.test/late'])->assertRedirect()->assertSessionHasErrors('lifecycle');
         $this->assertSame('https://meet.example.test/admin', $row()['meeting_url_snapshot']);
     }
 

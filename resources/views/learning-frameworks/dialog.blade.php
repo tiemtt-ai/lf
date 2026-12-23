@@ -27,7 +27,7 @@
 
             <div class="ui-field ui-field--full">
                 <label class="ui-field__label" for="framework-form-description">{{ __('lf.LF_learning_description') }}</label>
-                <textarea id="framework-form-description" name="description" rows="2" maxlength="5000"></textarea>
+                <textarea id="framework-form-description" name="description" rows="2" maxlength="5000" placeholder="{{ __('lf.LF_learning_simple_framework_description_placeholder') }}"></textarea>
             </div>
 
             <div class="ui-field ui-field--full">
@@ -68,7 +68,7 @@
                 <div class="ui-modal__grid">
                     <div class="ui-field">
                         <label class="ui-field__label" for="framework-form-code">{{ __('lf.LF_learning_simple_field_code') }}</label>
-                        <input id="framework-form-code" type="text" name="code" maxlength="100" autocomplete="off">
+                        <input id="framework-form-code" type="text" name="code" maxlength="100" autocomplete="off" placeholder="{{ __('lf.LF_learning_simple_framework_code_placeholder') }}">
                     </div>
                     <div class="ui-field">
                         <label class="ui-field__label" for="framework-form-scale-key"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_learning_scale_key') }}</label>

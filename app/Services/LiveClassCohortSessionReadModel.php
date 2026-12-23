@@ -119,6 +119,8 @@ class LiveClassCohortSessionReadModel
             $session->default_end_at = $session->schedule_origin_id ? $this->localFromUtc($session->source_end_at, $session->timezone) : null;
             $session->is_past_due = $session->status === 'scheduled'
                 && LiveClassSessionTime::utc($session->scheduled_start_at, $session->timezone)->lte($now);
+            $session->can_start = $this->sessionPolicy->canStart($session, $now);
+            $session->can_no_show = $this->sessionPolicy->canMarkNoShow($session, $now);
             $session->can_edit = $this->sessionPolicy->canEdit(
                 $session,
                 $sessionsWithEvidence->contains((int) $session->id),
@@ -204,13 +206,16 @@ class LiveClassCohortSessionReadModel
             );
 
             foreach ($preview as $occurrence) {
+                $used = $consumed->has(implode('|', [$schedule->id, $occurrence['schedule_slot_id'], $occurrence['date']]));
+                // An hour of today already gone takes no Session any more (CourseCohortSessionWindow).
+                if (! $used && CarbonImmutable::parse($occurrence['starts_at'])->lte(now())) {
+                    continue;
+                }
                 $occurrences->push(array_merge($occurrence, [
                     'schedule_id' => (int) $schedule->id,
                     'schedule_name' => $schedule->name,
                     'timezone' => $schedule->timezone,
-                    'consumed' => $consumed->has(
-                        implode('|', [$schedule->id, $occurrence['schedule_slot_id'], $occurrence['date']])
-                    ),
+                    'consumed' => $used,
                 ]));
             }
         }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\AuthorizesCourseCohortAdmin;
+use App\Http\Controllers\Concerns\ReturnsRefusedCohortWrites;
 use App\Services\LiveClassSessionOperations;
 use App\Services\LiveClassWhiteboardService;
 use App\Support\TenantContext;
@@ -17,7 +18,7 @@ use Illuminate\Validation\Rule;
  */
 final class LiveClassSessionOperationsController extends Controller
 {
-    use AuthorizesCourseCohortAdmin;
+    use AuthorizesCourseCohortAdmin, ReturnsRefusedCohortWrites;
 
     public function __construct(
         private readonly LiveClassWhiteboardService $whiteboards,

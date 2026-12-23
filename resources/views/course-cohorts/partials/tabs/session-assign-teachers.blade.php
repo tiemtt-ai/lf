@@ -36,7 +36,7 @@
             <button type="button" class="ui-button cursor-interaction" x-on:click="closeAssign()" x-bind:disabled="assignSubmitting">{{ __('lf.LF_common_button_cancel') }}</button>
             <button type="submit" class="ui-button ui-button--primary cursor-interaction" x-bind:disabled="assignSubmitting" x-bind:aria-busy="assignSubmitting">
                 <x-backend-icon name="check" class="ui-icon" />
-                {{ __('lf.LF_common_button_save') }}
+                {{ __('lf.LF_common_button_confirm') }}
             </button>
         </footer>
     </form>

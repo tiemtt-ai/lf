@@ -143,7 +143,7 @@
     <x-ui-list-head :title="__('lf.LF_media_file_index_heading')" :text="__('lf.LF_media_file_index_description')" />
 
     {{-- Page tabs sit above the card, like the Template tabs (Owner 2026-11-18). --}}
-    <nav class="course-template-tabs" data-ui-live-region="tabs" aria-label="{{ __('lf.LF_media_file_common_type') }}">
+    <nav class="course-template-tabs ui-slide-tabs" data-ui-live-region="tabs" aria-label="{{ __('lf.LF_media_file_common_type') }}">
         @foreach ($tabs as $availableTab)
             <a href="{{ route($routePrefix.'.media.index', array_merge(['tab' => $availableTab], $tabQuery)) }}"
                @class(['course-template-tab', 'cursor-interaction', 'is-active' => $tab === $availableTab])
@@ -595,7 +595,7 @@
                 <span class="ui-caption" role="status" aria-live="polite" x-text="shareFeedback"></span>
                 <button type="button" class="ui-button cursor-interaction" @click="closeShare()">{{ __('lf.LF_media_share_cancel') }}</button>
                 <button type="button" class="ui-button ui-button--primary cursor-interaction" @click="saveShare()"
-                        x-bind:disabled="shareSaving || (shareScope === 'teachers' && sharePeople === 0)"><x-backend-icon name="check" class="ui-icon" />{{ __('lf.LF_media_share_apply') }}</button>
+                        x-bind:disabled="shareSaving || (shareScope === 'teachers' && sharePeople === 0)"><x-backend-icon name="check" class="ui-icon" />{{ __('lf.LF_common_button_confirm') }}</button>
             </footer>
         </div>
     </dialog>

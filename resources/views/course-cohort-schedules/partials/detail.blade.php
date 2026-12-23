@@ -81,7 +81,7 @@
                 </div>
                 <div class="ui-summary__item">
                     <dt>{{ __('lf.LF_course_cohort_schedule_timezone') }}</dt>
-                    <dd>{{ $schedule->timezone }}</dd>
+                    <dd class="ui-cohort-schedule-detail__zone">{{ $schedule->timezone }}</dd>
                     <span class="ui-caption ui-framework-description">{{ $plan['timezone_offset'] }}</span>
                 </div>
             </dl>
@@ -135,10 +135,9 @@
                                         <span class="ui-cohort-schedule-detail__daynum">{{ $cell['day'] }}</span>
                                         @foreach ($cell['items'] as $item)
                                             @if ($item['excluded'])
-                                                <span class="ui-cohort-schedule-detail__mark is-excluded" title="{{ $item['reason'] ?: __('lf.LF_course_cohort_schedule_detail_legend_excluded') }}"><s>{{ $item['start_time'] }}–{{ $item['end_time'] }}</s> {{ $item['reason'] ?: __('lf.LF_course_cohort_schedule_detail_day_off') }}</span>
+                                                <span class="ui-tip" data-tooltip="{{ $item['reason'] ?: __('lf.LF_course_cohort_schedule_detail_legend_excluded') }}"><span class="ui-cohort-schedule-detail__mark is-excluded"><s>{{ $item['start_time'] }}–{{ $item['end_time'] }}</s> {{ $item['reason'] ?: __('lf.LF_course_cohort_schedule_detail_day_off') }}</span></span>
                                             @else
-                                                <span @class(['ui-cohort-schedule-detail__mark', 'is-past' => $item['past'], 'is-next' => $item['next'], 'is-cancelled' => ($item['session']['status'] ?? null) === 'cancelled'])
-                                                      @if ($item['session']) title="{{ $detailSessionLabel($item['session']) }} · {{ __('lf.LF_course_cohort_session_status_'.$item['session']['status']) }}" @endif>{{ $item['start_time'] }}–{{ $item['end_time'] }}</span>
+                                                <span class="ui-tip" @if ($item['session']) data-tooltip="{{ $detailSessionLabel($item['session']) }} · {{ __('lf.LF_course_cohort_session_status_'.$item['session']['status']) }}" @endif><span @class(['ui-cohort-schedule-detail__mark', 'is-past' => $item['past'], 'is-next' => $item['next'], 'is-cancelled' => ($item['session']['status'] ?? null) === 'cancelled'])>{{ $item['start_time'] }}–{{ $item['end_time'] }}</span></span>
                                             @endif
                                         @endforeach
                                     </div>

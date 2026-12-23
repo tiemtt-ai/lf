@@ -26,7 +26,7 @@
                 <button type="button" class="course-template-tab is-active" aria-current="page">{{ $tab['label'] }}</button>
             @else
                 <button type="button" class="course-template-tab course-cohort-detail-tab--locked" aria-disabled="true"
-                        title="{{ $tab['locked_reason'] }}"
+                        x-on:mouseenter="lockedReason = @js($tab['locked_reason'])"
                         x-on:click="lockedReason = @js($tab['locked_reason'])"
                         x-on:focus="lockedReason = @js($tab['locked_reason'])">
                     <span>{{ $tab['label'] }}</span>

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\CourseEnrollmentLifecycleService;
 use App\Services\EnrollmentCreationAction;
 use App\Services\EnrollmentEligibilityPolicy;
+use App\Support\EnrollmentCode;
 use App\Support\SimpleXlsx;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -607,9 +608,9 @@ class CourseEnrollmentManagementTest extends TestCase
         $this->assertStringContainsString("if (checked && item.eligibility !== 'eligible') return", $html);
         // Enter in a search box must not submit the form; only step 2 commits.
         $this->assertSame(2, substr_count($html, 'x-on:keydown.enter.prevent'));
-        $this->assertStringContainsString('if (this.step !== 2 || this.submitting || this.pendingPairs.length) return', $html);
+        $this->assertStringContainsString('if (this.step !== 2 || this.submitting || this.pendingPairs.length || this.blockedPairs.length) return', $html);
         // Every re-enrollment pair needs confirmation, one by one or through the UI Kit dialog.
-        $this->assertStringContainsString(':disabled="loading || submitting || pendingPairs.length > 0"', $html);
+        $this->assertStringContainsString(':disabled="loading || submitting || pendingPairs.length > 0 || blockedPairs.length > 0"', $html);
         $this->assertStringContainsString('<dialog x-ref="confirmAll" class="ui-modal" data-columns="1"', $html);
         $this->assertStringContainsString('x-model="confirmedPairKeys"', $html);
     }
@@ -886,14 +887,14 @@ class CourseEnrollmentManagementTest extends TestCase
         // The bulk actions sit in the list toolbar (create → bulk actions → export), not in a separate bar.
         $this->assertMatchesRegularExpression('/mk-table-top__actions">.*course-enrollments\/create.*bulk-action--suspend.*bulk-action--reactivate.*bulk-action--cancel.*course-enrollments\/export/s', $html);
         $this->assertStringNotContainsString('ui-enroll-bulkbar', $html);
-        $this->assertStringContainsString('role="dialog" aria-modal="true" aria-labelledby="bulk-lifecycle-title" aria-describedby="bulk-lifecycle-body"', $html);
+        $this->assertStringContainsString('<dialog x-ref="lifecycleDialog" class="ui-modal" data-columns="1" aria-labelledby="bulk-lifecycle-title" aria-describedby="bulk-lifecycle-body"', $html);
         // No separate advanced panel: every filter is a field of the foldable bar ("Thêm bộ lọc" opens the ones that do not fit).
         $this->assertStringNotContainsString('advanced_filters', $html);
         $this->assertStringNotContainsString('course-enrollment-advanced-filter-grid', $html);
         $this->assertStringContainsString('mk-tablebar mk-tablebar--filters mk-tablebar--fold', $html);
         $this->assertMatchesRegularExpression('/mk-filter-form.*name="product_id".*name="enrolled_by".*name="source".*name="enrolled_from".*name="enrolled_to".*data-ui-filter-more.*<\/form>/s', $html);
         $this->assertStringContainsString(':aria-busy="submitting"', $html);
-        $this->assertStringContainsString('if (this.submitting || this.lifecycleModalOpen', $html);
+        $this->assertStringContainsString("if (this.submitting || (action === 'suspend' && !this.canSuspend)", $html);
         $this->assertStringContainsString('x-ref="lifecycleForm"', $html);
         $this->assertStringContainsString('event.preventDefault(); if (this.submitting) return; const form = event.currentTarget; this.submitting = true;', $html);
         $this->assertStringContainsString(':disabled="submitting || !canReactivate"', $html);
@@ -903,7 +904,8 @@ class CourseEnrollmentManagementTest extends TestCase
         $this->assertStringNotContainsString('name="status"', $lifecycleForm);
         $indexView = file_get_contents(resource_path('views/course-enrollments/index.blade.php'));
         $this->assertStringContainsString("'reactivate' => ['title' => __('lf.LF_course_enrollment_bulk_reactivate_title')", $indexView);
-        $this->assertStringContainsString("'confirm' => __('lf.LF_course_enrollment_bulk_reactivate_confirm')", $indexView);
+        // A greyed-out action says why, by tooltip.
+        $this->assertStringContainsString(':data-tooltip="canReactivate ? null', $html);
 
         DB::table('core_course_enrollments')->where('id', $activeId)->update([
             'status' => 'suspended',
@@ -930,10 +932,6 @@ class CourseEnrollmentManagementTest extends TestCase
             ->assertSeeText('Suspend')
             ->assertSeeText('Reactivate')
             ->assertSeeText('Cancel enrollment');
-        $this->assertSame('Suspend enrollments', trans('lf.LF_course_enrollment_bulk_suspend_confirm', [], 'en'));
-        $this->assertSame('Cancel enrollments', trans('lf.LF_course_enrollment_bulk_cancel_confirm', [], 'en'));
-        $this->assertSame('Tạm dừng ghi danh', trans('lf.LF_course_enrollment_bulk_suspend_confirm', [], 'vi'));
-        $this->assertSame('Hủy ghi danh', trans('lf.LF_course_enrollment_bulk_cancel_confirm', [], 'vi'));
 
         $invalidFilterResponse = $this->actingAs($admin)->get('https://tenant-a.localhost/admin/course-enrollments?source=not-real&product_id=999999&enrolled_from=2026-99-99');
 
@@ -1336,7 +1334,7 @@ class CourseEnrollmentManagementTest extends TestCase
         $next = $this->createEnrollment($customerId, $student->id, $productId, $versionId);
         $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-enrollments/{$next}")->assertOk()
             ->assertSee('href="'.$url.'"', false)
-            ->assertSeeText(__('lf.LF_course_enrollment_detail_reenrolled_from', ['id' => '#'.$enrollmentId]));
+            ->assertSeeText(__('lf.LF_course_enrollment_detail_reenrolled_from', ['id' => EnrollmentCode::format($enrollmentId)]));
     }
 
     public function test_edit_is_a_popup_that_saves_as_json_and_a_direct_link_lands_on_the_detail_page(): void
@@ -1640,7 +1638,7 @@ class CourseEnrollmentManagementTest extends TestCase
             ->get('https://tenant-a.localhost/admin/course-enrollments/'.$enrollment->id.'/edit', ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()
             ->assertSee('course-enrollment-time-impact', false)
-            ->assertSee('id="enrolled_at" name="enrolled_at" type="datetime-local"', false)
+            ->assertSee('id="enrolled_at" type="datetime-local" name="enrolled_at"', false)
             ->assertDontSee('enrollment-edit-access-window', false)
             ->assertDontSee('enrollment-edit-review-window', false)
             ->assertSeeText(__('lf.LF_course_enrollment_time_impact_title'))
@@ -1902,6 +1900,101 @@ class CourseEnrollmentManagementTest extends TestCase
             ->assertSee('<td class="enr-col-no">11</td>', false)
             ->assertSee('Result Student 11')
             ->assertDontSee('Result Student 10');
+    }
+
+    public function test_a_refused_submission_keeps_the_selection_and_the_page_opens_with_it(): void
+    {
+        $customerId = $this->createTenant();
+        $otherCustomerId = $this->createTenant('tenant-b');
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $student = $this->createUser($customerId, 'student');
+        $foreignStudent = $this->createUser($otherCustomerId, 'student');
+        $productId = $this->createProduct($customerId, 'Kept Product', 'kept-product');
+        $this->createProductItem($customerId, $productId, $this->createVersion($customerId, $admin->id));
+        $foreignProductId = $this->createProduct($otherCustomerId, 'Foreign Product', 'foreign-product');
+        $configuration = $this->bulkConfiguration(['notes' => 'Kept note']);
+        $token = $this->prepareBulkSubmission($admin, [$student->id], [$productId], [], $configuration);
+        DB::table('core_course_products')->where('id', $productId)->update(['status' => 'inactive']);
+
+        $restored = $this->actingAs($admin)->followingRedirects()->post('https://tenant-a.localhost/admin/course-enrollments/bulk',
+            $this->bulkStoreData([$student->id], [$productId], $token, [], $configuration))
+            ->assertOk()->assertSeeText(__('lf.LF_bulk_enrollment_atomic_failed'))->viewData('restored');
+        $this->assertSame([$student->id], array_column($restored['students'], 'id'));
+        $this->assertSame([$productId], array_column($restored['products'], 'id'));
+        $this->assertSame('unlimited', $restored['products'][0]['registration_window']['status']);
+        $this->assertSame('Kept note', $restored['notes']);
+        $this->assertSame(Carbon::parse($configuration['enrolled_at'])->format('Y-m-d\TH:i'), $restored['enrolled_at']);
+
+        // Forged ids of another tenant never come back, and a plain visit starts empty.
+        $forged = $this->actingAs($admin)->followingRedirects()->from('https://tenant-a.localhost/admin/course-enrollments/create')
+            ->post('https://tenant-a.localhost/admin/course-enrollments/bulk',
+                $this->bulkStoreData([$foreignStudent->id], [$foreignProductId], str_repeat('a', 64), [], $configuration))
+            ->assertOk()->assertDontSee($foreignStudent->email)->assertDontSee('Foreign Product')->viewData('restored');
+        $this->assertSame([[], []], [$forged['students'], $forged['products']]);
+        $this->assertSame(['students' => [], 'products' => [], 'enrolled_at' => null, 'notes' => null],
+            $this->actingAs($admin)->get('https://tenant-a.localhost/admin/course-enrollments/create')->viewData('restored'));
+    }
+
+    public function test_list_search_reads_the_enrollment_code_the_phone_and_wildcards_literally(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $student = $this->createUser($customerId, 'student');
+        DB::table('users')->where('id', $student->id)->update(['phone' => '0912345678']);
+        $productId = $this->createProduct($customerId, 'Search Product', 'search-product');
+        $versionId = $this->createVersion($customerId, $admin->id);
+        $id = $this->createEnrollment($customerId, $student->id, $productId, $versionId);
+        $found = fn (string $keyword): array => $this->actingAs($admin)
+            ->get('https://tenant-a.localhost/admin/course-enrollments?keyword='.urlencode($keyword))
+            ->assertOk()->viewData('enrollments')->pluck('id')->all();
+
+        $code = EnrollmentCode::format($id);
+        foreach ([$code, strtolower($code), '#'.$id, (string) $id, '0912345678'] as $keyword) {
+            $this->assertSame([$id], $found($keyword), $keyword);
+        }
+        $this->assertSame([], $found('ENR-000999'));
+        $this->assertSame([], $found('%'));
+        $this->actingAs($admin)->get('https://tenant-a.localhost/admin/course-enrollments')->assertSeeText($code);
+        $this->actingAs($admin)->getJson('https://tenant-a.localhost/admin/course-enrollments/students/search?q=0912345678')
+            ->assertOk()->assertJsonPath('data.0.id', $student->id);
+    }
+
+    public function test_a_suspended_enrollment_is_not_shown_as_learning(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $student = $this->createUser($customerId, 'student');
+        $productId = $this->createProduct($customerId, 'State Product', 'state-product');
+        $id = $this->createEnrollment($customerId, $student->id, $productId, $this->createVersion($customerId, $admin->id));
+        DB::table('core_course_enrollments')->where('id', $id)->update(['access_starts_at' => now()->subDay(), 'access_ends_at' => now()->addDay()]);
+        $state = fn () => $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-enrollments/{$id}")->assertOk()->viewData('learningState');
+
+        $this->assertSame('learning', $state());
+        DB::table('core_course_enrollments')->where('id', $id)->update(['status' => 'suspended']);
+        $this->assertNull($state());
+        DB::table('core_course_enrollments')->where('id', $id)->update(['access_ends_at' => now()->subMinute()]);
+        $this->assertSame('ended', $state());
+    }
+
+    public function test_internal_notes_have_a_length_limit_on_create_and_edit(): void
+    {
+        $customerId = $this->createTenant();
+        $admin = $this->createUser($customerId, 'customer_admin');
+        $student = $this->createUser($customerId, 'student');
+        $productId = $this->createProduct($customerId, 'Notes Product', 'notes-product');
+        $versionId = $this->createVersion($customerId, $admin->id);
+        $this->createProductItem($customerId, $productId, $versionId);
+        $message = __('lf.LF_course_enrollment_notes_max', ['max' => 5000]);
+
+        $this->actingAs($admin)->postJson('https://tenant-a.localhost/admin/course-enrollments/bulk/preflight', [
+            'student_ids' => [$student->id], 'product_ids' => [$productId], 'configuration' => $this->bulkConfiguration(['notes' => str_repeat('a', 5001)]),
+        ])->assertUnprocessable()->assertJsonPath('errors', ['configuration.notes' => [$message]]);
+
+        $id = $this->createEnrollment($customerId, $student->id, $productId, $versionId);
+        $url = "https://tenant-a.localhost/admin/course-enrollments/{$id}";
+        $this->actingAs($admin)->putJson($url, ['notes' => str_repeat('a', 5001)])->assertUnprocessable()->assertJsonPath('errors.notes', [$message]);
+        // Line breaks count once, as in the browser's own limit.
+        $this->actingAs($admin)->putJson($url, ['notes' => str_repeat("a\r\n", 2500)])->assertOk();
     }
 
     public function test_bulk_submission_is_atomic_when_eligibility_changes_after_preflight(): void

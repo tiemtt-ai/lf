@@ -46,18 +46,16 @@
         @js($editablePageIds),
         @js($pageEnrollmentStates),
         @js($initialSelectedIds),
-        @js($errors->any()),
-        @js(in_array(old('action'), ['suspend', 'reactivate', 'cancel'], true) ? old('action') : null),
         @js([
-            'suspend' => ['title' => __('lf.LF_course_enrollment_bulk_suspend_title'), 'body' => __('lf.LF_course_enrollment_bulk_suspend_body'), 'confirm' => __('lf.LF_course_enrollment_bulk_suspend_confirm')],
-            'reactivate' => ['title' => __('lf.LF_course_enrollment_bulk_reactivate_title'), 'body' => __('lf.LF_course_enrollment_bulk_reactivate_body'), 'confirm' => __('lf.LF_course_enrollment_bulk_reactivate_confirm')],
-            'cancel' => ['title' => __('lf.LF_course_enrollment_bulk_cancel_title'), 'body' => __('lf.LF_course_enrollment_bulk_cancel_body'), 'confirm' => __('lf.LF_course_enrollment_bulk_cancel_confirm')],
+            'suspend' => ['title' => __('lf.LF_course_enrollment_bulk_suspend_title'), 'body' => __('lf.LF_course_enrollment_bulk_suspend_body')],
+            'reactivate' => ['title' => __('lf.LF_course_enrollment_bulk_reactivate_title'), 'body' => __('lf.LF_course_enrollment_bulk_reactivate_body')],
+            'cancel' => ['title' => __('lf.LF_course_enrollment_bulk_cancel_title'), 'body' => __('lf.LF_course_enrollment_bulk_cancel_body')],
         ])
     )">
     <x-ui-list-toasts />
 
     @if ($errors->any())
-        <div class="admin-alert admin-alert-danger">
+        <div class="admin-alert admin-alert-danger" role="alert">
             <ul>
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -162,22 +160,25 @@
                 </a>
                 {{-- Bulk lifecycle actions, in the list toolbar like the bulk delete of other lists: always shown, disabled
                      until the checked rows allow the action; an enabled label carries the number of checked rows. --}}
-                <button type="button" class="ui-button ui-button--outline cursor-interaction course-enrollment-bulk-action--suspend" x-on:click="openLifecycle('suspend', $event.currentTarget)" :disabled="submitting || !canSuspend" :aria-describedby="selectedIds.length && !canSuspend ? 'bulk-suspend-reason' : null">
+                <button type="button" class="ui-button ui-button--outline cursor-interaction course-enrollment-bulk-action--suspend" x-on:click="openLifecycle('suspend')" :disabled="submitting || !canSuspend" :aria-describedby="canSuspend ? null : 'bulk-suspend-reason'"
+                        :data-tooltip="canSuspend ? null : (selectedIds.length ? @js(__('lf.LF_course_enrollment_bulk_suspend_disabled')) : @js(__('lf.LF_course_enrollment_bulk_none')))">
                     <x-backend-icon name="clock" class="ui-icon" />
                     {{ __('lf.LF_course_enrollment_lifecycle_suspend') }}<span x-text="canSuspend ? ` (${selectedIds.length})` : ''"></span>
                 </button>
-                <button type="button" class="ui-button ui-button--outline cursor-interaction course-enrollment-bulk-action--reactivate" x-on:click="openLifecycle('reactivate', $event.currentTarget)" :disabled="submitting || !canReactivate" :aria-describedby="selectedIds.length && !canReactivate ? 'bulk-reactivate-reason' : null">
+                <button type="button" class="ui-button ui-button--outline cursor-interaction course-enrollment-bulk-action--reactivate" x-on:click="openLifecycle('reactivate')" :disabled="submitting || !canReactivate" :aria-describedby="canReactivate ? null : 'bulk-reactivate-reason'"
+                        :data-tooltip="canReactivate ? null : (selectedIds.length ? @js(__('lf.LF_course_enrollment_bulk_reactivate_disabled')) : @js(__('lf.LF_course_enrollment_bulk_none')))">
                     <x-backend-icon name="rotate-ccw" class="ui-icon" />
                     {{ __('lf.LF_course_enrollment_lifecycle_reactivate') }}<span x-text="canReactivate ? ` (${selectedIds.length})` : ''"></span>
                 </button>
-                <button type="button" class="ui-button ui-button--danger-outline cursor-interaction course-enrollment-bulk-action--cancel" x-on:click="openLifecycle('cancel', $event.currentTarget)" :disabled="submitting || !canCancel" :aria-describedby="selectedIds.length && !canCancel ? 'bulk-cancel-reason' : null">
+                <button type="button" class="ui-button ui-button--danger-outline cursor-interaction course-enrollment-bulk-action--cancel" x-on:click="openLifecycle('cancel')" :disabled="submitting || !canCancel" :aria-describedby="canCancel ? null : 'bulk-cancel-reason'"
+                        :data-tooltip="canCancel ? null : (selectedIds.length ? @js(__('lf.LF_course_enrollment_bulk_cancel_disabled')) : @js(__('lf.LF_course_enrollment_bulk_none')))">
                     <x-backend-icon name="x" class="ui-icon" />
                     {{ __('lf.LF_course_enrollment_lifecycle_cancel') }}<span x-text="canCancel ? ` (${selectedIds.length})` : ''"></span>
                 </button>
                 <span class="sr-only" aria-live="polite" x-text="selectedIds.length ? selectedLabel : ''"></span>
-                <span id="bulk-suspend-reason" class="sr-only">{{ __('lf.LF_course_enrollment_bulk_suspend_disabled') }}</span>
-                <span id="bulk-reactivate-reason" class="sr-only">{{ __('lf.LF_course_enrollment_bulk_reactivate_disabled') }}</span>
-                <span id="bulk-cancel-reason" class="sr-only">{{ __('lf.LF_course_enrollment_bulk_cancel_disabled') }}</span>
+                <span id="bulk-suspend-reason" class="sr-only" x-text="selectedIds.length ? @js(__('lf.LF_course_enrollment_bulk_suspend_disabled')) : @js(__('lf.LF_course_enrollment_bulk_none'))"></span>
+                <span id="bulk-reactivate-reason" class="sr-only" x-text="selectedIds.length ? @js(__('lf.LF_course_enrollment_bulk_reactivate_disabled')) : @js(__('lf.LF_course_enrollment_bulk_none'))"></span>
+                <span id="bulk-cancel-reason" class="sr-only" x-text="selectedIds.length ? @js(__('lf.LF_course_enrollment_bulk_cancel_disabled')) : @js(__('lf.LF_course_enrollment_bulk_none'))"></span>
                 {{-- Live slot: the export follows the current filters after a live search. --}}
                 <span class="ui-live-slot" data-ui-live-region="export">
                     <a class="ui-button ui-button--outline cursor-interaction" download
@@ -234,6 +235,7 @@
                         <td class="mk-text-cell" data-label="{{ __('lf.LF_course_enrollment_common_student') }}">
                             <span class="mk-name-text">{{ $enrollment->student_name }}</span>
                             <span class="ui-caption ui-framework-description">{{ $enrollment->student_email }}</span>
+                            <span class="ui-caption ui-framework-description">{{ \App\Support\EnrollmentCode::format($enrollment->id) }}</span>
                         </td>
                         <td class="mk-text-cell" data-label="{{ __('lf.LF_course_enrollment_common_product') }}">
                             <span class="mk-name-text">{{ $enrollment->product_title }}</span>
@@ -247,7 +249,6 @@
                             @if ($enrollment->learning_ended)
                                 <span class="ui-caption ui-enroll-ended">{{ __('lf.LF_course_enrollment_learning_ended') }}</span>
                             @endif
-                            
                         </td>
                         <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
                             <a class="ux-row-edit cursor-interaction" href="{{ route($routePrefix.'.show', $enrollment->id) }}"
@@ -271,9 +272,6 @@
                             <div role="status">
                                 <strong>{{ $hasActiveFilters ? __('lf.LF_course_enrollment_filter_empty') : __('lf.LF_course_enrollment_common_empty') }}</strong>
                                 <p class="ui-caption">{{ $hasActiveFilters ? __('lf.LF_course_enrollment_filter_empty_help') : __('lf.LF_course_enrollment_empty_help') }}</p>
-                                @unless ($hasActiveFilters)
-                                    <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($routePrefix.'.create') }}">{{ __('lf.LF_course_enrollment_common_create') }}</a>
-                                @endunless
                             </div>
                         </td>
                     </tr>
@@ -288,27 +286,35 @@
             :page-size-option="__('lf.LF_course_template_index_page_size_option', ['count' => $enrollments->perPage()])" />
     </section>
 
-    <div x-cloak x-show="lifecycleModalOpen" class="admin-modal-backdrop" x-on:keydown.escape.window="if (!submitting) closeLifecycleModal()" x-on:click.self="if (!submitting) closeLifecycleModal()">
-        <section class="admin-modal course-enrollment-lifecycle-modal" role="dialog" aria-modal="true" aria-labelledby="bulk-lifecycle-title" aria-describedby="bulk-lifecycle-body" :aria-busy="submitting">
-            <header class="admin-modal-header"><h2 id="bulk-lifecycle-title" x-text="lifecycleTitle"></h2><button x-ref="lifecycleCancel" type="button" class="course-enrollment-lifecycle-modal__close" x-on:click="closeLifecycleModal" :disabled="submitting" aria-label="{{ __('lf.LF_common_button_close') }}"><span aria-hidden="true">×</span></button></header>
-            <form x-ref="lifecycleForm" method="POST" action="{{ route($routePrefix.'.bulk-lifecycle') }}" x-on:submit="guardLifecycleSubmit">
-                @csrf
-                <input type="hidden" name="action" :value="lifecycleAction">
-                <template x-for="id in selectedIds" :key="`lifecycle-${id}`"><input type="hidden" name="enrollment_ids[]" :value="id"></template>
-                <div class="course-enrollment-lifecycle-modal__body"><p id="bulk-lifecycle-body" x-text="lifecycleBody"></p></div>
-                <footer class="admin-form-footer course-enrollment-lifecycle-modal__footer" data-actions-align="end"><div class="admin-form-footer-primary"><button type="button" class="ui-button cursor-interaction" x-on:click="closeLifecycleModal" :disabled="submitting">{{ __('lf.LF_common_button_cancel') }}</button><button type="submit" :class="lifecycleAction === 'cancel' ? 'ui-button ui-button--danger-outline cursor-interaction' : 'ui-button ui-button--primary cursor-interaction'" :disabled="submitting"><span x-show="!submitting" x-text="lifecycleConfirm"></span><span x-cloak x-show="submitting">{{ __('lf.LF_course_enrollment_lifecycle_processing') }}</span></button></div></footer>
-                <p class="sr-only" aria-live="polite" x-text="submitting ? @js(__('lf.LF_course_enrollment_lifecycle_processing')) : ''"></p>
-            </form>
-        </section>
-    </div>
+    <dialog x-ref="lifecycleDialog" class="ui-modal" data-columns="1" aria-labelledby="bulk-lifecycle-title" aria-describedby="bulk-lifecycle-body"
+            x-on:cancel="if (submitting) $event.preventDefault()">
+        <form x-ref="lifecycleForm" class="ui-modal__form" method="POST" action="{{ route($routePrefix.'.bulk-lifecycle') }}" x-on:submit="guardLifecycleSubmit">
+            @csrf
+            <input type="hidden" name="action" :value="lifecycleAction">
+            <template x-for="id in selectedIds" :key="`lifecycle-${id}`"><input type="hidden" name="enrollment_ids[]" :value="id"></template>
+            <header class="ui-modal__header">
+                <div><h3 id="bulk-lifecycle-title" x-text="lifecycleTitle"></h3></div>
+                <button type="button" class="ui-modal__close cursor-interaction" x-on:click="$refs.lifecycleDialog.close()" :disabled="submitting" aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
+            </header>
+            <div class="ui-modal__body"><p id="bulk-lifecycle-body" class="ui-enroll-dialog-text" x-text="lifecycleBody"></p></div>
+            <footer class="ui-modal__footer">
+                <span></span>
+                <button type="button" class="ui-button cursor-interaction" x-on:click="$refs.lifecycleDialog.close()" :disabled="submitting">{{ __('lf.LF_common_button_cancel') }}</button>
+                <button type="submit" :class="lifecycleAction === 'cancel' ? 'ui-button ui-button--danger-outline cursor-interaction' : 'ui-button ui-button--primary cursor-interaction'" :disabled="submitting" :aria-busy="submitting">
+                    <x-backend-icon name="check" class="ui-icon" x-show="!submitting" />
+                    <span x-show="!submitting">{{ __('lf.LF_common_button_confirm') }}</span><span x-cloak x-show="submitting">{{ __('lf.LF_course_enrollment_lifecycle_processing') }}</span>
+                </button>
+            </footer>
+            <p class="ui-sr-only" aria-live="polite" x-text="submitting ? @js(__('lf.LF_course_enrollment_lifecycle_processing')) : ''"></p>
+        </form>
+    </dialog>
 
     @include('course-enrollments.partials.edit-dialog-shell')
     </div>
 
     <script>
-        function enrollmentIndexBulk(pageIds, pageStates, initialSelectedIds, hasValidationErrors, initialLifecycleAction, lifecycleCopy) {
-            return { pageIds, pageStates, selectedIds: initialSelectedIds, lifecycleModalOpen: hasValidationErrors && Boolean(initialLifecycleAction) && initialSelectedIds.length > 0, lifecycleAction: initialLifecycleAction || '', lifecycleCopy, lifecycleTrigger: null, submitting: false,
-                init() { if (this.lifecycleModalOpen) this.$nextTick(() => this.$refs.lifecycleCancel.focus()) },
+        function enrollmentIndexBulk(pageIds, pageStates, initialSelectedIds, lifecycleCopy) {
+            return { pageIds, pageStates, selectedIds: initialSelectedIds, lifecycleAction: '', lifecycleCopy, submitting: false,
                 get allPageSelected() { return this.pageIds.length > 0 && this.pageIds.every(id => this.selectedIds.includes(id)) },
                 get selectedLabel() { return @js(__('lf.LF_course_enrollment_bulk_selected')).replace(':count', this.selectedIds.length) },
                 get selectedStates() { return this.selectedIds.map(id => this.pageStates[String(id)]).filter(Boolean) },
@@ -318,13 +324,10 @@
                 get canCancel() { return this.selectedStatuses.length === this.selectedIds.length && this.selectedStatuses.length > 0 && this.selectedStatuses.every(status => ['pending', 'active', 'suspended'].includes(status)) },
                 get lifecycleTitle() { return (this.lifecycleCopy[this.lifecycleAction]?.title || '').replace(':count', this.selectedIds.length) },
                 get lifecycleBody() { return this.lifecycleCopy[this.lifecycleAction]?.body || '' },
-                get lifecycleConfirm() { return this.lifecycleCopy[this.lifecycleAction]?.confirm || '' },
                 // The live filter swapped the rows: this page's states come from the new checkboxes and the selection starts over.
                 syncPage() { const boxes = [...this.$root.querySelectorAll('[data-enrollment-state]')]; this.pageIds = boxes.map(box => box.value); this.pageStates = Object.fromEntries(boxes.map(box => [box.value, { status: box.dataset.enrollmentState, reactivationEligible: box.dataset.reactivationEligible === '1' }])); this.selectedIds = [] },
                 togglePage(checked) { this.selectedIds = checked ? [...this.pageIds] : [] },
-                clearSelection() { this.selectedIds = []; this.lifecycleModalOpen = false },
-                async openLifecycle(action, trigger) { if (this.submitting || this.lifecycleModalOpen || (action === 'suspend' && !this.canSuspend) || (action === 'reactivate' && !this.canReactivate) || (action === 'cancel' && !this.canCancel)) return; this.lifecycleAction = action; this.lifecycleTrigger = trigger; this.lifecycleModalOpen = true; await this.$nextTick(); this.$refs.lifecycleCancel.focus() },
-                async closeLifecycleModal() { if (this.submitting) return; this.lifecycleModalOpen = false; await this.$nextTick(); this.lifecycleTrigger?.focus(); this.lifecycleTrigger = null },
+                openLifecycle(action) { if (this.submitting || (action === 'suspend' && !this.canSuspend) || (action === 'reactivate' && !this.canReactivate) || (action === 'cancel' && !this.canCancel)) return; this.lifecycleAction = action; this.$refs.lifecycleDialog.showModal() },
                 guardLifecycleSubmit(event) { event.preventDefault(); if (this.submitting) return; const form = event.currentTarget; this.submitting = true; this.$nextTick(() => form.submit()) },
             }
         }

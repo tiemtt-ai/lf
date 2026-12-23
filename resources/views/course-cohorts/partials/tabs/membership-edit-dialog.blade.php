@@ -101,7 +101,7 @@
                     </div>
                     <div class="ui-field ui-field--full">
                         <label class="ui-field__label" for="{{ $memberId }}-note">{{ __('lf.LF_course_cohort_student_common_note') }}</label>
-                        <textarea id="{{ $memberId }}-note" name="note" rows="3" placeholder="{{ __('lf.LF_course_cohort_student_note_placeholder') }}">{{ $memberValue('note', $student->note ?? '') }}</textarea>
+                        <textarea id="{{ $memberId }}-note" name="note" rows="3" maxlength="{{ \App\Http\Controllers\CourseCohortStudentController::MAX_NOTE }}" placeholder="{{ __('lf.LF_course_cohort_student_note_placeholder') }}">{{ $memberValue('note', $student->note ?? '') }}</textarea>
                         @if ($memberErrors->has('note'))<p class="ui-field__error" role="alert" x-show="showErrors">{{ $memberErrors->first('note') }}</p>@endif
                     </div>
                 </div>
@@ -111,7 +111,7 @@
                 <button type="button" class="ui-button cursor-interaction" x-on:click="$refs.memberDialog.close()" :disabled="submitting">{{ __('lf.LF_common_button_cancel') }}</button>
                 <button class="ui-button ui-button--primary cursor-interaction" type="submit" :disabled="submitting" :aria-busy="submitting">
                     <x-backend-icon name="check" class="ui-icon" />
-                    {{ __('lf.LF_common_button_save') }}
+                    {{ __('lf.LF_common_button_confirm') }}
                 </button>
             </footer>
         </form>

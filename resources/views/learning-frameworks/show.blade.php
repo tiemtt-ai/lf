@@ -97,7 +97,7 @@
         @endif
     </section>
 
-    <nav class="course-template-tabs" aria-label="{{ __('lf.LF_learning_simple_tabs_label') }}">
+    <nav class="course-template-tabs ui-slide-tabs" aria-label="{{ __('lf.LF_learning_simple_tabs_label') }}">
         @foreach ($frameworkTabs as $key => [$label, $count])
             <a @class(['course-template-tab', 'is-active' => $tab === $key])
                href="{{ $showUrl($key === 'content' ? [] : ['tab' => $key]) }}"
@@ -263,7 +263,7 @@
                         <th scope="col" class="mk-sequence">{{ __('lf.table_no') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_learning_simple_scale_col_level') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_learning_simple_scale_level_code') }}</th>
-                        <th scope="col" class="mk-text-cell">{{ __('lf.LF_learning_threshold_percent') }}</th>
+                        <th scope="col" class="mk-count-cell">{{ __('lf.LF_learning_threshold_percent') }}</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -272,7 +272,7 @@
                             <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $loop->iteration }}</td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_learning_simple_scale_col_level') }}"><span class="mk-name-text">{{ $levelLabel($level['key']) }}</span></td>
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_learning_simple_scale_level_code') }}">{{ $level['key'] }}</td>
-                            <td class="mk-text-cell" data-label="{{ __('lf.LF_learning_threshold_percent') }}">{{ (float) $level['threshold'] > 0 ? '≥ '.\App\Support\ScoreNumber::format((float) $level['threshold'] * 100).'%' : '0%' }}</td>
+                            <td class="mk-count-cell" data-label="{{ __('lf.LF_learning_threshold_percent') }}">{{ (float) $level['threshold'] > 0 ? '≥ '.\App\Support\ScoreNumber::format((float) $level['threshold'] * 100).'%' : '0%' }}</td>
                         </tr>
                     @endforeach
                     </tbody>
@@ -302,7 +302,7 @@
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_learning_versions') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_learning_simple_history_published_at') }}</th>
                         <th scope="col" class="mk-text-cell">{{ __('lf.LF_learning_simple_history_published_by') }}</th>
-                        <th scope="col" class="mk-text-cell">{{ __('lf.LF_learning_simple_history_count') }}</th>
+                        <th scope="col" class="mk-count-cell">{{ __('lf.LF_learning_simple_history_count') }}</th>
                         <th scope="col" class="ux-action-cell">{{ __('lf.LF_learning_status') }}</th>
                         <th scope="col" class="ux-action-cell">{{ __('lf.table_actions') }}</th>
                     </tr>
@@ -319,7 +319,7 @@
                                 {{ $version->published_at ? \Illuminate\Support\Carbon::parse($version->published_at)->format('d/m/Y H:i') : '—' }}
                             </td>
                             <td @class(['mk-text-cell', 'mk-na' => ! $version->published_by_name]) data-label="{{ __('lf.LF_learning_simple_history_published_by') }}">{{ $version->published_by_name ?: '—' }}</td>
-                            <td class="mk-text-cell" data-label="{{ __('lf.LF_learning_simple_history_count') }}">{{ $activeNodes($version)->count() }}</td>
+                            <td class="mk-count-cell" data-label="{{ __('lf.LF_learning_simple_history_count') }}">{{ $activeNodes($version)->count() }}</td>
                             <td class="ux-action-cell" data-label="{{ __('lf.LF_learning_status') }}">
                                 @if ($published && $version->id === $published->id)
                                     <span class="ui-status ui-status--active">{{ __('lf.LF_learning_simple_version_latest') }}</span>

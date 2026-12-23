@@ -8,7 +8,6 @@ const CLOSE_BUTTONS = [
     '.admin-close',
     '.admin-password-modal-close',
     '.student-password-close',
-    '.course-enrollment-lifecycle-modal__close',
 ].join(',');
 
 export function installDialogInitialFocus(DialogClass, doc = globalThis.document) {

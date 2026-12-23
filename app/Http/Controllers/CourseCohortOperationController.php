@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\AuthorizesCourseCohortAdmin;
+use App\Http\Controllers\Concerns\ReturnsRefusedCohortWrites;
 use App\Services\CourseCohortContentReorder;
 use App\Services\CourseCohortContentTree;
 use App\Services\CourseCohortMutationPolicy;
@@ -31,7 +32,7 @@ use Illuminate\Validation\ValidationException;
 
 class CourseCohortOperationController extends Controller
 {
-    use AuthorizesCourseCohortAdmin;
+    use AuthorizesCourseCohortAdmin, ReturnsRefusedCohortWrites;
 
     public function __construct(
         private readonly LiveClassSessionPolicy $sessionPolicy,
@@ -422,7 +423,7 @@ class CourseCohortOperationController extends Controller
         $validated = validator(array_merge($request->all(), $origin ? [
             'scheduled_start_at' => $origin['scheduled_start_at'],
             'scheduled_end_at' => $origin['scheduled_end_at'],
-        ] : []), $this->sessionRules($customerId, (int) $cohortRow->version_id))->validate();
+        ] : []), $this->sessionRules($customerId, (int) $cohortRow->version_id, true))->validate();
         // A date opened on the programme takes its name from the Template; its link may be the session's own (empty falls back to the Template's).
         if ($request->filled('opened_version_activity_id') && $validated['session_type'] === 'curriculum') {
             $validated['title'] = (string) DB::table('core_course_template_version_lessons')->where('customer_id', $customerId)
@@ -620,7 +621,7 @@ class CourseCohortOperationController extends Controller
         $this->setupCohort($customerId, $cohort);
         $validated = $request->validate([
             'scheduled_start_at' => ['required', 'date'],
-            'scheduled_end_at' => ['required', 'date', 'after:scheduled_start_at'],
+            'scheduled_end_at' => ['required', 'date', 'after:scheduled_start_at', $this->withinOneDay()],
             'reason' => ['nullable', 'string', 'max:1000'],
             // Reschedule moves the Session interval only. Re-pointing a Session
             // at a different Schedule occurrence is occurrence reuse, which
@@ -743,11 +744,23 @@ class CourseCohortOperationController extends Controller
     {
         $interval = $request->validate([
             'scheduled_start_at' => ['required', 'date'],
-            'scheduled_end_at' => ['required', 'date', 'after:scheduled_start_at'],
+            'scheduled_end_at' => ['required', 'date', 'after:scheduled_start_at', $this->withinOneDay()],
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
 
         return ['scheduled_start_at' => $interval['scheduled_start_at'], 'scheduled_end_at' => $interval['scheduled_end_at']];
+    }
+
+    /** One Session lasts 24 hours at most: a longer one is a mistyped end date. */
+    private function withinOneDay(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            $start = strtotime((string) request()->input('scheduled_start_at'));
+            $end = strtotime((string) $value);
+            if ($start !== false && $end !== false && $end - $start > 86400) {
+                $fail(__('lf.LF_course_cohort_session_too_long'));
+            }
+        };
     }
 
     private function sameMinute(string $first, string $second): bool
@@ -931,7 +944,7 @@ class CourseCohortOperationController extends Controller
             __('lf.LF_course_cohort_recording_session_invalid'));
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'recording_url' => ['required', 'url', 'max:2000'],
+            'recording_url' => ['required', 'url:http,https', 'max:2000'],
             'replay_available_from' => ['nullable', 'date'],
             'replay_available_until' => ['nullable', 'date', 'after:replay_available_from'],
         ]);
@@ -965,7 +978,8 @@ class CourseCohortOperationController extends Controller
         }
     }
 
-    private function sessionRules(int $customerId, int $versionId): array
+    /** `$new`: an edit keeps the stored time, so its length is checked only when the form moves it (requestedInterval). */
+    private function sessionRules(int $customerId, int $versionId, bool $new = false): array
     {
         return [
             'title' => ['required', 'string', 'max:255'],
@@ -978,9 +992,9 @@ class CourseCohortOperationController extends Controller
                 ->where(fn ($query) => $query->where('customer_id', $customerId)->where('role', 'teacher')->where('status', 'active'))],
             'delivery_mode' => ['required', Rule::in(['online', 'offline', 'hybrid'])],
             'scheduled_start_at' => ['required', 'date'],
-            'scheduled_end_at' => ['required', 'date', 'after:scheduled_start_at'],
+            'scheduled_end_at' => array_merge(['required', 'date', 'after:scheduled_start_at'], $new ? [$this->withinOneDay()] : []),
             'online_provider' => ['nullable', 'string', 'max:50'],
-            'meeting_url' => ['nullable', 'url', 'max:2000'],
+            'meeting_url' => ['nullable', 'url:http,https', 'max:2000'],
             'facility_name' => ['nullable', 'string', 'max:255'],
             'room_name' => ['nullable', 'string', 'max:255', 'required_if:delivery_mode,offline,hybrid'],
             'address' => ['nullable', 'string', 'max:2000'],

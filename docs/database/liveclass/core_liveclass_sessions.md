@@ -190,6 +190,9 @@ enforce the same boundary in both UI controls and authoritative backend
 validation. A request cannot create or move a Session into an elapsed date or
 outside its Cohort period.
 
+Tightened 2026-12-23 (Owner): the minimum is the current time, not the current
+date, and one Session lasts 24 hours at most. No schema change.
+
 ## Session Teacher Availability Amendment — 2026-08-04
 
 This section is the canonical contract for resolving the Session teaching team.

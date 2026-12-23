@@ -9,7 +9,7 @@ use Carbon\CarbonImmutable;
  *
  * `core_liveclass_sessions.md` § Cohort Schedule Boundary Amendment — 2026-08-04
  * fixes the rule: the minimum selectable start is
- * `MAX(cohort.start_date, CURRENT_DATE)` and the maximum end is the end of
+ * `MAX(cohort.start_date, now)` and the maximum end is the end of
  * `cohort.end_date`, enforced identically in the UI controls and in
  * authoritative backend validation.
  *
@@ -33,10 +33,11 @@ final class CourseCohortSessionWindow
 
         $timezone ??= config('app.timezone');
         $cohortStart = CarbonImmutable::parse($cohort->start_date, $timezone)->startOfDay();
-        $today = CarbonImmutable::now($timezone)->startOfDay();
+        // From the next minute on: a Session created at an hour already gone would be locked at once (Owner 2026-12-23).
+        $next = CarbonImmutable::now($timezone)->startOfMinute()->addMinute();
 
         return [
-            'min' => $today->greaterThan($cohortStart) ? $today : $cohortStart,
+            'min' => $next->greaterThan($cohortStart) ? $next : $cohortStart,
             'max' => CarbonImmutable::parse($cohort->end_date, $timezone)->endOfDay(),
         ];
     }

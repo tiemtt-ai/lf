@@ -2,6 +2,7 @@
     <button type="button" x-ref="trigger" class="{{ $triggerClass }}" x-on:click="$refs.dialog.showModal()"
             @disabled($disabled ?? false)
             @if($disabled ?? false) aria-describedby="{{ $dialogId }}-requirements" @endif>
+        @isset($triggerIcon)<x-backend-icon :name="$triggerIcon" class="ui-icon" />@endisset
         {{ $triggerLabel }}
     </button>
     <dialog x-ref="dialog" class="ui-modal" data-columns="1" aria-labelledby="{{ $dialogId }}-title" aria-describedby="{{ $dialogId }}-body"

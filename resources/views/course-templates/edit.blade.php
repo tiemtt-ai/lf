@@ -4,7 +4,7 @@
 @section('page_title', __('lf.LF_course_template_common_edit'))
 
 @section('page_back')
-    <x-page-back-link :href="$backUrl" :label="__('lf.LF_course_template_common_title')" />
+    <x-page-back-link :href="$backUrl" :label="__('lf.LF_course_template_index_heading')" />
 @endsection
 
 @section('vite')
@@ -95,7 +95,13 @@
     @endif
 
     <div class="course-template-authoring">
-        <nav class="course-template-tabs"
+        {{-- Which Template is open, on every tab: the page title is the same for all of them. --}}
+        <div class="lf-admin-ui ui-template-head">
+        <div class="ui-template-identity" data-template-identity>
+            <strong class="ui-template-identity__name">{{ $template->title }}</strong>
+            <span class="ui-status ui-status--{{ $template->status }}">{{ __('lf.LF_course_template_common_'.$template->status) }}</span>
+        </div>
+        <nav class="course-template-tabs ui-slide-tabs"
              aria-label="{{ __('lf.LF_course_template_tabs_label') }}">
             @foreach ($tabs as $tab => $label)
                 <a href="{{ route(
@@ -111,6 +117,7 @@
                 </a>
             @endforeach
         </nav>
+        </div>
 
         <section id="course-template-tab-information"
                  class="course-template-tab-panel"
@@ -334,7 +341,7 @@
                                 <p class="ui-caption">{{ __('lf.LF_course_template_publish_next_version', ['version' => $nextVersionNumber]) }}</p>
                             @endunless
                         </div>
-                        <div class="ui-publish__action">
+                        <div class="mk-table-top__actions ui-publish__action">
                             @if ($canPublish)
                                 <form method="POST" action="{{ route($routePrefix.'.publish', $template->id) }}"
                                       data-lf-confirm="{{ __('lf.LF_course_template_publish_confirm', ['version' => $nextVersionNumber, 'revision' => $template->working_revision]) }}"
@@ -450,7 +457,8 @@
                     @endif
                 @endforeach
 
-                @if ($publishBlockers->isEmpty() && $publishWarnings->isEmpty())
+                {{-- Nothing to publish: "ready" next to a disabled button would contradict the note above. --}}
+                @if ($publishBlockers->isEmpty() && $publishWarnings->isEmpty() && ! $publishUnchanged)
                     <section class="mk-section ui-publish-check ui-publish-check--success" data-publish-check="ready"
                              role="status" aria-labelledby="course-template-readiness-ready-title">
                         <header class="ui-publish-check__head">

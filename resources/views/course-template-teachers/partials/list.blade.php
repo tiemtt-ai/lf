@@ -5,7 +5,7 @@
     $templateArchived = $template->status === \App\Support\CourseTemplateStatus::ARCHIVED;
     $activeAssignments = $teacherAssignments->where('status', 'active');
     $removedAssignments = $teacherAssignments->where('status', '!=', 'active');
-    $columnCount = $canAssign ? 5 : 4;
+    $columnCount = $canAssign ? 6 : 5;
 @endphp
 <div class="lf-admin-ui lf-admin-ui--list ui-template-teachers" data-ui-dialog-form-scope data-ui-row-actions
      data-csrf="{{ csrf_token() }}"
@@ -20,17 +20,20 @@
                 <p class="ui-caption">{{ $templateArchived && $canAssign ? __('lf.LF_course_template_teacher_archived_note') : __('lf.LF_course_template_teacher_common_list_help') }}</p>
             </div>
             @if ($canAssign && ! $templateArchived)
-                <button type="button" class="ui-button ui-button--outline cursor-interaction"
-                        data-ui-dialog-form-open aria-haspopup="dialog"
-                        data-url="{{ route($teacherRoutePrefix.'.create', $template->id) }}">
-                    {{ __('lf.LF_course_template_teacher_common_add_action') }}
-                </button>
+                <div class="mk-table-top__actions">
+                    <button type="button" class="ui-button ui-button--outline cursor-interaction"
+                            data-ui-dialog-form-open aria-haspopup="dialog"
+                            data-url="{{ route($teacherRoutePrefix.'.create', $template->id) }}">
+                        <x-backend-icon name="plus" class="ui-icon" />{{ __('lf.LF_course_template_teacher_common_add_action') }}
+                    </button>
+                </div>
             @endif
         </div>
 
         <div class="mk-table-scroll" role="region" aria-labelledby="course-template-teachers-title" tabindex="0">
             <table aria-labelledby="course-template-teachers-title">
                 <colgroup>
+                    <col class="mk-col-sequence">
                     <col>
                     <col class="mk-col-secondary">
                     <col class="mk-col-secondary">
@@ -39,6 +42,7 @@
                 </colgroup>
                 <thead>
                 <tr>
+                    <th scope="col" class="mk-sequence">{{ __('lf.table_no') }}</th>
                     <th scope="col" class="mk-text-cell">{{ __('lf.LF_course_template_teacher_common_name') }}</th>
                     <th scope="col" class="mk-text-cell">{{ __('lf.LF_course_template_teacher_common_email') }}</th>
                     <th scope="col" class="mk-text-cell">{{ __('lf.LF_course_template_teacher_common_role') }}</th>
@@ -51,6 +55,7 @@
                 @forelse ($activeAssignments->concat($removedAssignments) as $assignment)
                     @php($isActive = $assignment->status === 'active')
                     <tr @class(['ui-row--muted' => ! $isActive])>
+                        <td class="mk-sequence" data-label="{{ __('lf.table_no') }}">{{ $loop->iteration }}</td>
                         <td class="mk-text-cell" data-label="{{ __('lf.LF_course_template_teacher_common_name') }}">
                             <span class="mk-name-text">{{ $assignment->teacher_name }}</span>
                         </td>
@@ -82,7 +87,7 @@
                                         <x-backend-icon name="trash-2" class="ui-icon" />
                                     </button>
                                 @else
-                                    <span class="ui-caption" data-tooltip="{{ __('lf.LF_course_template_teacher_reassign_hint') }}">—</span>
+                                    <span class="ui-caption ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_course_template_teacher_reassign_hint') }}">—</span>
                                 @endif
                             </td>
                         @endif
@@ -93,13 +98,6 @@
                             <div role="status">
                                 <strong>{{ trans_choice('lf.LF_course_template_teacher_common_count', 0, ['count' => 0]) }}</strong>
                                 <p class="ui-caption">{{ __('lf.LF_course_template_teacher_common_empty') }}</p>
-                                @if ($canAssign && ! $templateArchived)
-                                    <button type="button" class="ui-button ui-button--outline cursor-interaction"
-                                            data-ui-dialog-form-open aria-haspopup="dialog"
-                                            data-url="{{ route($teacherRoutePrefix.'.create', $template->id) }}">
-                                        {{ __('lf.LF_course_template_teacher_common_add_action') }}
-                                    </button>
-                                @endif
                             </div>
                         </td>
                     </tr>

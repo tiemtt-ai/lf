@@ -53,54 +53,15 @@
                 </div>
             </div>
 
-            <div class="ui-field mk-search" x-data="{
-                value: @js($status ?? ''), open: false, query: '', active: -1,
-                options: @js([
-                    ['value' => '', 'label' => __('lf.LF_course_category_common_all_statuses')],
-                    ['value' => 'active', 'label' => __('lf.LF_course_category_common_active')],
-                    ['value' => 'inactive', 'label' => __('lf.LF_course_category_common_inactive')],
-                ]),
-                get matches() { return this.options.filter(item => item.label.toLocaleLowerCase().includes(this.query.toLocaleLowerCase())); },
-                get label() { return this.options.find(item => item.value === this.value)?.label ?? ''; },
-                close() { this.open = false; this.query = ''; this.active = -1; },
-                choose(item) { if (!item) return; const changed = this.value !== item.value; this.value = item.value; this.close(); this.$refs.input.focus(); this.open = false; if (changed) this.$nextTick(() => this.$refs.input.form?.requestSubmit()); },
-                move(step) { this.open = true; this.active = Math.max(0, Math.min(this.matches.length - 1, this.active + step)); }
-            }" @click.outside="close()" @focusout="if (!$el.contains($event.relatedTarget)) close()">
-                <label class="ui-field__label ui-sr-only" for="status" x-bind:for="'category-status-input'">
-                    {{ __('lf.LF_course_category_common_status') }}
-                </label>
-                <select id="status" name="status" x-model="value" x-show="false">
+            <div class="ui-field mk-search">
+                <label class="ui-field__label ui-sr-only" for="status">{{ __('lf.LF_course_category_common_status') }}</label>
+                <select id="status" name="status" data-ui-kit-select
+                        data-ui-empty-label="{{ __('lf.LF_course_category_index_no_options') }}"
+                        data-ui-clear-label="{{ __('lf.LF_course_category_common_clear_filters') }}">
                     <option value="">{{ __('lf.LF_course_category_common_all_statuses') }}</option>
                     <option value="active" @selected($status === 'active')>{{ __('lf.LF_course_category_common_active') }}</option>
                     <option value="inactive" @selected($status === 'inactive')>{{ __('lf.LF_course_category_common_inactive') }}</option>
                 </select>
-                <div class="ux-combo" x-cloak>
-                    <div class="ux-combo__control">
-                        <input id="category-status-input" x-ref="input" type="text" autocomplete="off" role="combobox"
-                               aria-autocomplete="list" aria-controls="category-status-options" :aria-expanded="open.toString()"
-                               :aria-activedescendant="open && active >= 0 ? 'category-status-option-' + active : null"
-                               :value="open ? query : label" :placeholder="label"
-                               @click="open = true" @input="query = $event.target.value; open = true; active = -1"
-                               @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)"
-                               @keydown.enter="if (open) { $event.preventDefault(); choose(matches[active >= 0 ? active : 0]); }"
-                               @keydown.escape.prevent.stop="close()">
-                        <button class="ux-clear cursor-interaction" type="button" x-show="value !== ''"
-                                aria-label="{{ __('lf.LF_course_category_common_clear_filters') }}"
-                                @click="choose(options[0])">×</button>
-                        <span class="ux-combo__icon" aria-hidden="true"></span>
-                    </div>
-                    <div class="ux-combo__list" id="category-status-options" role="listbox"
-                         aria-label="{{ __('lf.LF_course_category_common_status') }}" x-show="open">
-                        <template x-for="(item, index) in matches" :key="item.value">
-                            <button class="ux-option cursor-interaction" type="button" role="option" tabindex="-1"
-                                    :id="'category-status-option-' + index" :aria-selected="(item.value === value).toString()"
-                                    @mousedown.prevent @click="choose(item)">
-                                <span x-text="item.label"></span><span x-show="item.value === value" aria-hidden="true">✓</span>
-                            </button>
-                        </template>
-                        <div class="ui-caption" role="status" x-show="matches.length === 0">{{ __('lf.LF_course_category_index_no_options') }}</div>
-                    </div>
-                </div>
             </div>
             <span class="ui-live-slot" data-ui-live-region="clear-filters">
                 @if ($hasActiveFilters)
@@ -185,7 +146,7 @@
                         <span class="mk-name-line">
                             <span class="mk-name-text">{{ $category->name }}</span>
                             @if ($category->is_featured)
-                                <span class="mk-featured" title="{{ __('lf.LF_course_category_common_featured') }}" data-tooltip="{{ __('lf.LF_course_category_common_featured') }}">
+                                <span class="mk-featured ui-tip" data-tooltip-align="start" data-tooltip="{{ __('lf.LF_course_category_common_featured') }}">
                                     <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" /></svg>
                                     <span class="ui-sr-only">{{ __('lf.LF_course_category_common_featured') }}</span>
                                 </span>
@@ -205,10 +166,11 @@
                         @if ($canManage)
                         <form method="POST" action="{{ route($routePrefix.'.toggle-status', $category->id) }}">
                             @csrf
+                            <span class="ui-tip" data-tooltip="{{ $category->status === 'active' ? __('lf.LF_common_status_common_active') : __('lf.LF_common_status_common_inactive') }}">
                             <button type="submit" class="ux-row-switch cursor-interaction" role="switch"
                                     aria-checked="{{ $category->status === 'active' ? 'true' : 'false' }}"
-                                    aria-label="{{ __('lf.LF_course_category_action_toggle_status') }}: {{ $category->name }}"
-                                    title="{{ $category->status === 'active' ? __('lf.LF_common_status_common_active') : __('lf.LF_common_status_common_inactive') }}"></button>
+                                    aria-label="{{ __('lf.LF_course_category_action_toggle_status') }}: {{ $category->name }}"></button>
+                            </span>
                         </form>
                         @else
                             <span @class(['ui-status', 'ui-status--active' => $category->status === 'active', 'ui-status--archived' => $category->status !== 'active'])>
@@ -233,12 +195,6 @@
                         <div role="status">
                             <strong>{{ $hasActiveFilters ? __('lf.LF_course_category_filter_empty') : __('lf.LF_course_category_common_empty') }}</strong>
                             <p class="ui-caption">{{ $hasActiveFilters ? __('lf.LF_course_category_filter_empty_help') : __('lf.LF_course_category_empty_help') }}</p>
-                            @if ($canManage && ! $hasActiveFilters)
-                                <button type="button" class="ui-button ui-button--outline cursor-interaction"
-                                        data-ui-dialog-form-open data-url="{{ route($routePrefix.'.create') }}" aria-haspopup="dialog">
-                                    {{ __('lf.LF_course_category_common_create_short') }}
-                                </button>
-                            @endif
                         </div>
                     </td>
                 </tr>

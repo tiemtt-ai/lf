@@ -307,7 +307,8 @@
             <div class="ui-field ui-field--full" x-show="template" x-cloak data-product-binding>
                 <div class="ui-product-binding">
                     <div class="ui-product-binding__item" data-ui-error-for="category_id">
-                        <span class="ui-field__label">{{ __('lf.LF_product_v2_category') }}</span>
+                        <span class="ui-field__label ui-field__label--tip"><span>{{ __('lf.LF_product_v2_category') }}</span>
+                            <x-info-tip :text="__('lf.LF_course_type_product_help')" /></span>
                         <span class="ui-product-binding__value" x-text="categoryNames[category] ?? '—'"></span>
                     </div>
                     <div class="ui-product-binding__item">
@@ -368,7 +369,6 @@
                             </div>
                         @endif
                     </div>
-                    <span class="ui-field__hint ui-product-binding__hint">{{ __('lf.LF_course_type_product_help') }}</span>
                 </div>
             </div>
 
@@ -395,11 +395,13 @@
             <div class="ui-modal__row-break" aria-hidden="true"></div>
             <div class="ui-field">
                 <input type="hidden" name="uses_custom_description" value="0">
+                <div class="ui-check-line">
                 <label class="ui-check">
                     <input type="checkbox" name="uses_custom_description" value="1" x-model="customDescription">
                     <span>{{ __('lf.LF_product_v2_custom_description') }}</span>
                 </label>
-                <span class="ui-field__hint">{{ __('lf.LF_product_v2_description_inherited') }}</span>
+                <x-info-tip :text="__('lf.LF_product_v2_description_inherited')" />
+                </div>
             </div>
             <div class="ui-field ui-field--full" x-show="customDescription" x-cloak>
                 <label class="ui-field__label" for="product-form-short_description">{{ __('lf.LF_course_product_common_short_description') }}</label>
@@ -414,11 +416,13 @@
 
             <div class="ui-field">
                 <input type="hidden" name="uses_custom_intro_media" value="0">
+                <div class="ui-check-line">
                 <label class="ui-check">
                     <input type="checkbox" name="uses_custom_intro_media" value="1" x-model="customMedia">
                     <span>{{ __('lf.LF_product_v2_custom_media') }}</span>
                 </label>
-                <span class="ui-field__hint">{{ __('lf.LF_product_v2_media_inherited') }}</span>
+                <x-info-tip :text="__('lf.LF_product_v2_media_inherited')" />
+                </div>
             </div>
 
             <div class="ui-field ui-field--full" x-show="customMedia" x-cloak
@@ -523,11 +527,13 @@
 
             <div class="ui-field ui-field--full">
                 <input type="hidden" name="promotion_enabled" value="0">
+                <div class="ui-check-line">
                 <label class="ui-check">
                     <input type="checkbox" name="promotion_enabled" value="1" x-model="promotion">
                     <span>{{ __('lf.LF_product_v2_apply_promotion') }}</span>
                 </label>
-                <span class="ui-field__hint">{{ __('lf.LF_product_v2_promotion_help') }}</span>
+                <x-info-tip :text="__('lf.LF_product_v2_promotion_help')" />
+                </div>
             </div>
 
             <div class="ui-field" x-show="promotion" x-cloak>
@@ -596,14 +602,14 @@
             </div>
 
             <div class="ui-field">
-                <label class="ui-field__label" for="product-form-visibility">{!! $star !!}{{ __('lf.LF_course_product_common_visibility') }}</label>
+                <label class="ui-field__label ui-field__label--tip" for="product-form-visibility"><span>{!! $star !!}{{ __('lf.LF_course_product_common_visibility') }}</span>
+                    <x-info-tip :text="__('lf.LF_course_product_visibility_help')" /></label>
                 <select id="product-form-visibility" name="visibility" data-ui-kit-select required
                         data-ui-empty-label="{{ __('lf.LF_course_template_index_no_options') }}">
                     @foreach(['public', 'hidden'] as $visibilityOption)
                         <option value="{{ $visibilityOption }}" @selected($selectedVisibility === $visibilityOption)>{{ __('lf.LF_course_product_common_visibility_'.$visibilityOption) }}</option>
                     @endforeach
                 </select>
-                <span class="ui-field__hint">{{ __('lf.LF_course_product_visibility_help') }}</span>
             </div>
 
             <label class="ui-switch-row ui-product-featured">

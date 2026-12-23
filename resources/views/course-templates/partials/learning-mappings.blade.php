@@ -115,7 +115,7 @@
                 </div>
                 <div class="ui-learning-framework__actions" x-data>
                     <button type="button" class="ui-button ui-button--outline cursor-interaction" x-on:click="$refs.frameworkPreview.showModal()"
-                            title="{{ __('lf.LF_course_template_learning_framework_view_tooltip') }}">
+                            data-tooltip="{{ __('lf.LF_course_template_learning_framework_view_tooltip') }}">
                         <x-backend-icon name="eye" class="ui-icon" />{{ __('lf.LF_course_template_learning_framework_view') }}
                     </button>
                     @if ($versions->isNotEmpty() && $template->status === 'draft')
@@ -131,7 +131,7 @@
                             @method('DELETE')
                             <input type="hidden" name="working_revision" value="{{ $template->working_revision }}">
                             <button type="submit" class="ui-button ui-button--danger-outline cursor-interaction"
-                                    title="{{ __('lf.LF_course_template_learning_detach_tooltip') }}">
+                                    data-tooltip="{{ __('lf.LF_course_template_learning_detach_tooltip') }}">
                                 <x-backend-icon name="link" class="ui-icon" />{{ __('lf.LF_course_template_learning_detach') }}
                             </button>
                         </form>
@@ -420,8 +420,8 @@
                                     @if ($tocRow['lessons'] === 0)
                                         <span class="course-template-content-toc-count is-empty">{{ __('lf.LF_course_template_content_toc_empty') }}</span>
                                     @else
-                                        <span @class(['course-template-content-toc-count', 'ui-learning-toc-unmapped' => $tocRow['unmapped'] > 0])
-                                              title="{{ __('lf.LF_course_template_learning_ui_toc_count_title', ['mapped' => $tocRow['lessons'] - $tocRow['unmapped'], 'total' => $tocRow['lessons']]) }}">{{ $tocRow['lessons'] - $tocRow['unmapped'] }}/{{ $tocRow['lessons'] }}</span>
+                                        <span @class(['course-template-content-toc-count ui-tip', 'ui-learning-toc-unmapped' => $tocRow['unmapped'] > 0])
+                                              data-tooltip="{{ __('lf.LF_course_template_learning_ui_toc_count_title', ['mapped' => $tocRow['lessons'] - $tocRow['unmapped'], 'total' => $tocRow['lessons']]) }}">{{ $tocRow['lessons'] - $tocRow['unmapped'] }}/{{ $tocRow['lessons'] }}</span>
                                     @endif
                                 </button>
                             </li>

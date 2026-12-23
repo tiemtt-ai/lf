@@ -177,14 +177,6 @@
                             <div role="status">
                                 <strong>{{ $hasActiveFilters ? __('lf.LF_course_template_filter_empty') : __('lf.LF_course_template_common_empty') }}</strong>
                                 <p class="ui-caption">{{ $hasActiveFilters ? __('lf.LF_course_template_filter_empty_help') : __('lf.LF_course_template_empty_help') }}</p>
-                                @teacherMay('content.template.create')
-                                @unless ($hasActiveFilters)
-                                    <button type="button" class="ui-button ui-button--outline cursor-interaction"
-                                            data-ui-dialog-form-open data-url="{{ route($routePrefix.'.create') }}" aria-haspopup="dialog">
-                                        {{ __('lf.LF_course_template_common_create_short') }}
-                                    </button>
-                                @endunless
-                                @endteacherMay
                             </div>
                         </td>
                     </tr>

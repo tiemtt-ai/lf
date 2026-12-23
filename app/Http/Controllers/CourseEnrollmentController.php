@@ -12,7 +12,9 @@ use App\Services\BulkEnrollmentSubmissionToken;
 use App\Services\CourseEnrollmentLifecycleService;
 use App\Services\EnrollmentEligibilityPolicy;
 use App\Support\CourseType;
+use App\Support\EnrollmentCode;
 use App\Support\EnrollmentTime;
+use App\Support\LikePattern;
 use App\Support\TenantContext;
 use App\Support\XlsxDownload;
 use Illuminate\Http\JsonResponse;
@@ -171,13 +173,15 @@ class CourseEnrollmentController extends Controller
             ->where('enrollments.customer_id', $customerId)
             ->when($keyword !== '', function ($query) use ($keyword): void {
                 $query->where(function ($query) use ($keyword): void {
-                    $query->where('students.name', 'like', '%'.$keyword.'%')
-                        ->orWhere('students.email', 'like', '%'.$keyword.'%')
-                        ->orWhere('products.title', 'like', '%'.$keyword.'%')
-                        ->orWhere('products.product_code', 'like', '%'.$keyword.'%')
-                        ->orWhere('versions.version_code', 'like', '%'.$keyword.'%');
-                    if (ctype_digit($keyword)) {
-                        $query->orWhere('enrollments.id', (int) $keyword);
+                    $like = LikePattern::contains($keyword);
+                    $query->where('students.name', 'like', $like)
+                        ->orWhere('students.email', 'like', $like)
+                        ->orWhere('students.phone', 'like', $like)
+                        ->orWhere('products.title', 'like', $like)
+                        ->orWhere('products.product_code', 'like', $like)
+                        ->orWhere('versions.version_code', 'like', $like);
+                    if (($enrollmentId = EnrollmentCode::parse($keyword)) !== null) {
+                        $query->orWhere('enrollments.id', $enrollmentId);
                     }
                 });
             })
@@ -229,7 +233,48 @@ class CourseEnrollmentController extends Controller
 
         return view('course-enrollments.create', [
             'routePrefix' => $this->routePrefix($request),
+            'restored' => $this->refusedSelection($request),
         ]);
+    }
+
+    /**
+     * What the admin had chosen when the server refused the submission, so the wizard opens with it again. A Product
+     * that no longer accepts enrollments stays in the list: the wizard re-checks it and says why.
+     *
+     * @return array{students: array<int, object>, products: array<int, array<string, mixed>>, enrolled_at: ?string, notes: ?string}
+     */
+    private function refusedSelection(Request $request): array
+    {
+        $customerId = $this->customerId();
+        $ids = fn (string $key): array => collect((array) $request->old($key, []))
+            ->filter(fn ($id): bool => is_scalar($id) && ctype_digit((string) $id))
+            ->map(fn ($id): int => (int) $id)->unique()->take(BulkEnrollmentPreflightRequest::MAX_PAIRS)->values()->all();
+        $studentIds = $ids('student_ids');
+        $productIds = $ids('product_ids');
+        $enrolledAt = $request->old('configuration.enrolled_at');
+        $notes = $request->old('configuration.notes');
+        $enrolledAt = is_string($enrolledAt) && Validator::make(['at' => $enrolledAt], ['at' => ['required', ...EnrollmentTime::RULES]])->passes()
+            ? EnrollmentTime::parse($enrolledAt) : null;
+
+        $eligible = $productIds === [] ? collect() : $this->eligibleProductQuery($customerId)->whereIn('products.id', $productIds)->get()->keyBy('id');
+        $products = $productIds === [] ? collect() : DB::table('core_course_products')->where('customer_id', $customerId)
+            ->whereIn('id', $productIds)->orderBy('title')->orderBy('id')
+            ->get(['id', 'title', 'product_code', 'access_duration_days', 'review_duration_days', 'registration_starts_at', 'registration_ends_at'])
+            ->map(function (object $product) use ($eligible, $enrolledAt): array {
+                $withoutVersion = (object) ((array) $product + ['course_type' => null, 'version_id' => null, 'version_code' => null,
+                    'version_number' => null, 'lesson_count' => 0, 'activity_count' => 0]);
+
+                return $this->productSearchPayload($eligible->get($product->id) ?? $withoutVersion, $enrolledAt);
+            });
+
+        return [
+            'students' => $studentIds === [] ? [] : DB::table('users')->where('customer_id', $customerId)
+                ->where('role', 'student')->where('status', 'active')->whereIn('id', $studentIds)
+                ->orderBy('name')->orderBy('id')->get(['id', 'name', 'email'])->all(),
+            'products' => $products->all(),
+            'enrolled_at' => $enrolledAt?->format('Y-m-d\TH:i'),
+            'notes' => is_string($notes) && $notes !== '' ? $notes : null,
+        ];
     }
 
     public function searchStudents(Request $request): JsonResponse
@@ -244,25 +289,16 @@ class CourseEnrollmentController extends Controller
             ->where('status', 'active')
             ->when($keyword !== '', function ($query) use ($keyword): void {
                 $query->where(function ($query) use ($keyword): void {
-                    $query->where('name', 'like', '%'.$keyword.'%')
-                        ->orWhere('email', 'like', '%'.$keyword.'%');
+                    $like = LikePattern::contains($keyword);
+                    $query->where('name', 'like', $like)
+                        ->orWhere('email', 'like', $like)
+                        ->orWhere('phone', 'like', $like);
                 });
             })
             ->orderBy('name')->orderBy('id')
-            ->paginate(10, ['id', 'name', 'email', 'status']);
+            ->paginate(10, ['id', 'name', 'email']);
 
-        $studentItems = collect($students->items());
-        $states = $request->integer('product_id') > 0
-            ? $this->pairEnrollmentStates($customerId, $studentItems->pluck('id')->all(), [$request->integer('product_id')])
-            : [];
-        $data = $studentItems->map(function (object $student) use ($request, $states): array {
-            $state = $states[$student->id.':'.$request->integer('product_id')] ?? 'none';
-
-            return ['id' => $student->id, 'name' => $student->name, 'email' => $student->email,
-                'account_status' => $student->status, 'enrollment_state' => $state];
-        });
-
-        return response()->json(['data' => $data, 'pagination' => [
+        return response()->json(['data' => $students->items(), 'pagination' => [
             'current_page' => $students->currentPage(), 'last_page' => $students->lastPage(),
             'total' => $students->total(), 'per_page' => $students->perPage(),
         ]]);
@@ -307,8 +343,9 @@ class CourseEnrollmentController extends Controller
         $productItems = $this->eligibleProductQuery($customerId)
             ->when($keyword !== '', function ($query) use ($keyword): void {
                 $query->where(function ($query) use ($keyword): void {
-                    $query->where('products.title', 'like', '%'.$keyword.'%')
-                        ->orWhere('products.product_code', 'like', '%'.$keyword.'%');
+                    $like = LikePattern::contains($keyword);
+                    $query->where('products.title', 'like', $like)
+                        ->orWhere('products.product_code', 'like', $like);
                 });
             })
             ->orderBy('products.title')->orderBy('products.id')
@@ -316,15 +353,7 @@ class CourseEnrollmentController extends Controller
             ->get();
         $limited = $productItems->count() > self::PRODUCT_SEARCH_LIMIT;
         $productItems = $productItems->take(self::PRODUCT_SEARCH_LIMIT)->values();
-        $states = $request->integer('student_id') > 0
-            ? $this->pairEnrollmentStates($customerId, [$request->integer('student_id')], $productItems->pluck('id')->all())
-            : [];
-        $data = $productItems->map(function (object $product) use ($request, $states, $enrolledAt): array {
-            $payload = $this->productSearchPayload($product, $enrolledAt);
-            $payload['enrollment_state'] = $states[$request->integer('student_id').':'.$product->id] ?? 'none';
-
-            return $payload;
-        });
+        $data = $productItems->map(fn (object $product): array => $this->productSearchPayload($product, $enrolledAt));
 
         $selectedEligibility = [];
         if ($studentIds->isNotEmpty()) {
@@ -395,7 +424,7 @@ class CourseEnrollmentController extends Controller
             );
         } catch (BulkEnrollmentAtomicException $exception) {
             return redirect()->route($this->routePrefix($request).'.create')
-                ->withInput()->with('bulk_preflight', $exception->preflight)
+                ->withInput()
                 ->withErrors(['submission' => __('lf.LF_bulk_enrollment_atomic_failed')]);
         }
 
@@ -601,15 +630,20 @@ class CourseEnrollmentController extends Controller
 
     private function validatedUpdateData(Request $request): array
     {
-        $validator = Validator::make($request->all(), [
+        // A browser counts a line break as one character and posts two.
+        $input = $request->all();
+        if (is_string($input['notes'] ?? null)) {
+            $input['notes'] = str_replace("\r\n", "\n", $input['notes']);
+        }
+        $validator = Validator::make($input, [
             'status' => ['prohibited'],
             'access_starts_at' => ['prohibited'],
             'access_ends_at' => ['prohibited'],
             'review_starts_at' => ['prohibited'],
             'review_ends_at' => ['prohibited'],
             'enrolled_at' => ['nullable', ...EnrollmentTime::RULES],
-            'notes' => ['nullable', 'string'],
-        ]);
+            'notes' => ['nullable', 'string', 'max:'.BulkEnrollmentPreflightRequest::MAX_NOTES],
+        ], ['notes.max' => __('lf.LF_course_enrollment_notes_max')]);
 
         $validator->after(function ($validator) use ($request): void {
             $this->rejectImmutableInputs($validator, $request, [
@@ -658,6 +692,7 @@ class CourseEnrollmentController extends Controller
             && $endsAt !== null && Carbon::parse($endsAt)->isPast();
     }
 
+    /** Where an active Enrollment is in its window; one that is not active gives no access, so only `ended` is said of it. */
     private function learningState(object $enrollment): ?string
     {
         if (! in_array($enrollment->status, EnrollmentEligibilityPolicy::NON_TERMINAL, true) || ! $enrollment->access_ends_at) {
@@ -666,6 +701,7 @@ class CourseEnrollmentController extends Controller
 
         return match (true) {
             $this->learningEnded($enrollment) => 'ended',
+            $enrollment->status !== 'active' => null,
             Carbon::parse($enrollment->access_starts_at)->isFuture() => 'upcoming',
             Carbon::parse($enrollment->access_ends_at)->isPast() => 'review',
             default => 'learning',
@@ -709,17 +745,6 @@ class CourseEnrollmentController extends Controller
         abort_if(! $enrollment, 404);
 
         return $enrollment;
-    }
-
-    private function studentRecord(int $customerId, int $studentId): ?object
-    {
-        return DB::table('users')
-            ->where('customer_id', $customerId)
-            ->where('id', $studentId)
-            ->where('role', 'student')
-            ->where('status', 'active')
-            ->select('id', 'name', 'email')
-            ->first();
     }
 
     private function eligibleProductQuery(int $customerId)
@@ -813,21 +838,6 @@ class CourseEnrollmentController extends Controller
             'total' => $total,
             'per_page' => $perPage,
         ];
-    }
-
-    private function pairEnrollmentStates(int $customerId, array $studentIds, array $productIds): array
-    {
-        $states = [];
-        $rows = DB::table('core_course_enrollments')->where('customer_id', $customerId)
-            ->whereIn('student_id', $studentIds)->whereIn('product_id', $productIds)
-            ->get(['student_id', 'product_id', 'status']);
-        foreach ($rows->groupBy(fn (object $row): string => $row->student_id.':'.$row->product_id) as $key => $enrollments) {
-            $states[$key] = $enrollments->contains(
-                fn (object $row): bool => in_array($row->status, ['pending', 'active', 'suspended'], true)
-            ) ? 'existing' : 'terminal';
-        }
-
-        return $states;
     }
 
     private function customerId(): int

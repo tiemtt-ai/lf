@@ -455,10 +455,10 @@
 
         {{-- Video from a link. --}}
         <div class="ui-field" x-show="activityType === 'embedded_video'" x-cloak>
-            <label class="ui-field__label ui-field__label--tip" for="activity-form-external_video_url"><span>{{ __('lf.LF_course_template_activity_common_external_url') }}</span>
+            <label class="ui-field__label ui-field__label--tip" for="activity-form-external_video_url"><span>{!! $star !!}{{ __('lf.LF_course_template_activity_common_external_url') }}</span>
                 <x-info-tip :text="__('lf.LF_course_template_activity_url_help_embedded_video')" /></label>
             <input id="activity-form-external_video_url" type="url" name="external_video_url" value="{{ $formActivity?->external_video_url }}"
-                   placeholder="{{ __('lf.LF_course_template_activity_placeholder_video_url') }}" :disabled="activityType !== 'embedded_video'"
+                   placeholder="{{ __('lf.LF_course_template_activity_placeholder_video_url') }}" :disabled="activityType !== 'embedded_video'" :required="activityType === 'embedded_video'"
                    x-on:input="externalUrl = $event.target.value">
             <span class="ui-field__success" x-show="urlProvider" x-cloak x-text="recognizedLabel.replace('__P__', urlProvider)"></span>
         </div>
@@ -554,7 +554,7 @@
                         <b id="activity-ai-title-audio" x-show="activityType === 'audio'">{{ __('lf.LF_activity_ai_title_audio') }}</b>
                         <b id="activity-ai-title-document" x-show="activityType === 'document'">{{ __('lf.LF_activity_ai_title_document') }}</b>
                         @if (($videoSttQualification['code'] ?? null) === 'local_test')
-                            <span class="ui-ai-card__badge" x-show="activityType === 'video'" title="{{ __($videoSttQualification['message_key']) }}" data-tooltip="{{ __($videoSttQualification['message_key']) }}">{{ __('lf.LF_activity_ai_badge_local') }}</span>
+                            <span class="ui-ai-card__badge ui-tip" tabindex="0" x-show="activityType === 'video'" data-tooltip="{{ __($videoSttQualification['message_key']) }}">{{ __('lf.LF_activity_ai_badge_local') }}</span>
                         @endif
                     </div>
                     <span class="ui-field__hint" x-show="activityType === 'video'">{{ __('lf.LF_activity_ai_help_video') }}</span>

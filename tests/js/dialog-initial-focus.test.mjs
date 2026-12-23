@@ -20,7 +20,7 @@ function dialogOpeningOn(first) {
     return { dialog: new Dialog(), doc };
 }
 
-for (const className of ['ui-modal__close', 'admin-close', 'admin-password-modal-close', 'student-password-close', 'course-enrollment-lifecycle-modal__close']) {
+for (const className of ['ui-modal__close', 'admin-close', 'admin-password-modal-close', 'student-password-close']) {
     test(`a popup does not open with focus on its × (${className})`, () => {
         const { dialog, doc } = dialogOpeningOn(button(className));
         dialog.showModal();

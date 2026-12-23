@@ -429,13 +429,13 @@
                                             <div @class(['course-template-activity-structured-status', 'ui-sr-only' => $speechStatus === 'ready'])
                                                  data-activity-status="{{ $activity->id }}:speech" data-status="{{ $speechStatus }}" role="status">
                                                 <span @class([
-                                                    'badge',
+                                                    'badge ui-tip',
                                                     'badge-success' => $speechStatus === 'ready',
                                                     'badge-danger' => $speechStatus === 'failed',
                                                     'badge-info' => in_array($speechStatus, ['pending', 'processing'], true),
                                                     'badge-secondary' => in_array($speechStatus, ['absent', 'disabled', 'unqualified'], true),
                                                     'badge-disabled' => $speechStatus === 'disabled',
-                                                ]) title="{{ $speechMessage }}">
+                                                ]) data-tooltip="{{ $speechMessage }}">
                                                     {{ __($speechLabelKey) }}
                                                 </span>
                                                 {{-- Only a failure is explained in the row; the other explanations are the badge's hover text and the start dialog. --}}
@@ -514,12 +514,12 @@
                                             <div @class(['course-template-activity-structured-status', 'ui-sr-only' => $boardStatus === 'ready'])
                                                  data-activity-status="{{ $activity->id }}:preview" data-status="{{ $boardStatus }}" role="status">
                                                 <span @class([
-                                                    'badge',
+                                                    'badge ui-tip',
                                                     'badge-success' => $boardStatus === 'ready',
                                                     'badge-danger' => $boardStatus === 'failed',
                                                     'badge-info' => $boardStatus === 'processing',
                                                     'badge-secondary' => $boardStatus === 'absent',
-                                                ]) title="{{ $boardMessage }}">
+                                                ]) data-tooltip="{{ $boardMessage }}">
                                                     {{ __('lf.LF_course_template_activity_board_preview_'.$boardStatus) }}
                                                 </span>
                                                 <span @class(['lf-secondary-text', 'ui-sr-only' => $boardStatus !== 'failed'])>{{ $boardMessage }}</span>

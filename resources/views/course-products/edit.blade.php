@@ -4,7 +4,7 @@
 @section('page_title', __('lf.LF_course_product_common_edit'))
 
 @section('page_back')
-    <x-page-back-link :href="route($routePrefix.'.index')" :label="__('lf.LF_course_product_common_back_to_products')" />
+    <x-page-back-link :href="route($routePrefix.'.index')" :label="__('lf.LF_course_product_index_heading')" />
 @endsection
 
 @section('vite')
@@ -72,12 +72,12 @@
             </div>
         </section>
 
-        <nav class="course-template-tabs"
+        <nav class="course-template-tabs ui-slide-tabs"
              role="tablist"
              aria-label="{{ __('lf.LF_course_product_common_tabs_label') }}">
             <button type="button"
                     id="course-product-tab-general"
-                    class="course-template-tab cursor-interaction"
+                    @class(['course-template-tab cursor-interaction', 'is-active' => $initialTab === 'general'])
                     x-bind:class="{ 'is-active': activeTab === 'general' }"
                     x-bind:aria-selected="activeTab === 'general'"
                     x-on:click="activeTab = 'general'"
@@ -87,7 +87,7 @@
             </button>
             <button type="button"
                     id="course-product-tab-versions"
-                    class="course-template-tab cursor-interaction"
+                    @class(['course-template-tab cursor-interaction', 'is-active' => $initialTab === 'versions'])
                     x-bind:class="{ 'is-active': activeTab === 'versions' }"
                     x-bind:aria-selected="activeTab === 'versions'"
                     x-on:click="activeTab = 'versions'"
@@ -98,7 +98,7 @@
             </button>
             <button type="button"
                     id="course-product-tab-relations"
-                    class="course-template-tab cursor-interaction"
+                    @class(['course-template-tab cursor-interaction', 'is-active' => $initialTab === 'relations'])
                     x-bind:class="{ 'is-active': activeTab === 'relations' }"
                     x-bind:aria-selected="activeTab === 'relations'"
                     x-on:click="activeTab = 'relations'"
@@ -281,7 +281,7 @@
                             <p class="ui-caption">{{ __('lf.LF_course_product_item_common_current_enrollment_help') }}</p>
                         </div>
                         @if ($currentItemTemplate && $initialItem?->version_id)
-                            <div class="ui-product-version__actions">
+                            <div class="mk-table-top__actions ui-product-version__actions">
                                 <a class="ui-button ui-button--outline cursor-interaction" href="{{ route($templateRoutePrefix.'.versions.show', [$initialItem->template_id, $initialItem->version_id]) }}">
                                     <x-backend-icon name="eye" class="ui-icon" />{{ __('lf.LF_course_product_item_common_view_version') }}
                                 </a>
@@ -318,7 +318,7 @@
                             @endif
                         </dl>
                         @if ($replaceBlocked !== null)
-                            <p class="ui-caption" role="note" data-version-replace-blocked>{{ $replaceBlocked }}</p>
+                            <p class="ui-caption ui-product-version__note" role="note" data-version-replace-blocked>{{ $replaceBlocked }}</p>
                         @else
                         <form id="course-product-version-replace-form"
                               class="ui-product-version__form"

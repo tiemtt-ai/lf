@@ -24,6 +24,10 @@
 <div class="lf-admin-ui lf-admin-ui--list ui-teacher-attendance">
     <x-ui-list-toasts />
 
+    @if ($errors->any())
+        <div class="admin-alert admin-alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
+
     <x-ui-list-head :title="__('lf.LF_teacher_attendance_title')" :text="__('lf.LF_teacher_attendance_description', ['name' => $cohort->name])" />
 
     <section class="mk-section" aria-labelledby="teacher-attendance-title">

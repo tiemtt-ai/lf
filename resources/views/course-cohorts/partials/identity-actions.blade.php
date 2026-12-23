@@ -35,6 +35,7 @@
         'dialogId' => 'cohort-complete',
         'action' => route($routePrefix.'.complete', $cohort->id),
         'triggerClass' => 'ui-button ui-button--outline cursor-interaction',
+        'triggerIcon' => 'check-check',
         'triggerLabel' => __('lf.LF_course_cohort_action_complete'),
         'title' => __('lf.LF_course_cohort_lifecycle_complete_title'),
         'body' => __('lf.LF_course_cohort_lifecycle_complete_body'),

@@ -32,7 +32,7 @@ class BulkEnrollmentRequest extends FormRequest
             'configuration.review_starts_at' => ['prohibited'],
             'configuration.review_ends_at' => ['prohibited'],
             'configuration.enrolled_at' => ['required', ...EnrollmentTime::RULES],
-            'configuration.notes' => ['nullable', 'string'],
+            'configuration.notes' => ['nullable', 'string', 'max:'.BulkEnrollmentPreflightRequest::MAX_NOTES],
             'customer_id' => ['prohibited'],
             'version_id' => ['prohibited'],
             'product_id' => ['prohibited'],
@@ -48,6 +48,7 @@ class BulkEnrollmentRequest extends FormRequest
     {
         return [
             'configuration.enrolled_at.required' => __('lf.LF_course_enrollment_enrolled_at_required'),
+            'configuration.notes.max' => __('lf.LF_course_enrollment_notes_max'),
         ];
     }
 
@@ -57,6 +58,10 @@ class BulkEnrollmentRequest extends FormRequest
         foreach (['enrolled_at', 'notes'] as $field) {
             $value = $configuration[$field] ?? null;
             $configuration[$field] = is_string($value) && trim($value) === '' ? null : $value;
+        }
+        // A browser counts a line break as one character and posts two.
+        if (is_string($configuration['notes'])) {
+            $configuration['notes'] = str_replace("\r\n", "\n", $configuration['notes']);
         }
         $this->merge(['configuration' => $configuration]);
     }

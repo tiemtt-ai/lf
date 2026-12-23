@@ -5,7 +5,7 @@
         <header class="ui-modal__header">
             <div>
                 <h3 id="session_detail_title" x-text="detailSession?.title"></h3>
-                <p class="ui-caption" x-text="`${typeLabels[detailSession?.session_type] || '—'} · ${modeLabels[detailSession?.delivery_mode] || '—'}`"></p>
+                <p class="ui-caption" x-text="[typeLabels[detailSession?.session_type] || '—', modeLabels[detailSession?.delivery_mode]].filter(Boolean).join(' · ')"></p>
             </div>
             <button type="button" class="ui-modal__close cursor-interaction" x-on:click="closeDetail()" aria-label="{{ __('lf.LF_common_button_close') }}">×</button>
         </header>
@@ -23,8 +23,8 @@
                 <div class="ui-summary__item"><dt>{{ __('lf.LF_course_cohort_session_timezone') }}</dt><dd x-text="detailSession?.timezone || '—'"></dd></div>
                 <div class="ui-summary__item"><dt>{{ __('lf.LF_course_cohort_session_version') }}</dt><dd>{{ $cohort->version_code }}</dd></div>
                 <div class="ui-summary__item"><dt>{{ __('lf.LF_course_cohort_session_lesson') }}</dt><dd x-text="detailSession?.lesson_title || @js(__('lf.LF_course_cohort_session_outside_content'))"></dd></div>
-                <div class="ui-summary__item"><dt>{{ __('lf.LF_course_cohort_session_activity') }}</dt><dd x-text="detailSession?.activity_title || '—'"></dd></div>
-                <div class="ui-summary__item"><dt>{{ __('lf.LF_course_cohort_session_teachers') }}</dt><dd x-text="(detailSession?.teacher_team || []).map(teacher => teacher.name).join(', ') || detailSession?.primary_teacher_name || @js(__('lf.LF_course_cohort_session_batch_no_teacher'))"></dd></div>
+                <div class="ui-summary__item" x-show="detailSession?.session_type !== 'self_study'"><dt>{{ __('lf.LF_course_cohort_session_activity') }}</dt><dd x-text="detailSession?.activity_title || '—'"></dd></div>
+                <div class="ui-summary__item" x-show="detailSession?.session_type !== 'self_study'"><dt>{{ __('lf.LF_course_cohort_session_teachers') }}</dt><dd x-text="(detailSession?.teacher_team || []).map(teacher => teacher.name).join(', ') || detailSession?.primary_teacher_name || @js(__('lf.LF_course_cohort_session_batch_no_teacher'))"></dd></div>
                 <div class="ui-summary__item ui-summary__item--wide" x-show="detailTeacherContacts().length">
                     <dt>{{ __('lf.LF_course_cohort_session_teacher_contact') }}</dt>
                     <dd><ul class="ui-cohort-session-contacts" x-show="detailTeacherContacts().length" x-cloak>
@@ -41,8 +41,8 @@
                     <dt>{{ __('lf.LF_course_cohort_session_provider') }}</dt>
                     <dd x-text="detailSession?.online_provider || meetingProvider(detailSession?.meeting_url_snapshot || detailSession?.activity_meeting_url) || @js(__('lf.LF_course_cohort_session_meeting_not_available'))"></dd>
                 </div>
-                {{-- An in-class session has no meeting; the class's default link only serves online and hybrid sessions. --}}
-                <div class="ui-summary__item" data-session-meeting-link x-show="detailSession?.delivery_mode !== 'offline' && (detailSession?.meeting_url_snapshot || detailSession?.activity_meeting_url)">
+                {{-- An in-class or self-study session has no meeting; the class's default link only serves online and hybrid sessions. --}}
+                <div class="ui-summary__item" data-session-meeting-link x-show="['online', 'hybrid'].includes(detailSession?.delivery_mode) && (detailSession?.meeting_url_snapshot || detailSession?.activity_meeting_url)">
                     <dt>{{ __('lf.LF_course_cohort_session_meeting_url') }}</dt>
                     <dd><a class="ui-cohort-version-link" x-bind:href="detailSession?.meeting_url_snapshot || detailSession?.activity_meeting_url" target="_blank" rel="noopener noreferrer"><x-backend-icon name="external-link" class="ui-icon" />{{ __('lf.LF_course_cohort_session_join') }}</a></dd>
                 </div>
@@ -97,7 +97,8 @@
         </div>
         <footer class="ui-modal__footer">
             <span></span>
-            <button type="button" class="ui-button cursor-interaction" x-on:click="closeLifecycle()" x-bind:disabled="lifecycleSubmitting">{{ __('lf.LF_course_cohort_lifecycle_cancel') }}</button>
+            <button type="button" class="ui-button cursor-interaction" x-on:click="closeLifecycle()" x-bind:disabled="lifecycleSubmitting"
+                    x-text="lifecycle?.key === 'cancel' ? @js(__('lf.LF_common_button_back')) : @js(__('lf.LF_course_cohort_lifecycle_cancel'))"></button>
             <button type="submit" class="ui-button cursor-interaction" x-bind:class="lifecycle ? (lifecycle.danger ? 'ui-button--danger-outline' : 'ui-button--primary') : ''" x-bind:disabled="lifecycleSubmitting" x-bind:aria-busy="lifecycleSubmitting">
                 <span x-show="!lifecycle?.danger"><x-backend-icon name="check" class="ui-icon" /></span>
                 <span x-text="lifecycleSubmitting ? @js(__('lf.LF_course_cohort_lifecycle_processing')) : lifecycle?.label"></span>

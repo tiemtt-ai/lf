@@ -66,17 +66,17 @@
                     <div class="ui-field">
                         <label class="ui-field__label ui-field__label--tip" for="cohort-edit-capacity"><span>{{ __('lf.LF_course_cohort_common_capacity') }}</span>
                             <x-info-tip :text="$activeMembershipCount > 0 ? __('lf.LF_course_cohort_edit_capacity_min', ['count' => $activeMembershipCount]) : __('lf.LF_course_cohort_create_capacity_help')" /></label>
-                        <input id="cohort-edit-capacity" type="number" name="capacity" value="{{ $editValue('capacity', $cohort->capacity) }}" data-original="{{ $cohort->capacity }}" min="{{ max(1, $activeMembershipCount) }}" step="1" inputmode="numeric" placeholder="{{ __('lf.LF_course_cohort_create_capacity_placeholder') }}">
+                        <input id="cohort-edit-capacity" type="number" name="capacity" value="{{ $editValue('capacity', $cohort->capacity) }}" data-original="{{ $cohort->capacity }}" min="{{ max(1, $activeMembershipCount) }}" max="{{ \App\Http\Controllers\CourseCohortController::MAX_CAPACITY }}" step="1" inputmode="numeric" placeholder="{{ __('lf.LF_course_cohort_create_capacity_placeholder') }}">
                         @if ($editRetry) @error('capacity')<p class="ui-field__error" x-show="showErrors">{{ $message }}</p>@enderror @endif
                     </div>
                     <div class="ui-field">
-                        <label class="ui-field__label" for="cohort-edit-start_date">{{ __('lf.LF_course_cohort_common_start_date') }}</label>
-                        <x-ui-date-input id="cohort-edit-start_date" name="start_date" :value="$editValue('start_date', $cohort->start_date)" data-original-date="{{ $cohort->start_date }}" />
+                        <label class="ui-field__label" for="cohort-edit-start_date">@if ($cohort->start_date && $cohort->end_date)<span class="ui-field__required" aria-hidden="true">*</span>@endif{{ __('lf.LF_course_cohort_common_start_date') }}</label>
+                        <x-ui-date-input id="cohort-edit-start_date" name="start_date" :value="$editValue('start_date', $cohort->start_date)" :required="(bool) ($cohort->start_date && $cohort->end_date)" data-original-date="{{ $cohort->start_date }}" />
                         @if ($editRetry) @error('start_date')<p class="ui-field__error" x-show="showErrors">{{ $message }}</p>@enderror @endif
                     </div>
                     <div class="ui-field">
-                        <label class="ui-field__label" for="cohort-edit-end_date">{{ __('lf.LF_course_cohort_common_end_date') }}</label>
-                        <x-ui-date-input id="cohort-edit-end_date" name="end_date" :value="$editValue('end_date', $cohort->end_date)" data-original-date="{{ $cohort->end_date }}" />
+                        <label class="ui-field__label" for="cohort-edit-end_date">@if ($cohort->start_date && $cohort->end_date)<span class="ui-field__required" aria-hidden="true">*</span>@endif{{ __('lf.LF_course_cohort_common_end_date') }}</label>
+                        <x-ui-date-input id="cohort-edit-end_date" name="end_date" :value="$editValue('end_date', $cohort->end_date)" :required="(bool) ($cohort->start_date && $cohort->end_date)" data-original-date="{{ $cohort->end_date }}" />
                         @if ($editRetry) @error('end_date')<p class="ui-field__error" x-show="showErrors">{{ $message }}</p>@enderror @endif
                     </div>
                     <div class="ui-field ui-field--full">
@@ -91,12 +91,13 @@
                     @if ($cohortAdmin ?? true)
                     @php
                         $defaultPolicy = $attendancePolicies->firstWhere('is_default', 1);
+                        $defaultPolicyName = $defaultPolicy?->name ?? \App\Services\LiveClassAttendancePolicies::DEFAULT_NAME;
                         $savedPolicy = (string) ($cohort->attendance_policy_id ?? '');
                     @endphp
                     <div class="ui-field ui-field--full">
                         <label class="ui-field__label" for="cohort-edit-attendance_policy_id">{{ __('lf.LF_attendance_policy_cohort_field') }}</label>
                         <select id="cohort-edit-attendance_policy_id" name="attendance_policy_id" data-ui-kit-select data-original="{{ $savedPolicy }}">
-                            <option value="" @selected((string) $editValue('attendance_policy_id', $savedPolicy) === '')>{{ __('lf.LF_attendance_policy_cohort_default_option', ['name' => $defaultPolicy?->name ?? \App\Services\LiveClassAttendancePolicies::DEFAULT_NAME]) }}</option>
+                            <option value="" @selected((string) $editValue('attendance_policy_id', $savedPolicy) === '')>{{ $defaultPolicyName === \App\Services\LiveClassAttendancePolicies::DEFAULT_NAME ? $defaultPolicyName : __('lf.LF_attendance_policy_cohort_default_option', ['name' => $defaultPolicyName]) }}</option>
                             @foreach ($attendancePolicies->whereNull('is_default') as $attendancePolicy)
                                 <option value="{{ $attendancePolicy->id }}" @selected((string) $editValue('attendance_policy_id', $savedPolicy) === (string) $attendancePolicy->id)>{{ $attendancePolicy->name }}</option>
                             @endforeach
@@ -109,7 +110,7 @@
                     <div class="ui-field ui-field--full">
                         <label class="ui-field__label ui-field__label--tip" for="cohort-edit-notes"><span>{{ __('lf.LF_course_cohort_common_notes') }}</span>
                             <x-info-tip :text="__('lf.LF_course_cohort_create_notes_help')" /></label>
-                        <textarea id="cohort-edit-notes" name="notes" rows="3" data-original="{{ $cohort->notes }}" placeholder="{{ __('lf.LF_course_cohort_create_notes_placeholder') }}">{{ $editValue('notes', $cohort->notes) }}</textarea>
+                        <textarea id="cohort-edit-notes" name="notes" rows="3" maxlength="{{ \App\Http\Controllers\CourseCohortController::MAX_NOTES }}" data-original="{{ $cohort->notes }}" placeholder="{{ __('lf.LF_course_cohort_create_notes_placeholder') }}">{{ $editValue('notes', $cohort->notes) }}</textarea>
                         @if ($editRetry) @error('notes')<p class="ui-field__error" x-show="showErrors">{{ $message }}</p>@enderror @endif
                     </div>
                 </div>
@@ -119,7 +120,7 @@
                 <button type="button" class="ui-button cursor-interaction" x-on:click="dismiss()" :disabled="submitting">{{ __('lf.LF_common_button_cancel') }}</button>
                 <button type="submit" class="ui-button ui-button--primary cursor-interaction" :disabled="submitting" :aria-busy="submitting">
                     <x-backend-icon name="check" class="ui-icon" x-show="!submitting" />
-                    <span x-show="!submitting">{{ __('lf.LF_common_button_save_changes') }}</span>
+                    <span x-show="!submitting">{{ __('lf.LF_common_button_confirm') }}</span>
                     <span x-cloak x-show="submitting">{{ __('lf.LF_course_cohort_edit_saving') }}</span>
                 </button>
             </footer>

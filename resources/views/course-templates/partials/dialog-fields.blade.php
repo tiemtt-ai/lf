@@ -55,7 +55,7 @@
                         <span class="ui-course-type ui-course-type--{{ \App\Support\CourseType::normalize($selectedCourseType) }}" data-course-type="{{ \App\Support\CourseType::normalize($selectedCourseType) }}">{{ __(\App\Support\CourseType::labelKey($selectedCourseType)) }}</span>
                         @if ($courseTypeLocked)
                             {{-- Short on screen; the full reason stays available as the tooltip and to assistive technology. --}}
-                            <span class="ui-course-type-locked__note" title="{{ __('lf.LF_course_type_change_locked') }}">
+                            <span class="ui-course-type-locked__note ui-tip" tabindex="0" data-tooltip="{{ __('lf.LF_course_type_change_locked') }}">
                                 <x-backend-icon name="lock" class="ui-icon" />{{ __('lf.LF_course_type_locked_short') }}
                                 <span class="ui-sr-only">{{ __('lf.LF_course_type_change_locked') }}</span>
                             </span>

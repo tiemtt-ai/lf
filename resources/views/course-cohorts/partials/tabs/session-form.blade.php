@@ -117,7 +117,7 @@
                 <div class="ui-field ui-field--full" x-show="!practiceSession() && (mode === 'offline' || mode === 'hybrid')" x-cloak>
                     <label class="ui-field__label ui-field__label--tip" for="attendance_tool"><span>{{ __('lf.LF_course_cohort_session_attendance_tool') }}</span>
                         <x-info-tip :text="__('lf.LF_course_cohort_session_attendance_tool_help')" /></label>
-                    <select id="attendance_tool" name="attendance_tool" x-model="attendanceTool" x-bind:disabled="mode === 'online' || practiceSession()">
+                    <select id="attendance_tool" name="attendance_tool" data-ui-kit-select x-model="attendanceTool" x-bind:disabled="mode === 'online' || practiceSession()">
                         @foreach (\App\Services\LiveClassSessionOperations::ATTENDANCE_TOOLS as $tool)
                             <option value="{{ $tool }}">{{ __('lf.LF_course_cohort_session_attendance_tool_'.$tool) }}</option>
                         @endforeach

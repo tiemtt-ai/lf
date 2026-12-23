@@ -1,12 +1,12 @@
 # LF-Core-LiveClass.md
 
-Version: 2.45
+Version: 2.46
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-21
+Last Updated: 2026-12-23
 
 Document Path: core/LF-Core-LiveClass.md
 
@@ -173,10 +173,30 @@ nút "Kết thúc lớp" nhưng vẫn sửa được ngày kết thúc (lớp đ
 Bổ sung 2026-11-22: lớp nháp đã qua ngày kết thúc không kích hoạt được; phải sửa ngày kết
 thúc trước.
 
+2026-12-23 (Owner duyệt sau lần rà menu Lớp học):
+
+* Lớp đã có ngày bắt đầu và kết thúc thì không được để trống lại (lớp không có ngày kết thúc sẽ
+  không bao giờ tự kết thúc); lớp cũ chưa có ngày vẫn sửa được các thông tin khác. Thời gian vận
+  hành dài nhất 5 năm. Sức chứa tối đa 10.000, ghi chú lớp 5.000 ký tự, ghi chú học viên trong lớp
+  2.000 ký tự.
+* Đổi thời gian lớp thì khoảng phụ trách của `teacher` và `assistant` tự thu vào trong thời gian
+  mới, cùng transaction. Người không còn ngày nào trong lớp thì lần lưu bị từ chối, phải sửa hoặc
+  gỡ phân công đó trước.
+* Lớp `active` đã qua ngày kết thúc mà chưa được chuyển trạng thái thì trang lớp báo "đã qua ngày
+  kết thúc", không còn nhắc sửa "trước ngày đó".
+* Danh sách lớp có giáo viên chính, thời gian và số học viên/sức chứa; tìm được theo tên giáo viên.
+  Ô tìm học viên (tab Học viên, Quản lý học viên, Xuất Excel) tìm theo tên, email, số điện thoại
+  hoặc mã ghi danh, dùng chung `EnrolledStudentSearch`.
+* Trang lớp hoặc trang điểm danh của giáo viên mở lâu mà lớp, buổi hoặc học viên đã bị khóa: lưu thì quay lại trang đó kèm lý do
+  (`ReturnsRefusedCohortWrites`), không hiện trang lỗi 422. Yêu cầu JSON vẫn nhận 422.
+
 Khoảng lịch của Session phải nằm hoàn toàn trong thời gian vận hành Cohort.
-Ngày bắt đầu tối thiểu là ngày lớn hơn giữa `cohort.start_date` và ngày hiện
-tại; ngày kết thúc tối đa là cuối ngày `cohort.end_date`. Cùng boundary phải
-được áp dụng ở date picker và backend cho cả tạo, sửa và đổi lịch.
+Giờ bắt đầu tối thiểu là mốc muộn hơn giữa đầu ngày `cohort.start_date` và thời
+điểm hiện tại (từ 2026-12-23; trước đó chỉ so ngày, nên buổi tạo vào giờ đã qua
+của hôm nay bị khóa ngay); giờ kết thúc tối đa là cuối ngày `cohort.end_date`. Một
+buổi dài nhất 24 giờ. Cùng boundary phải được áp dụng ở date picker và backend cho
+cả tạo, sửa và đổi lịch; ngày giờ Lịch học đã qua cũng không còn được đề xuất.
+Link phòng họp và link bản ghi chỉ nhận `http`/`https`.
 
 ## LiveClass Operational Data Principle
 
@@ -525,8 +545,8 @@ policy; kéo thả thứ tự hoạt động đã khóa vị trí khi có dữ l
 
 Triển khai: `LiveClassScheduleService` kiểm trùng giờ khi tạo và sửa (thông báo
 `LF_course_cohort_schedule_overlaps_other`, lỗi ở trường `slots`);
-`LiveClassSessionPolicy::canReschedule` nhận thêm cờ có dữ liệu, form dời buổi trả
-422 với `LF_course_cohort_session_reschedule_has_evidence` và nút dời ẩn trên tab
+`LiveClassSessionPolicy::canReschedule` nhận thêm cờ có dữ liệu, form dời buổi bị
+từ chối với `LF_course_cohort_session_reschedule_has_evidence` và nút dời ẩn trên tab
 Buổi học. Test: `CourseCohortManagementTest`.
 
 Xóa Schedule: xem § Schedule Lifecycle.
@@ -1496,7 +1516,17 @@ hiện, dòng buổi ghi "Bắt đầu được từ HH:mm" và server từ ch�
 được trước giờ bắt đầu dự kiến. Lý do: buổi bắt đầu sớm hơn mốc mở thì đã `live` nhưng học
 viên chưa được ghi giờ vào, và buổi kết thúc sớm vẫn giữ nguyên khung giờ dự kiến. Quy tắc
 này áp dụng cho giáo viên (`LiveClassWhiteboardService::startForTeacher`,
-`completeForTeacher`); thao tác của admin ở tab Buổi học không đổi.
+`completeForTeacher`).
+
+**Thao tác của quản trị ở tab Buổi học (Owner 2026-12-23).** Bắt đầu và "Đánh dấu không diễn ra"
+không hoàn tác được, nên `LiveClassSessionLifecycleService` chỉ nhận:
+
+* bắt đầu trong ngày học của buổi, theo múi giờ của buổi (`LiveClassSessionPolicy::canStart`);
+  quản trị không phải chờ mốc mở điểm danh như giáo viên;
+* "không diễn ra" sau giờ bắt đầu dự kiến (`canMarkNoShow`). Biết trước buổi sẽ nghỉ thì dùng Hủy
+  buổi học.
+
+Ngoài các lúc đó nút không hiện. Dòng bài có buổi còn `scheduled` mà đã qua giờ ghi "Đã quá giờ bắt đầu".
 
 **Danh sách buổi của giáo viên** (`/teacher/live-sessions`, 2026-11-18) có ba tab: "Sắp tới"
 (buổi `scheduled` từ hôm nay và buổi `live`, nơi bắt đầu, mở bảng, kết thúc), "Cần xử lý"

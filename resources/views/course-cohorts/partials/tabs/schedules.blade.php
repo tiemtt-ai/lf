@@ -37,6 +37,7 @@
                     @if ($canAddSchedule)
                         <button type="button" class="ui-button ui-button--outline cursor-interaction course-cohort-schedules__create"
                                 aria-haspopup="dialog" x-on:click="$dispatch('schedule-create-open')">
+                            <x-backend-icon name="plus" class="ui-icon" />
                             {{ __('lf.LF_course_cohort_schedule_add') }}
                         </button>
                     @endif
@@ -127,7 +128,7 @@
                             <td class="mk-text-cell" data-label="{{ __('lf.LF_course_cohort_schedule_days_and_times') }}">
                                 @foreach ($scheduleVisibleDays as $weekday => $daySlots)
                                     <span class="ui-cohort-schedule-line">
-                                        <span class="ui-cohort-schedule-line__day" title="{{ __('lf.LF_course_cohort_schedule_weekday_'.$weekday) }}">{{ __('lf.LF_common_weekday_'.['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'][$weekday - 1]) }}</span>
+                                        <span class="ui-cohort-schedule-line__day ui-tip" data-tooltip="{{ __('lf.LF_course_cohort_schedule_weekday_'.$weekday) }}" data-tooltip-align="start">{{ __('lf.LF_common_weekday_'.['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'][$weekday - 1]) }}</span>
                                         <span class="ui-cohort-schedule-line__times">
                                             @foreach ($daySlots->sortBy('start_time') as $slot)
                                                 <span class="ui-enroll-nowrap">{{ substr($slot->start_time, 0, 5) }}–{{ substr($slot->end_time, 0, 5) }}@unless ($loop->last),@endunless</span>
@@ -144,9 +145,9 @@
                                 <span aria-hidden="true">→</span>
                                 {{ \Illuminate\Support\Carbon::parse($schedule->ends_on)->format('d/m/Y') }}
                             </td>
-                            <td class="ux-action-cell" data-label="{{ __('lf.LF_course_cohort_schedule_list_sessions') }}" title="{{ __('lf.LF_course_cohort_schedule_list_sessions_progress', ['created' => $schedule->created_session_count, 'planned' => $schedule->preview_count]) }}">
+                            <td class="ux-action-cell" data-label="{{ __('lf.LF_course_cohort_schedule_list_sessions') }}">
                                 <span class="ui-sr-only">{{ __('lf.LF_course_cohort_schedule_list_sessions_progress', ['created' => $schedule->created_session_count, 'planned' => $schedule->preview_count]) }}</span>
-                                <span aria-hidden="true">{{ $schedule->created_session_count }}/{{ $schedule->preview_count }}</span>
+                                <span class="ui-tip" aria-hidden="true" data-tooltip="{{ __('lf.LF_course_cohort_schedule_list_sessions_progress', ['created' => $schedule->created_session_count, 'planned' => $schedule->preview_count]) }}">{{ $schedule->created_session_count }}/{{ $schedule->preview_count }}</span>
                             </td>
                             <td class="ux-action-cell" data-label="{{ __('lf.LF_course_cohort_schedule_status') }}">
                                 <span class="ui-status ui-status--{{ $scheduleTone }}">{{ __('lf.LF_course_cohort_schedule_status_'.$schedule->derived_status) }}</span>

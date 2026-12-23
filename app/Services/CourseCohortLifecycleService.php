@@ -83,11 +83,10 @@ class CourseCohortLifecycleService
      * Only a draft that never held any record can disappear; everything else is archived to keep its history.
      * All or nothing: one blocked Cohort keeps the whole selection.
      *
-     * @param  array<int, int>  $cohortIds
-     */
-    /**
      * `$ownPrimaryTeacherId`: a teacher deleting their own drafts (ADR-0033 D7); their active primary assignment is
      * not a record of the class and goes with it. Every other assignment still blocks.
+     *
+     * @param  array<int, int>  $cohortIds
      */
     public function destroyEmptyDrafts(int $customerId, array $cohortIds, ?int $ownPrimaryTeacherId = null): void
     {
