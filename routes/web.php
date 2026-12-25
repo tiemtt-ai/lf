@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\OrganizationController;
 use App\Http\Controllers\Admin\ProfileController as AdminProfileController;
+use App\Http\Controllers\Admin\TenantLogoController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Assessment\AssessmentLearnerController;
 use App\Http\Controllers\CourseCohortController;
@@ -60,6 +61,9 @@ Route::middleware(['tenant', 'root.domain'])->group(function () {
     Route::post('/register-customer', [CustomerRegisterController::class, 'store'])
         ->middleware('throttle:5,1')
         ->name('customer.register.store');
+
+    Route::get('/register-customer/done', [CustomerRegisterController::class, 'done'])
+        ->name('customer.register.done');
 });
 
 /*
@@ -169,6 +173,10 @@ Route::middleware([
 
     Route::patch('/organization', [OrganizationController::class, 'update'])
         ->name('organization.update');
+
+    // Logo của trung tâm (ADR-0045): the tenant of the address, no id in the route.
+    Route::post('/organization/logo', [TenantLogoController::class, 'update'])->name('organization.logo.update');
+    Route::delete('/organization/logo', [TenantLogoController::class, 'destroy'])->name('organization.logo.destroy');
 
     Route::get('/my-account', [AdminProfileController::class, 'edit'])
         ->name('my-account.edit');

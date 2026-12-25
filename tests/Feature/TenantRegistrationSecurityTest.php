@@ -39,7 +39,10 @@ class TenantRegistrationSecurityTest extends TestCase
             'password_confirmation' => 'password123',
         ]);
 
-        $response->assertRedirect('https://acme-academy.localhost/login');
+        $response->assertRedirect('https://localhost/register-customer/done');
+        $this->get('https://localhost/register-customer/done')->assertOk()
+            ->assertSee('href="https://acme-academy.localhost/admin/login"', false)
+            ->assertSeeText(__('lf.LF_auth_register_done_mail_sent', ['email' => 'admin@acme.test']));
         $this->assertGuest();
 
         $customer = DB::table('saas_customers')->where('slug', 'acme-academy')->first();
@@ -137,7 +140,7 @@ class TenantRegistrationSecurityTest extends TestCase
                 'phone' => '0900000000',
                 'password' => 'password123',
                 'password_confirmation' => 'password123',
-            ])->assertRedirect("https://{$expectedSlug}.localhost/login");
+            ])->assertRedirect('https://localhost/register-customer/done');
 
             $this->assertDatabaseHas('saas_customers', [
                 'name' => trim($customerName),

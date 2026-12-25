@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Never served at /storage: that link is not bound to a tenant (LF-Media § Signed Delivery Principle).
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],
@@ -50,7 +51,7 @@ return [
         'media_local' => [
             'driver' => 'local',
             'root' => storage_path('app/media'),
-            'serve' => true,
+            'serve' => false,
             'visibility' => 'private',
             'throw' => false,
             'report' => false,

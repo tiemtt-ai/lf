@@ -476,6 +476,13 @@
     line-height: 1.6;
 }
 
+.public-register-address {
+    margin: 0 0 10px;
+    font-size: 18px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
 .public-register-section {
     padding: 24px 0;
     border-top: 1px solid var(--public-border);

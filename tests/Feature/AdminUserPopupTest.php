@@ -23,12 +23,13 @@ class AdminUserPopupTest extends TestCase
         config(['app.url' => 'https://localhost', 'app.base_domain' => 'localhost', 'app.tenant_scheme' => 'https']);
     }
 
-    public function test_add_and_edit_forms_open_as_popups_for_every_role_and_stay_full_pages_otherwise(): void
+    public function test_add_and_edit_forms_open_as_popups_for_every_role_and_a_direct_visit_lands_on_the_list(): void
     {
         [$admin, $users] = $this->setup3();
 
         foreach (['customer_admin', 'teacher', 'student'] as $role) {
-            $this->actingAs($admin)->get('https://tenant-a.localhost/admin/users/create?role='.$role)->assertOk()->assertSee('<html', false);
+            $this->actingAs($admin)->get('https://tenant-a.localhost/admin/users/create?role='.$role)
+                ->assertRedirect('https://tenant-a.localhost/admin/users?role='.$role);
             $add = $this->actingAs($admin)->withHeaders(self::AJAX)->get('https://tenant-a.localhost/admin/users/create?role='.$role)->assertOk();
             $add->assertSee('class="ui-modal__form"', false)->assertSee('name="password_confirmation"', false)->assertDontSee('<html', false)
                 ->assertSee(__('lf.LF_admin_user_create_'.$role));
@@ -36,7 +37,8 @@ class AdminUserPopupTest extends TestCase
             $this->flushHeaders();
 
             $user = $users[$role];
-            $this->actingAs($admin)->get('https://tenant-a.localhost/admin/users/'.$user->id.'/edit')->assertOk()->assertSee('<html', false);
+            $this->actingAs($admin)->get('https://tenant-a.localhost/admin/users/'.$user->id.'/edit')
+                ->assertRedirect('https://tenant-a.localhost/admin/users?role='.$role);
             $edit = $this->actingAs($admin)->withHeaders(self::AJAX)->get('https://tenant-a.localhost/admin/users/'.$user->id.'/edit')->assertOk();
             $edit->assertSee('class="ui-modal__form"', false)->assertSee('value="'.$user->email.'"', false)->assertDontSee('name="password"', false)
                 ->assertSee('name="_method" value="PUT"', false);

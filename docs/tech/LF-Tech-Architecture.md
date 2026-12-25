@@ -1,12 +1,12 @@
 # LF-Tech-Architecture.md
 
-Version: 1.0
+Version: 1.1
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-11-18
+Last Updated: 2026-12-24
 
 Document Path: tech/LF-Tech-Architecture.md
 
@@ -99,7 +99,7 @@ Web Browser
 
 ↓
 
-Blade + Livewire + AlpineJS
+Blade + AlpineJS
 
 ↓
 
@@ -174,8 +174,6 @@ Giao diện người dùng.
 
 ```text
 Blade
-
-Livewire
 
 AlpineJS
 
@@ -1204,7 +1202,6 @@ Everything Belongs To A Customer
 ```text
 Frontend
     Blade
-    Livewire
     AlpineJS
 
 Backend

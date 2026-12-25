@@ -125,7 +125,7 @@ class AuthFlowTest extends TestCase
         $this->actingAs($admin)
             ->get('https://acme.localhost/admin')
             ->assertOk()
-            ->assertSeeText('Thông tin tenant')
+            ->assertSeeText('Thông tin tổ chức')
             ->assertSeeText('Acme Academy')
             ->assertSeeText('acme')
             ->assertSeeText('hello@acme.test')

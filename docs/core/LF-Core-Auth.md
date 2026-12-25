@@ -1,12 +1,12 @@
 # LF-Core-Auth.md
 
-Version: 1.2
+Version: 1.4
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-12-16
+Last Updated: 2026-12-24
 
 Document Path: core/LF-Core-Auth.md
 
@@ -327,7 +327,7 @@ Quên và đặt lại mật khẩu cũng có hai giao diện: `/forgot-password
 # Design Rule
 
 Hai cửa chỉ khác giao diện. Xác định trung tâm, xác thực, giới hạn số lần thử
-(email + IP, một khoá cho cả hai cửa) và phiên đăng nhập dùng chung.
+(một khoá cho cả hai cửa, xem Sign-in Limits) và phiên đăng nhập dùng chung.
 
 Cửa nào cũng nhận mọi vai và chuyển theo vai; không chặn "sai cửa". Sai email
 hoặc mật khẩu báo cùng một câu, không lộ vai.
@@ -336,6 +336,28 @@ Không có cửa thứ ba theo vai (`/admin-login`, `/teacher-login`,
 `/student-login`, `/teacher/login`).
 
 `/login?experience=student` cũ chuyển hẳn (301) về `/login`.
+
+---
+
+# Sign-in Limits — 2026-12-24 (Owner, Implemented)
+
+Đếm số lần sai mật khẩu; chạm một mức thì phải đợi hết khoảng thời gian đó (`LoginRequest`):
+
+| Đếm theo | Mức | Chặn |
+|---|---|---|
+| Tài khoản (trung tâm + email) và IP | 5 lần trong 1 phút | Một người dò mật khẩu |
+| Tài khoản, từ mọi IP | 20 lần trong 15 phút | Nhiều máy cùng dò một tài khoản |
+| IP, mọi tài khoản | 100 lần trong 15 phút | Một máy dò nhiều tài khoản; đặt rộng vì cả trường có thể chung một IP |
+
+* Đăng nhập đúng xoá hai mức đầu.
+* Tài khoản bị khóa: chỉ người nhập đúng mật khẩu mới thấy lời báo bị khóa; sai mật khẩu vẫn là
+  câu báo chung.
+* Quên mật khẩu: 5 lần/phút theo tài khoản và IP, 10 lần/giờ theo tài khoản, 30 lần/phút theo IP.
+* Chạy sau proxy mà chưa đặt `TRUSTED_PROXIES` thì mọi người chung một IP và chung mức thứ ba
+  ([LF-Tech-Runtime-Requirements](../tech/LF-Tech-Runtime-Requirements.md) § 13.1).
+
+`saas_audit_logs` ghi: `auth.login`, `auth.login_limited` (một dòng cho lần chạm mức, `after.scope`
+là `account_ip`, `account` hoặc `ip`), `auth.password_reset`, `auth.email_verified`.
 
 ---
 
@@ -470,6 +492,9 @@ Sau khi login, ở cửa nào cũng vậy:
 | `student` | `/my-courses`, hoặc trang điểm danh QR nếu học viên mở link điểm danh trước khi đăng nhập |
 
 Đăng xuất: học viên về `/login`, quản trị và giáo viên về `/admin/login`.
+
+Liên kết xác minh email mở khi chưa đăng nhập: về cửa của vai tài khoản đó, đăng nhập xong quay lại
+đúng liên kết. Ngoài liên kết này và trang điểm danh QR, đăng nhập không quay lại trang nào khác.
 
 Khách chưa đăng nhập mở trang `admin.*` hoặc `teacher.*` về `/admin/login`;
 các trang khác về `/login`.
@@ -665,6 +690,19 @@ If your email exists in our system,
 we will send a password reset link.
 ```
 
+Tìm tài khoản và gửi thư chạy sau khi đã trả lời, nên thời gian trả lời và máy chủ thư hỏng cũng
+không cho biết email có tài khoản hay không.
+
+---
+
+# Password Change — 2026-12-24 (Owner, Implemented)
+
+* Đổi hoặc đặt lại mật khẩu, do chính chủ hay do quản trị, làm mọi phiên khác của tài khoản
+  đó hết hiệu lực ở request kế tiếp (`AuthenticateSession`, bật trong `bootstrap/app.php`),
+  kể cả phiên "ghi nhớ đăng nhập".
+* Tài khoản bị khóa giữa phiên: request kế tiếp đăng xuất người đó và đưa về cửa đăng nhập
+  của vai kèm lời báo; request JSON nhận 403 với cùng lời báo (`RequireTenantUser`).
+
 ---
 
 # Email Verification
@@ -694,6 +732,50 @@ Luồng xác thực email phải:
 * tenant scoped
 * authenticated
 * tenant validated
+
+Liên kết hết hạn, bị sửa hoặc gửi tới email cũ: về trang gửi lại thư kèm lời báo. Đang đăng nhập bằng
+tài khoản khác: trang riêng nói rõ và cho đăng xuất (403).
+
+---
+
+# Account Mail — 2026-12-24 (Owner, Implemented)
+
+Thư xác minh và thư đặt lại mật khẩu (`App\Support\AccountMail`, view `mail.account`):
+
+* Ngôn ngữ của trang đã yêu cầu gửi (vi, en); nêu tên trung tâm ở tiêu đề, người gửi và nội dung.
+* Tên trung tâm do người đăng ký tự đặt nên chỉ vào thư dưới dạng chữ thường: không tạo được liên
+  kết hay định dạng.
+* Máy chủ thư hỏng không làm hỏng việc đã lưu: trang kế tiếp báo chưa gửi được và cho gửi lại.
+
+---
+
+# Tenant Registration — 2026-12-24 (Owner, Implemented)
+
+* Trung tâm được tạo ngay khi đăng ký, rồi trang `/register-customer/done` cho địa chỉ truy cập và
+  bước tiếp theo.
+* Tên dành riêng (`www`, `admin`, `api`, `mail`, `login`, `support`…, mọi tên chứa `learnforge`)
+  không đăng ký được: `App\Support\TenantAddress`.
+* Email và mật khẩu theo quy tắc chung `AccountRules`. Một email chỉ dùng ở một trung tâm.
+* Quá 7 ngày chưa xác minh: `tenant:release-unverified` (03:45 hằng ngày) nhả địa chỉ và email. Không
+  xoá gì: trung tâm và tài khoản chuyển `inactive`, mang tên khác, có ghi `saas_audit_logs`
+  (`customer.registration_released`). Chỉ áp cho trung tâm chưa từng dùng: chủ là tài khoản duy nhất,
+  chưa từng xác minh hay sửa, và nhật ký chỉ có đăng ký, đăng nhập.
+* Tên miền riêng: chưa có màn hình cho trung tâm tự khai báo (Owner để sau).
+
+---
+
+# Paused Tenant — 2026-12-24 (Owner, Implemented)
+
+Trung tâm `suspended` hoặc `inactive`: mọi trang trả 503 với lời báo tạm ngưng, không xác định tenant
+nên không đăng nhập hay đọc được gì. Trung tâm `archived` và địa chỉ không có thật: 404.
+
+---
+
+# Security Headers — 2026-12-24 (Owner, Implemented)
+
+Mọi trả lời từ PHP có `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin`, và `Strict-Transport-Security` khi chạy https
+(`SecurityHeaders`). Header mà trả lời đã có thì giữ nguyên, nên Media giữ quy tắc riêng.
 
 ---
 

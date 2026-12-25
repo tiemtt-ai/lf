@@ -42,7 +42,7 @@
                 </header>
                 <dl class="ui-dash-summary">
                     <div><dt>{{ __('lf.LF_admin_label_tenant_name') }}</dt><dd>{{ $tenant?->name ?? $emptyValue }}</dd></div>
-                    <div><dt>{{ __('lf.LF_admin_label_tenant_slug') }}</dt><dd>{{ $tenant?->subdomain ?? $tenant?->slug ?? $emptyValue }}</dd></div>
+                    <div><dt>{{ __('lf.LF_admin_label_tenant_subdomain') }}</dt><dd>{{ $tenant?->subdomain ?? $tenant?->slug ?? $emptyValue }}</dd></div>
                     <div><dt>{{ __('lf.LF_admin_label_tenant_email') }}</dt><dd>{{ $tenant?->email ?? $emptyValue }}</dd></div>
                     <div><dt>{{ __('lf.LF_admin_label_tenant_phone') }}</dt><dd>{{ $tenant?->phone ?? $emptyValue }}</dd></div>
                 </dl>

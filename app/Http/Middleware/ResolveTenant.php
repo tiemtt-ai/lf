@@ -28,7 +28,6 @@ class ResolveTenant
 
         $customer = DB::table('saas_customers')
             ->where('custom_domain', $host)
-            ->where('status', 'active')
             ->first();
 
         if (! $customer && str_ends_with($host, '.'.$baseDomain)) {
@@ -36,11 +35,10 @@ class ResolveTenant
 
             $customer = DB::table('saas_customers')
                 ->where('subdomain', $subdomain)
-                ->where('status', 'active')
                 ->first();
         }
 
-        if (! $customer) {
+        if ($customer?->status !== 'active') {
             // The 404 view for an unresolved tenant deliberately renders the
             // root public site (see force_root_navigation in
             // resources/views/errors/404.blade.php) so hand-written nav
@@ -52,7 +50,13 @@ class ResolveTenant
             // root the Blade guard already uses, for this response only.
             URL::forceRootUrl(rtrim((string) config('app.url'), '/'));
 
-            abort(404);
+            // A paused tenant says so, so its learners do not take the address for a wrong one. No tenant is resolved:
+            // nothing of it can be read or signed in to.
+            abort_unless(in_array($customer?->status, ['suspended', 'inactive'], true), 404);
+
+            return $request->expectsJson()
+                ? response()->json(['message' => __('lf.LF_common_message_public_tenant_paused', ['tenant' => $customer->name])], 503)
+                : response()->view('errors.tenant-paused', ['tenantName' => $customer->name], 503);
         }
 
         TenantContext::set($customer);

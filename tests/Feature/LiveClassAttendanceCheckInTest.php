@@ -964,6 +964,7 @@ class LiveClassAttendanceCheckInTest extends TestCase
         $url = $this->codeUrl($setup, $session);
         $page = self::HOST."/my-courses/live-sessions/{$session}/check-in";
         $this->app['auth']->forgetGuards();
+        $this->flushSession();
 
         $this->get($url)->assertRedirect($page);
         $this->get($page)->assertRedirect(self::HOST.'/login');

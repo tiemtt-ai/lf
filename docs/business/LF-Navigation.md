@@ -1,12 +1,12 @@
 # LF-Navigation.md
 
-Version: 1.10
+Version: 1.12
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-12-16
+Last Updated: 2026-12-24
 
 Document Path: business/LF-Navigation.md
 
@@ -190,6 +190,8 @@ Cho khách chưa đăng nhập.
 /login
 
 /register-customer
+
+/register-customer/done
 ```
 
 ---
@@ -1277,6 +1279,12 @@ Theme
 
 Language
 ```
+
+Logo ([ADR-0045](../adr/ADR-0045-Tenant-Logo.md), triển khai 2026-12-24): quản trị
+tải lên ở trang `Tổ chức`. Logo hiện ở đầu trang và chân trang website học viên,
+hai cửa đăng nhập cùng các trang mật khẩu và xác minh email, menu khu quản trị và
+giáo viên. Chưa có logo thì hiện tên trung tâm; menu thu gọn hiện chữ cái đầu của
+tên. Chân trang website dùng tên, email và số điện thoại ở trang `Tổ chức`.
 
 ---
 

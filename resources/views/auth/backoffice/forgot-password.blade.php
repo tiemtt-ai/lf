@@ -1,4 +1,4 @@
-<x-auth-layout>
+<x-auth-layout :title="__('lf.LF_auth_forgot_title')">
     <section class="auth-login-card auth-forgot-card" aria-labelledby="forgot-password-title">
         <div class="auth-page-heading">
             <h1 id="forgot-password-title">{{ __('lf.LF_auth_forgot_title') }}</h1>

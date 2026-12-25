@@ -11,133 +11,12 @@
     text-decoration: none;
 }
 
-.auth-header {
-    position: fixed;
-    right: 0;
-    left: 0;
-    z-index: 30;
-    background: #ffffff;
-}
-
-.auth-header-top {
-    top: 0;
-    height: 40px;
-    border-bottom: 1px solid #eeeeee;
-}
-
-.auth-header-nav {
-    top: 40px;
-    height: 68px;
-    border-bottom: 1px solid #eeeeee;
-    box-shadow: 0 8px 18px rgba(72, 92, 199, .08);
-}
-
-.auth-container {
-    width: 1140px;
-    margin: 0 auto;
-}
-
-.auth-header .auth-container {
-    height: 100%;
-    display: flex;
-    align-items: center;
-}
-
-.auth-header-top .auth-container {
-    justify-content: space-between;
-}
-
-.auth-partner-logos {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-
-.auth-partner-logos img {
-    width: auto;
-    height: 20px;
-}
-
-.auth-top-actions {
-    display: flex;
-    align-items: center;
-    gap: 27px;
-    color: #222222;
-    font-size: 14px;
-}
-
-.auth-top-action {
-    display: flex;
-    align-items: center;
-    padding: 0;
-    border: 0;
-    color: inherit;
-    background: transparent;
-    font: inherit;
-    font-weight: 400;
-    line-height: 1;
-    cursor: pointer;
-}
-
-.auth-top-action img {
-    width: auto;
-    height: 16px;
-    margin-right: 5px;
-}
-
-.auth-chevron {
-    width: 14px;
-    height: 14px;
-    margin-left: 4px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    top: -1px;
-}
-
-.auth-chevron::before {
-    width: 5px;
-    height: 5px;
-    display: block;
-    border-right: 2px solid #777777;
-    border-bottom: 2px solid #777777;
-    content: "";
-    transform: rotate(45deg);
-}
-
-.auth-brand-logo {
-    width: auto;
-    height: 50px;
-}
-
-.auth-primary-menu {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 39px;
-    color: #00000080;
-    font-size: 16px;
-}
-
-.auth-primary-menu span {
-    display: flex;
-    align-items: center;
-    line-height: 1;
-}
-
-.auth-search {
-    width: 24px;
-    margin-left: 35px;
-}
-
 .auth-main {
-    min-height: 780px;
-    padding: 122px 400px 0;
+    flex: 1;
+    padding: 64px 24px;
     display: flex;
     align-items: flex-start;
     justify-content: center;
-    background: #ffffff;
 }
 
 .auth-login-card {
@@ -372,6 +251,10 @@
     line-height: 1.5;
 }
 
+.auth-notice-status.is-error {
+    color: #b42318;
+}
+
 .auth-forgot-link {
     color: var(--auth-primary);
     font-size: 17px;
@@ -384,206 +267,9 @@
     text-align: center;
 }
 
-.auth-floating {
-    position: fixed;
-    top: 555px;
-    right: 38px;
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-.auth-floating-button {
-    width: 54px;
-    height: 54px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    border-radius: 50%;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
-}
-
-.auth-floating-button.is-chatbot {
-    border-radius: 14px;
-    background: #ffffff;
-}
-
-.auth-floating-button.is-chatbot img {
-    max-width: 52px;
-    max-height: 52px;
-}
-
-.auth-floating-button.is-ai {
-    background: #25cbd3;
-}
-
-.auth-floating-button.is-ai img {
-    width: 50px;
-}
-
-.auth-floating-button.is-message {
-    background: #0a84ff;
-}
-
-.auth-floating-button.is-message img {
-    width: 30px;
-    height: 30px;
-    object-fit: contain;
-}
-
-.auth-page .layout-footer {
-    margin-top: 0;
-    color: #ffffff;
-    background: var(--auth-primary);
-    border-bottom: 5px solid #ff5d69;
-}
-
-.auth-footer-wrap {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 40px 20px;
-}
-
-.auth-footer-top {
-    display: flex;
-    gap: 150px;
-}
-
-.auth-footer-company {
-    max-width: 520px;
-}
-
-.auth-footer-logo {
-    margin-bottom: 20px;
-}
-
-.auth-footer-logo img {
-    width: auto;
-    height: 73px;
-    filter: brightness(0) invert(1);
-}
-
-.auth-footer-column h3 {
-    margin: 0 0 25px;
-    font-size: 24px;
-}
-
-.auth-footer-column h4 {
-    margin: 0 0 5px;
-    font-size: 16px;
-    font-weight: 400;
-}
-
-.auth-footer-contact {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.auth-footer-contact img {
-    width: auto;
-    height: auto;
-    display: block;
-    object-fit: contain;
-    flex: 0 0 auto;
-}
-
-.auth-footer-company p {
-    margin: 8px 0;
-    color: rgba(255, 255, 255, .6);
-    font-size: 14px;
-}
-
-.auth-footer-column a {
-    margin: 0 0 18px;
-    display: block;
-    color: #ffffff;
-    opacity: .95;
-}
-
-.auth-footer-bottom {
-    margin-top: 30px;
-    padding-top: 25px;
-    display: grid;
-    grid-template-columns: minmax(330px, 1.35fr) auto minmax(420px, 1.45fr);
-    align-items: center;
-    gap: 42px;
-    border-top: 1px solid rgba(255, 255, 255, .15);
-    color: rgba(255, 255, 255, .6);
-    font-size: 12px;
-}
-
-.auth-footer-legal p {
-    margin: 0;
-}
-
-.auth-footer-legal p + p {
-    margin-top: 10px;
-}
-
-.auth-footer-certificates {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 28px;
-}
-
-.auth-footer-certificates img,
-.auth-footer-apps img {
-    display: block;
-    object-fit: contain;
-}
-
-.auth-footer-bct {
-    width: 148px;
-    height: 56px;
-}
-
-.auth-footer-aws {
-    width: 92px;
-    height: 92px;
-}
-
-.auth-footer-apps {
-    display: grid;
-    grid-template-columns: 109px 109px 24px 108px;
-    grid-template-rows: repeat(2, 28px);
-    align-items: center;
-    justify-content: end;
-    gap: 12px 16px;
-}
-
-.auth-footer-apps img {
-    max-width: 100%;
-    max-height: 33px;
-    justify-self: center;
-}
-
-.auth-footer-apps .auth-footer-store {
-    width: 108px;
-    height: 33px;
-}
-
-@media (max-width: 1200px) {
-    .auth-container {
-        width: 94%;
-    }
-
-    .auth-primary-menu {
-        gap: 22px;
-    }
-}
-
 @media (max-width: 900px) {
-    .auth-primary-menu {
-        display: none;
-    }
-
     .auth-main {
-        min-height: auto;
-        padding: 132px 3% 40px;
+        padding: 32px 3% 40px;
     }
 
     .auth-login-card {
@@ -592,34 +278,6 @@
 
     .auth-card {
         max-width: 620px;
-    }
-
-    .auth-floating {
-        display: none;
-    }
-
-    .auth-footer-top {
-        flex-wrap: wrap;
-        gap: 30px;
-    }
-
-    .auth-footer-bottom {
-        grid-template-columns: 1fr;
-        gap: 25px;
-    }
-
-    .auth-footer-bottom > * {
-        min-width: 0;
-        max-width: 100%;
-    }
-
-    .auth-footer-certificates,
-    .auth-footer-apps {
-        justify-content: start;
-    }
-
-    .auth-footer-certificates {
-        flex-wrap: wrap;
     }
 }
 
@@ -635,10 +293,5 @@
 
     .auth-link-button {
         width: 100%;
-    }
-
-    .auth-footer-apps {
-        grid-template-columns: repeat(2, minmax(0, 109px));
-        justify-content: start;
     }
 }

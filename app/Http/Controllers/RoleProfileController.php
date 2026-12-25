@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AccountRules;
 use App\Support\LoginDoor;
 use App\Support\TenantContext;
+use App\Support\VerificationMail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -74,22 +75,13 @@ class RoleProfileController extends Controller
 
         abort_if(! $userId || ! $customerId, 404);
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => [
-                'required',
-                'string',
-                'lowercase',
-                'email',
-                'max:255',
-                Rule::unique('users', 'email')->ignore($userId),
-            ],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'date_of_birth' => ['nullable', 'date'],
-            'gender' => ['nullable', 'in:male,female,other'],
-        ]);
+        AccountRules::normalize($request);
+        $validated = $request->validate(
+            [...AccountRules::profile(), 'email' => AccountRules::email((int) $userId)],
+            AccountRules::messages()
+        );
 
-        DB::transaction(function () use ($validated, $userId, $customerId, $role): void {
+        $emailChanged = DB::transaction(function () use ($validated, $userId, $customerId, $role): bool {
             $user = DB::table('users')
                 ->where('id', $userId)
                 ->where('customer_id', $customerId)
@@ -99,15 +91,15 @@ class RoleProfileController extends Controller
 
             abort_if(! $user, 404);
 
+            // An address stored in capitals before every form lower-cased it is still the same address.
+            $emailChanged = $validated['email'] !== mb_strtolower((string) $user->email);
             $attributes = [
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'phone' => $validated['phone'] ?? null,
                 'date_of_birth' => $validated['date_of_birth'] ?? null,
                 'gender' => $validated['gender'] ?? null,
-                'email_verified_at' => $validated['email'] !== $user->email
-                    ? null
-                    : $user->email_verified_at,
+                'email_verified_at' => $emailChanged ? null : $user->email_verified_at,
                 'updated_at' => now(),
             ];
 
@@ -116,10 +108,21 @@ class RoleProfileController extends Controller
                 ->where('customer_id', $customerId)
                 ->where('role', $role)
                 ->update($attributes);
+
+            return $emailChanged;
         });
 
+        $message = __('lf.LF_admin_message_my_account_updated');
+        if ($emailChanged) {
+            // Until the new email is verified every page leads here, so go here at once and say why.
+            session()->flash('status', VerificationMail::sendAfterChange((int) $customerId, (int) $userId));
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message, 'redirect' => route('verification.notice')])
+                : redirect()->route('verification.notice');
+        }
+
         if ($request->expectsJson()) {
-            $message = __('lf.LF_admin_message_my_account_updated');
             session()->flash('success', $message);
 
             return response()->json(['message' => $message, 'redirect' => $role === 'teacher' && $request->input('return') !== 'page' ? route('teacher.dashboard') : route($route)]);
@@ -127,7 +130,7 @@ class RoleProfileController extends Controller
 
         return redirect()
             ->route($route)
-            ->with('profile_success', 'Profile updated successfully.');
+            ->with('profile_success', $message);
     }
 
     private function updatePassword(Request $request, string $role): RedirectResponse|JsonResponse
@@ -153,7 +156,7 @@ class RoleProfileController extends Controller
                 'confirmed',
                 function (string $attribute, mixed $value, \Closure $fail) use ($user): void {
                     if (Hash::check($value, $user->password)) {
-                        $fail('The new password must be different from the current password.');
+                        $fail(__('lf.LF_account_error_password_same'));
                     }
                 },
             ],

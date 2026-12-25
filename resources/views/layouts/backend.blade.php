@@ -20,9 +20,13 @@
             document.documentElement.classList.toggle('is-backend-sidebar-collapsed', shouldCollapse);
         })();
     </script>
-    {{-- Fetch the shell logos with the stylesheets so they are there at the first paint instead of blinking in. --}}
-    <link rel="preload" as="image" href="{{ asset('assets/admin/brand-logo.png') }}" fetchpriority="high">
-    <link rel="preload" as="image" href="{{ asset('assets/admin/brand-symbol.png') }}">
+    {{-- Fetch the tenant's logo with the stylesheets so it is there at the first paint instead of blinking in. --}}
+    @php
+        $shellLogo = \App\Support\TenantContext::customerId() ? app(\App\Services\TenantLogoService::class)->image((int) \App\Support\TenantContext::customerId()) : null;
+    @endphp
+    @if ($shellLogo)
+        <link rel="preload" as="image" href="{{ $shellLogo['url'] }}" fetchpriority="high">
+    @endif
     @vite(['resources/css/backend.css', 'resources/js/app.js'])
 @endsection
 

@@ -1,12 +1,12 @@
 # LF-Core-User.md
 
-Version: 1.5
+Version: 1.6
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-12-16
+Last Updated: 2026-12-24
 
 Document Path: core/LF-Core-User.md
 
@@ -803,6 +803,23 @@ nhãn "Nhóm mặc định" cho nhóm mặc định (không xoá được).
   trị khác, theo ADR-0033) chỉ có xem, không có sửa, khoá, đặt lại mật khẩu.
 * Ô mật khẩu ở popup tạo người dùng, đặt lại mật khẩu và đổi mật khẩu (quản trị, giáo viên,
   học viên) có nút hiện/ẩn mật khẩu.
+
+**Quy tắc tài khoản — 2026-12-24 (Owner, Implemented)**
+
+* Khóa / Mở khóa là nút trên dòng của danh sách; trên giao diện, `inactive` gọi là "Đã
+  khóa". Không ai tự khóa tài khoản của mình. Giáo viên còn lớp vẫn khóa được, hộp hỏi nêu
+  tên các lớp cần đổi giáo viên. Không có xóa tài khoản.
+* Không ai tự đổi vai trò của mình. Không đổi vai trò của giáo viên còn được phân công ở
+  lớp nháp hoặc đang chạy, hay của học viên còn ghi danh chưa kết thúc và còn hạn học hoặc
+  hạn xem lại; lời báo nêu tên lớp, khóa đang vướng (`AccountCommitments`).
+* Tự đổi email: hỏi trước khi lưu, email về chưa xác minh, thư xác minh được gửi ngay; gửi
+  thư lỗi thì email vẫn lưu và trang xác minh báo để gửi lại. Quản trị sửa email của người
+  khác thì email mới được coi là đã xác minh.
+* Email lưu bằng chữ thường. Họ tên, điện thoại, ngày sinh (không ở tương lai), giới tính
+  và email dùng một bộ quy tắc cho mọi form (`AccountRules`).
+* Form sửa người dùng, hồ sơ, tổ chức, nhóm quyền và giáo viên của nhóm mang `form_version`:
+  dữ liệu đã bị người khác sửa sau khi mở form thì không ghi đè, báo tải lại.
+* Sửa thông tin tổ chức ghi audit `customer.updated`; lưu mà không đổi gì thì không ghi.
 
 ---
 

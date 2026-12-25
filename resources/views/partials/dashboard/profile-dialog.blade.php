@@ -11,9 +11,9 @@
         </div>
         <div class="ui-field">
             <label class="ui-field__label ui-field__label--tip" for="profile-form-email"><span>@if ($emailEditable)<span class="ui-field__required" aria-hidden="true">*</span>@endif{{ __('lf.LF_common_label_email') }}</span>
-                @unless ($emailEditable)<x-info-tip :text="__('lf.LF_admin_dialog_email_readonly_help')" />@endunless</label>
+                <x-info-tip :text="$emailEditable ? __('lf.LF_account_email_change_help') : __('lf.LF_admin_dialog_email_readonly_help')" /></label>
             @if ($emailEditable)
-                <input id="profile-form-email" type="email" name="email" value="{{ $user->email }}" maxlength="255" required>
+                <input id="profile-form-email" type="email" name="email" value="{{ $user->email }}" maxlength="255" required @include('partials.account.email-confirm', ['email' => $user->email])>
             @else
                 <input id="profile-form-email" type="email" value="{{ $user->email }}" readonly disabled>
             @endif

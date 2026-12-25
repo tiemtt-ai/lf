@@ -38,7 +38,7 @@
                                     {{ __('lf.LF_auth_register_organization') }}
                                     <span class="lf-required-indicator" aria-hidden="true">*</span>
                                 </label>
-                                <input id="customer_name" type="text" name="customer_name" class="public-form-control"
+                                <input id="customer_name" type="text" name="customer_name" autocomplete="organization" class="public-form-control"
                                        value="{{ old('customer_name') }}"
                                        placeholder="{{ __('lf.LF_auth_register_organization_placeholder') }}"
                                        @input="slug = slugify($event.target.value)" aria-required="true" required>
@@ -89,7 +89,7 @@
                                 {{ __('lf.LF_auth_register_admin_name') }}
                                 <span class="lf-required-indicator" aria-hidden="true">*</span>
                             </label>
-                            <input id="name" type="text" name="name" class="public-form-control"
+                            <input id="name" type="text" name="name" autocomplete="name" class="public-form-control"
                                    value="{{ old('name') }}"
                                    placeholder="{{ __('lf.LF_auth_register_admin_name_placeholder') }}" aria-required="true" required>
                         </div>
@@ -99,7 +99,7 @@
                                 {{ __('lf.LF_auth_register_admin_email') }}
                                 <span class="lf-required-indicator" aria-hidden="true">*</span>
                             </label>
-                            <input id="email" type="email" name="email" class="public-form-control"
+                            <input id="email" type="email" name="email" autocomplete="email" class="public-form-control"
                                    value="{{ old('email') }}"
                                    placeholder="{{ __('lf.LF_auth_register_admin_email_placeholder') }}" aria-required="true" required>
                         </div>
@@ -109,7 +109,7 @@
                                 {{ __('lf.LF_auth_register_admin_phone') }}
                                 <span class="lf-required-indicator" aria-hidden="true">*</span>
                             </label>
-                            <input id="phone" type="text" name="phone" class="public-form-control"
+                            <input id="phone" type="tel" name="phone" autocomplete="tel" class="public-form-control"
                                    value="{{ old('phone') }}"
                                    placeholder="{{ __('lf.LF_auth_register_admin_phone_placeholder') }}" aria-required="true" required>
                         </div>
@@ -131,7 +131,7 @@
                             </label>
                             <div class="public-password-control">
                                 <input id="password" type="password" x-bind:type="visible ? 'text' : 'password'"
-                                       name="password" class="public-form-control"
+                                       name="password" class="public-form-control" autocomplete="new-password"
                                        placeholder="{{ __('lf.LF_auth_register_password_placeholder') }}"
                                        aria-describedby="registration-password-help" aria-required="true" required>
                                 <button class="public-password-toggle" type="button" x-on:click="visible = ! visible"
@@ -140,7 +140,7 @@
                                     <svg x-show="visible" x-cloak viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 6.15A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a15 15 0 0 1-2.1 2.75M6.2 6.2C3.8 7.85 2.5 12 2.5 12s3.5 6 9.5 6a9.8 9.8 0 0 0 3.15-.52M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
                                 </button>
                             </div>
-                            <small id="registration-password-help" class="public-form-help">{{ __('lf.LF_profile_help_new_password') }}</small>
+                            <small id="registration-password-help" class="public-form-help">{{ __('lf.LF_auth_password_help') }}</small>
                         </div>
 
                             <div class="public-form-group" x-data="{ visible: false }">
@@ -150,7 +150,7 @@
                             </label>
                             <div class="public-password-control">
                                 <input id="password_confirmation" type="password" x-bind:type="visible ? 'text' : 'password'"
-                                       name="password_confirmation" class="public-form-control"
+                                       name="password_confirmation" class="public-form-control" autocomplete="new-password"
                                        placeholder="{{ __('lf.LF_auth_register_password_confirmation_placeholder') }}"
                                        aria-required="true" required>
                                 <button class="public-password-toggle" type="button" x-on:click="visible = ! visible"

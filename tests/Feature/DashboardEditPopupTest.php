@@ -72,8 +72,8 @@ class DashboardEditPopupTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $admin->id, 'name' => 'New Admin', 'gender' => 'female', 'email' => 'admin@example.test']);
 
         $this->actingAs($teacher)->patchJson('https://tenant-a.localhost/teacher/profile', ['name' => 'New Teacher', 'email' => 'teacher2@example.test', 'phone' => '0922'])
-            ->assertOk()->assertJson(['redirect' => 'https://tenant-a.localhost/teacher']);
-        $this->assertDatabaseHas('users', ['id' => $teacher->id, 'name' => 'New Teacher', 'email' => 'teacher2@example.test']);
+            ->assertOk()->assertJson(['redirect' => 'https://tenant-a.localhost/verify-email']);
+        $this->assertDatabaseHas('users', ['id' => $teacher->id, 'name' => 'New Teacher', 'email' => 'teacher2@example.test', 'email_verified_at' => null]);
     }
 
     public function test_validation_failures_come_back_as_field_errors_without_changing_data(): void

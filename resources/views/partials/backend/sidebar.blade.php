@@ -1,8 +1,9 @@
 <aside id="backend-sidebar" class="admin-sidebar" x-ref="sidebar" aria-label="{{ $navigationLabel }}">
     <div class="admin-sidebar__brand">
         <a href="{{ route($dashboardRoute) }}" aria-label="{{ $dashboardLabel }}">
-            <img class="admin-brand-image" src="{{ asset('assets/admin/brand-logo.png') }}" alt="Master Korean" width="180" height="67" decoding="sync" fetchpriority="high">
-            <img class="admin-brand-symbol" src="{{ asset('assets/admin/brand-symbol.png') }}" alt="Master Korean" width="40" height="36" decoding="sync">
+            <span class="admin-brand-image"><x-tenant-logo name-class="admin-brand-name" /></span>
+            {{-- The icon rail has no room for a logo: the first letter of the tenant's name (ADR-0045 D3.3). --}}
+            <span class="admin-brand-symbol" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim((string) \App\Support\TenantContext::customer()?->name), 0, 1)) }}</span>
         </a>
         <button type="button" class="admin-icon-button admin-close" x-ref="drawerClose"
                 x-bind:hidden="! drawerOpen" hidden x-on:click="closeDrawer()"

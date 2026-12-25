@@ -125,7 +125,7 @@
 
         <dl class="tenant-detail-grid lf-exam-result__facts">
             <div><dt>{{ __('lf.LF_assessment_result_started_at') }}</dt><dd>{{ $date($attempt->started_at) }}</dd></div>
-            <div><dt>{{ __('lf.LF_assessment_result_submitted_at') }}</dt><dd>{{ $date($attempt->submitted_at) }}@if (in_array($attempt->submit_reason, ['timeout', 'enrollment_cancelled', 'registration_cancelled'], true)) · {{ __('lf.LF_assessment_result_reason_'.$attempt->submit_reason) }}@endif@if ($assignmentCancelled ?? false) · {{ __('lf.LF_assessment_assignment_cancelled_label') }}@endif</dd></div>
+            <div><dt>{{ __('lf.LF_assessment_result_submitted_at') }}</dt><dd>{{ $date($attempt->submitted_at) }}@if (in_array($attempt->submit_reason, ['timeout', 'enrollment_cancelled', 'registration_cancelled'], true)) · {{ __('lf.LF_assessment_result_reason_'.$attempt->submit_reason) }}@endif @if ($assignmentCancelled ?? false) · {{ __('lf.LF_assessment_assignment_cancelled_label') }}@endif</dd></div>
             <div><dt>{{ __('lf.LF_assessment_learner_time_spent') }}</dt><dd>{{ $duration((int) $attempt->time_spent_seconds) }}</dd></div>
         </dl>
 

@@ -348,7 +348,10 @@ class BackendLayoutNavigationTest extends TestCase
             $this->assertTrue(str_contains($blade, '->links()') || str_contains($blade, '<x-ui-list-foot'), $file);
             $this->assertStringNotContainsString('LF_common_label_common_id', $blade, $file);
             $this->assertStringNotContainsString('LF_common_label_common_action', $blade, $file);
-            $this->assertStringNotContainsString('toggle-status', $blade, $file);
+            // Accounts are never deleted, so the users list is the one place that locks and unlocks (Owner 2026-12-24).
+            if ($file !== 'resources/views/admin/users/index.blade.php') {
+                $this->assertStringNotContainsString('toggle-status', $blade, $file);
+            }
             $this->assertStringNotContainsString('LF_common_button_disable', $blade, $file);
             $this->assertStringNotContainsString('LF_common_button_enable', $blade, $file);
             $this->assertStringNotContainsString('LF_course_category_common_deactivate', $blade, $file);
@@ -368,7 +371,9 @@ class BackendLayoutNavigationTest extends TestCase
             $blade = file_get_contents(base_path($file));
 
             $this->assertStringContainsString('LF_common_status_common_active', $blade, $file);
-            $this->assertStringContainsString('LF_common_status_common_inactive', $blade, $file);
+            // An inactive account is a locked one, and the users list says so.
+            $this->assertStringContainsString(str_contains($file, 'admin/users/')
+                ? 'LF_admin_user_status_locked' : 'LF_common_status_common_inactive', $blade, $file);
         }
 
         $enrollmentIndex = file_get_contents(
@@ -970,11 +975,12 @@ class BackendLayoutNavigationTest extends TestCase
         $this->assertStringContainsString("document.getElementById('admin-shell')?.classList.toggle('is-collapsed', isRail);", $html);
         $this->assertStringContainsString(':root:not(.is-backend-sidebar-collapsed) #admin-app .admin-shell:not(.is-collapsed) > .admin-sidebar { scrollbar-gutter: stable; }', file_get_contents(base_path('resources/css/admin/admin-layout.css')));
 
-        // Top bar and logo images are there at the first paint: the flag is inline SVG, the logos are preloaded.
+        // Top bar and brand are there at the first paint: the flag is inline SVG, a tenant without a logo shows its name
+        // (ADR-0045; the preloaded logo is in TenantLogoTest).
         $this->assertMatchesRegularExpression('/<svg width="24" height="16" aria-hidden="true" focusable="false" class="admin-language-flag" xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 30 20">/', $html);
         $this->assertStringNotContainsString('assets/admin/flag-', $html);
-        $this->assertMatchesRegularExpression('/<link rel="preload" as="image" href="[^"]+\/assets\/admin\/brand-logo.png"/', $html);
-        $this->assertStringContainsString('decoding="sync"', $html);
+        $this->assertStringContainsString('<strong class="admin-brand-name">', $html);
+        $this->assertStringNotContainsString('rel="preload" as="image"', $html);
 
         $this->get('https://tenant-a.localhost/admin/login')->assertDontSee('assets/admin/flag-', false);
     }
@@ -990,7 +996,7 @@ class BackendLayoutNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('class="lf-admin-ui lf-admin-ui--list"', false)
             ->assertSee('class="page-heading page-heading--hidden"', false)
-            ->assertSee('class="course-template-tabs" data-ui-live-region="tabs"', false)
+            ->assertSee('class="course-template-tabs ui-slide-tabs" data-ui-live-region="tabs"', false)
             ->assertSee('data-ui-live-filter', false)
             ->assertSee('data-ui-kit-select', false)
             ->assertSee('class="mk-table-scroll"', false)

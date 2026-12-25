@@ -961,12 +961,18 @@
 .student-form-group {
     display: grid;
     gap: 7px;
+    align-content: start;
 }
 
 .student-form-label {
     color: var(--student-text-soft);
     font-size: 12px;
     font-weight: 700;
+}
+
+.student-form-help {
+    color: var(--student-text-soft);
+    font-size: 12px;
 }
 
 .student-form-control {

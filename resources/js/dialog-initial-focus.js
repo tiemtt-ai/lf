@@ -6,7 +6,6 @@
 const CLOSE_BUTTONS = [
     '.ui-modal__close',
     '.admin-close',
-    '.admin-password-modal-close',
     '.student-password-close',
 ].join(',');
 

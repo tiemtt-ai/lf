@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\AuthorizesCourseCohortAdmin;
 use App\Services\TeacherPermissions;
+use App\Support\FormVersion;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -51,7 +52,9 @@ final class TeacherPermissionGroupController extends Controller
         $customerId = $this->authorizeAdmin($request);
         $row = $this->permissions->find($customerId, $group) ?? abort(404);
         [$name, $keys] = $this->validated($request, $customerId, $row);
-        $this->permissions->update($request, $customerId, $row, $name, $keys);
+        if (! $this->permissions->update($request, $customerId, $row, $name, $keys, $request->input(FormVersion::FIELD))) {
+            return $this->reopen('edit', $group, 'groupEdit');
+        }
 
         return redirect()->route('admin.teacher-permissions.index')->with('success', __('lf.LF_teacher_permission_group_updated'));
     }
@@ -80,10 +83,20 @@ final class TeacherPermissionGroupController extends Controller
         ]);
         $shown = array_map('intval', $validated['shown_teacher_ids']);
         $ticked = array_values(array_intersect(array_map('intval', $validated['teacher_ids'] ?? []), $shown));
-        $changed = $this->permissions->assign($request, $customerId, $row, $shown, $ticked);
+        $changed = $this->permissions->assign($request, $customerId, $row, $shown, $ticked, $request->input(FormVersion::FIELD));
+        if ($changed === null) {
+            return $this->reopen('teachers', $group, 'groupTeachers');
+        }
 
         return redirect()->route('admin.teacher-permissions.index')
             ->with('success', trans_choice('lf.LF_teacher_permission_group_assigned', $changed, ['count' => $changed]));
+    }
+
+    /** Somebody else saved first: the popup opens again with what is stored now, and says so. */
+    private function reopen(string $form, int $group, string $bag): RedirectResponse
+    {
+        return redirect()->route('admin.teacher-permissions.index', ['group_form' => $form, 'group_id' => $group])
+            ->withErrors([FormVersion::FIELD => __('lf.LF_teacher_permission_error_stale')], $bag);
     }
 
     /** @return array{0: string, 1: list<string>} */

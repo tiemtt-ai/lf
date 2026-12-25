@@ -1,12 +1,12 @@
 # LF Development Standards
 
-Version: 1.2
+Version: 1.3
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-08-09
+Last Updated: 2026-12-24
 
 Document Path: LF-Development-Standards.md
 
@@ -31,7 +31,7 @@ Current stable baseline:
 
 * Laravel 12
 * PHP 8.3+
-* Blade + Livewire 3 + AlpineJS
+* Blade + AlpineJS
 * MySQL
 * Redis
 * Laravel Reverb
@@ -234,7 +234,6 @@ Redis
 
 ```text
 Blade
-Livewire 3
 AlpineJS
 Vite
 ```
@@ -729,7 +728,7 @@ Khi sinh code cho LearnForge:
 2. Luôn thêm customer_id cho business data.
 3. Ưu tiên DB::table().
 4. Không dùng Eloquent nếu không cần.
-5. Sử dụng Blade + Livewire.
+5. Sử dụng Blade + AlpineJS.
 6. Tuân thủ naming convention LF.
 7. Tạo Feature Test cho chức năng mới.
 8. Không tạo kiến trúc phức tạp vượt nhu cầu hiện tại.

@@ -5,7 +5,7 @@
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 391,
+  "document_count": 392,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -2255,6 +2255,55 @@
         "adr/ADR-0036-Assessment-Universal-Platform.md",
         "adr/ADR-0021-Media-Sharing-Within-Tenant.md",
         "quality/LF-Regression-Audit.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "adr/ADR-0045-Tenant-Logo.md",
+      "title": "ADR-0045 — Logo của trung tâm",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "tenant",
+        "media",
+        "navigation",
+        "ui"
+      ],
+      "keywords": {
+        "vi": [
+          "logo trung tâm",
+          "logo",
+          "thương hiệu",
+          "chân trang",
+          "tổ chức"
+        ],
+        "en": [
+          "tenant logo",
+          "logo",
+          "branding",
+          "website footer",
+          "organization"
+        ]
+      },
+      "identifiers": [
+        "ADR-0045",
+        "customer",
+        "/admin/organization/logo",
+        "TenantLogoService",
+        "ManagedMedia"
+      ],
+      "related_documents": [
+        "business/LF-Navigation.md",
+        "platform/LF-Media.md",
+        "database/media/media_file_usages.md",
+        "adr/ADR-0043-Two-Login-Doors.md",
+        "adr/ADR-0044-User-Avatar.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

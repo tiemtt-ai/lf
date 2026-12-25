@@ -12,6 +12,7 @@ import { installSessionCountdowns } from './learner-session-countdown';
 import { installStudentSite } from './student-site';
 import { installNotificationBell } from './student-notifications';
 import { installAvatarEditors } from './user-avatar';
+import { guardedDialog } from './guarded-dialog';
 
 installDialogInitialFocus(window.HTMLDialogElement);
 installStudentSite(document);
@@ -31,6 +32,7 @@ document.addEventListener('submit', (event) => {
 
 window.Alpine = Alpine;
 window.lfLearnerActivity = learnerActivity;
+window.lfGuardedDialog = guardedDialog;
 window.lfLearnerCompletion = learnerCompletion;
 
 window.tenantRegistrationForm = (initialSlug = '') => ({

@@ -12,6 +12,7 @@
 @section('app_shell')
     @php
         $tenant = \App\Support\TenantContext::customer();
+        $hasLogo = $tenant && app(\App\Services\TenantLogoService::class)->image((int) $tenant->id) !== null;
         $currentUser = auth()->user();
         $studentMode = $currentUser?->role === 'student';
         // Chuông thông báo (ADR-0037 D3): the unread count is in the first paint, then asked again every 60 seconds.
@@ -58,8 +59,8 @@
          data-student-site data-coming-soon-message="{{ __('lf.LF_student_site_coming_soon') }}">
         <header class="sb2b-header">
             <div class="sb2b-header__inner">
-                <a class="sb2b-brand" href="{{ route('public.home') }}" aria-label="{{ __('lf.LF_navigation_menu_public_home') }}">
-                    <img src="{{ $img('mk-logo2.png') }}" alt="Master Korean">
+                <a class="sb2b-brand sb2b-brand--custom" href="{{ route('public.home') }}" aria-label="{{ __('lf.LF_navigation_menu_public_home') }}">
+                    <x-tenant-logo name-class="sb2b-brand__name" />
                 </a>
 
                 <nav class="sb2b-links" aria-label="{{ __('lf.LF_navigation_label_tenant_navigation') }}">
@@ -196,24 +197,30 @@
                 <div class="sb2b-footer__main">
                     <div class="sb2b-footer__brand">
                         <div class="sb2b-footer__center">
-                            <p class="sb2b-footer__company">{{ __('lf.LF_student_site_footer_company') }}</p>
-                            <p class="sb2b-footer__address">{{ __('lf.LF_student_site_footer_address') }}</p>
+                            <p class="sb2b-footer__company">{{ $tenant?->name ?? config('app.name') }}</p>
                         </div>
                         <div class="sb2b-footer__identity">
-                            <img src="{{ $img('footerlogo.png') }}" alt="VISANG Vietnam" width="417" height="72">
+                            @if ($hasLogo)
+                                <x-tenant-logo class="sb2b-footer__logo" />
+                            @endif
                             <div class="sb2b-footer__social">
                                 <a href="#" data-coming-soon aria-label="Facebook"><svg viewBox="6 2 14 21" fill="currentColor" aria-hidden="true"><path d="M14 21v-8h2.7l.4-3H14V8.1c0-.9.3-1.5 1.6-1.5h1.7V3.9c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3V10H8v3h2.6v8H14Z"/></svg></a>
                                 <a href="#" data-coming-soon aria-label="YouTube"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="currentColor"/><path d="m10 8 6 4-6 4V8Z" fill="#1f3278"/></svg></a>
                             </div>
                         </div>
                     </div>
-                    <div class="sb2b-footer__contact">
-                        <h2>{{ __('lf.LF_student_site_footer_contact') }}</h2>
-                        <p>{{ __('lf.LF_student_site_footer_representative') }}</p>
-                        <p><a href="tel:02436886333">{{ __('lf.LF_student_site_footer_phone') }}</a></p>
-                        <p>{{ __('lf.LF_student_site_footer_email') }} <a href="mailto:lienhe@hkca.example">lienhe@hkca.example</a></p>
-                        <p>{{ __('lf.LF_student_site_footer_tax') }}</p>
-                    </div>
+                    {{-- What the tenant entered on its Organization page (ADR-0045 D5); an empty line is left out. --}}
+                    @if (filled($tenant?->phone) || filled($tenant?->email))
+                        <div class="sb2b-footer__contact">
+                            <h2>{{ __('lf.LF_student_site_footer_contact') }}</h2>
+                            @if (filled($tenant->phone))
+                                <p>{{ __('lf.LF_student_site_footer_phone') }} <a href="tel:{{ preg_replace('/[^0-9+]/', '', $tenant->phone) }}">{{ $tenant->phone }}</a></p>
+                            @endif
+                            @if (filled($tenant->email))
+                                <p>{{ __('lf.LF_student_site_footer_email') }} <a href="mailto:{{ $tenant->email }}">{{ $tenant->email }}</a></p>
+                            @endif
+                        </div>
+                    @endif
                     <div class="sb2b-footer__support">
                         <h2>{{ __('lf.LF_student_site_footer_support') }}</h2>
                         <nav class="sb2b-footer__links" aria-label="{{ __('lf.LF_student_site_footer_support') }}">
@@ -223,7 +230,7 @@
                         </nav>
                     </div>
                 </div>
-                <p class="sb2b-footer__copyright">{{ __('lf.LF_student_site_footer_copyright') }}</p>
+                <p class="sb2b-footer__copyright">{{ __('lf.LF_student_site_footer_copyright', ['year' => now()->year, 'tenant' => $tenant?->name ?? config('app.name')]) }}</p>
             </div>
         </footer>
 

@@ -146,8 +146,10 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
   .standard-b2b-site .sb2b-links > a,.standard-b2b-site .sb2b-links > details > summary{padding-left:16px;padding-right:16px}
 }
 .standard-b2b-site .sb2b-brand--custom img{width:auto;height:56px;max-width:138px;max-height:56px;object-fit:contain;object-position:left center}
+.standard-b2b-site .sb2b-brand__name{display:-webkit-box;overflow:hidden;max-width:200px;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:var(--sb-ink);font-size:18px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
 @media(max-width:700px){
   .standard-b2b-site .sb2b-brand--custom img{height:48px;max-height:48px;max-width:135px}
+  .standard-b2b-site .sb2b-brand__name{max-width:135px;font-size:15px}
 }
 @media(max-width:767px){
   .standard-b2b-site .sb2b-header__inner{width:calc(100% - 28px)}
@@ -416,10 +418,10 @@ html:has(.standard-b2b-site) { scrollbar-gutter: stable; }
 .standard-b2b-site .sb2b-footer__main{display:grid;grid-template-columns:1.5fr 1.1fr .8fr;gap:48px;align-items:start}
 .standard-b2b-site .sb2b-footer__brand{display:flex;flex-direction:column;align-self:stretch}
 .standard-b2b-site .sb2b-footer__identity{display:flex;flex:1;flex-direction:column;align-items:flex-start;margin-top:20px;padding-top:18px;border-top:1px solid #ffffff25}
-.standard-b2b-site .sb2b-footer__identity>img{display:block;width:210px;max-width:100%;height:auto}
+/* On white, so a dark logo stays readable on the blue footer. */
+.standard-b2b-site .sb2b-footer__logo{display:block;box-sizing:border-box;width:auto;height:auto;max-width:min(210px,100%);max-height:72px;padding:8px 12px;border-radius:8px;background:#fff;object-fit:contain}
 .standard-b2b-site .sb2b-footer__company{font-size:18px;font-weight:600;color:white;margin:0;line-height:1.6}
 .standard-b2b-site .sb2b-footer__center{margin:0;padding:0}
-.standard-b2b-site .sb2b-footer__address{font-size:14px;line-height:1.7;margin:8px 0 0;color:#dce5ff;overflow-wrap:anywhere}
 .standard-b2b-site .sb2b-footer h2{font-size:18px;line-height:1.5;color:white;margin:0 0 16px;font-weight:700}
 .standard-b2b-site .sb2b-footer__links{display:flex;flex-direction:column;gap:12px}
 .standard-b2b-site .sb2b-footer__links a,.standard-b2b-site .sb2b-footer__contact a{color:#dce5ff;font-size:14px;line-height:1.6;text-decoration:none}

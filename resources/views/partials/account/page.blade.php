@@ -33,16 +33,39 @@
          saving: false,
          errors: {},
          message: '',
+         asking: false,
+         snapshot: '',
+         state() { return new URLSearchParams(new FormData(this.$refs.form)).toString(); },
+         async ask(options) {
+             if (this.asking) return false;
+             this.asking = true;
+             const agreed = await window.LFConfirm.open({ ...options, tone: 'danger' });
+             this.asking = false;
+             return agreed;
+         },
          startEdit(field) {
+             if (! this.editing) this.snapshot = this.state();
              this.editing = true;
              this.$nextTick(() => {
                  const id = 'profile-form-' + (field || 'name');
                  (document.getElementById(id + '-ui-kit') || document.getElementById(id))?.focus();
              });
          },
-         stopEdit() { this.editing = false; this.errors = {}; this.message = ''; this.$refs.form.reset(); },
+         async stopEdit() {
+             if (this.saving) return;
+             if (this.state() !== this.snapshot && ! await this.ask(@js([
+                 'title' => __('lf.LF_common_dialog_discard_title'),
+                 'message' => __('lf.LF_common_dialog_discard_text'),
+                 'confirmLabel' => __('lf.LF_common_dialog_discard'),
+             ]))) return;
+             this.editing = false; this.errors = {}; this.message = ''; this.$refs.form.reset();
+         },
          async save() {
              if (this.saving) return;
+             const email = this.$refs.email;
+             if (email && email.value.trim().toLowerCase() !== email.dataset.uiConfirmInitial.toLowerCase() && ! await this.ask({
+                 title: email.dataset.uiConfirmTitle, message: email.dataset.uiConfirmChange, confirmLabel: email.dataset.uiConfirmLabel,
+             })) return;
              this.saving = true;
              this.errors = {};
              this.message = '';
@@ -132,9 +155,9 @@
                     </div>
                     <div class="ui-field">
                         <label class="ui-field__label ui-field__label--tip" for="profile-form-email"><span>@if ($emailEditable)<span class="ui-field__required" aria-hidden="true">*</span>@endif{{ __('lf.LF_common_label_email') }}</span>
-                            @unless ($emailEditable)<x-info-tip :text="__('lf.LF_admin_dialog_email_readonly_help')" />@endunless</label>
+                            <x-info-tip :text="$emailEditable ? __('lf.LF_account_email_change_help') : __('lf.LF_admin_dialog_email_readonly_help')" /></label>
                         @if ($emailEditable)
-                            <input id="profile-form-email" type="email" name="email" value="{{ old('email', $user->email) }}" maxlength="255" required>
+                            <input id="profile-form-email" type="email" name="email" value="{{ old('email', $user->email) }}" maxlength="255" required x-ref="email" @include('partials.account.email-confirm', ['email' => $user->email])>
                             <span class="ui-field__error" role="alert" x-show="errors.email" x-text="errors.email?.[0]"></span>
                         @else
                             <input id="profile-form-email" type="email" value="{{ $user->email }}" readonly disabled>
@@ -167,7 +190,7 @@
                 <footer class="ui-account-form__actions">
                     <span class="ui-field__error" role="alert" x-show="message" x-text="message"></span>
                     <button type="button" class="ui-button cursor-interaction" x-on:click="stopEdit()">{{ __('lf.LF_common_button_cancel') }}</button>
-                    <button type="submit" class="ui-button ui-button--primary cursor-interaction" x-bind:disabled="saving" x-bind:aria-busy="saving.toString()">{{ __('lf.LF_common_button_save_changes') }}</button>
+                    <button type="submit" class="ui-button ui-button--primary cursor-interaction" x-bind:disabled="saving" x-bind:aria-busy="saving.toString()">{{ __('lf.LF_common_button_confirm') }}</button>
                 </footer>
             </form>
         </section>
@@ -202,12 +225,12 @@
                 <header class="ui-account-card__head">
                     <h2 id="account-preferences-title">{{ __('lf.LF_account_preferences') }}</h2>
                 </header>
-                <form class="ui-account-card__body" method="POST" x-ref="languageForm"
-                      x-on:change="$refs.languageForm.action = @js(route('language.update', ['locale' => '__L__'])).replace('__L__', $event.target.value); $refs.languageForm.submit()">
+                <form class="ui-account-card__body" method="POST" x-ref="languageForm">
                     @csrf
                     <div class="ui-field">
                         <label class="ui-field__label" for="account-language">{{ __('lf.LF_account_interface_language') }}</label>
-                        <select id="account-language">
+                        <select id="account-language" required data-ui-kit-select data-ui-empty-label="{{ __('lf.LF_course_category_index_no_options') }}"
+                                x-on:change="$refs.languageForm.action = @js(route('language.update', ['locale' => '__L__'])).replace('__L__', $el.value); $refs.languageForm.submit()">
                             <option value="vi" @selected($locale === 'vi')>Tiếng Việt</option>
                             <option value="en" @selected($locale === 'en')>English</option>
                         </select>

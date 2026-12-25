@@ -5,7 +5,7 @@ namespace App\Services\Assessment;
 use App\Models\User;
 use App\Services\MediaService;
 use App\Services\MediaShareService;
-use App\Services\UserAvatarService;
+use App\Support\ManagedMedia;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -131,7 +131,7 @@ final class AssessmentPromptMediaService
     {
         return DB::table('media_files')->where('customer_id', $customerId)->where('id', $mediaId)
             ->where('file_type', $fileType)->where('status', 'ready')->exists()
-            && ! UserAvatarService::isAvatar($customerId, $mediaId)
+            && ! ManagedMedia::owns($customerId, $mediaId)
             && ($user->role !== 'teacher'
                 || $this->shares->visibleToTeacher($customerId, (int) $user->id)->where('media_files.id', $mediaId)->exists());
     }

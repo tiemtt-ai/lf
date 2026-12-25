@@ -1,6 +1,6 @@
 @extends('layouts.tenant')
 
-@section('title', __('lf.LF_auth_login_title').' | '.__('lf.LF_common_brand_student_name'))
+@section('title', __('lf.LF_auth_login_title').' | '.\App\Support\TenantContext::customer()?->name)
 
 @section('tenant_page_class', 'student-page--login')
 
@@ -12,7 +12,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M4.7 20v-1.4a7.3 7.3 0 0 1 14.6 0V20"/></svg>
             </span>
             <h1 id="login-title">{{ __('lf.LF_auth_login_title') }}</h1>
-            <p>{{ __('lf.LF_auth_login_student_subtitle') }}</p>
+            <p>{{ __('lf.LF_auth_login_student_subtitle', ['tenant' => \App\Support\TenantContext::customer()?->name]) }}</p>
         </div>
 
         <x-auth-session-status class="student-alert is-success" :status="session('status')" />

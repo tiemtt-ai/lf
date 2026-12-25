@@ -85,6 +85,9 @@ export function calendarTop(field, boxHeight, viewportHeight) {
     return Math.max(10, viewportHeight - boxHeight - 10);
 }
 
+// The browser puts the controls back after the reset event, so the field follows one task later.
+const onFormReset = (control, win, restore) => control.form?.addEventListener('reset', () => win.setTimeout(restore, 0));
+
 export function initUiKitDateInput(input, win = globalThis.window) {
     if (!input || input.dataset.uiDateReady === '1') return null;
     const doc = win.document;
@@ -241,6 +244,12 @@ export function initUiKitDateInput(input, win = globalThis.window) {
     });
     calendar.addEventListener('toggle', () => trigger.setAttribute('aria-expanded', String(isOpen())));
     win.addEventListener('resize', () => { if (isOpen()) position(); });
+    // A form reset only knows the visible text (back to its ISO attribute) and leaves the hidden value alone.
+    onFormReset(input, win, () => {
+        hidden.value = iso;
+        input.dataset.iso = iso;
+        input.value = isoToDisplay(iso);
+    });
     return { open, hidden, calendar, input };
 }
 
@@ -466,6 +475,7 @@ function initDateTime(holder, win) {
     });
     calendar.addEventListener('toggle', () => trigger.setAttribute('aria-expanded', String(isOpen())));
     win.addEventListener('resize', () => { if (isOpen()) position(); });
+    onFormReset(holder, win, refresh);
     return { open, hidden: holder, calendar, input: display };
 }
 

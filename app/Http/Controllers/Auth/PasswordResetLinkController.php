@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\AccountRules;
 use App\Support\LoginDoor;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -30,6 +31,7 @@ class PasswordResetLinkController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        AccountRules::normalize($request);
         $request->validate([
             'email' => ['required', 'email'],
         ]);
@@ -38,12 +40,15 @@ class PasswordResetLinkController extends Controller
 
         abort_if($customerId === null, 404);
 
-        Password::sendResetLink([
-            'email' => $request->email,
+        $credentials = [
+            'email' => $request->string('email')->toString(),
             'customer_id' => $customerId,
             'status' => 'active',
-        ]);
+        ];
 
-        return back()->with('status', __(Password::RESET_LINK_SENT));
+        // After the answer has gone out: neither its time nor a failing mail server tells whether the email has an account.
+        defer(fn () => rescue(fn () => Password::sendResetLink($credentials)));
+
+        return back()->with('status', __('passwords.sent'));
     }
 }

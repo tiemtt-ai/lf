@@ -14,7 +14,7 @@
     </button>
     {{-- Phones only: the sidebar and its logo stay closed there. --}}
     <a class="admin-header-brand" href="{{ route($dashboardRoute) }}" aria-label="{{ $dashboardLabel }}">
-        <img src="{{ asset('assets/admin/brand-logo.png') }}" alt="Master Korean" width="180" height="67">
+        <x-tenant-logo name-class="admin-brand-name" />
     </a>
     <x-backend-breadcrumbs :breadcrumbs="$breadcrumbs" />
     <div class="admin-top-actions" x-data="{ open: null, closeMenu() { const button = this.$el.querySelector('[aria-expanded=true]'); this.open = null; button?.focus(); } }"

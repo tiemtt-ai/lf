@@ -122,7 +122,7 @@
                                     @elseif ($measure && $measure['unit'] === 'questions')
                                         <span data-attempt-right>{{ __('lf.LF_assessment_learner_right_count', ['right' => (int) $measure['value'], 'total' => (int) $measure['max']]) }}</span>
                                     @elseif ($measure)
-                                        {{ $trim($attempt->score) }} / {{ $trim($attempt->max_score) }}@if ($attempt->passed !== null) · {{ $attempt->passed ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}@endif@if (($attempt->grade_label ?? null) !== null) · <span data-attempt-grade>{{ $attempt->grade_label }}</span>@endif
+                                        {{ $trim($attempt->score) }} / {{ $trim($attempt->max_score) }}@if ($attempt->passed !== null) · {{ $attempt->passed ? __('lf.LF_assessment_result_passed') : __('lf.LF_assessment_result_failed') }}@endif @if (($attempt->grade_label ?? null) !== null) · <span data-attempt-grade>{{ $attempt->grade_label }}</span>@endif
                                     @elseif ($attempt->visible['score'] && $attempt->status !== 'graded')
                                         {{ __('lf.LF_assessment_learner_pending_score', ['max' => $trim($attempt->max_score)]) }}
                                     @else

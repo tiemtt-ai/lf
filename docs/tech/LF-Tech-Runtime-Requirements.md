@@ -1,12 +1,12 @@
 # LF-Tech-Runtime-Requirements.md
 
-Version: 1.10
+Version: 1.11
 
 Document Status: Draft
 
 Implementation Status: Partial
 
-Last Updated: 2026-11-08
+Last Updated: 2026-12-24
 
 Document Path: tech/LF-Tech-Runtime-Requirements.md
 
@@ -41,12 +41,11 @@ tương ứng với quyết định đã có.
 |---|---|---|
 | PHP | `^8.2` (floor bắt buộc); CI chạy `8.3` | `composer.json`, `.github/workflows/*` |
 | Composer | 2.x | CI `tools: composer:v2` |
-| Laravel Framework | `^12.0` — lock hiện tại `v12.61.0` | `composer.json`, `composer.lock` |
-| Livewire | `^4.3` — lock `v4.3.0` | `composer.lock` |
-| Laravel Reverb | `^1.0` — lock `v1.10.2` | `composer.lock` |
-| Predis | `^3.4` — lock `v3.4.2` | `composer.lock` |
+| Laravel Framework | `^12.0` — lock hiện tại `v12.78.0` | `composer.json`, `composer.lock` |
+| Laravel Reverb | `^1.0` — lock `v1.15.0` | `composer.lock` |
+| Predis | `^3.4` — lock `v3.8.2` | `composer.lock` |
 | Node.js | `20` (baseline CI) | `.github/workflows/application-tests.yml` |
-| PHPUnit | `^11.5.50` — lock `11.5.55` | `composer.lock` |
+| PHPUnit | `^11.5.50` — lock `11.5.58` | `composer.lock` |
 
 ## 1.0. PHP ini bắt buộc cho production
 
@@ -868,6 +867,7 @@ server production. Thiết kế theo [LF-Core-LiveClass](../core/LF-Core-LiveCla
 | Web server | `php artisan serve --no-reload`, 16 worker (`PHP_CLI_SERVER_WORKERS`) | Nginx + php-fpm, đủ process cho số luồng phát video cùng lúc (mỗi luồng giữ một process khi tệp đi qua PHP) |
 | Reverb | `npm run reverb`, `ws://127.0.0.1:8080` | Reverb chạy dưới Supervisor/systemd, sau proxy WebSocket có TLS (`wss`, cổng 443). `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME=https` là địa chỉ trình duyệt kết nối; `REVERB_SERVER_HOST`/`REVERB_SERVER_PORT` là nơi tiến trình lắng nghe. Chạy `npm run build` sau khi đặt `VITE_REVERB_*`. Đổi config Reverb phải restart Reverb |
 | Origin của Reverb | Mặc định `APP_BASE_DOMAIN` và `*.APP_BASE_DOMAIN` | Như local nếu tenant dùng subdomain. Tenant có domain riêng: đặt `REVERB_ALLOWED_ORIGINS` gồm **cả** base domain, `*.`base domain và từng domain riêng (biến này thay hẳn mặc định), nếu thiếu thì bảng của tenant đó không đồng bộ |
+| Proxy, cân bằng tải | Không có; `TRUSTED_PROXIES` để trống | Đặt `TRUSTED_PROXIES` là IP hoặc dải CIDR của proxy (cách nhau dấu phẩy; `*` chỉ khi không ai ngoài proxy gọi được tới PHP). Thiếu thì mọi khách mang IP của proxy, chung một mức giới hạn đăng nhập, và LF không biết trang chạy https. Tệp tĩnh do web server trả cần thêm `X-Content-Type-Options: nosniff` ở cấu hình web server |
 | Bảo vệ kênh | `config/reverb.php`: `accept_client_events_from=none`, rate limit bật | Giữ nguyên; không đặt `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM` khác `none` |
 | Nhiều server Reverb | Không cần | Chạy hơn một tiến trình Reverb thì bật `REVERB_SCALING_ENABLED=true` (Redis) |
 | Cache (khoá người chiếu, ảnh chụp, nhật ký sự kiện) | Redis | Redis dùng chung cho mọi web server (`CACHE_STORE=redis`); không dùng `file`/`array` vì khoá và số thứ tự phải nguyên tử giữa các server |

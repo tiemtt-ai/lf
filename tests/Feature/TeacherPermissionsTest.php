@@ -58,7 +58,7 @@ class TeacherPermissionsTest extends TestCase
         $this->actingAs($admin)->putJson(self::HOST.'/admin/users/'.$owner->id, [
             'password_reset' => '1', 'password' => 'NewPassword123!', 'password_confirmation' => 'NewPassword123!',
         ])->assertForbidden();
-        $this->actingAs($admin)->post(self::HOST.'/admin/users/'.$owner->id.'/toggle-status')->assertForbidden();
+        $this->actingAs($admin)->post(self::HOST.'/admin/users/'.$owner->id.'/toggle-status', ['status' => 'inactive'])->assertForbidden();
         $this->actingAs($admin)->postJson(self::HOST.'/admin/users', $this->newUser('customer_admin'))
             ->assertStatus(422)->assertJsonValidationErrors(['role' => __('lf.LF_admin_user_error_owner_only')]);
         // Promoting someone to admin is the owner's too.
@@ -90,7 +90,8 @@ class TeacherPermissionsTest extends TestCase
 
         $this->actingAs($owner)->putJson(self::HOST.'/admin/users/'.$owner->id, $this->profile($owner, ['role' => 'teacher']))
             ->assertStatus(422)->assertJsonValidationErrors(['role' => __('lf.LF_admin_user_error_owner_demote')]);
-        $this->actingAs($owner)->post(self::HOST.'/admin/users/'.$owner->id.'/toggle-status')->assertSessionHasErrors('status');
+        $this->actingAs($owner)->post(self::HOST.'/admin/users/'.$owner->id.'/toggle-status', ['status' => 'inactive'])
+            ->assertSessionHasErrors(['status' => __('lf.LF_admin_user_error_lock_owner')]);
         $this->assertDatabaseHas('users', ['id' => $owner->id, 'role' => 'customer_admin', 'status' => 'active']);
         // The owner's role list offers nothing but admin.
         $this->actingAs($owner)->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->get(self::HOST.'/admin/users/'.$owner->id.'/edit')

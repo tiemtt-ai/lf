@@ -4,7 +4,7 @@
     - tenant: the tenant's own website, a way back to its home page, no link to LearnForge;
     - root: the LearnForge public site. An unresolved tenant also lands here and must keep every link on the
       root domain (force_root_navigation, see ResolveTenant).
-    Expects $code, $title, $message, $icon (backend-icon name) and $symbol (one character for the public card).
+    Expects $code (null shows none), $title, $message, $icon (backend-icon name) and $symbol (one character for the public card).
 --}}
 @php
     $errorArea = \App\Support\ErrorPageArea::current();
@@ -19,7 +19,7 @@
 
 @extends($errorLayout)
 
-@section('title', $code.' - '.$title.($errorArea === \App\Support\ErrorPageArea::TENANT && $tenantName ? ' | '.$tenantName : ''))
+@section('title', ($code ? $code.' - ' : '').$title.($errorArea === \App\Support\ErrorPageArea::TENANT && $tenantName ? ' | '.$tenantName : ''))
 
 @if ($errorArea === \App\Support\ErrorPageArea::ROOT)
     @section('force_root_navigation', '1')
@@ -61,7 +61,9 @@
                     <span class="public-error-compass">{{ $symbol }}</span>
                 </div>
 
-                <p class="public-error-code">{{ $code }}</p>
+                @if ($code)
+                    <p class="public-error-code">{{ $code }}</p>
+                @endif
                 <h1 id="public-error-title">{{ $title }}</h1>
                 <p class="public-error-message">{{ $message }}</p>
                 @if ($errorArea === \App\Support\ErrorPageArea::TENANT)

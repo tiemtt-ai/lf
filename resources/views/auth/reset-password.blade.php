@@ -1,6 +1,6 @@
 @extends('layouts.tenant')
 
-@section('title', __('lf.LF_auth_reset_title').' | '.__('lf.LF_common_brand_student_name'))
+@section('title', __('lf.LF_auth_reset_title').' | '.\App\Support\TenantContext::customer()?->name)
 @section('tenant_page_class', 'student-page--login')
 
 @section('content')
@@ -8,7 +8,7 @@
         <section class="student-card student-profile-card" aria-labelledby="student-reset-title" x-data="{ visible: false }">
             <header class="student-page-heading">
                 <h1 id="student-reset-title">{{ __('lf.LF_auth_reset_title') }}</h1>
-                <p id="student-reset-help">{{ __('lf.LF_profile_help_new_password') }}</p>
+                <p id="student-reset-help">{{ __('lf.LF_auth_password_help') }}</p>
             </header>
             <form method="POST" action="{{ route('password.store') }}">
                 @csrf

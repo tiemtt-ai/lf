@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\AuditLog;
+use App\Support\FormVersion;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -228,12 +229,20 @@ final class TeacherPermissions
      * not offered on the screen yet are kept as they are.
      *
      * @param  list<string>  $keys
+     * @param  mixed  $formVersion  the version the form was opened with
+     * @return bool false when the group changed since the form was opened
      */
-    public function update(Request $request, int $customerId, object $group, string $name, array $keys): void
+    public function update(Request $request, int $customerId, object $group, string $name, array $keys, mixed $formVersion = null): bool
     {
-        DB::transaction(function () use ($request, $customerId, $group, $name, $keys): void {
-            DB::table(self::GROUPS_TABLE)->where('customer_id', $customerId)->where('id', $group->id)->lockForUpdate()->first();
+        return DB::transaction(function () use ($request, $customerId, $group, $name, $keys, $formVersion): bool {
+            $group = DB::table(self::GROUPS_TABLE)->where('customer_id', $customerId)->where('id', $group->id)->lockForUpdate()->first();
+            if (! $group) {
+                return false;
+            }
             $before = ['id' => (int) $group->id, 'name' => $group->name, 'keys' => $this->keysOfGroup($customerId, (int) $group->id)];
+            if (FormVersion::isStale($formVersion, self::groupFields($before['name'], $before['keys']))) {
+                return false;
+            }
             $kept = array_values(array_diff($before['keys'], self::AVAILABLE));
             DB::table(self::GROUPS_TABLE)->where('customer_id', $customerId)->where('id', $group->id)
                 ->update(['name' => $name, 'updated_by' => $request->user()->id, 'updated_at' => now()]);
@@ -241,7 +250,39 @@ final class TeacherPermissions
             $this->writeGrants($customerId, (int) $group->id, array_merge($kept, $keys));
             AuditLog::record($request, $customerId, 'teacher_permission_group.updated', null, $before,
                 ['id' => (int) $group->id, 'name' => $name, 'keys' => $this->keysOfGroup($customerId, (int) $group->id)]);
+
+            return true;
         });
+    }
+
+    /**
+     * What the group form shows, in a stable order, for its version.
+     *
+     * @param  list<string>  $keys
+     * @return array{name: string, keys: list<string>}
+     */
+    public static function groupFields(string $name, array $keys): array
+    {
+        sort($keys);
+
+        return ['name' => $name, 'keys' => $keys];
+    }
+
+    /**
+     * Which group each teacher of the assign form is in, for its version.
+     *
+     * @param  iterable<object>  $teachers  id, teacher_permission_group_id
+     * @return array<string, ?int>
+     */
+    public static function assignmentFields(iterable $teachers): array
+    {
+        $groups = [];
+        foreach ($teachers as $teacher) {
+            $groups['t'.$teacher->id] = $teacher->teacher_permission_group_id;
+        }
+        ksort($groups);
+
+        return $groups;
     }
 
     /** @return bool false when the group is the default one or still has teachers, locked ones included */
@@ -274,15 +315,19 @@ final class TeacherPermissions
      *
      * @param  list<int>  $shownIds
      * @param  list<int>  $teacherIds
-     * @return int how many teachers changed group
+     * @param  mixed  $formVersion  the version the form was opened with
+     * @return int|null how many teachers changed group; null when somebody moved a shown teacher since the form was opened
      */
-    public function assign(Request $request, int $customerId, object $group, array $shownIds, array $teacherIds): int
+    public function assign(Request $request, int $customerId, object $group, array $shownIds, array $teacherIds, mixed $formVersion = null): ?int
     {
         $value = $group->is_default ? null : (int) $group->id;
 
-        return DB::transaction(function () use ($request, $customerId, $group, $shownIds, $teacherIds, $value): int {
+        return DB::transaction(function () use ($request, $customerId, $group, $shownIds, $teacherIds, $value, $formVersion): ?int {
             $teachers = DB::table('users')->where('customer_id', $customerId)->where('role', 'teacher')
                 ->whereIn('id', $shownIds)->lockForUpdate()->get(['id', 'teacher_permission_group_id']);
+            if (FormVersion::isStale($formVersion, self::assignmentFields($teachers))) {
+                return null;
+            }
             $chosen = array_flip($teacherIds);
             $changed = 0;
             foreach ($teachers as $teacher) {

@@ -41,7 +41,7 @@
         </div>
 
         <div class="mk-table-scroll" role="region" aria-labelledby="teacher-permission-groups-title" tabindex="0">
-            <table>
+            <table class="ui-teacher-permission-list">
                 <colgroup>
                     <col class="mk-col-sequence">
                     <col class="ui-teacher-permission-col-name">

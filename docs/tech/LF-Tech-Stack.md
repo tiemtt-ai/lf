@@ -1,12 +1,12 @@
 # LF-Tech-Stack.md
 
-Version: 1.5
+Version: 1.6
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-11-07
+Last Updated: 2026-12-24
 
 Document Path: tech/LF-Tech-Stack.md
 
@@ -117,8 +117,6 @@ enforce `CHECK` is unsupported.
 
 ```text
 Blade
-
-Livewire
 
 AlpineJS
 
@@ -401,10 +399,6 @@ Blade
 
 +
 
-Livewire
-
-+
-
 AlpineJS
 ```
 
@@ -450,28 +444,6 @@ Admin Pages
 Teacher Pages
 
 Student Personalized Pages
-```
-
----
-
-# Livewire
-
-### Purpose
-
-Reactive UI Without SPA Complexity
-
----
-
-### Examples
-
-```text
-Course Management
-
-Quiz Builder
-
-Reports
-
-Dashboards
 ```
 
 ---
@@ -891,7 +863,6 @@ Backend
 
 Frontend
     Blade
-    Livewire
     AlpineJS
 
 Infrastructure

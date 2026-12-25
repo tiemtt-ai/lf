@@ -55,3 +55,6 @@ Schedule::command('assessment:apply-key-corrections')->everyMinute()->withoutOve
 
 // Sắp đến giờ thi Nói (ADR-0038 D6.1): 24 hours before each booked ca of a chặng Nói hẹn giờ.
 Schedule::command('assessment:notify-interviews')->everyMinute()->withoutOverlapping(5);
+
+// Đăng ký trung tâm quá 7 ngày chưa xác minh email thì nhả địa chỉ và email (LF-Core-Auth § Tenant Registration).
+Schedule::command('tenant:release-unverified')->dailyAt('03:45')->withoutOverlapping(60);

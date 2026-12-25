@@ -1,12 +1,12 @@
 # Table: media_file_usages
 
-Version: 1.5
+Version: 1.6
 
 Document Status: Approved
 
 Implementation Status: Implemented
 
-Last Updated: 2026-12-16
+Last Updated: 2026-12-24
 
 Document Path: database/media/media_file_usages.md
 
@@ -34,7 +34,7 @@ hay S3.
   `course_product`, `course_activity`, `course_version_activity`,
   `course_cohort`, `assessment_question`, `assessment_passage`,
   `assessment_quiz`, `assessment_quiz_version`, `assessment_answer`,
-  `liveclass_recording`, `certificate`, `avatar`, `ai_knowledge`, `marketing`.
+  `liveclass_recording`, `certificate`, `avatar`, `customer`, `ai_knowledge`, `marketing`.
   `course_version_activity` is the published Version Activity owner required by
   [ADR-0012](../../adr/ADR-0012-Course-Template-Published-Version-Snapshot.md)
   and [ADR-0013](../../adr/ADR-0013-Course-Template-Version-Duplicate-to-Draft.md);
@@ -49,6 +49,10 @@ hay S3.
   avatar_image`, tối đa một usage `active` mỗi người dùng, cùng `customer_id`
   với người dùng; gỡ hoặc đổi ảnh thì usage cũ `detached` và tệp ảnh cũ bị xoá)
   theo [ADR-0044](../../adr/ADR-0044-User-Avatar.md), 2026-12-16.
+  `customer` (logo của trung tâm, `owner_id = saas_customers.id = customer_id`, chỉ
+  với `usage_type = image`, tối đa một usage `active` mỗi trung tâm; gỡ hoặc đổi
+  logo thì usage cũ `detached` và tệp logo cũ bị xoá) theo
+  [ADR-0045](../../adr/ADR-0045-Tenant-Logo.md), 2026-12-24.
 * `course_category` occurs in the development database but is named by no
   approved document. It is registered as DOC-CONFLICT-0014 and is deliberately
   absent from the list above until the Media Domain Owner ratifies it. Do not

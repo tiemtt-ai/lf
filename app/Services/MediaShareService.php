@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\ManagedMedia;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -130,7 +131,7 @@ class MediaShareService
     {
         $media = DB::table('media_files')->where('customer_id', $customerId)->where('id', $mediaId)
             ->where('status', '!=', 'deleted')->lockForUpdate()->first();
-        if (! $media || (int) $actor->customer_id !== $customerId || UserAvatarService::isAvatar($customerId, $mediaId)) {
+        if (! $media || (int) $actor->customer_id !== $customerId || ManagedMedia::owns($customerId, $mediaId)) {
             return null;
         }
         if ($actor->role !== self::ROLE_TEACHER || (int) $media->uploaded_by === (int) $actor->id) {
@@ -167,8 +168,8 @@ class MediaShareService
         return DB::transaction(function () use ($actor, $customerId, $mediaId, $scope, $teacherIds, $note): array {
             $media = DB::table('media_files')->where('customer_id', $customerId)->where('id', $mediaId)
                 ->where('status', '!=', 'deleted')->lockForUpdate()->first(['id', 'uploaded_by']);
-            // Ảnh đại diện is never shared (ADR-0044 D4): for the library it does not exist.
-            abort_if(! $media || UserAvatarService::isAvatar($customerId, $mediaId), 404);
+            // A profile photo or the tenant logo is never shared (ADR-0044 D4, ADR-0045 D2.4): for the library it does not exist.
+            abort_if(! $media || ManagedMedia::owns($customerId, $mediaId), 404);
             abort_unless(
                 (int) $actor->customer_id === $customerId
                 && ($actor->role === 'customer_admin' || (int) $media->uploaded_by === (int) $actor->id),

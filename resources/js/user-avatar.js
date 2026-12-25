@@ -1,6 +1,7 @@
 // Ảnh đại diện on a profile page (ADR-0044). Đổi ảnh picks a file, checks its type and size here first (the server
 // checks again), uploads it and reloads the page; Gỡ ảnh asks first. A click on the photo opens it full size in a
-// dialog: ×, Esc or a click outside the photo closes it (D6).
+// dialog: ×, Esc or a click outside the photo closes it (D6). The tenant logo of the Organization page (ADR-0045) is
+// the same kind of field: data-field names what the server expects, 'avatar' when absent.
 
 export function avatarFileError(file, extensions, maxBytes) {
     const extension = String(file?.name || '').split('.').pop().toLowerCase();
@@ -35,6 +36,7 @@ export function installAvatarEditor(root, win = window) {
     }
     root.dataset.avatarReady = '1';
     const data = controls.dataset;
+    const field = data.field || 'avatar';
     const input = controls.querySelector('[data-avatar-input]');
     const status = controls.querySelector('[data-avatar-status]');
     const viewer = controls.querySelector('[data-avatar-viewer]');
@@ -67,7 +69,7 @@ export function installAvatarEditor(root, win = window) {
                 return;
             }
             const payload = await response.json().catch(() => ({}));
-            const message = response.status === 413 ? data.errorSize : payload.errors?.avatar?.[0];
+            const message = response.status === 413 ? data.errorSize : payload.errors?.[field]?.[0];
             say(message || data.errorGeneric, true);
         } catch (error) {
             say(data.errorGeneric, true);
@@ -93,7 +95,7 @@ export function installAvatarEditor(root, win = window) {
         }
         say(data.uploading);
         const body = new FormData();
-        body.append('avatar', file);
+        body.append(field, file);
         send(data.updateUrl, 'POST', body);
     });
 

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Two login doors on a tenant domain, one authentication mechanism (ADR-0043).
@@ -33,6 +34,14 @@ final class LoginDoor
     /** Guests sent to log in from back office pages use the back office door. */
     public static function urlForGuest(Request $request): string
     {
+        // A verification link opened before signing in: the door of the account the link was sent to.
+        if ($request->routeIs('verification.verify') && $request->hasValidSignature()) {
+            return self::urlForRole(DB::table('users')
+                ->where('customer_id', TenantContext::customerId())
+                ->where('id', (int) $request->route('id'))
+                ->value('role'));
+        }
+
         return $request->routeIs('admin.*', 'teacher.*') ? route('admin.login') : route('login');
     }
 }

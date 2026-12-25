@@ -37,7 +37,6 @@
                 </header>
                 <dl class="ui-dash-summary">
                     <div><dt>{{ __('lf.LF_admin_label_tenant_customer_id') }}</dt><dd><code>{{ $tenant->id }}</code></dd></div>
-                    <div><dt>{{ __('lf.LF_admin_label_tenant_slug') }}</dt><dd><code>{{ $tenant->slug ?? $emptyValue }}</code></dd></div>
                     <div><dt>{{ __('lf.LF_admin_label_tenant_subdomain') }}</dt><dd><code>{{ $tenant->subdomain ?? $emptyValue }}</code></dd></div>
                     <div>
                         <dt>{{ __('lf.LF_admin_label_tenant_status') }}</dt>
@@ -49,11 +48,11 @@
                             @endif
                         </dd>
                     </div>
-                    <div><dt>{{ __('lf.LF_admin_label_tenant_theme') }}</dt><dd>{{ $tenant->theme_key ?? __('lf.LF_admin_value_future_ready') }}</dd></div>
-                    <div><dt>{{ __('lf.LF_admin_label_tenant_language') }}</dt><dd>{{ __('lf.LF_admin_value_future_ready') }}</dd></div>
                 </dl>
                 <p class="ui-caption ui-dash-card__note">{{ __('lf.LF_admin_help_organization_system') }}</p>
             </section>
+
+            @include('admin.organization.logo')
         </div>
 
         <x-ui-form-dialog-host title-id="dashboard-dialog-title" />

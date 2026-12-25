@@ -8,14 +8,17 @@
                   :method="$isEdit ? 'PUT' : 'POST'"
                   :title="$isEdit ? __('lf.LF_admin_user_edit_title') : __('lf.LF_admin_user_create_'.$role)"
                   title-id="user-dialog-title">
+    @if ($isEdit)<input type="hidden" name="{{ \App\Support\FormVersion::FIELD }}" value="{{ $formVersion }}">@endif
     <div class="ui-modal__grid">
         <div class="ui-field">
             <label class="ui-field__label" for="user-form-name"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_common_label_name') }}</label>
             <input id="user-form-name" type="text" name="name" value="{{ $user?->name }}" maxlength="255" required placeholder="{{ __('lf.LF_admin_placeholder_user_name') }}">
         </div>
         <div class="ui-field">
-            <label class="ui-field__label" for="user-form-email"><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_common_label_email') }}</label>
-            <input id="user-form-email" type="email" name="email" value="{{ $user?->email }}" maxlength="255" required placeholder="{{ __('lf.LF_admin_placeholder_user_email') }}">
+            <label class="ui-field__label ui-field__label--tip" for="user-form-email"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_common_label_email') }}</span>
+                @if ($isOwnAccount)<x-info-tip :text="__('lf.LF_account_email_change_help')" />@endif</label>
+            <input id="user-form-email" type="email" name="email" value="{{ $user?->email }}" maxlength="255" required placeholder="{{ __('lf.LF_admin_placeholder_user_email') }}"
+                   @if ($isOwnAccount) @include('partials.account.email-confirm', ['email' => $user->email]) @endif>
         </div>
         <div class="ui-field">
             <label class="ui-field__label" for="user-form-phone">{{ __('lf.LF_common_label_phone') }}</label>
@@ -36,12 +39,13 @@
         </div>
         <div class="ui-field">
             <label class="ui-field__label ui-field__label--tip" for="user-form-role"><span><span class="ui-field__required" aria-hidden="true">*</span>{{ __('lf.LF_common_label_role') }}</span>
-                @if ($isOwnerAccount ?? false)<x-info-tip :text="__('lf.LF_admin_user_owner_role_help')" />@endif</label>
+                @if ($isOwnerAccount)<x-info-tip :text="__('lf.LF_admin_user_owner_role_help')" />
+                @elseif ($isOwnAccount)<x-info-tip :text="__('lf.LF_admin_user_error_role_self')" />@endif</label>
             <select id="user-form-role" name="role" required {!! $selectAttributes !!}>
                 @foreach (['customer_admin' => 'LF_common_role_admin_customer_admin', 'teacher' => 'LF_common_role_teacher_teacher', 'student' => 'LF_common_role_student_student'] as $value => $key)
-                    {{-- Only the owner grants the admin role; the owner keeps it (ADR-0033 D2). --}}
-                    @continue($value === 'customer_admin' && ! ($mayChooseAdmin ?? true))
-                    @continue($value !== 'customer_admin' && ($isOwnerAccount ?? false))
+                    {{-- Only the owner grants the admin role; the owner keeps it, and nobody changes their own role (ADR-0033 D2). --}}
+                    @continue($value === 'customer_admin' && ! $mayChooseAdmin)
+                    @continue($value !== $selectedRole && $isOwnAccount)
                     <option value="{{ $value }}" @selected($selectedRole === $value)>{{ __('lf.'.$key) }}</option>
                 @endforeach
             </select>

@@ -63,7 +63,8 @@
                         <div class="student-form-group">
                             <label class="student-form-label" for="student-email">{{ __('lf.LF_common_label_email') }}</label>
                             <input id="student-email" type="email" name="email" class="student-form-control"
-                                   value="{{ old('email', $user->email) }}" required>
+                                   value="{{ old('email', $user->email) }}" required aria-describedby="student-email-help">
+                            <small id="student-email-help" class="student-form-help">{{ __('lf.LF_account_email_change_help') }}</small>
                         </div>
 
                         <div class="student-form-group">
@@ -74,7 +75,7 @@
 
                         <div class="student-form-group">
                             <label class="student-form-label" for="student-date-of-birth">{{ __('lf.LF_common_label_date_of_birth') }}</label>
-                            <input id="student-date-of-birth" type="date" name="date_of_birth"
+                            <input id="student-date-of-birth" type="date" name="date_of_birth" max="{{ now()->format('Y-m-d') }}"
                                    class="student-form-control" value="{{ old('date_of_birth', $user->date_of_birth) }}">
                         </div>
 

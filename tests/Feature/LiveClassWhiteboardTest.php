@@ -212,7 +212,8 @@ class LiveClassWhiteboardTest extends TestCase
 
         $own = $this->liveSession($setup, 'Own', '2026-07-04 15:00:00', '2026-07-04 17:00:00', teacher: $setup['teacher']);
         DB::table('users')->where('id', $setup['teacher']->id)->update(['status' => 'inactive']);
-        $this->actingAs($setup['teacher']->fresh())->post(self::HOST."/teacher/live-sessions/{$own}/start")->assertForbidden();
+        $this->actingAs($setup['teacher']->fresh())->post(self::HOST."/teacher/live-sessions/{$own}/start")
+            ->assertRedirect(self::HOST.'/admin/login');
 
         $this->assertSame(['scheduled'], DB::table('core_liveclass_sessions')->whereIn('id', [$notMine, $windowed, $own])
             ->pluck('status')->unique()->values()->all());

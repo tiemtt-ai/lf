@@ -3,25 +3,29 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Services\AccountCommitments;
 use App\Services\TenantOwner;
+use App\Support\AccountRules;
 use App\Support\AuditLog;
+use App\Support\FormVersion;
+use App\Support\LikePattern;
 use App\Support\TenantContext;
+use App\Support\VerificationMail;
 use App\Support\XlsxDownload;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
-    private const ROLES = ['customer_admin', 'teacher', 'student'];
-
-    public function __construct(private readonly TenantOwner $owner) {}
+    public function __construct(
+        private readonly TenantOwner $owner,
+        private readonly AccountCommitments $commitments,
+    ) {}
 
     public function index(Request $request)
     {
@@ -30,7 +34,7 @@ class UserController extends Controller
 
         $roleCounts = DB::table('users')
             ->where('customer_id', $customerId)
-            ->whereIn('role', self::ROLES)
+            ->whereIn('role', AccountRules::ROLES)
             ->select('role', DB::raw('COUNT(*) as aggregate'))
             ->groupBy('role')
             ->pluck('aggregate', 'role');
@@ -53,6 +57,10 @@ class UserController extends Controller
             'manageableIds' => $users->getCollection()
                 ->filter(fn (object $user): bool => $this->owner->mayManage($request->user(), $user, $isOwner))
                 ->map(fn (object $user): int => (int) $user->id)->values()->all(),
+            // Named in the question before a teacher is locked: these classes need another teacher.
+            'classesOfTeacher' => $role === 'teacher'
+                ? $this->commitments->classesOf((int) $customerId, $users->getCollection()->map(fn (object $user): int => (int) $user->id)->all())
+                : collect(),
         ]);
     }
 
@@ -79,7 +87,7 @@ class UserController extends Controller
             $users->values()->map(fn (object $user, int $index) => [
                 $index + 1, $user->name, $user->email, $user->phone, XlsxDownload::date($user->date_of_birth),
                 $roleLabels[$user->role] ?? $user->role,
-                __('lf.LF_common_status_common_'.($user->status === 'active' ? 'active' : 'inactive')),
+                __($user->status === 'active' ? 'lf.LF_common_status_common_active' : 'lf.LF_admin_user_status_locked'),
                 XlsxDownload::dateTime($user->created_at),
             ]),
             __('lf.LF_export_file_users').'-'.$role,
@@ -91,10 +99,12 @@ class UserController extends Controller
     private function listFilters(Request $request): array
     {
         // Without a role the list opens on the first tab, Học viên.
-        $role = in_array($request->query('role'), self::ROLES, true) ? $request->query('role') : 'student';
+        $role = in_array($request->query('role'), AccountRules::ROLES, true) ? $request->query('role') : 'student';
         $status = in_array($request->query('status'), ['active', 'inactive'], true) ? $request->query('status') : null;
 
-        return [$role, trim((string) $request->query('keyword', '')), $status];
+        $keyword = $request->query('keyword');
+
+        return [$role, is_string($keyword) ? trim($keyword) : '', $status];
     }
 
     private function listQuery(?int $customerId, string $role, string $keyword, ?string $status)
@@ -103,11 +113,12 @@ class UserController extends Controller
             ->where('customer_id', $customerId)
             ->where('role', $role)
             ->when($keyword !== '', function ($query) use ($keyword): void {
-                $query->where(function ($query) use ($keyword): void {
+                $like = LikePattern::contains($keyword);
+                $query->where(function ($query) use ($like): void {
                     $query
-                        ->where('name', 'like', '%'.$keyword.'%')
-                        ->orWhere('email', 'like', '%'.$keyword.'%')
-                        ->orWhere('phone', 'like', '%'.$keyword.'%');
+                        ->where('name', 'like', $like)
+                        ->orWhere('email', 'like', $like)
+                        ->orWhere('phone', 'like', $like);
                 });
             })
             ->when($status, fn ($query) => $query->where('status', $status))
@@ -117,29 +128,31 @@ class UserController extends Controller
 
     public function create(Request $request)
     {
-        $role = in_array($request->query('role'), ['customer_admin', 'teacher', 'student'], true)
+        $role = in_array($request->query('role'), AccountRules::ROLES, true)
             ? $request->query('role')
-            : 'customer_admin';
+            : 'student';
         $isOwner = $this->owner->is($request->user());
         abort_if($role === 'customer_admin' && ! $isOwner, 403, __('lf.LF_admin_user_error_owner_only'));
 
-        // The users list opens this form as a UI Kit popup (XHR); the full page stays for direct visits.
-        return view($request->ajax() ? 'admin.users.dialog' : 'admin.users.create', [
-            'role' => $role, 'user' => null, 'mayChooseAdmin' => $isOwner, 'isOwnerAccount' => false,
+        // The form is a popup of the users list (XHR); a direct visit lands on the list.
+        if (! $request->ajax()) {
+            return $this->toList($role);
+        }
+
+        return view('admin.users.dialog', [
+            'role' => $role, 'user' => null, 'mayChooseAdmin' => $isOwner, 'isOwnerAccount' => false, 'isOwnAccount' => false,
         ]);
     }
 
     public function store(Request $request)
     {
+        AccountRules::normalize($request);
         $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'date_of_birth' => ['nullable', 'date'],
-            'gender' => ['nullable', 'in:male,female,other'],
-            'password' => ['required', 'confirmed', 'min:8'],
-            'role' => ['required', 'in:customer_admin,teacher,student'],
-        ]);
+            ...AccountRules::profile(),
+            'email' => AccountRules::email(),
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
+            'role' => ['required', 'in:'.implode(',', AccountRules::ROLES)],
+        ], AccountRules::messages());
 
         $customerId = TenantContext::customerId();
         $this->ensureMayGrantAdmin($request, null);
@@ -173,16 +186,7 @@ class UserController extends Controller
             $this->owner->id($customerId);
         });
 
-        if ($request->expectsJson()) {
-            $message = __('lf.LF_admin_user_message_created');
-            session()->flash('success', $message);
-
-            return response()->json(['message' => $message, 'redirect' => route('admin.users.index', ['role' => $request->role])], 201);
-        }
-
-        return redirect()
-            ->route('admin.users.index')
-            ->with('success', 'User created successfully.');
+        return $this->saved($request, __('lf.LF_admin_user_message_created'), $request->role, 201);
     }
 
     public function edit(Request $request, $id)
@@ -194,9 +198,14 @@ class UserController extends Controller
 
         abort_if(! $user, 404);
         $this->ensureMayManage($request, $user);
+        if (! $request->ajax()) {
+            return $this->toList($user->role);
+        }
 
-        return view($request->ajax() ? 'admin.users.dialog' : 'admin.users.edit', [
+        return view('admin.users.dialog', [
             'user' => $user, 'role' => $user->role,
+            'formVersion' => FormVersion::of($this->formFields($user)),
+            'isOwnAccount' => (int) $user->id === (int) $request->user()->id,
             'mayChooseAdmin' => $this->owner->is($request->user()) || $user->role === 'customer_admin',
             // The owner is never demoted, not even by themself.
             'isOwnerAccount' => $this->owner->id((int) $user->customer_id) === (int) $user->id,
@@ -224,22 +233,17 @@ class UserController extends Controller
             return $this->resetPassword($request, $id);
         }
 
-        $request->validate([
-            'name' => ['required'],
-            'email' => [
-                'required',
-                'email',
-                Rule::unique('users', 'email')->ignore($id),
-            ],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'date_of_birth' => ['nullable', 'date'],
-            'gender' => ['nullable', 'in:male,female,other'],
-            'role' => ['required', 'in:customer_admin,teacher,student'],
-        ]);
+        AccountRules::normalize($request);
+        $validated = $request->validate([
+            ...AccountRules::profile(),
+            'email' => AccountRules::email((int) $id),
+            'role' => ['required', 'in:'.implode(',', AccountRules::ROLES)],
+        ], AccountRules::messages());
 
         $customerId = TenantContext::customerId();
+        $isOwnAccount = (int) $id === (int) $request->user()->id;
 
-        $result = DB::transaction(function () use ($request, $id, $customerId): array {
+        $emailChanged = DB::transaction(function () use ($request, $validated, $id, $customerId, $isOwnAccount): bool {
             $this->lockTenant($customerId);
 
             $user = DB::table('users')
@@ -250,33 +254,35 @@ class UserController extends Controller
 
             abort_if(! $user, 404);
             $this->ensureMayManage($request, $user);
-            $this->ensureMayGrantAdmin($request, $user);
-
-            if ($request->role !== 'customer_admin' && $this->owner->id($customerId) === (int) $user->id) {
-                return ['blocked' => 'owner', 'email_changed' => false];
+            if (FormVersion::isStale($request->input(FormVersion::FIELD), $this->formFields($user))) {
+                throw ValidationException::withMessages([FormVersion::FIELD => __('lf.LF_admin_user_error_stale')]);
             }
-
-            if (
-                $request->role !== 'customer_admin'
-                && $this->isLastActiveCustomerAdmin($user, $customerId)
-            ) {
-                return ['blocked' => true, 'email_changed' => false];
+            $this->ensureMayGrantAdmin($request, $user);
+            if ($validated['role'] !== $user->role) {
+                $this->ensureMayLeaveRole($user, $customerId, $isOwnAccount);
             }
 
             $before = $this->auditFields($user);
-            $emailChanged = $request->email !== $user->email;
+            // An address stored in capitals before every form lower-cased it is still the same address.
+            $emailChanged = $validated['email'] !== mb_strtolower((string) $user->email);
             $attributes = [
-                'name' => $request->name,
-                'email' => $request->email,
-                'phone' => $request->phone,
-                'date_of_birth' => $request->date_of_birth,
-                'gender' => $request->gender,
-                'role' => $request->role,
-                'email_verified_at' => $emailChanged ? null : $user->email_verified_at,
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'phone' => $validated['phone'] ?? null,
+                'date_of_birth' => $validated['date_of_birth'] ?? null,
+                'gender' => $validated['gender'] ?? null,
+                'role' => $validated['role'],
+                // An admin vouches for the email they give somebody else (as when the account is created); their own new
+                // email has to be verified.
+                'email_verified_at' => match (true) {
+                    ! $emailChanged => $user->email_verified_at,
+                    $isOwnAccount => null,
+                    default => now(),
+                },
                 'updated_at' => now(),
             ];
             // The permission group only means something for a teacher (saas_teacher_permission_groups § Column On users).
-            if ($request->role !== 'teacher') {
+            if ($validated['role'] !== 'teacher') {
                 $attributes['teacher_permission_group_id'] = null;
             }
 
@@ -289,7 +295,6 @@ class UserController extends Controller
                 ->where('id', $id)
                 ->where('customer_id', $customerId)
                 ->first();
-            $after = $this->auditFields($updatedUser);
 
             AuditLog::record(
                 $request,
@@ -297,7 +302,7 @@ class UserController extends Controller
                 'user.updated',
                 (int) $id,
                 $before,
-                $after
+                $this->auditFields($updatedUser)
             );
 
             if ($user->role !== $updatedUser->role) {
@@ -311,43 +316,19 @@ class UserController extends Controller
                 );
             }
 
-            return ['blocked' => false, 'email_changed' => $emailChanged];
+            return $emailChanged;
         });
 
-        if ($result['blocked'] === 'owner') {
-            return $this->roleError($request, __('lf.LF_admin_user_error_owner_demote'));
+        if ($emailChanged && $isOwnAccount) {
+            $status = VerificationMail::sendAfterChange((int) $customerId, (int) $id);
+            session()->flash('status', $status);
+
+            return $request->expectsJson()
+                ? response()->json(['message' => __('lf.LF_admin_user_message_updated'), 'redirect' => route('verification.notice')])
+                : redirect()->route('verification.notice');
         }
 
-        if ($result['blocked'] && $request->expectsJson()) {
-            return response()->json(['message' => 'The given data was invalid.', 'errors' => ['role' => [__('lf.LF_admin_user_error_last_admin')]]], 422);
-        }
-
-        if ($result['blocked']) {
-            return back()
-                ->withErrors(['role' => 'This tenant must have at least one active customer admin.'])
-                ->withInput();
-        }
-
-        if ($result['email_changed']) {
-            $updatedUser = User::query()
-                ->where('customer_id', $customerId)
-                ->findOrFail($id);
-
-            if ($updatedUser instanceof MustVerifyEmail) {
-                $updatedUser->sendEmailVerificationNotification();
-            }
-        }
-
-        if ($request->expectsJson()) {
-            $message = __('lf.LF_admin_user_message_updated');
-            session()->flash('success', $message);
-
-            return response()->json(['message' => $message, 'redirect' => route('admin.users.index', ['role' => $request->role])]);
-        }
-
-        return redirect()
-            ->route('admin.users.edit', $id)
-            ->with('success', 'User updated successfully.');
+        return $this->saved($request, __('lf.LF_admin_user_message_updated'), $validated['role']);
     }
 
     private function resetPassword(Request $request, $id)
@@ -367,7 +348,7 @@ class UserController extends Controller
         if ($isOwnAccount) {
             $passwordRules[] = function (string $attribute, mixed $value, \Closure $fail) use ($user): void {
                 if (Hash::check($value, $user->password)) {
-                    $fail('The new password must be different from the current password.');
+                    $fail(__('lf.LF_account_error_password_same'));
                 }
             };
         }
@@ -402,6 +383,9 @@ class UserController extends Controller
                 ->where('customer_id', $customerId)
                 ->update([
                     'password' => Hash::make($validated['password']),
+                    // With the new password every open session of the account ends (AuthenticateSession); this ends
+                    // the remembered ones.
+                    'remember_token' => Str::random(60),
                     'updated_at' => now(),
                 ]);
 
@@ -437,23 +421,16 @@ class UserController extends Controller
                 ->with('status', __('lf.LF_auth_message_password_changed_login_again'));
         }
 
-        if ($request->expectsJson()) {
-            $message = __('lf.LF_admin_user_message_password_reset');
-            session()->flash('success', $message);
-
-            return response()->json(['message' => $message, 'redirect' => route('admin.users.index', ['role' => $user->role])]);
-        }
-
-        return redirect()
-            ->route('admin.users.edit', $id)
-            ->with('success', 'Password updated successfully.');
+        return $this->saved($request, __('lf.LF_admin_user_message_password_reset'), $user->role);
     }
 
+    /** Locks or unlocks an account. The wanted status is sent, so a page left open never turns the switch the wrong way. */
     public function toggleStatus(Request $request, $id)
     {
+        $status = $request->validate(['status' => ['required', 'in:active,inactive']])['status'];
         $customerId = TenantContext::customerId();
 
-        $blocked = DB::transaction(function () use ($request, $id, $customerId): bool {
+        $error = DB::transaction(function () use ($request, $id, $customerId, $status): ?string {
             $this->lockTenant($customerId);
 
             $user = DB::table('users')
@@ -465,22 +442,26 @@ class UserController extends Controller
             abort_if(! $user, 404);
             $this->ensureMayManage($request, $user);
 
-            $newStatus = $user->status === 'active'
-                ? 'inactive'
-                : 'active';
-
-            if (
-                $newStatus === 'inactive'
-                && ($this->isLastActiveCustomerAdmin($user, $customerId) || $this->owner->id($customerId) === (int) $user->id)
-            ) {
-                return true;
+            if ($user->status === $status) {
+                return null;
+            }
+            if ($status === 'inactive') {
+                $error = match (true) {
+                    $this->owner->id($customerId) === (int) $user->id => 'LF_admin_user_error_lock_owner',
+                    (int) $user->id === (int) $request->user()->id => 'LF_admin_user_error_lock_self',
+                    $this->isLastActiveCustomerAdmin($user, $customerId) => 'LF_admin_user_error_last_admin',
+                    default => null,
+                };
+                if ($error !== null) {
+                    return $error;
+                }
             }
 
             DB::table('users')
                 ->where('id', $id)
                 ->where('customer_id', $customerId)
                 ->update([
-                    'status' => $newStatus,
+                    'status' => $status,
                     'updated_at' => now(),
                 ]);
 
@@ -490,19 +471,15 @@ class UserController extends Controller
                 'user.status_toggled',
                 (int) $id,
                 ['status' => $user->status],
-                ['status' => $newStatus]
+                ['status' => $status]
             );
 
-            return false;
+            return null;
         });
 
-        if ($blocked) {
-            return back()
-                ->withErrors(['status' => 'This tenant must have at least one active customer admin.']);
-        }
-
-        return back()
-            ->with('success', 'Status updated.');
+        return $error !== null
+            ? back()->withErrors(['status' => __('lf.'.$error)])
+            : back()->with('success', __($status === 'active' ? 'lf.LF_admin_user_message_unlocked' : 'lf.LF_admin_user_message_locked'));
     }
 
     /** Hands the owner role to another active admin (ADR-0033 D2): the owner only, after a confirmation. */
@@ -513,6 +490,8 @@ class UserController extends Controller
 
         $done = DB::transaction(function () use ($request, $id, $customerId): bool {
             $this->lockTenant($customerId);
+            // Asked again under the lock: two transfers sent together must not both run as the owner.
+            abort_unless($this->owner->is($request->user()), 403, __('lf.LF_admin_user_error_owner_only'));
 
             return $this->owner->transfer($request, $customerId, (int) $id);
         });
@@ -537,11 +516,53 @@ class UserController extends Controller
         }
     }
 
-    private function roleError(Request $request, string $message)
+    /**
+     * The owner stays an admin, nobody changes their own role, and an account still tied to classes or enrollments keeps
+     * the role those need.
+     */
+    private function ensureMayLeaveRole(object $user, int $customerId, bool $isOwnAccount): void
     {
+        $message = match (true) {
+            $this->owner->id($customerId) === (int) $user->id => __('lf.LF_admin_user_error_owner_demote'),
+            $isOwnAccount => __('lf.LF_admin_user_error_role_self'),
+            $this->isLastActiveCustomerAdmin($user, $customerId) => __('lf.LF_admin_user_error_last_admin'),
+            default => null,
+        };
+        if ($message === null && $user->role === 'teacher') {
+            $classes = $this->commitments->classesOf($customerId, [(int) $user->id])->get((int) $user->id, []);
+            $message = $classes === [] ? null : __('lf.LF_admin_user_error_role_has_classes', ['classes' => AccountCommitments::sentence($classes)]);
+        }
+        if ($message === null && $user->role === 'student') {
+            $courses = $this->commitments->enrollmentsOf($customerId, (int) $user->id);
+            $message = $courses === [] ? null : __('lf.LF_admin_user_error_role_has_enrollments', ['courses' => AccountCommitments::sentence($courses)]);
+        }
+        if ($message !== null) {
+            throw ValidationException::withMessages(['role' => $message]);
+        }
+    }
+
+    private function toList(string $role)
+    {
+        return redirect()->route('admin.users.index', ['role' => $role]);
+    }
+
+    /** The popup follows the redirect; both ways land on the account's tab with the message. */
+    private function saved(Request $request, string $message, string $role, int $code = 200)
+    {
+        session()->flash('success', $message);
+
         return $request->expectsJson()
-            ? response()->json(['message' => 'The given data was invalid.', 'errors' => ['role' => [$message]]], 422)
-            : back()->withErrors(['role' => $message])->withInput();
+            ? response()->json(['message' => $message, 'redirect' => route('admin.users.index', ['role' => $role])], $code)
+            : $this->toList($role);
+    }
+
+    /** @return array<string, mixed> what the edit popup shows and saves */
+    private function formFields(object $user): array
+    {
+        return [
+            'name' => $user->name, 'email' => $user->email, 'phone' => $user->phone,
+            'date_of_birth' => $user->date_of_birth, 'gender' => $user->gender, 'role' => $user->role,
+        ];
     }
 
     private function lockTenant(?int $customerId): void

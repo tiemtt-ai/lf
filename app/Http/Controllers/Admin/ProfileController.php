@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AccountRules;
 use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -36,12 +37,7 @@ class ProfileController extends Controller
             404
         );
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'date_of_birth' => ['nullable', 'date'],
-            'gender' => ['nullable', 'in:male,female,other'],
-        ]);
+        $validated = $request->validate(AccountRules::profile(), AccountRules::messages());
 
         DB::transaction(function () use ($validated, $userId, $customerId): void {
             $user = DB::table('users')
@@ -97,7 +93,7 @@ class ProfileController extends Controller
                 'confirmed',
                 function (string $attribute, mixed $value, Closure $fail) use ($user): void {
                     if (Hash::check($value, $user->password)) {
-                        $fail('The new password must be different from the current password.');
+                        $fail(__('lf.LF_account_error_password_same'));
                     }
                 },
             ],

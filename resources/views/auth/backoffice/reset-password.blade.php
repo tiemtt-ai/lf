@@ -1,4 +1,4 @@
-<x-auth-layout>
+<x-auth-layout :title="__('lf.LF_auth_reset_title')">
     <section class="auth-login-card auth-forgot-card" aria-labelledby="reset-password-title">
         <div class="auth-page-heading">
             <h1 id="reset-password-title">{{ __('lf.LF_auth_reset_title') }}</h1>
@@ -30,7 +30,7 @@
                         <svg x-show="visible" x-cloak viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 6.15A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a15 15 0 0 1-2.1 2.75M6.2 6.2C3.8 7.85 2.5 12 2.5 12s3.5 6 9.5 6a9.8 9.8 0 0 0 3.15-.52M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
                     </button>
                 </div>
-                <p id="reset-password-help" class="auth-field-help">{{ __('lf.LF_profile_help_new_password') }}</p>
+                <p id="reset-password-help" class="auth-field-help">{{ __('lf.LF_auth_password_help') }}</p>
                 <x-input-error :messages="$errors->get('password')" class="auth-error" />
             </div>
 

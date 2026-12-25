@@ -8,7 +8,7 @@ use App\Services\MediaShareService;
 use App\Services\MediaStorageResidueSweeper;
 use App\Services\MediaThumbnailPresenter;
 use App\Services\ShareRecipients;
-use App\Services\UserAvatarService;
+use App\Support\ManagedMedia;
 use App\Support\TenantContext;
 use App\Support\UploadLimit;
 use Illuminate\Http\JsonResponse;
@@ -556,8 +556,8 @@ class MediaFileController extends Controller
             })
             ->where('media_files.customer_id', $customerId)
             ->where('media_files.status', '!=', 'deleted')
-            // Ảnh đại diện is managed on the profile page only, never in the library or its pickers (ADR-0044 D4.2).
-            ->where(fn ($query) => UserAvatarService::excludeFrom($query, $customerId))
+            // A profile photo or the tenant logo is managed on its own page only (ADR-0044 D4.2, ADR-0045 D2.4).
+            ->where(fn ($query) => ManagedMedia::excludeFrom($query, $customerId))
             ->when($teacherId !== null, fn ($query) => $query->whereIn('media_files.id', $this->shares->visibleToTeacher($customerId, $teacherId)->select('media_files.id')))
             ->when($teacherId !== null && $source === 'mine', fn ($query) => $query->where('media_files.uploaded_by', $teacherId))
             ->when($teacherId !== null && $source === 'shared', fn ($query) => $query->where('media_files.uploaded_by', '!=', $teacherId))
@@ -932,7 +932,7 @@ class MediaFileController extends Controller
             ->where('customer_id', $customerId)
             ->where('status', 'active')
             ->whereNotNull('owner_type')
-            ->where('owner_type', '!=', UserAvatarService::OWNER_TYPE)
+            ->whereNotIn('owner_type', ManagedMedia::OWNER_TYPES)
             ->distinct()
             ->pluck('owner_type')
             ->map(fn (string $ownerType): string => $this->logicalOwnerType($ownerType))
@@ -966,7 +966,7 @@ class MediaFileController extends Controller
         $counts = DB::table('media_files')
             ->where('customer_id', $customerId)
             ->where('status', '!=', 'deleted')
-            ->where(fn ($query) => UserAvatarService::excludeFrom($query, $customerId))
+            ->where(fn ($query) => ManagedMedia::excludeFrom($query, $customerId))
             ->when($teacherId !== null, fn ($query) => $query->whereIn('id', $this->shares->visibleToTeacher($customerId, $teacherId)->select('media_files.id')))
             ->select('file_type', DB::raw('COUNT(*) as aggregate'))
             ->groupBy('file_type')
@@ -999,7 +999,7 @@ class MediaFileController extends Controller
         $customerId = $this->customerId();
         $teacherId = $this->teacherId();
         $visible = DB::table('media_files')->where('customer_id', $customerId)->where('id', $id)->where('status', 'ready')
-            ->where(fn ($query) => UserAvatarService::excludeFrom($query, $customerId))
+            ->where(fn ($query) => ManagedMedia::excludeFrom($query, $customerId))
             ->when($teacherId !== null, fn ($query) => $query->whereIn('id', $this->shares->visibleToTeacher($customerId, $teacherId)->select('media_files.id')))
             ->exists();
         abort_unless($visible, 404);

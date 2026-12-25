@@ -262,6 +262,10 @@ export function initUiKitSelect(select) {
         input.setCustomValidity(select.validationMessage);
         input.reportValidity();
     };
+    // A form reset puts the select back without a change event; the shown text follows once the browser has done it.
+    const form = select.form ?? null;
+    const onReset = () => setTimeout(() => { close(); render(); }, 0);
+    form?.addEventListener?.('reset', onReset);
     input.disabled = select.disabled;
     input.addEventListener('click', open);
     input.addEventListener('input', onInput);
@@ -275,6 +279,7 @@ export function initUiKitSelect(select) {
     render();
     const instance = { destroy() {
         document.removeEventListener('click', onOutside);
+        form?.removeEventListener?.('reset', onReset);
         select.removeEventListener('change', onChange);
         select.removeEventListener('invalid', onInvalid);
         if (label) label.htmlFor = previousLabelFor;

@@ -12,7 +12,7 @@
 @section('content')
 @php
     $hasActiveFilters = $keyword !== '' || $status;
-    // Tab order: Học viên, Giáo viên, Quản trị khách hàng (Owner 2026-11-18).
+    // Tab order: Học viên, Giáo viên, Quản trị viên (Owner 2026-11-18).
     $roleLabels = [
         'student' => __('lf.LF_common_role_student_student'),
         'teacher' => __('lf.LF_common_role_teacher_teacher'),
@@ -41,7 +41,7 @@
     <x-ui-list-head :title="__('lf.LF_admin_user_index_heading')" :text="__('lf.LF_admin_user_index_description')" />
 
     {{-- Page tabs sit above the card, like the Template tabs (Owner 2026-11-18). --}}
-    <nav class="course-template-tabs" data-ui-live-region="tabs" aria-label="{{ __('lf.LF_admin_user_role_navigation') }}">
+    <nav class="course-template-tabs ui-slide-tabs" data-ui-live-region="tabs" aria-label="{{ __('lf.LF_admin_user_role_navigation') }}">
         @foreach ($roleLabels as $roleKey => $label)
             <a href="{{ route('admin.users.index', array_filter(['role' => $roleKey, 'keyword' => $keyword, 'status' => $status])) }}"
                @class(['course-template-tab', 'cursor-interaction', 'is-active' => $role === $roleKey])
@@ -70,7 +70,7 @@
                     <select id="status" name="status" {!! $selectAttributes !!}>
                         <option value="">{{ __('lf.LF_admin_user_status_filter_all') }}</option>
                         <option value="active" @selected($status === 'active')>{{ __('lf.LF_common_status_common_active') }}</option>
-                        <option value="inactive" @selected($status === 'inactive')>{{ __('lf.LF_common_status_common_inactive') }}</option>
+                        <option value="inactive" @selected($status === 'inactive')>{{ __('lf.LF_admin_user_status_locked') }}</option>
                     </select>
                 </div>
 
@@ -103,14 +103,14 @@
         </div>
 
         <div class="mk-table-scroll" data-ui-live-region="table" role="region" aria-label="{{ $roleLabels[$role] }}" tabindex="0">
-            <table aria-labelledby="admin-page-title">
+            <table @class(['ui-user-list', 'ui-user-list--admins' => $role === 'customer_admin']) aria-labelledby="admin-page-title">
                 <colgroup>
                     <col class="mk-col-sequence">
                     <col>
-                    <col>
-                    <col class="mk-col-parent">
+                    <col class="ui-user-list__email">
+                    <col class="ui-user-list__phone">
                     <col class="mk-col-status">
-                    <col class="mk-col-action">
+                    <col class="ui-user-list__actions">
                 </colgroup>
                 <thead>
                 <tr>
@@ -133,11 +133,16 @@
                                 @endif
                             </span>
                         </td>
-                        <td class="mk-text-cell mk-text-cell--nowrap" data-label="{{ __('lf.LF_common_label_email') }}">{{ $user->email }}</td>
+                        <td class="mk-text-cell" data-label="{{ __('lf.LF_common_label_email') }}">
+                            <span class="ui-user-list__address">{{ $user->email }}</span>
+                            @if ($user->email_verified_at === null)
+                                <span class="ui-status ui-status--inactive">{{ __('lf.LF_admin_user_unverified') }}</span>
+                            @endif
+                        </td>
                         <td @class(['mk-text-cell', 'mk-text-cell--nowrap', 'mk-na' => ! $user->phone]) data-label="{{ __('lf.LF_common_label_phone') }}">{{ $user->phone ?: '-' }}</td>
                         <td class="ux-action-cell" data-label="{{ __('lf.LF_common_label_common_status') }}">
                             <span @class(['ui-status', 'ui-status--active' => $user->status === 'active', 'ui-status--archived' => $user->status !== 'active'])>
-                                {{ $user->status === 'active' ? __('lf.LF_common_status_common_active') : __('lf.LF_common_status_common_inactive') }}
+                                {{ $user->status === 'active' ? __('lf.LF_common_status_common_active') : __('lf.LF_admin_user_status_locked') }}
                             </span>
                         </td>
                         <td class="ux-action-cell" data-label="{{ __('lf.table_actions') }}">
@@ -155,8 +160,33 @@
                             <button type="button" class="ux-row-edit cursor-interaction" data-ui-dialog-form-open aria-haspopup="dialog"
                                     data-url="{{ route('admin.users.password.edit', $user->id) }}"
                                     aria-label="{{ __('lf.LF_admin_user_action_reset_password') }}: {{ $user->name }}" data-tooltip="{{ __('lf.LF_admin_user_action_reset_password') }}">
-                                <x-backend-icon name="lock" class="ui-icon" />
+                                <x-backend-icon name="key-round" class="ui-icon" />
                             </button>
+                            @if ((int) $user->id === (int) auth()->id())
+                                <span class="ux-row-edit is-disabled" tabindex="0" role="img" aria-label="{{ __('lf.LF_admin_user_error_lock_self') }}" data-tooltip="{{ __('lf.LF_admin_user_error_lock_self') }}" data-tooltip-align="end">
+                                    <x-backend-icon name="lock" class="ui-icon" />
+                                </span>
+                            @else
+                                @php
+                                    $locked = $user->status !== 'active';
+                                    $lockLabel = __($locked ? 'lf.LF_admin_user_action_unlock' : 'lf.LF_admin_user_action_lock');
+                                    $lockConfirm = __($locked ? 'lf.LF_admin_user_unlock_confirm' : 'lf.LF_admin_user_lock_confirm', ['name' => $user->name]);
+                                    $classes = $locked ? [] : $classesOfTeacher->get((int) $user->id, []);
+                                    if ($classes !== []) {
+                                        $lockConfirm .= ' '.__('lf.LF_admin_user_lock_classes', ['classes' => \App\Services\AccountCommitments::sentence($classes)]);
+                                    }
+                                @endphp
+                                <form method="POST" class="ui-cohort-row-form" action="{{ route('admin.users.toggle-status', $user->id) }}"
+                                      data-lf-confirm="{{ $lockConfirm }}" data-lf-confirm-title="{{ $lockLabel }}"
+                                      data-lf-confirm-label="{{ $lockLabel }}" @unless ($locked) data-lf-confirm-tone="danger" @endunless>
+                                    @csrf
+                                    <input type="hidden" name="status" value="{{ $locked ? 'active' : 'inactive' }}">
+                                    <button type="submit" class="ux-row-edit cursor-interaction"
+                                            aria-label="{{ $lockLabel }}: {{ $user->name }}" data-tooltip="{{ $lockLabel }}" data-tooltip-align="end">
+                                        <x-backend-icon :name="$locked ? 'lock-open' : 'lock'" class="ui-icon" />
+                                    </button>
+                                </form>
+                            @endif
                             @if ($isOwner && $user->role === 'customer_admin' && $user->status === 'active' && (int) $user->id !== $ownerId)
                                 <form method="POST" class="ui-cohort-row-form" action="{{ route('admin.users.transfer-ownership', $user->id) }}"
                                       data-lf-confirm="{{ __('lf.LF_admin_user_owner_transfer_confirm', ['name' => $user->name]) }}"

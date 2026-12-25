@@ -20,16 +20,19 @@ use App\Services\Ai\UnavailableEmbeddingProvider;
 use App\Services\Ai\UnavailableVectorStore;
 use App\Services\Ai\UnavailableVisionInterpretationProvider;
 use App\Services\TeacherPermissions;
+use App\Services\TenantLogoService;
 use App\Services\UserAvatarService;
+use App\Support\AccountMail;
 use App\Support\LoginDoor;
+use App\Support\TenantAddress;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -42,6 +45,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // One per request: the header and the profile page ask for the same avatar link (ADR-0044).
         $this->app->scoped(UserAvatarService::class);
+        // One per request: a page shows the tenant's logo in several places (ADR-0045).
+        $this->app->scoped(TenantLogoService::class);
 
         // AI provider execution gate — LF-AI § "Provider execution gate".
         //
@@ -93,45 +98,29 @@ class AppServiceProvider extends ServiceProvider
         // ADR-0033 D6: buttons and menu entries ask the same check point as the routes (`teacher.may`).
         Blade::if('teacherMay', fn (string ...$keys): bool => app(TeacherPermissions::class)->may(auth()->user(), ...$keys));
 
+        // Per account and address, per account from anywhere, and per address (a school shares one, so it is wide).
         RateLimiter::for('password-reset', function (Request $request) {
-            $email = Str::lower((string) $request->input('email'));
-            $host = Str::lower($request->getHost());
-            $baseDomain = Str::lower((string) config('app.base_domain'));
+            $account = Str::lower($request->getHost().'|'.(string) $request->input('email'));
+            $answer = fn () => back()->withInput($request->only('email'))->withErrors(['email' => __('passwords.throttled')]);
 
-            $customer = DB::table('saas_customers')
-                ->where('custom_domain', $host)
-                ->where('status', 'active')
-                ->first(['id']);
-
-            if (! $customer && str_ends_with($host, '.'.$baseDomain)) {
-                $subdomain = substr($host, 0, -strlen('.'.$baseDomain));
-
-                $customer = DB::table('saas_customers')
-                    ->where('subdomain', $subdomain)
-                    ->where('status', 'active')
-                    ->first(['id']);
-            }
-
-            $key = implode('|', [
-                $customer?->id ?? 'no-tenant',
-                $email,
-                $request->ip(),
-            ]);
-
-            return Limit::perMinute(5)->by(hash('sha256', $key));
+            return [
+                Limit::perMinute(5)->by(hash('sha256', $account.'|'.$request->ip()))->response($answer),
+                Limit::perHour(10)->by(hash('sha256', $account))->response($answer),
+                Limit::perMinute(30)->by('ip|'.$request->ip())->response($answer),
+            ];
         });
 
-        ResetPassword::createUrlUsing(function (object $notifiable, string $token): string {
-            $parameters = [
-                'token' => $token,
-                'email' => $notifiable->getEmailForPasswordReset(),
-            ];
-
+        ResetPassword::toMailUsing(function (object $notifiable, string $token) {
             // The reset page opens in the door of the account's role (ADR-0043 D5).
             $route = LoginDoor::isBackofficeRole($notifiable->role) ? 'admin.password.reset' : 'password.reset';
 
-            return url(route($route, $parameters, false));
+            return AccountMail::resetPassword($notifiable, url(route($route, [
+                'token' => $token,
+                'email' => $notifiable->getEmailForPasswordReset(),
+            ], false)));
         });
+
+        VerifyEmail::toMailUsing(fn (object $notifiable, string $url) => AccountMail::verify($notifiable, $url));
 
         VerifyEmail::createUrlUsing(function (object $notifiable): string {
             $customer = DB::table('saas_customers')
@@ -140,14 +129,10 @@ class AppServiceProvider extends ServiceProvider
 
             abort_if(! $customer, 404);
 
-            $host = $customer->custom_domain
-                ?: $customer->subdomain.'.'.config('app.base_domain');
-            $port = parse_url(config('app.url'), PHP_URL_PORT);
-            $rootUrl = config('app.tenant_scheme', 'https').'://'.$host.($port ? ':'.$port : '');
-
-            $url = clone URL::getFacadeRoot();
-            $url->forceRootUrl($rootUrl);
-            $url->forceScheme(config('app.tenant_scheme', 'https'));
+            // A generator of its own: the shared one keeps the host of the page once it has made a link, and a registration
+            // is made on the root domain while its link belongs to the tenant.
+            $url = new UrlGenerator(app('router')->getRoutes(), Request::create(TenantAddress::url($customer)));
+            $url->setKeyResolver(fn (): array => [config('app.key'), ...(config('app.previous_keys') ?? [])]);
 
             return $url->temporarySignedRoute(
                 'verification.verify',

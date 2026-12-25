@@ -3,18 +3,17 @@
 namespace App\Services;
 
 use App\Models\User;
-use Illuminate\Database\Query\Builder;
+use App\Support\CleanImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
-use Imagick;
 use Throwable;
 
 /**
  * Ảnh đại diện (ADR-0044): at most one image per account, held by a media_file_usages row `avatar` / `avatar_image`
  * with owner_id = users.id. Media Domain owns the file and its delivery; this service checks that only the owner changes
- * it. Upload only (D3), private (D4): never listed in the Media library or its pickers. Removing or replacing it deletes
+ * it. Upload only (D3), private (D4): never listed in the Media library or its pickers (App\Support\ManagedMedia). Removing or replacing it deletes
  * the old file (D7.1), an intended exception to "Media is never deleted on its own", as the photo is personal.
  */
 final class UserAvatarService
@@ -145,25 +144,6 @@ final class UserAvatarService
         }
     }
 
-    /**
-     * Keeps avatar files out of a media_files query (D4.2): the Media library, its counts and pickers. `$column` is the
-     * media_files id column of that query.
-     */
-    public static function excludeFrom(Builder $query, int $customerId, string $column = 'media_files.id'): Builder
-    {
-        return $query->whereNotExists(fn (Builder $avatar) => $avatar->selectRaw('1')->from('media_file_usages as avatar_usage')
-            ->whereColumn('avatar_usage.media_file_id', $column)
-            ->where('avatar_usage.customer_id', $customerId)
-            ->where('avatar_usage.owner_type', self::OWNER_TYPE));
-    }
-
-    /** Whether this Media is someone's avatar: it may not be attached anywhere else. */
-    public static function isAvatar(int $customerId, int $mediaFileId): bool
-    {
-        return DB::table('media_file_usages')->where('customer_id', $customerId)->where('media_file_id', $mediaFileId)
-            ->where('owner_type', self::OWNER_TYPE)->exists();
-    }
-
     /** @return list<int> the media files let go (every one but $keep) */
     private function detach(int $customerId, int $userId, ?int $keep = null): array
     {
@@ -201,44 +181,12 @@ final class UserAvatarService
         unset($this->urls[$customerId.':'.$userId]);
     }
 
-    /** The upright image without metadata, as JPEG for HEIC and in its own format otherwise, in a temporary file. */
     private function normalized(UploadedFile $file, string $extension): UploadedFile
     {
-        $heic = in_array($extension, ['heic', 'heif'], true);
-        $format = match (true) {
-            $heic, in_array($extension, ['jpg', 'jpeg'], true) => 'jpeg',
-            default => $extension,
-        };
-        if (! class_exists(Imagick::class)) {
-            // A server without Imagick cannot read HEIC; the other three go to Media as they came.
-            if ($heic) {
-                throw ValidationException::withMessages(['avatar' => __('lf.LF_avatar_error_heic')]);
-            }
-            $path = tempnam(sys_get_temp_dir(), 'lf-avatar-');
-            copy($file->getRealPath(), $path);
-
-            return new UploadedFile($path, $file->getClientOriginalName(), $file->getMimeType(), null, true);
-        }
         try {
-            $image = new Imagick($file->getRealPath());
-            if ($image->getNumberImages() > 1) {
-                $image->setIteratorIndex(0);
-                $image = $image->getImage();
-            }
-            $image->autoOrient();
-            $image->stripImage();
-            $image->setImageFormat($format);
-            if ($format === 'jpeg') {
-                $image->setImageCompressionQuality(90);
-            }
-            $path = tempnam(sys_get_temp_dir(), 'lf-avatar-');
-            $image->writeImage($format.':'.$path);
-            $image->clear();
+            return CleanImage::from($file, $extension);
         } catch (Throwable) {
-            throw ValidationException::withMessages(['avatar' => __($heic ? 'lf.LF_avatar_error_heic' : 'lf.LF_avatar_error_unreadable')]);
+            throw ValidationException::withMessages(['avatar' => __(in_array($extension, ['heic', 'heif'], true) ? 'lf.LF_avatar_error_heic' : 'lf.LF_avatar_error_unreadable')]);
         }
-        $name = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME).'.'.($format === 'jpeg' ? 'jpg' : $format);
-
-        return new UploadedFile($path, $name, 'image/'.$format, null, true);
     }
 }

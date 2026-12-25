@@ -249,8 +249,8 @@ html { scrollbar-gutter: stable; }
 #admin-app button:disabled{cursor:not-allowed;opacity:.5;}
 
 
-/* Full logo when expanded; Owner-supplied symbol when collapsed. */
-#admin-app .admin-brand-symbol{display:none;width:40px;height:auto;max-height:40px;object-fit:contain}
+/* Full logo when expanded; the first letter of the tenant's name when collapsed. */
+#admin-app .admin-brand-symbol{display:none;width:40px}
 #admin-app .is-collapsed .admin-brand-image{display:none}
 #admin-app .is-collapsed .admin-brand-symbol{display:block}
 #admin-app .admin-drawer .admin-brand-image{display:block}
@@ -271,6 +271,10 @@ html { scrollbar-gutter: stable; }
 /* Laravel integration: preserve native typography under Tailwind's reset. */
 #admin-app .admin-header :is(button, a), #admin-app .admin-sidebar :is(button, a) { line-height: inherit; }
 #admin-app .admin-brand-image { max-width: 100%; }
+/* The tenant's logo, or its name (ADR-0045); the icon rail shows the first letter. */
+#admin-app .admin-brand-image > img { display: block; width: 100%; height: auto; max-height: 54px; object-fit: contain; }
+#admin-app .admin-brand-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--admin-color-485cc7); font: 600 16px/1.3 Arial, sans-serif; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+#admin-app .admin-brand-symbol { height: 40px; border-radius: 8px; color: var(--admin-color-fff); background: var(--admin-color-485cc7); font: 600 18px/40px Arial, sans-serif; text-align: center; }
 #admin-app .admin-sidebar__brand > a { display: flex; align-items: center; justify-content: center; }
 #admin-app .admin-content > .page-heading > h1 { margin: 0 0 6px; font: 600 20px/1.45 Arial, sans-serif; }
 #admin-app .page-heading--with-actions { margin-bottom: 16px; }
@@ -357,7 +361,10 @@ html { scrollbar-gutter: stable; }
 #admin-app .admin-header{height:auto;min-height:0;padding:0 16px;column-gap:6px;row-gap:0}
 #admin-app .admin-header>.admin-icon-button{margin:0 0 0 -6px}
 #admin-app .admin-header-brand{display:block;flex:none;margin-right:auto;line-height:0}
-#admin-app .admin-header-brand img{display:block;width:auto;height:34px}
+/* Takes what the actions leave, so a long name never pushes them to another row. */
+#admin-app .admin-header-brand{min-width:0;flex:1 1 0}
+#admin-app .admin-header-brand img{display:block;width:auto;height:34px;max-width:min(150px,100%);object-fit:contain;object-position:left center}
+#admin-app .admin-header-brand .admin-brand-name{font-size:13px;text-align:left}
 #admin-app .admin-top-actions{min-height:52px}
 #admin-app .admin-header .admin-breadcrumb{display:none}
 #admin-app .admin-page-breadcrumb{display:block;margin:0 0 10px}

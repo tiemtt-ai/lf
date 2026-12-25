@@ -1,12 +1,12 @@
 # LF-Media.md
 
-Version: 1.24
+Version: 1.25
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-12-16
+Last Updated: 2026-12-24
 
 Document Path: platform/LF-Media.md
 
@@ -390,6 +390,7 @@ Examples:
 * Course Cover
 * Teacher Avatar
 * Student Avatar
+* Tenant Logo
 
 Future implementations may configure upload behavior per field using an upload
 mode, but this policy does not define that implementation.
@@ -1146,6 +1147,8 @@ certificate
 
 avatar
 
+customer
+
 ai_knowledge
 
 marketing
@@ -1377,10 +1380,17 @@ lên (JPG, PNG, WEBP, HEIC, tối đa 5 MB), không chọn từ Thư viện. T�
 **không hiện trong Thư viện Media** và các bộ chọn của bất kỳ ai. Gỡ hoặc đổi ảnh
 thì **xoá tệp ảnh cũ**: ngoại lệ có chủ ý của quy tắc Media không tự xoá, vì ảnh
 là dữ liệu cá nhân và không dùng ở đâu khác.
-Đã triển khai 2026-12-16: `UserAvatarService::excludeFrom` lọc tệp khỏi danh
+Đã triển khai 2026-12-16: `ManagedMedia::excludeFrom` lọc tệp khỏi danh
 sách, số đếm, bộ lọc và bộ chọn của Thư viện; `MediaShareService::apply` và
 `lockForAttach` từ chối tệp ảnh đại diện. Trước khi tải lên, ảnh được xoay đúng
 chiều, bỏ metadata, HEIC chuyển sang JPEG. Tệp cũ xoá bằng `deleteMediaIfUnused`.
+
+**Logo của trung tâm** ([ADR-0045](../adr/ADR-0045-Tenant-Logo.md), Approved
+2026-12-24): `owner_type = customer`, `owner_id = saas_customers.id`,
+`usage_type = image`, tối đa một usage `active` mỗi trung tâm. Chỉ tải lên (PNG,
+JPG, WEBP, tối đa 2 MB; không SVG). Khách chưa đăng nhập cũng thấy logo, qua link
+ký có hạn. Đổi hoặc gỡ logo thì xoá tệp cũ. Tệp logo và ảnh đại diện cùng được
+`App\Support\ManagedMedia` giữ ngoài Thư viện, bộ chọn và chia sẻ.
 
 ---
 

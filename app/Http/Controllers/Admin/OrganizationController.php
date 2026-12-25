@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AccountRules;
+use App\Support\AuditLog;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,13 +28,14 @@ class OrganizationController extends Controller
 
         abort_if(! $customerId, 404);
 
+        AccountRules::normalize($request);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['nullable', 'string', 'lowercase', 'email', 'max:255'],
+            'email' => ['nullable', 'string', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
         ]);
 
-        DB::transaction(function () use ($customerId, $validated): void {
+        DB::transaction(function () use ($request, $customerId, $validated): void {
             $tenant = DB::table('saas_customers')
                 ->where('id', $customerId)
                 ->lockForUpdate()
@@ -40,14 +43,18 @@ class OrganizationController extends Controller
 
             abort_if(! $tenant, 404);
 
-            DB::table('saas_customers')
-                ->where('id', $customerId)
-                ->update([
-                    'name' => $validated['name'],
-                    'email' => $validated['email'] ?? null,
-                    'phone' => $validated['phone'] ?? null,
-                    'updated_at' => now(),
-                ]);
+            $before = ['name' => $tenant->name, 'email' => $tenant->email, 'phone' => $tenant->phone];
+            $after = [
+                'name' => $validated['name'],
+                'email' => $validated['email'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+            ];
+            if ($before === $after) {
+                return;
+            }
+
+            DB::table('saas_customers')->where('id', $customerId)->update([...$after, 'updated_at' => now()]);
+            AuditLog::record($request, (int) $customerId, 'customer.updated', null, $before, $after);
         });
 
         if ($request->expectsJson()) {

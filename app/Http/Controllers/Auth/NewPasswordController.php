@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\AccountRules;
+use App\Support\AuditLog;
 use App\Support\LoginDoor;
 use App\Support\TenantContext;
 use Illuminate\Auth\Events\PasswordReset;
@@ -38,6 +40,7 @@ class NewPasswordController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        AccountRules::normalize($request);
         $request->validate([
             'token' => ['required'],
             'email' => ['required', 'email'],
@@ -65,6 +68,8 @@ class NewPasswordController extends Controller
                 ])->save();
 
                 event(new PasswordReset($user));
+
+                AuditLog::record($request, (int) $user->customer_id, 'auth.password_reset', (int) $user->id);
             }
         );
 

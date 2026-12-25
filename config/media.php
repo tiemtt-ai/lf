@@ -285,6 +285,8 @@ return [
         'liveclass_recording',
         'certificate',
         'avatar',
+        // Logo của trung tâm (ADR-0045): owner_id = saas_customers.id, usage image only.
+        'customer',
         'ai_knowledge',
         'marketing',
     ],

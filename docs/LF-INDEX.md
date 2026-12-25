@@ -1,12 +1,12 @@
 # LF-INDEX.md
 
-Version: 2.40
+Version: 2.42
 
 Document Status: Approved
 
 Implementation Status: Not Applicable
 
-Last Updated: 2026-12-16
+Last Updated: 2026-12-24
 
 Document Path: LF-INDEX.md
 
@@ -419,6 +419,7 @@ docs/adr/
 | [ADR-0042](adr/ADR-0042-Assessment-Question-Variants.md) | Approved (Owner 2026-12-16), Implemented 2026-12-16 (xoá nhóm có câu đã dùng bị chặn, Owner chốt): Câu tương đương — `variant_of_id` trên câu hỏi và ngữ liệu, `variant_slot` trên câu chụp của phiên bản; mỗi lượt Luyện tập, Bài tập chọn một câu mỗi vị trí, ưu tiên câu chưa gặp; Đề thi, Bài thi tổ hợp dùng câu gốc |
 | [ADR-0043](adr/ADR-0043-Two-Login-Doors.md) | Approved (Owner 2026-12-16), Implemented 2026-12-16: hai cửa đăng nhập `/login` (học viên, giao diện website) và `/admin/login` (quản trị, giáo viên); một cơ chế xác thực, cửa nào cũng nhận mọi vai; bỏ `?experience=student` (link cũ chuyển 301 về `/login`); Guardrails Authentication Rule 1, Rule 2 đã sửa |
 | [ADR-0044](adr/ADR-0044-User-Avatar.md) | Approved (Owner 2026-12-16), Implemented 2026-12-16: ảnh đại diện người dùng; một ảnh mỗi tài khoản, lưu bằng Media (`owner_type = avatar`, `usage_type = avatar_image`), không đổi schema; chỉ tải lên, riêng tư, ẩn khỏi Thư viện; đợt đầu hiện ở trang hồ sơ ba vai và nút tài khoản; bấm xem ảnh lớn |
+| [ADR-0045](adr/ADR-0045-Tenant-Logo.md) | Approved (Owner 2026-12-24), Implemented 2026-12-24: logo của trung tâm; lưu bằng Media (`owner_type = customer`, `usage_type = image`), không đổi schema; quản trị tải lên ở trang Tổ chức; hiện ở website học viên, trang đăng nhập, khu quản trị và giáo viên; chưa có logo thì hiện tên trung tâm |
 
 ---
 
@@ -688,7 +689,7 @@ Read:
 Use when:
 
 * writing Laravel code
-* writing Livewire code
+* writing Blade or AlpineJS code
 * changing routes
 * changing controllers
 * changing middleware
