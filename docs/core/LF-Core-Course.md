@@ -1,6 +1,6 @@
 # LF-Core-Course.md
 
-Version: 3.30
+Version: 3.31
 
 Document Status: Approved
 
@@ -337,10 +337,13 @@ học; thứ mở cho học viên là Product và Cohort. Tên trên giao diện
 | `access_duration_days`, `review_duration_days` | Số ngày được học, Số ngày ôn tập | Learning days, Review days |
 | `access_starts_at` → `access_ends_at` | Thời hạn học (Bắt đầu học, Hết hạn học) | Learning window |
 | Cohort `start_date`, `end_date` | Ngày khai giảng, Ngày kết thúc (Thời gian học của lớp) | Class start date, Class end date (Class period) |
+| Learning Framework, Framework Version | Bộ chuẩn, Phiên bản bộ chuẩn | Framework, Framework version |
+| Node, Node Definition | Năng lực | Competency |
+| Learning Mapping, Mapping Intent | Liên kết năng lực (thao tác: gắn năng lực) | Competency link |
 
 Trạng thái dùng chung một cách gọi ở mọi menu: Bản nháp, Hoạt động, Ngừng hoạt động, Đã xuất
 bản, Đã hoàn thành, Đã lưu trữ. Chữ trên giao diện không dùng Cohort, Enrollment, Version,
-tenant, và viết "khóa, xóa, hủy". Hình thức của buổi (Tại lớp / Trực tuyến) là "Hình thức
+tenant, Node, Mapping, Framework (bản tiếng Anh vẫn dùng "framework"), và viết "khóa, xóa, hủy". Hình thức của buổi (Tại lớp / Trực tuyến) là "Hình thức
 buổi học" để không lẫn với Hình thức học.
 
 Chỉ chữ hiển thị đổi; tên bảng, model, route, quyền và khóa ngôn ngữ giữ nguyên.

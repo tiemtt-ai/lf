@@ -1,6 +1,6 @@
 # LF-Navigation.md
 
-Version: 1.13
+Version: 1.14
 
 Document Status: Approved
 
@@ -966,6 +966,14 @@ Quy tắc:
 > phí và "Đăng ký" (Sắp ra mắt). `/courses/{slug}` có ảnh, 4 ô thông tin (Giáo viên, Hình thức,
 > Thời hạn học, Thời lượng), trạng thái kèm nút, và 3 tab Danh sách bài học / Giới thiệu / Giáo
 > viên. Cách ghi danh không đổi; trang chỉ đọc.
+>
+> 2026-12-29 (Owner: viết nội dung thật): bốn trang thông tin thay câu giữ chỗ, chỉ đọc và chỉ nêu
+> điều trung tâm đang có. `/about`: giới thiệu, số khóa tự học, khóa theo lớp, bài thi đang mở (bằng 0
+> thì ẩn), danh mục khóa học, cách tổ chức việc học. `/services`: hình thức học đang có và 4 bước đăng ký
+> (trung tâm ghi danh, cấp tài khoản; bài thi tự đăng ký). `/teachers`: tên giáo viên `active` được phân
+> công ở Chương trình học của các khóa công khai, kèm khóa phụ trách; không hiện email, điện thoại, ảnh
+> (ADR-0044). `/contact`: điện thoại, email ở trang Tổ chức (ADR-0045 D5), điều cần chuẩn bị, câu hỏi
+> thường gặp. Chữ chung cho mọi trung tâm ở `LF_site_*`; trung tâm chưa tự sửa được.
 >
 > Trang chủ tenant `/` tạm thời theo trang chủ B2B chuẩn (Owner 2026-11-11): banner, Khóa học
 > đề xuất (4 khóa tự học), Lớp học đề xuất (4 khóa theo lớp), AI Speak (khóa), "Vì sao chọn

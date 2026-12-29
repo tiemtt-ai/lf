@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Assessment\AssessmentLearnerService;
 use App\Services\TenantCourseCatalogService;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -16,7 +18,10 @@ class TenantWebsiteController extends Controller
 
     private const CATALOG_PAGE_SIZE = 12;
 
-    public function __construct(private readonly TenantCourseCatalogService $catalog) {}
+    public function __construct(
+        private readonly TenantCourseCatalogService $catalog,
+        private readonly AssessmentLearnerService $assessments,
+    ) {}
 
     public function home(): View
     {
@@ -73,16 +78,15 @@ class TenantWebsiteController extends Controller
             return view('pages.services');
         }
 
-        return view('tenant.page', [
-            ...$this->websiteData(),
-            'title' => 'Services',
-            'description' => 'Discover coaching, workshops and learning services from this academy.',
-        ]);
+        return view('tenant.services', [...$this->websiteData(), ...$this->offering()]);
     }
 
     public function teachers(): View
     {
-        return $this->tenantPage('Teachers', 'Meet the teachers who design and deliver our learning programs.');
+        $this->requireTenant();
+        $customerId = TenantContext::customerId();
+
+        return view('tenant.teachers', [...$this->websiteData(), 'teachers' => $this->catalog->teachers($customerId, $this->catalog->courses($customerId, null))]);
     }
 
     public function about(): View
@@ -91,16 +95,14 @@ class TenantWebsiteController extends Controller
             return view('pages.about');
         }
 
-        return view('tenant.page', [
-            ...$this->websiteData(),
-            'title' => 'About',
-            'description' => 'Learn more about our academy, teaching approach and learner community.',
-        ]);
+        return view('tenant.about', [...$this->websiteData(), ...$this->offering()]);
     }
 
     public function contact(): View
     {
-        return $this->tenantPage('Contact', 'Talk with our team about courses, services or enrollment.');
+        $this->requireTenant();
+
+        return view('tenant.contact', $this->websiteData());
     }
 
     public function learningHistory(): View
@@ -123,15 +125,22 @@ class TenantWebsiteController extends Controller
         ]);
     }
 
-    private function tenantPage(string $title, string $description): View
+    /**
+     * What the tenant offers on its website right now; the information pages only state what is counted here.
+     *
+     * @return array{selfPacedCount: int, classCount: int, examCount: int, categories: Collection<int, string>}
+     */
+    private function offering(): array
     {
-        $this->requireTenant();
+        $customerId = TenantContext::customerId();
+        $courses = $this->catalog->courses($customerId, null);
 
-        return view('tenant.page', [
-            ...$this->websiteData(),
-            'title' => $title,
-            'description' => $description,
-        ]);
+        return [
+            'selfPacedCount' => $this->catalog->filter($courses, type: 'self_paced')->count(),
+            'classCount' => $this->catalog->filter($courses, type: 'class')->count(),
+            'examCount' => $this->assessments->catalog($customerId)->count(),
+            'categories' => $courses->pluck('category')->filter()->unique()->sort()->values(),
+        ];
     }
 
     private function requireTenant(): void

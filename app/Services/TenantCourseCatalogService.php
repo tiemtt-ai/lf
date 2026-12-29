@@ -63,6 +63,38 @@ class TenantCourseCatalogService
             ->values();
     }
 
+    /**
+     * Teachers named on the given catalogue courses, each with those courses (`/teachers`). Only a name is read: the
+     * catalogue already shows it, while email, phone and photo stay private (ADR-0044). A locked account is left out.
+     *
+     * @param  Collection<int, object>  $courses
+     * @return Collection<int, object>
+     */
+    public function teachers(int $customerId, Collection $courses): Collection
+    {
+        if ($courses->isEmpty()) {
+            return collect();
+        }
+
+        $byTemplate = $courses->groupBy('template_id');
+
+        return DB::table('core_course_template_teachers as assignments')
+            ->join('users', function ($join) use ($customerId): void {
+                $join->on('users.id', '=', 'assignments.teacher_id')->where('users.customer_id', $customerId);
+            })
+            ->where('assignments.customer_id', $customerId)
+            ->whereIn('assignments.template_id', $byTemplate->keys())
+            ->where('assignments.status', 'active')->where('users.status', 'active')
+            ->orderBy('users.name')->orderBy('users.id')
+            ->get(['users.id', 'users.name', 'assignments.template_id'])
+            ->groupBy('id')
+            ->map(fn (Collection $rows): object => (object) [
+                'name' => trim($rows->first()->name),
+                'courses' => $rows->pluck('template_id')->unique()->flatMap(fn ($id) => $byTemplate->get($id, collect()))->values(),
+            ])
+            ->values();
+    }
+
     /** One visible Product by slug with its Version outline; null when it is not on the catalogue. */
     public function course(int $customerId, ?int $studentId, string $slug): ?object
     {
@@ -210,6 +242,7 @@ class TenantCourseCatalogService
                     'summary' => $custom ? $product->short_description : $version->short_description_snapshot,
                     'description' => $custom ? $product->description : $version->description_snapshot,
                     'version_id' => (int) $version->id,
+                    'template_id' => (int) $version->template_id,
                     'course_type' => CourseType::normalize($version->course_type_snapshot),
                     'category' => $version->category_name_snapshot,
                     'level' => LearnerMyLearningService::levelLabel($version->difficulty_level_snapshot),

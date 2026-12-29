@@ -278,6 +278,67 @@ class TenantWebsiteUiTest extends TestCase
         $this->get('https://tenant-a.localhost/courses')->assertOk()->assertDontSee('data-favorite-form', false);
     }
 
+    public function test_the_information_pages_state_only_what_the_tenant_has(): void
+    {
+        $customerId = $this->createTenant();
+        $empty = $this->get('https://tenant-a.localhost/services')->assertOk()
+            ->assertSeeText(__('lf.LF_site_services_empty', ['tenant' => 'Tenant A']))->getContent();
+        $this->assertStringNotContainsString('data-info-service', $empty);
+        $this->get('https://tenant-a.localhost/about')->assertOk()->assertSeeText(__('lf.LF_site_about_intro', ['tenant' => 'Tenant A']))
+            ->assertDontSee('data-info-stats', false);
+        $this->get('https://tenant-a.localhost/contact')->assertOk()->assertSeeText(__('lf.LF_site_contact_empty', ['tenant' => 'Tenant A']));
+
+        $this->createCatalogCourse($customerId, 'Khóa công khai');
+        DB::table('saas_customers')->where('id', $customerId)->update(['phone' => '028 1234 567', 'email' => null]);
+
+        $this->get('https://tenant-a.localhost/services')->assertOk()
+            ->assertSee('data-info-service="self_paced"', false)
+            ->assertDontSee('data-info-service="class"', false)->assertDontSee('data-info-service="exam"', false)
+            ->assertDontSeeText(__('lf.LF_site_services_exam_note'));
+        $this->get('https://tenant-a.localhost/about')->assertOk()->assertSee('data-info-stats', false)
+            ->assertSeeText(__('lf.LF_site_about_stat_self_paced'))->assertDontSeeText(__('lf.LF_site_about_stat_class'));
+        $this->get('https://tenant-a.localhost/contact')->assertOk()
+            ->assertSee('data-info-contact="phone"', false)->assertSee('href="tel:0281234567"', false)
+            ->assertDontSee('data-info-contact="email"', false);
+    }
+
+    public function test_the_teachers_page_names_active_teachers_of_public_courses_only(): void
+    {
+        $customerId = $this->createTenant();
+        $otherTenant = DB::table('saas_customers')->insertGetId([
+            'name' => 'Tenant B', 'slug' => 'tenant-b', 'subdomain' => 'tenant-b', 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $public = $this->createCatalogCourse($customerId, 'Khóa công khai');
+        $hidden = $this->createCatalogCourse($customerId, 'Khóa riêng', ['visibility' => 'private']);
+        $foreign = $this->createCatalogCourse($otherTenant, 'Khóa nơi khác');
+
+        $this->get('https://tenant-a.localhost/teachers')->assertOk()->assertSeeText(__('lf.LF_site_teachers_empty', ['tenant' => 'Tenant A']));
+
+        $shown = $this->assignTeacher($customerId, $public['version'], 'Nguyễn Thị Lan');
+        $this->assignTeacher($customerId, $public['version'], 'Giáo viên bị khóa', ['status' => 'inactive']);
+        $this->assignTeacher($customerId, $public['version'], 'Giáo viên thôi dạy', [], 'inactive');
+        $this->assignTeacher($customerId, $hidden['version'], 'Giáo viên khóa riêng');
+        $this->assignTeacher($otherTenant, $foreign['version'], 'Giáo viên nơi khác');
+
+        $html = $this->get('https://tenant-a.localhost/teachers')->assertOk()
+            ->assertSeeText('Nguyễn Thị Lan')->assertSee('/courses/'.$public['slug'].'"', false)
+            ->assertDontSee($shown->email)->getContent();
+        $this->assertSame(1, substr_count($html, 'data-info-teacher'));
+    }
+
+    private function assignTeacher(int $customerId, int $versionId, string $name, array $user = [], string $status = 'active'): User
+    {
+        $teacher = $this->createUser($customerId, 'teacher');
+        $teacher->forceFill(['name' => $name, ...$user])->save();
+        DB::table('core_course_template_teachers')->insert([
+            'customer_id' => $customerId, 'teacher_id' => $teacher->id, 'role' => 'lead_teacher', 'status' => $status, 'sort_order' => 0,
+            'template_id' => DB::table('core_course_template_versions')->where('id', $versionId)->value('template_id'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return $teacher;
+    }
+
     /** @return array{product: int, version: int, slug: string} */
     private function createCatalogCourse(int $customerId, string $title, array $product = [], string $versionStatus = 'published'): array
     {
