@@ -4152,7 +4152,7 @@ return [
     'LF_course_type_scheduled' => 'Class-based',
     'LF_course_type_blended' => 'Class-based',
     'LF_course_type_select' => 'Select a learning format',
-    'LF_course_type_help' => "Self-paced: learn right after enrolling, within the learning period; no class.\nClass-based: learn in a class, on the class schedule. Activities open for the whole class period or before, during or after a session.",
+    'LF_course_type_help' => "Self-paced: learners study on their own within the learning window; no class is needed. After publishing: create a Course, then an Enrollment.\nClass-based: learners study with a teacher on the class schedule. After publishing: create a Course, open a Class, then create Enrollments and place learners in the class.",
     'LF_course_type_locked_short' => 'Locked · used by a course',
     'LF_course_type_help_label' => 'About learning formats',
     'LF_course_type_all' => 'Learning format: All',

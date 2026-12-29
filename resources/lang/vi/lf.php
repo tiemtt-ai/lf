@@ -4152,7 +4152,7 @@ return [
     'LF_course_type_scheduled' => 'Theo lớp',
     'LF_course_type_blended' => 'Theo lớp',
     'LF_course_type_select' => 'Chọn hình thức học',
-    'LF_course_type_help' => "Tự học: đăng ký là học được ngay, mở theo thời hạn học; không có lớp.\nTheo lớp: học trong lớp, mở theo lịch của lớp. Hoạt động mở suốt thời gian lớp hoặc Trước, Trong, Sau buổi học.",
+    'LF_course_type_help' => "Tự học: học viên tự học trong thời hạn học, không cần lớp. Sau khi xuất bản: tạo Khóa học, rồi Ghi danh.\nTheo lớp: học cùng giáo viên theo lịch của lớp. Sau khi xuất bản: tạo Khóa học, mở Lớp học, rồi Ghi danh và xếp học viên vào lớp.",
     'LF_course_type_locked_short' => 'Đã khóa · đã có khóa học dùng',
     'LF_course_type_help_label' => 'Giải thích các hình thức học',
     'LF_course_type_all' => 'Hình thức học: Tất cả',
