@@ -49,7 +49,7 @@ class TeacherCohortJudgmentHttpMariaDbTest extends TestCase
         $this->assertStringContainsString('data-teacher-cohort="'.$f['cohort_id'].'"', $html);
         $this->assertStringContainsString('href="'.$f['host'].'/teacher/cohorts/'.$f['cohort_id'].'/judgments"', $html);
         $this->assertStringContainsString('data-teacher-cohort="'.$unmapped.'"', $html);
-        $this->assertStringContainsString('Khoá học của lớp chưa gắn năng lực khi xuất bản', $html);
+        $this->assertStringContainsString('Chương trình học của lớp chưa gắn năng lực khi xuất bản', $html);
         $this->assertStringContainsString('Chấm năng lực', $html);
         $this->assertStringNotContainsString('href="'.$f['host'].'/teacher/cohorts/'.$unmapped.'/judgments"', $html, 'A class without competencies has nothing to open.');
         $this->assertStringNotContainsString('data-teacher-cohort="'.$foreign.'"', $html, 'Another teacher’s cohort is not listed.');
@@ -139,7 +139,7 @@ class TeacherCohortJudgmentHttpMariaDbTest extends TestCase
 
         $this->as($f['teacher_id'])->post($f['host']."/teacher/cohorts/{$f['cohort_id']}/judgments", $this->payload($f, [
             'basis_id' => (string) $outside['basis_id'], 'node_id' => (string) $outside['node_id'],
-        ]))->assertSessionHasErrors(['judgment' => 'Năng lực này không thuộc bộ chuẩn mà khoá học của lớp đã gắn.']);
+        ]))->assertSessionHasErrors(['judgment' => 'Năng lực này không thuộc bộ chuẩn mà chương trình học của lớp đã gắn.']);
 
         $this->assertSame(0, DB::table('core_liveclass_teacher_judgments')->where('customer_id', $f['customer_id'])->count());
     }

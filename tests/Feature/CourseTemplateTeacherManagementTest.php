@@ -73,7 +73,7 @@ class CourseTemplateTeacherManagementTest extends TestCase
                     ."{$templateId}/edit?tab=teachers"
                 )
                 ->assertOk()
-                ->assertSeeText('Nhóm phụ trách Template')
+                ->assertSeeText('Nhóm phụ trách chương trình')
                 ->assertSeeText('Assigned Teacher')
                 ->assertSeeText($assignedTeacher->email)
                 ->assertSeeText('Chủ trì nội dung')
@@ -484,9 +484,9 @@ class CourseTemplateTeacherManagementTest extends TestCase
         $content = $this->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-templates/{$templateId}/edit?tab=teachers")
             ->assertOk()
-            ->assertSeeText('Nhóm phụ trách Template')
+            ->assertSeeText('Nhóm phụ trách chương trình')
             ->assertSeeText('Chưa có giáo viên')
-            ->assertSeeText('Phân công giáo viên và xác định vai trò của họ trên Template này.')
+            ->assertSeeText('Phân công giáo viên và xác định vai trò của họ trên chương trình này.')
             ->getContent();
 
         // The tab is a UI Kit list: an empty-state row in the table, and Add opens the assignment popup.

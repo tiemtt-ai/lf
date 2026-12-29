@@ -88,19 +88,20 @@
             ]
             : [
                 ['label' => __('lf.LF_navigation_menu_admin_dashboard'), 'route' => 'admin.dashboard', 'active' => 'admin.dashboard', 'visible' => true, 'icon' => 'home'],
-                // Khóa học in the order of the work, Template → Sản phẩm, with Media; then what is set up once: the
-                // categories and the learning outcomes, which only Templates use (Owner 2026-12-09).
+                // Nội dung đào tạo is where content is written: Chương trình học (Template) with its Media, the learning
+                // outcomes, and the categories. What is opened to learners stands beside it at the first level: Khóa học
+                // (Product), Lớp học, then Ghi danh into either (Owner 2026-12-29).
                 ['label' => __('lf.LF_navigation_group_course_content'), 'route' => null, 'active' => null, 'visible' => true, 'icon' => 'book-open', 'children' => [
                     ['label' => __('lf.LF_navigation_menu_common_course_templates'), 'route' => 'admin.course-templates.index', 'active' => 'admin.course-templates.*', 'visible' => true],
-                    ['label' => __('lf.LF_navigation_menu_admin_course_products'), 'route' => 'admin.course-products.index', 'active' => 'admin.course-products.*', 'visible' => true],
                     ['label' => __('lf.LF_navigation_menu_admin_media'), 'route' => 'admin.media.index', 'active' => 'admin.media.*', 'visible' => true],
-                    ['label' => __('lf.LF_navigation_menu_common_product_categories'), 'route' => 'admin.course-categories.index', 'active' => 'admin.course-categories.*', 'visible' => true],
                     ['label' => __('lf.LF_learning_frameworks'), 'route' => 'admin.learning-frameworks.index', 'active' => 'admin.learning-frameworks.*', 'visible' => true],
+                    ['label' => __('lf.LF_navigation_menu_common_product_categories'), 'route' => 'admin.course-categories.index', 'active' => 'admin.course-categories.*', 'visible' => true],
                 ]],
-                ['label' => __('lf.LF_navigation_menu_admin_course_enrollments'), 'route' => 'admin.course-enrollments.index', 'active' => 'admin.course-enrollments.*', 'visible' => true, 'icon' => 'user-plus'],
+                ['label' => __('lf.LF_navigation_menu_admin_course_products'), 'route' => 'admin.course-products.index', 'active' => 'admin.course-products.*', 'visible' => true, 'icon' => 'package'],
                 // One "Lớp học" entry; with attendance switched on, Quy tắc điểm danh is a tab of the class list, not a menu
                 // item (Owner 2026-12-09). Off, the policies have no effect and the tab is not there (config/liveclass.php).
                 ['label' => __('lf.LF_navigation_menu_admin_course_cohorts'), 'route' => 'admin.course-cohorts.index', 'active' => $attendanceMenu ? ['admin.course-cohorts.*', 'admin.attendance-policies.*'] : 'admin.course-cohorts.*', 'visible' => true, 'icon' => 'users'],
+                ['label' => __('lf.LF_navigation_menu_admin_course_enrollments'), 'route' => 'admin.course-enrollments.index', 'active' => 'admin.course-enrollments.*', 'visible' => true, 'icon' => 'user-plus'],
                 // Kiểm tra in the order of the work, soạn → ghép đề → giao → chấm, and Danh mục, shared by all of them, last
                 // (ADR-0036 Amendment 1.21). Ngữ liệu, Tiêu chí chấm and Lịch hỏi thi are tabs of their item.
                 ['label' => __('lf.LF_navigation_group_assessment'), 'route' => null, 'active' => null, 'visible' => true, 'icon' => 'file-check', 'children' => [

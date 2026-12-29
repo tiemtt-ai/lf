@@ -180,7 +180,7 @@ class CourseTemplatePublishingTest extends TestCase
                 ]);
             } else {
                 $statusLabel = __('lf.LF_course_template_common_'.$status);
-                $blocker = $status === 'archived' ? 'Template đã lưu trữ chỉ có thể xem nên không xuất bản được.' : "Chỉ Template khóa học ở trạng thái Hoạt động mới có thể xuất bản. Trạng thái hiện tại là {$statusLabel}. Hãy đổi trạng thái trong tab Thông tin trước khi xuất bản.";
+                $blocker = $status === 'archived' ? 'Chương trình đã lưu trữ chỉ có thể xem nên không xuất bản được.' : "Chỉ chương trình học ở trạng thái Hoạt động mới có thể xuất bản. Trạng thái hiện tại là {$statusLabel}. Hãy đổi trạng thái trong tab Thông tin trước khi xuất bản.";
                 $readiness
                     ->assertSee('data-readiness-code="template_status"', false)
                     ->assertSeeText($blocker);
@@ -207,7 +207,7 @@ class CourseTemplatePublishingTest extends TestCase
     {
         app()->setLocale('en');
         $this->assertSame(
-            'Only an Active Course Template can be published. The current status is Draft. Change it in the Information tab before publishing.',
+            'Only an Active program can be published. The current status is Draft. Change it in the Information tab before publishing.',
             __('lf.LF_course_template_publish_integrity_template_status', ['status' => 'Draft'])
         );
         $this->assertSame('1 error blocking publication', trans_choice('lf.LF_course_template_readiness_blocked_count', 1, ['count' => 1]));
@@ -216,7 +216,7 @@ class CourseTemplatePublishingTest extends TestCase
 
         app()->setLocale('vi');
         $this->assertSame(
-            'Chỉ Template khóa học ở trạng thái Hoạt động mới có thể xuất bản. Trạng thái hiện tại là Bản nháp. Hãy đổi trạng thái trong tab Thông tin trước khi xuất bản.',
+            'Chỉ chương trình học ở trạng thái Hoạt động mới có thể xuất bản. Trạng thái hiện tại là Bản nháp. Hãy đổi trạng thái trong tab Thông tin trước khi xuất bản.',
             __('lf.LF_course_template_publish_integrity_template_status', ['status' => 'Bản nháp'])
         );
         $this->assertSame('1 lỗi đang chặn xuất bản', trans_choice('lf.LF_course_template_readiness_blocked_count', 1, ['count' => 1]));
@@ -262,7 +262,7 @@ class CourseTemplatePublishingTest extends TestCase
 
         $statusResponse = $this->actingAs($admin)->get($editUrl)
             ->assertOk()
-            ->assertSeeText('Trạng thái Template chưa hợp lệ')
+            ->assertSeeText('Trạng thái chương trình chưa hợp lệ')
             ->assertSeeText('Đổi trạng thái')
             ->assertSee('?tab=information#status', false);
         $this->assertStringNotContainsString('lf.LF_', $statusResponse->getContent());
@@ -302,7 +302,7 @@ class CourseTemplatePublishingTest extends TestCase
         $this->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-templates/{$templateId}/edit")
             ->assertOk()
-            ->assertSeeText('Lưu trữ Template')
+            ->assertSeeText('Lưu trữ chương trình')
             ->assertSee('data-lf-confirm=', false)
             ->assertDontSee('window.confirm', false)
             ->assertSee(':aria-busy="submitting"', false);
@@ -1110,7 +1110,7 @@ class CourseTemplatePublishingTest extends TestCase
         ]);
 
         $this->assertSame(
-            'Ảnh giới thiệu của Template không khả dụng hoặc liên kết Media không hợp lệ. Vui lòng kiểm tra tab Thông tin.',
+            'Ảnh giới thiệu của chương trình không khả dụng hoặc liên kết Media không hợp lệ. Vui lòng kiểm tra tab Thông tin.',
             __('lf.LF_course_template_publish_integrity_template_intro_image')
         );
 
@@ -1132,7 +1132,7 @@ class CourseTemplatePublishingTest extends TestCase
         $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-templates/{$templateId}/edit?tab=publish")
             ->assertOk()
             ->assertSeeText('Chưa phân công giáo viên')
-            ->assertSeeText('Template hiện chưa có giáo viên đang hoạt động. Bạn vẫn có thể xuất bản và phân công sau.')
+            ->assertSeeText('Chương trình hiện chưa có giáo viên đang hoạt động. Bạn vẫn có thể xuất bản và phân công sau.')
             ->assertSeeText('Phân công giáo viên')
             ->assertSee('?tab=teachers#course-template-teachers', false)
             ->assertSee('data-readiness-warning-code="template_teacher_missing"', false)
@@ -1209,7 +1209,7 @@ class CourseTemplatePublishingTest extends TestCase
             ->assertSeeText('Sẵn sàng xuất bản');
         // A page opened on an older revision must not publish edits the admin has not reviewed.
         $this->actingAs($admin)->post("https://tenant-a.localhost/admin/course-templates/{$templateId}/publish", ['working_revision' => 3])
-            ->assertSessionHasErrors(['publish' => 'Template đã thay đổi sau khi bạn mở trang. Hãy tải lại trang và kiểm tra trước khi xuất bản.']);
+            ->assertSessionHasErrors(['publish' => 'Chương trình đã thay đổi sau khi bạn mở trang. Hãy tải lại trang và kiểm tra trước khi xuất bản.']);
         $this->assertDatabaseMissing('core_course_template_versions', ['template_id' => $templateId]);
         $this->actingAs($admin)->post("https://tenant-a.localhost/admin/course-templates/{$templateId}/publish", ['working_revision' => 4])
             ->assertRedirect("https://tenant-a.localhost/admin/course-templates/{$templateId}/edit?tab=publish");
@@ -1230,7 +1230,7 @@ class CourseTemplatePublishingTest extends TestCase
 
         $empty = $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-templates/{$templateId}/edit?tab=publish")
             ->assertOk()
-            ->assertSeeText('Khóa học chưa có bài học')
+            ->assertSeeText('Chương trình chưa có bài học')
             ->assertSee('?tab=structure', false);
         $this->assertStringNotContainsString('storage_key', $empty->getContent());
         $emptyDocument = new \DOMDocument;
@@ -2451,7 +2451,7 @@ class CourseTemplatePublishingTest extends TestCase
             ->assertOk()
             ->assertSee('data-tooltip="Duplicate to Draft"', false)
             ->assertSee(
-                'Replace the draft content with Version 1? The Template returns to Draft and must be published again. Published versions do not change.',
+                'Replace the draft content with Version 1? The program returns to Draft and must be published again. Published versions do not change.',
                 false
             );
 

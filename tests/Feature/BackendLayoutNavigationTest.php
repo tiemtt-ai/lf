@@ -77,7 +77,9 @@ class BackendLayoutNavigationTest extends TestCase
             ->assertSee('class="backend-sidebar-icon admin-icon"', false)
             ->assertSee('data-sidebar-icon="home"', false)
             ->assertSee('data-sidebar-icon="users"', false)
-            // Đầu ra & năng lực is a child of Khóa học since 2026-12-09: only Templates use it.
+            // Khóa học (Product) is a first-level item since 2026-12-29; Đầu ra & năng lực stays in the content group.
+            ->assertSee('data-sidebar-icon="package"', false)
+            ->assertSee('data-sidebar-icon="user-plus"', false)
             ->assertDontSee('data-sidebar-icon="book-marked"', false)
             ->assertDontSee('data-sidebar-icon="shopping-bag"', false)
             ->assertSee('<a class="admin-nav__child" href="https://tenant-a.localhost/admin/learning-frameworks"', false)
@@ -104,15 +106,20 @@ class BackendLayoutNavigationTest extends TestCase
         $teacher = $this->createUser($customerId, 'teacher');
         $group = __('lf.LF_navigation_group_course_content');
 
-        $adminHtml = $this->actingAs($admin)->get('https://tenant-a.localhost/admin/course-products')->assertOk()->getContent();
+        $adminHtml = $this->actingAs($admin)->get('https://tenant-a.localhost/admin/course-templates')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/<button[^>]+aria-label="'.preg_quote($group, '/').'"[^>]+data-active-parent="true"/', $adminHtml);
-        // The work first (Template → Sản phẩm, Media), what is set up once last (Owner 2026-12-09).
+        // Only where content is written: Template, Media, outcomes, then the categories (Owner 2026-12-29).
         preg_match_all('/class="admin-nav__child" href="[^"]+\/admin\/([a-z-]+)"/', $adminHtml, $children);
-        $this->assertSame(['course-templates', 'course-products', 'media', 'course-categories', 'learning-frameworks'], array_slice($children[1], 0, 5));
-        $this->assertMatchesRegularExpression('/class="admin-nav__child" href="[^"]+\/admin\/course-products"[^>]*aria-current="page"/', $adminHtml);
-        // Enrolment and classes stay first-level, after the group.
-        $this->assertLessThan(strpos($adminHtml, '/admin/course-enrollments'), strpos($adminHtml, '/admin/media'));
-        $this->assertMatchesRegularExpression('/class="admin-nav__item" href="[^"]+\/admin\/course-enrollments"/', $adminHtml);
+        $this->assertSame(['course-templates', 'media', 'learning-frameworks', 'course-categories'], array_slice($children[1], 0, 4));
+        $this->assertMatchesRegularExpression('/class="admin-nav__child" href="[^"]+\/admin\/course-templates"[^>]*aria-current="page"/', $adminHtml);
+        // What is opened to learners is first-level, after the group: Khóa học → Lớp học → Ghi danh.
+        preg_match_all('/class="admin-nav__item" href="[^"]+\/admin\/([a-z-]+)"/', $adminHtml, $items);
+        $this->assertSame(['course-products', 'course-cohorts', 'course-enrollments'], array_slice($items[1], 0, 3));
+        $this->assertLessThan(strpos($adminHtml, '/admin/course-products"'), strpos($adminHtml, '/admin/media'));
+
+        $productHtml = $this->actingAs($admin)->get('https://tenant-a.localhost/admin/course-products')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/class="admin-nav__item" href="[^"]+\/admin\/course-products"[^>]*aria-current="page"/', $productHtml);
+        $this->assertDoesNotMatchRegularExpression('/<button[^>]+aria-label="'.preg_quote($group, '/').'"[^>]+data-active-parent="true"/', $productHtml);
 
         $teacherHtml = $this->actingAs($teacher)->get('https://tenant-a.localhost/teacher/media')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/<button[^>]+aria-label="'.preg_quote($group, '/').'"[^>]+data-active-parent="true"/', $teacherHtml);
@@ -183,7 +190,7 @@ class BackendLayoutNavigationTest extends TestCase
             ->assertSee('id="product-list"', false);
     }
 
-    public function test_enrollment_navigation_precedes_class_navigation(): void
+    public function test_class_navigation_precedes_enrollment_navigation(): void
     {
         $customerId = $this->createTenant();
         $admin = $this->createUser($customerId, 'customer_admin');
@@ -198,7 +205,7 @@ class BackendLayoutNavigationTest extends TestCase
 
         $this->assertNotFalse($enrollmentPosition);
         $this->assertNotFalse($classPosition);
-        $this->assertLessThan($classPosition, $enrollmentPosition);
+        $this->assertLessThan($enrollmentPosition, $classPosition);
     }
 
     public function test_account_navigation_moves_from_sidebar_to_user_dropdown_by_role(): void

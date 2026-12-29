@@ -1288,7 +1288,7 @@ class CourseEnrollmentManagementTest extends TestCase
                 ->assertSeeText(__('lf.LF_course_enrollment_locked_version_label'))
                 ->assertDontSeeText(__('lf.LF_course_enrollment_locked_badge'))
                 ->assertDontSeeText(__('lf.LF_course_enrollment_locked_history_help', ['number' => 7]))
-                ->assertDontSeeText('Học viên, sản phẩm và phiên bản đã phát hành được khóa cho ghi danh này và không thể chỉnh sửa.')
+                ->assertDontSeeText('Học viên, khóa học và phiên bản đã phát hành được khóa cho ghi danh này và không thể chỉnh sửa.')
                 ->assertDontSee('name="product_id"', false)
                 ->assertDontSee('name="version_id"', false);
         }

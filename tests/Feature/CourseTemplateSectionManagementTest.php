@@ -55,7 +55,7 @@ class CourseTemplateSectionManagementTest extends TestCase
                     ."{$templateId}/edit"
                 )
                 ->assertOk()
-                ->assertSeeText('Cấu trúc khóa học')
+                ->assertSeeText('Cấu trúc chương trình')
                 ->assertSeeText('Hangul Fundamentals')
                 ->assertDontSeeText('Private Tenant Section');
 
@@ -610,7 +610,7 @@ class CourseTemplateSectionManagementTest extends TestCase
             'Chưa có bài học',
             $xpath->query('./header', $container)->item(0)->textContent
         );
-        foreach (['Bản nháp', 'Hoạt động', 'Không hoạt động', 'Ngừng sử dụng'] as $status) {
+        foreach (['Bản nháp', 'Hoạt động', 'Ngừng hoạt động', 'Đã lưu trữ'] as $status) {
             $this->assertStringNotContainsString(
                 $status,
                 $xpath->query('./header', $container)->item(0)->textContent

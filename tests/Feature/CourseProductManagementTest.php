@@ -92,7 +92,7 @@ class CourseProductManagementTest extends TestCase
             ->get('https://tenant-a.localhost/admin/course-products')
             ->assertOk()
             ->assertSeeText('TOPIK Beginner')
-            ->assertSeeText('Sản phẩm khóa học')
+            ->assertSeeText('Khóa học')
             ->assertSee('mk-tablebar', false)
             ->assertSee('mk-filter-form', false)
             ->assertSee('mk-table-scroll', false)
@@ -288,7 +288,7 @@ class CourseProductManagementTest extends TestCase
                 'status' => 'draft',
             ]))
             ->assertRedirectContains('/admin/course-products/')
-            ->assertSessionHas('success', 'Đã tạo sản phẩm ở trạng thái Bản nháp. Kiểm tra lại rồi kích hoạt khi sẵn sàng.');
+            ->assertSessionHas('success', 'Đã tạo khóa học ở trạng thái Bản nháp. Kiểm tra lại rồi kích hoạt khi sẵn sàng.');
 
         $this->assertDatabaseHas('core_course_products', [
             'customer_id' => $customerId,
@@ -456,7 +456,7 @@ class CourseProductManagementTest extends TestCase
             ->get("https://tenant-a.localhost/admin/course-products/{$productId}/edit")
             ->assertOk()
             ->assertSeeText('TOPIK Beginner')
-            ->assertSeeText('Thông tin sản phẩm');
+            ->assertSeeText('Thông tin khóa học');
 
         $this->get("https://tenant-a.localhost/admin/course-products/{$productId}/form", ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()
@@ -1052,7 +1052,7 @@ class CourseProductManagementTest extends TestCase
         $this->actingAs($admin)->get($page)->assertOk()->assertSee('course-product-version-replace-form', false);
         DB::table('core_course_templates')->where('id', $templateId)->update(['status' => 'inactive']);
         $this->get($page)->assertOk()->assertDontSee('course-product-version-replace-form', false)
-            ->assertSeeText('Không thể thay phiên bản vì Template khóa học đang ở trạng thái Ngừng hoạt động.');
+            ->assertSeeText('Không thể thay phiên bản vì chương trình học đang ở trạng thái Ngừng hoạt động.');
         DB::table('core_course_templates')->where('id', $templateId)->update(['status' => 'active']);
         DB::table('core_course_products')->where('id', $productId)->update(['status' => 'archived']);
         $this->get($page)->assertOk()->assertDontSee('course-product-version-replace-form', false)->assertSee('data-version-replace-blocked', false);
@@ -1671,7 +1671,7 @@ class CourseProductManagementTest extends TestCase
         $response = $this->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-products/{$productId}/edit")
             ->assertOk()
-            ->assertSeeText('Nội dung trong sản phẩm')
+            ->assertSeeText('Nội dung trong khóa học')
             ->assertSeeText('TOPIK Beginner')
             ->assertSeeText('Phiên bản 37')
             ->assertSeeText('Xem phiên bản')
@@ -1718,7 +1718,7 @@ class CourseProductManagementTest extends TestCase
         );
         $this->assertStringContainsString('View version', $englishVersionPanel);
         $this->assertStringContainsString('Version 37 · VERSION-', $englishVersionPanel);
-        $this->assertStringContainsString('The course version currently used for new enrollments.', $englishVersionPanel);
+        $this->assertStringContainsString('The program version currently used for new enrollments.', $englishVersionPanel);
     }
 
     public function test_version_tab_filters_versions_by_product_template_without_category_or_template_selects(): void
@@ -1743,14 +1743,14 @@ class CourseProductManagementTest extends TestCase
 
         $this->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-products/{$productId}/edit")
-            ->assertOk()->assertSeeText('Template khóa học đang sử dụng')->assertSeeText('Allowed')
+            ->assertOk()->assertSeeText('Chương trình học đang sử dụng')->assertSeeText('Allowed')
             ->assertSee('value="'.$publishedId.'"', false)
             ->assertDontSee('value="'.$draftId.'"', false)->assertDontSee('value="'.$foreignId.'"', false)
             ->assertDontSee('name="item_category_id"', false)->assertDontSee('name="item_template_id"', false);
 
         $this->withSession(['locale' => 'en'])->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-products/{$productId}/edit")
-            ->assertOk()->assertSeeText('Current course template')->assertSeeText('Published version');
+            ->assertOk()->assertSeeText('Current program')->assertSeeText('Program version');
     }
 
     public function test_version_select_distinguishes_latest_published_version_from_product_version_in_use(): void
@@ -1998,7 +1998,7 @@ class CourseProductManagementTest extends TestCase
         $this->actingAs($admin)
             ->get('https://tenant-a.localhost/admin/course-products')
             ->assertOk()
-            ->assertDontSeeText('Product Relations');
+            ->assertDontSeeText('Course Relations');
 
         $this->actingAs($admin)
             ->get('https://tenant-a.localhost/admin/course-product-items')
@@ -2075,7 +2075,7 @@ class CourseProductManagementTest extends TestCase
         $response = $this->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-products/{$productId}/edit")
             ->assertOk()
-            ->assertSeeText('Quan hệ sản phẩm')
+            ->assertSeeText('Quan hệ khóa học')
             ->assertSee('<span class="ui-tab-count">1</span>', false)
             ->assertSeeText('TOPIK Intermediate')
             ->assertSeeText('TOPIK-INT')
@@ -2383,7 +2383,7 @@ class CourseProductManagementTest extends TestCase
             'product_id' => $firstId, 'related_product_id' => $sourceId,
         ]);
         $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-products/{$sourceId}/edit")
-            ->assertOk()->assertSeeText('Sản phẩm liên quan')->assertSee('<span class="ui-tab-count">2</span>', false)
+            ->assertOk()->assertSeeText('Khóa học liên quan')->assertSee('<span class="ui-tab-count">2</span>', false)
             ->assertSee('data-lf-confirm=', false);
     }
 
@@ -2402,7 +2402,7 @@ class CourseProductManagementTest extends TestCase
             ->assertSeeText('Historical Target')
             ->assertSeeText('Đã lưu trữ')
             ->assertSee('data-tooltip="'.__('lf.LF_course_product_relation_common_view_product').'"', false)
-            ->assertDontSeeText('Gắn sản phẩm liên quan')
+            ->assertDontSeeText('Gắn khóa học liên quan')
             ->assertDontSee('data-tooltip="'.__('lf.LF_course_product_relation_common_remove').'"', false);
 
         $this->assertStringNotContainsString(route('admin.course-products.relations.store', $sourceId), $response->getContent());
@@ -2953,18 +2953,18 @@ class CourseProductManagementTest extends TestCase
         $content = $this->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-products/{$productId}/edit")
             ->assertOk()
-            ->assertSeeText('Thông tin sản phẩm')
+            ->assertSeeText('Thông tin khóa học')
             ->assertSeeTextInOrder([
-                'Tên thương mại',
-                'Danh mục khóa học',
-                'Template khóa học',
+                'Tên khóa học',
+                'Danh mục',
+                'Chương trình học',
                 'Phiên bản sử dụng',
                 'VERSION-'.$templateId.'-12',
                 'Đã xuất bản',
                 'Phiên bản 12 · 1 bài học · 1 hoạt động',
-                'Loại khóa học',
-                'Mã sản phẩm',
-                'Slug',
+                'Hình thức học',
+                'Mã khóa học',
+                'Đường dẫn',
             ])
             ->getContent();
 
@@ -2983,11 +2983,11 @@ class CourseProductManagementTest extends TestCase
         $content = $this->actingAs($admin)
             ->get('https://tenant-a.localhost/admin/course-products/create')
             ->assertOk()
-            ->assertSeeText('Phiên bản khóa học')
+            ->assertSeeText('Phiên bản chương trình')
             ->assertSeeText('Chọn phiên bản đã xuất bản')
-            ->assertSeeText('Phiên bản đã chọn sẽ được sử dụng khi sản phẩm được kích hoạt.')
-            ->assertDontSeeText('Sản phẩm chưa có phiên bản khóa học đang sử dụng.')
-            ->assertDontSeeText('Phiên bản của Template khóa học mới')
+            ->assertSeeText('Phiên bản đã chọn sẽ được sử dụng khi khóa học được kích hoạt.')
+            ->assertDontSeeText('Khóa học chưa có phiên bản chương trình đang sử dụng.')
+            ->assertDontSeeText('Phiên bản của chương trình học mới')
             ->getContent();
 
         $positions = [
@@ -3023,9 +3023,9 @@ class CourseProductManagementTest extends TestCase
         $this->assertStringContainsString('lf-product-version-summary--selected', $content);
         $this->assertStringContainsString('lf-product-version-summary-action', $content);
         $this->assertStringContainsString('<path d="M15 3h6v6"></path>', $content);
-        $this->assertStringContainsString('aria-label="Xem phiên bản khóa học trong tab mới"', $content);
+        $this->assertStringContainsString('aria-label="Xem phiên bản chương trình trong tab mới"', $content);
         $this->assertStringContainsString(
-            'Phiên bản đã chọn sẽ được sử dụng khi sản phẩm được kích hoạt. Hãy kiểm tra nội dung phiên bản trước khi tiếp tục.',
+            'Phiên bản đã chọn sẽ được sử dụng khi khóa học được kích hoạt. Hãy kiểm tra nội dung phiên bản trước khi tiếp tục.',
             $content
         );
 
@@ -3056,14 +3056,14 @@ class CourseProductManagementTest extends TestCase
         $englishContent = $this->withSession(['locale' => 'en'])->actingAs($admin)
             ->get('https://tenant-a.localhost/admin/course-products/create')
             ->assertOk()
-            ->assertSeeText('Course version')
+            ->assertSeeText('Program version')
             ->assertSeeText('Select a published version')
-            ->assertSeeText('The selected version will be used when the product is activated. Review the version content before continuing.')
+            ->assertSeeText('The selected version will be used when the course is activated. Review the version content before continuing.')
             ->assertSeeText('View version')
-            ->assertDontSeeText('This product does not have a course version in use.')
+            ->assertDontSeeText('This course does not have a program version in use.')
             ->getContent();
         $this->assertStringContainsString('name="template_version_id"', $englishContent);
-        $this->assertStringContainsString('aria-label="View course version in a new tab"', $englishContent);
+        $this->assertStringContainsString('aria-label="View program version in a new tab"', $englishContent);
         $this->assertGreaterThan(0, $categoryId);
     }
 
@@ -3136,7 +3136,7 @@ class CourseProductManagementTest extends TestCase
             ->assertSeeText('Giá trị giảm')
             ->assertSeeText('Bắt đầu khuyến mãi')
             ->assertSeeText('Kết thúc khuyến mãi')
-            ->assertSeeText('Thiết lập mức giảm và thời gian áp dụng cho sản phẩm.')
+            ->assertSeeText('Thiết lập mức giảm và thời gian áp dụng cho khóa học.')
             ->assertSeeText('Giá bán dự kiến')
             ->getContent();
 
@@ -3340,14 +3340,14 @@ class CourseProductManagementTest extends TestCase
         $this->actingAs($admin)
             ->get('https://tenant-a.localhost/admin/course-products/create')
             ->assertOk()
-            ->assertSeeText('Thời hạn truy cập (ngày)')
-            ->assertSeeText('Thời hạn ôn tập (ngày)');
+            ->assertSeeText('Số ngày được học')
+            ->assertSeeText('Số ngày ôn tập');
 
         $this->withSession(['locale' => 'en'])->actingAs($admin)
             ->get('https://tenant-a.localhost/admin/course-products/create')
             ->assertOk()
-            ->assertSeeText('Access duration (days)')
-            ->assertSeeText('Review duration (days)');
+            ->assertSeeText('Learning days')
+            ->assertSeeText('Review days');
     }
 
     public function test_create_product_keeps_template_enabled_and_persists_selected_published_version(): void
@@ -3476,7 +3476,7 @@ class CourseProductManagementTest extends TestCase
             ->assertSeeTextInOrder(['VERSION-'.$firstTemplateId.'-1', 'Đã xuất bản']);
         $lockedResponse = $this->get("https://tenant-a.localhost/admin/course-products/{$productId}/form", ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()
-            ->assertSeeText('Template khóa học đã được khóa vì sản phẩm đã phát sinh dữ liệu sử dụng.');
+            ->assertSeeText('Chương trình học đã được khóa vì khóa học đã phát sinh dữ liệu sử dụng.');
         $this->assertStringNotContainsString('<select id="product-form-template_id"', $lockedResponse->getContent());
         $this->assertMatchesRegularExpression('/<input id="product-form-template_id"[^>]+readonly/', $lockedResponse->getContent());
     }
@@ -3500,9 +3500,9 @@ class CourseProductManagementTest extends TestCase
         $this->createProductItem($customerId, $archivedId, $versionId);
 
         $messages = [
-            $activeId => 'Chỉ có thể đổi Template khóa học khi sản phẩm ở trạng thái Bản nháp.',
-            $usedId => 'Template khóa học đã được khóa vì sản phẩm đã phát sinh dữ liệu sử dụng.',
-            $archivedId => 'Sản phẩm đã lưu trữ chỉ có thể xem.',
+            $activeId => 'Chỉ có thể đổi chương trình học khi khóa học ở trạng thái Bản nháp.',
+            $usedId => 'Chương trình học đã được khóa vì khóa học đã phát sinh dữ liệu sử dụng.',
+            $archivedId => 'Khóa học đã lưu trữ chỉ có thể xem.',
         ];
 
         foreach ($messages as $productId => $message) {
@@ -3520,7 +3520,7 @@ class CourseProductManagementTest extends TestCase
         $englishContent = $this->withSession(['locale' => 'en'])->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-products/{$activeId}/form", ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()
-            ->assertSeeText('The Course Template can only be changed while the product is in Draft status.')
+            ->assertSeeText('The program can only be changed while the course is in Draft status.')
             ->getContent();
 
         $this->assertSame(1, substr_count($englishContent, 'id="product-form-template-policy"'));
@@ -3611,7 +3611,7 @@ class CourseProductManagementTest extends TestCase
         $this->assertStringNotContainsString('form="course-product-update-form" class="btn btn-primary"', $archivedResponse->getContent());
 
         app()->setLocale('en');
-        $this->assertSame('Archive product', __('lf.LF_product_status_archive_action'));
+        $this->assertSame('Archive course', __('lf.LF_product_status_archive_action'));
         $this->assertStringContainsString('Historical data will be preserved.', __('lf.LF_product_status_archive_confirm'));
     }
 
@@ -3671,9 +3671,9 @@ class CourseProductManagementTest extends TestCase
         $this->actingAs($admin)->withSession(['_old_input' => ['template_id' => (string) $templateId]])
             ->get('https://tenant-a.localhost/admin/course-products/create')
             ->assertOk()
-            ->assertSeeText('Phiên bản khóa học')
+            ->assertSeeText('Phiên bản chương trình')
             ->assertDontSeeText('Phiên bản sử dụng')
-            ->assertDontSeeText('Sản phẩm chưa có phiên bản khóa học đang sử dụng.')
+            ->assertDontSeeText('Khóa học chưa có phiên bản chương trình đang sử dụng.')
             ->assertDontSeeText('99 bài học')
             ->assertDontSee(route('admin.course-templates.versions.show', ['templateId' => $templateId, 'versionId' => $versionId]), false);
     }
@@ -3790,7 +3790,7 @@ class CourseProductManagementTest extends TestCase
         $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-products/{$boundProductId}/edit")
             ->assertOk()->assertSeeTextInOrder(['VERSION-'.$templateId.'-1', 'Đã xuất bản']);
         $this->actingAs($admin)->get("https://tenant-a.localhost/admin/course-products/{$candidateProductId}/edit")
-            ->assertOk()->assertSeeText('Sản phẩm chưa có phiên bản khóa học đang sử dụng.')
+            ->assertOk()->assertSeeText('Khóa học chưa có phiên bản chương trình đang sử dụng.')
             ->assertDontSee(route('admin.course-templates.versions.show', [
                 'templateId' => $templateId, 'versionId' => $currentVersionId,
             ]), false);
@@ -3805,10 +3805,10 @@ class CourseProductManagementTest extends TestCase
         $this->actingAs($admin)->withSession(['_old_input' => ['template_id' => (string) $templateId]])
             ->get('https://tenant-a.localhost/admin/course-products/create')
             ->assertOk()
-            ->assertSeeText('Phiên bản khóa học')
-            ->assertDontSeeText('Sản phẩm chưa có phiên bản khóa học đang sử dụng.')
-            ->assertSeeText('Nếu tắt, mô tả được kế thừa từ phiên bản Template.')
-            ->assertSeeText('Nếu tắt, media giới thiệu được kế thừa từ phiên bản Template.')
+            ->assertSeeText('Phiên bản chương trình')
+            ->assertDontSeeText('Khóa học chưa có phiên bản chương trình đang sử dụng.')
+            ->assertSeeText('Nếu tắt, mô tả được kế thừa từ phiên bản chương trình.')
+            ->assertSeeText('Nếu tắt, media giới thiệu được kế thừa từ phiên bản chương trình.')
             ->assertSee('name="short_description"', false)
             ->assertSee('name="intro_image_file"', false)
             ->assertDontSee('lf-product-inherited-media-preview', false);

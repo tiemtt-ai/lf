@@ -26,7 +26,7 @@ Tài liệu không mô tả bảng dữ liệu hay kiến trúc. Phần đó n�
 Những gì chưa có trên code được gom ở [mục 15](#15-chưa-có).
 
 Bản 1.1 (2026-12-02) cập nhật theo ADR-0036 Amendment 1.11–1.16: menu Giao bài,
-Xem thử, Tạo câu mới trong đề, giáo viên theo lớp và đề chung, huỷ lượt giao dừng
+Xem thử, Tạo câu mới trong đề, giáo viên theo lớp và đề chung, hủy lượt giao dừng
 bài đang làm, điểm chính thức, Cộng giờ và Cho làm lại; bỏ Bộ khung và Mẫu đề,
 form soạn luôn đủ mọi lựa chọn.
 
@@ -34,25 +34,25 @@ Bản 1.2 (2026-12-02): mọi mốc thời gian ghi ngày trước giờ; nhắc
 được nhắc lại; nhắc theo hạn riêng của học viên được Cho làm lại.
 
 Bản 1.3 (2026-12-02), sau khi rà toàn module: sửa lượt giao giữ giờ đã cộng;
-đáp án chờ bài đang làm được Cộng giờ; huỷ lượt giao đóng cả chặng Nói của học
-viên đã hết lượt và hộp xác nhận báo số bài thi chờ thi Nói; không huỷ được ca
+đáp án chờ bài đang làm được Cộng giờ; hủy lượt giao đóng cả chặng Nói của học
+viên đã hết lượt và hộp xác nhận báo số bài thi chờ thi Nói; không hủy được ca
 đang hỏi thi; đề thành phần xét theo phiên bản đã xuất bản; ảnh lựa chọn chưa
 sẵn sàng vẫn mở được form, chỉ nhận jpg, png, gif, webp và giữ ảnh cũ khi tệp
 thay bị từ chối.
 
 Bản 1.4 (2026-12-02), bốn việc Owner chốt sau khi rà: người vào lớp sau hạn của
-Bài tập không khoá vẫn nhận bài; ghi danh của lượt giao chỉ người giao hoặc quản
-trị huỷ được; không đổi chế độ khi xuất bản lại lúc đề đang mở đăng ký hay đang
+Bài tập không khóa vẫn nhận bài; ghi danh của lượt giao chỉ người giao hoặc quản
+trị hủy được; không đổi chế độ khi xuất bản lại lúc đề đang mở đăng ký hay đang
 giao lặp lại; giáo viên Xem thử đề chung thấy bản đã xuất bản.
 
 Bản 1.5 (2026-12-02), sửa 12 lỗi của lần rà toàn module: mỗi ô Điền chỗ trống
 chỉ xuất hiện một lần trong câu; Kiểm tra giữ câu văn của câu Điền chỗ trống;
-hết giờ thì dừng ghi âm và chờ tệp gửi xong rồi mới nộp; Quiz trong khoá đang
-làm dở vẫn làm tiếp được khi bài học bị khoá lại; Đề thi đang mở đăng ký không
+hết giờ thì dừng ghi âm và chờ tệp gửi xong rồi mới nộp; Quiz trong khóa đang
+làm dở vẫn làm tiếp được khi bài học bị khóa lại; Đề thi đang mở đăng ký không
 mở lại hay Cho làm lại lượt giao, Cho làm lại còn hạn thì chưa mở đăng ký được;
 sửa đáp án giữ đáp án đã sửa khi Cho điểm tất cả và kết thúc được mà không thêm
 đáp án; ca đã hỏi giữ giờ, ca đang hỏi giữ giám khảo; không Hẹn lại chặng Nói
-của lượt giao đã huỷ; xuất bản lại bỏ chặng Nói vẫn mở ca cho thí sinh đang chờ;
+của lượt giao đã hủy; xuất bản lại bỏ chặng Nói vẫn mở ca cho thí sinh đang chờ;
 Nối cặp có hai vế phải trùng chữ chấm đúng cả hai.
 
 Bản 1.6 (2026-12-03), sau khi rà các form: sửa đề mà đổi chế độ thì giữ cài đặt
@@ -60,14 +60,14 @@ Bản 1.6 (2026-12-03), sau khi rà các form: sửa đề mà đổi chế đ�
 
 Bản 1.7 (2026-12-03), sau khi rà giao diện các form: danh mục không trùng tên
 trong cùng danh mục cha và hiện cả đường dẫn; điểm của câu là điểm mặc định khi
-thêm vào đề; bỏ âm thanh thì lời thoại bị xoá khi lưu; form cài đặt đề chia ba
+thêm vào đề; bỏ âm thanh thì lời thoại bị xóa khi lưu; form cài đặt đề chia ba
 nhóm và đổi tên các cách hiện kết quả; chọn đề khi giao bài hiện cài đặt của
 đề; chấm lưu từng câu, có Thôi chấm / Gỡ người chấm; "Thang THPT" đổi thành
 "Lũy tiến". Câu mới mặc định Sẵn sàng; form sửa câu ghi số đề đang
 dùng; Xem trước hiện cả câu.
 
 Bản 1.8 (2026-12-04), năm việc Owner chốt sau lần rà toàn module thứ hai
-(ADR-0036 Amendment 1.17): giáo viên giao đề chung thấy và huỷ ghi danh của lượt
+(ADR-0036 Amendment 1.17): giáo viên giao đề chung thấy và hủy ghi danh của lượt
 giao mình; mở đăng ký xét chế độ của phiên bản đã giao; bài thi tổ hợp hiện điểm
 từng chặng cả khi đáp án còn bị giữ; chấm câu gõ coi chữ số toàn chiều rộng và hai
 cách đặt dấu (hòa / hoà) là một.
@@ -98,7 +98,7 @@ Kiểm tra là nơi trung tâm soạn câu hỏi, ghép đề, đưa đề tới
 xem kết quả. Một đề dùng được theo ba cách:
 
 * **Độc lập**: học viên tự đăng ký đề đang mở, hoặc được giáo viên giao.
-* **Trong khoá học**: đề là một hoạt động Quiz của khoá.
+* **Trong khóa học**: đề là một hoạt động Quiz của khóa.
 * **Trong Bài thi tổ hợp**: đề là một chặng của bài thi nhiều chặng.
 
 Luồng chung:
@@ -112,7 +112,7 @@ Câu hỏi, Ngữ liệu, Tiêu chí chấm
 ↓ Xuất bản
 Phiên bản đề (không đổi nữa)
 ↓
-Tự đăng ký · Lượt giao · Quiz trong khoá học · Chặng của Bài thi tổ hợp
+Tự đăng ký · Lượt giao · Quiz trong khóa học · Chặng của Bài thi tổ hợp
 ↓
 Học viên làm bài và nộp
 ↓
@@ -149,17 +149,17 @@ một vế "Dùng cho …".
 | Câu tương đương (Luyện tập, Bài tập câu cố định) | Giữ số câu, thứ tự dạng câu và điểm từng câu; mỗi lượt đổi câu ở từng vị trí sang một câu cùng dạng (đổi con số, ngữ cảnh, lời văn). Khác Bốc câu mỗi lượt: khung đề không đổi | Ôn thi nhiều lần với đề cùng cấu trúc đề thật, Toán đổi số, đọc hiểu đổi bài đọc |
 | Đề thi | Bài kiểm tra một môn hoặc một kỹ năng, có giờ làm, khung giờ mở – đóng, trộn câu, ghi lại số lần rời trang | Kiểm tra 15 phút, 1 tiết, giữa kỳ, cuối kỳ, thi thử một môn |
 | Bài thi tổ hợp | Kỳ thi nhiều phần làm liền trong một buổi, mỗi phần có giờ riêng; có phần tự chọn, giờ nghỉ, thi Nói theo ca với giám khảo | Thi thử THPT nhiều môn, đánh giá năng lực, thi thử 4 kỹ năng ngoại ngữ |
-| Quiz trong khoá học | Kiểm tra cuối bài, cuối chương; đặt điều kiện Đạt để qua bài | Bài kiểm tra sau mỗi chương của khoá tự học hoặc lớp |
+| Quiz trong khóa học | Kiểm tra cuối bài, cuối chương; đặt điều kiện Đạt để qua bài | Bài kiểm tra sau mỗi chương của khóa tự học hoặc lớp |
 
 **Theo đối tượng**
 
 | Đối tượng | Việc thường dùng | Dạng câu và công cụ hợp |
 |---|---|---|
 | Tiểu học (lớp 1–5) | Bài tập về nhà, kiểm tra cuối tuần, cuối kỳ | Trắc nghiệm có ảnh, Đúng / Sai, Điền chỗ trống (ô chọn), Nối cặp, Sắp xếp, câu có âm thanh |
-| THCS, THPT | Kiểm tra thường xuyên và định kỳ, thi thử vào lớp 10, thi thử tốt nghiệp THPT | Trắc nghiệm, Đúng / Sai 4 ý chấm Lũy tiến, Đáp án số (phần trả lời ngắn của đề THPT), công thức toán và hoá học, Tự luận nộp ảnh bài giải; Mức độ nhận thức để lập ma trận đề |
+| THCS, THPT | Kiểm tra thường xuyên và định kỳ, thi thử vào lớp 10, thi thử tốt nghiệp THPT | Trắc nghiệm, Đúng / Sai 4 ý chấm Lũy tiến, Đáp án số (phần trả lời ngắn của đề THPT), công thức toán và hóa học, Tự luận nộp ảnh bài giải; Mức độ nhận thức để lập ma trận đề |
 | Luyện thi đại học | Đề thi thử tốt nghiệp, đánh giá năng lực / tư duy | Như THPT; Bài thi tổ hợp cho đề nhiều phần có phần tự chọn |
 | Sinh viên | Kiểm tra giữa kỳ, cuối kỳ, bài tập nộp tệp | Trắc nghiệm, Tự luận nộp tệp (PDF, DOCX, ảnh), chấm theo Tiêu chí chấm |
-| Trung tâm ngoại ngữ | Bài tập 4 kỹ năng, kiểm tra cuối khoá, thi thử chứng chỉ | Nghe giới hạn số lần nghe, Nói ghi âm có thời gian chuẩn bị, Viết chấm theo Tiêu chí chấm, chặng Nói hẹn giờ có giám khảo |
+| Trung tâm ngoại ngữ | Bài tập 4 kỹ năng, kiểm tra cuối khóa, thi thử chứng chỉ | Nghe giới hạn số lần nghe, Nói ghi âm có thời gian chuẩn bị, Viết chấm theo Tiêu chí chấm, chặng Nói hẹn giờ có giám khảo |
 
 **Theo kỳ thi**
 
@@ -180,10 +180,10 @@ một vế "Dùng cho …".
   từng học viên khi cần.
 * **Làm ở nhà:** Bài tập có hạn nộp; giao lặp lại hằng tuần cho bài tập đều đặn.
 * **Thi thử mở rộng:** mở đăng ký để học viên tự đăng ký (mỗi người một lần).
-* **Trong khoá học:** Quiz là một hoạt động của bài học.
+* **Trong khóa học:** Quiz là một hoạt động của bài học.
 * **Thi Nói trực tiếp:** chặng Nói hẹn giờ, ca tại trung tâm hoặc trực tuyến.
 * **Giám sát:** chỉ có trộn câu, trộn lựa chọn và ghi lại số lần rời trang; không
-  có camera, không khoá trình duyệt. Kỳ thi quan trọng nên tổ chức trong phòng có
+  có camera, không khóa trình duyệt. Kỳ thi quan trọng nên tổ chức trong phòng có
   giám thị.
 
 ---
@@ -244,11 +244,11 @@ Học viên dùng mục **Bài thi** trên website của trung tâm để xem v�
 và tab **Bài thi của tôi** (/my-courses?tab=exams) cho đề đã đăng ký hoặc được
 giao (gồm cả Bài tập, Đề thi, Luyện tập). Từ 2026-12-15 trang "Bài kiểm tra của
 tôi" (/assessments/my) gộp vào tab này; địa chỉ cũ dẫn sang đó. Thông báo hiện ở
-chuông trên đầu trang. Mục **Đã kết thúc** gồm đề đã hết lượt và đăng ký đã huỷ;
-đăng ký huỷ chưa làm lượt nào bị ẩn khi đề đó còn hiện ở chỗ khác (lượt giao huỷ
-rồi giao lại), đề chỉ còn bản huỷ thì giữ một bản mới nhất. Trên thẻ đề, trạng
+chuông trên đầu trang. Mục **Đã kết thúc** gồm đề đã hết lượt và đăng ký đã hủy;
+đăng ký hủy chưa làm lượt nào bị ẩn khi đề đó còn hiện ở chỗ khác (lượt giao hủy
+rồi giao lại), đề chỉ còn bản hủy thì giữ một bản mới nhất. Trên thẻ đề, trạng
 thái nằm thành nhãn nhỏ sau dòng số lượt: cam "Đang làm dở", xám cho "Lượt giao đã
-huỷ", "Hết lượt", "Đề đã ngừng"; thẻ hẹp thì nhãn xuống dòng. Chỉ cảnh báo (ví dụ đề
+hủy", "Hết lượt", "Đề đã ngừng"; thẻ hẹp thì nhãn xuống dòng. Chỉ cảnh báo (ví dụ đề
 chưa mở, đã đóng) còn nằm trong ô màu riêng ngay trên hai nút. Đề làm được ngay
 không có nhãn.
 Trên điện thoại, đề có ảnh bìa hiện ảnh đầy chiều ngang thẻ; đề dùng ảnh mặc định
@@ -284,7 +284,7 @@ giữ ảnh nhỏ bên trái cạnh tên đề cho thẻ gọn (rà giao diện 
 * Form danh mục gồm tên, danh mục cha, trạng thái, mô tả. Cùng một danh mục
   cha không có hai danh mục trùng tên. Form sửa ghi danh mục đang được bao
   nhiêu câu hỏi, ngữ liệu, đề, bộ tiêu chí chấm, danh mục con dùng. Danh mục
-  còn được dùng thì không xoá được.
+  còn được dùng thì không xóa được.
 * Danh sách Danh mục xếp theo cây: danh mục cha trước, danh mục con thụt vào
   ngay dưới, cùng cấp xếp theo tên. Cột **Đang dùng** ghi số câu hỏi, ngữ liệu,
   đề, bộ tiêu chí chấm, danh mục con (hoặc "Chưa dùng"), cùng cách ghi với form
@@ -320,16 +320,16 @@ Thông tin của một câu:
 * Đề bài, lựa chọn, đáp án, giải thích, đáp án mẫu.
 * Phân loại: Danh mục, Kỹ năng (Đọc, Nghe, Viết, Nói, Khác), Độ khó (Dễ, Vừa,
   Khó), Mức độ nhận thức (Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao).
-* Trạng thái: Nháp → Sẵn sàng → Lưu trữ. Chỉ câu Sẵn sàng thêm được vào đề.
-* Câu mới mặc định Sẵn sàng; câu còn soạn dở thì chọn Nháp để lưu. Sửa một câu
+* Trạng thái: Bản nháp → Sẵn sàng → Lưu trữ. Chỉ câu Sẵn sàng thêm được vào đề.
+* Câu mới mặc định Sẵn sàng; câu còn soạn dở thì chọn Bản nháp để lưu. Sửa một câu
   đang nằm trong đề thì form ghi số đề đang dùng: bản nháp của các đề đó đổi
   theo, đề đã xuất bản giữ câu cũ đến khi xuất bản lại.
-  Câu đã vào một phiên bản đề chỉ lưu trữ được, không xoá.
+  Câu đã vào một phiên bản đề chỉ lưu trữ được, không xóa.
 * Cách tính điểm (xem [mục 11.1](#111-máy-tự-chấm)).
-* Tuỳ chọn theo dạng: Giữ nguyên thứ tự lựa chọn (trắc nghiệm); Cho nộp tệp,
+* Tùy chọn theo dạng: Giữ nguyên thứ tự lựa chọn (trắc nghiệm); Cho nộp tệp,
   giới hạn số từ hoặc ký tự (Tự luận); Ghi âm tối đa, Thời gian chuẩn bị (Nói);
   Tiêu chí chấm (Tự luận, Nói); Lời thoại (câu có audio; bỏ audio thì lời
-  thoại cũng bị xoá khi lưu).
+  thoại cũng bị xóa khi lưu).
 * Điểm của câu là điểm mặc định khi thêm vào đề; mỗi đề sửa được điểm riêng.
 * Giới hạn độ dài: chọn đơn vị (từ / ký tự) rồi nhập Tối thiểu hoặc Tối đa,
   không quá 5.000 từ hoặc 20.000 ký tự. Chỉ nhắc học viên, không chặn nộp bài.
@@ -341,7 +341,7 @@ Thông tin của một câu:
 Nội dung có định dạng:
 
 * Đề bài, lựa chọn, giải thích, đáp án mẫu và nội dung ngữ liệu gõ được chữ
-  đậm, nghiêng, gạch chân, chỉ số trên / dưới, công thức toán và hoá học, bảng.
+  đậm, nghiêng, gạch chân, chỉ số trên / dưới, công thức toán và hóa học, bảng.
   Có thanh công cụ, trình gõ công thức trực quan và Xem trước. Xem trước của
   câu hỏi hiện cả đề bài và các lựa chọn / ý / cặp / mục như học viên đọc.
 * Ảnh của lựa chọn: nút Ảnh trong ô lựa chọn mở popup "Ảnh của lựa chọn …" với
@@ -362,19 +362,19 @@ Nội dung có định dạng:
 
 * Một ngữ liệu có tên, nội dung, tối đa 5 ảnh, một âm thanh, một video và các
   câu hỏi con.
-* Trang chi tiết ngữ liệu cho thêm, sửa, xoá câu con và đổi thứ tự (↑ ↓ đổi
+* Trang chi tiết ngữ liệu cho thêm, sửa, xóa câu con và đổi thứ tự (↑ ↓ đổi
   ngay tại chỗ, không tải lại trang). Thứ tự này dùng khi thêm ngữ liệu vào đề;
   đề đã có ngữ liệu giữ thứ tự riêng. Giáo viên sở hữu ngữ liệu sửa được mọi
   câu con.
 * Chỉ câu con Sẵn sàng vào đề cùng ngữ liệu. Trang chi tiết báo số câu chưa Sẵn
   sàng; chưa có câu nào Sẵn sàng thì ngữ liệu chưa thêm được vào đề.
 * Khi thêm ngữ liệu vào đề, các câu con đi liền nhau trong một phần.
-* Trạng thái như câu hỏi: Nháp → Sẵn sàng → Lưu trữ. Ngữ liệu mới mặc định
-  Sẵn sàng như câu hỏi; chưa soạn xong thì chọn Nháp. Đề có ngữ liệu còn Nháp
+* Trạng thái như câu hỏi: Bản nháp → Sẵn sàng → Lưu trữ. Ngữ liệu mới mặc định
+  Sẵn sàng như câu hỏi; chưa soạn xong thì chọn Bản nháp. Đề có ngữ liệu còn Bản nháp
   không xuất bản được.
 * Câu con mới tự điền sẵn Danh mục, Kỹ năng, Độ khó của ngữ liệu; sửa được.
 * Lời thoại chỉ có khi ngữ liệu có âm thanh; bỏ âm thanh thì lời thoại cũng
-  bị xoá khi lưu.
+  bị xóa khi lưu.
 
 ## 6.4 Tiêu chí chấm
 
@@ -448,17 +448,17 @@ Một trung tâm dựng một ngân hàng câu cho nhiều giáo viên mà khôn
   lựa chọn ghi số dòng, nút **Áp dụng cho N câu** cũng vậy. Chọn đúng một dòng thì
   hộp mở ở mức đang đặt (đổi sang Theo bộ lọc vẫn giữ mức đó); áp cho nhiều dòng
   thì chưa chọn sẵn mức nào, phải chọn mức rồi mới bấm được. Chọn **Người được
-  chọn** thì phải tick ít nhất một giáo viên nút mới sáng; mỗi giáo viên một dòng, ghi số lớp đang dạy và số khóa học
-  được phân công cạnh tên, email ở bên phải; giáo viên ít lớp, ít khóa nhất đứng
+  chọn** thì phải tick ít nhất một giáo viên nút mới sáng; mỗi giáo viên một dòng, ghi số lớp đang dạy và số chương trình học
+  được phân công cạnh tên, email ở bên phải; giáo viên ít lớp, ít chương trình nhất đứng
   đầu, bận nhất ở cuối. Hộp
   Chia sẻ đề ghi thêm số đề chưa xuất bản (ví dụ "29 đề · 6 chưa xuất bản"), vì
   người nhận chỉ thấy đề đã xuất bản.
 * Danh sách có ô lọc **Nguồn** (Mọi nguồn / Của tôi / Được chia sẻ với tôi; quản
   trị thấy Đang chia sẻ), cột Người tạo và nhãn: Cả trung tâm, N giáo viên, hoặc
   Được chia sẻ với tôi.
-* Giáo viên với câu dùng chung của người khác: xem (form khoá, chỉ đọc), thêm vào
+* Giáo viên với câu dùng chung của người khác: xem (form khóa, chỉ đọc), thêm vào
   đề (hộp Thêm câu hỏi có nhãn và lọc Của ai), Ghép tự động, Bốc câu mỗi lượt, **Nhân bản** thành câu của mình rồi sửa bản
-  đó. Không sửa, xoá, đổi trạng thái, đổi mức chia sẻ; Xuất Excel chỉ lấy câu của
+  đó. Không sửa, xóa, đổi trạng thái, đổi mức chia sẻ; Xuất Excel chỉ lấy câu của
   mình; không thêm câu con vào ngữ liệu của người khác.
 * Người tạo sửa câu dùng chung: bản nháp mọi đề đang có câu đổi theo, kể cả đề
   của giáo viên khác; đề đã xuất bản giữ bản cũ. Trang đề gắn nhãn chia sẻ cho
@@ -478,7 +478,7 @@ Một trung tâm dựng một ngân hàng câu cho nhiều giáo viên mà khôn
 * Thư viện Media dùng cùng ba mức. Thu hồi Media luôn được; nơi giáo viên đang
   dùng giữ nguyên, chỉ không gắn vào chỗ mới.
 * Nhân bản câu: câu mới của người bấm, cùng nội dung, đáp án, media, danh mục;
-  giữ trạng thái (Lưu trữ thành Nháp); không dùng chung. Chỉ câu lẻ. Tiêu chí
+  giữ trạng thái (Lưu trữ thành Bản nháp); không dùng chung. Chỉ câu lẻ. Tiêu chí
   chấm chỉ đi theo khi người bấm cũng được dùng tiêu chí đó.
 * Nhân bản đề chung: bản sao lấy đúng bản đang xuất bản (bản giáo viên Xem thử),
   không lấy những gì người tạo đang sửa mà chưa xuất bản lại. Câu giáo viên không
@@ -508,7 +508,7 @@ Bài tập.
 | Chỉ ghi âm một lần | Tắt | Bật | Tắt |
 | Học viên thấy điểm | Có | Có | Không |
 | Tính vào Kết quả học tập | Có | Có | Không |
-| Dùng làm Quiz của khoá học | Được | Được | Không |
+| Dùng làm Quiz của khóa học | Được | Được | Không |
 | Kiểm tra từng câu khi làm | Không | Không | Có |
 
 ## 7.2 Cài đặt của đề
@@ -523,7 +523,7 @@ mở đầu giống vậy (Tên đề và Danh mục; Giới thiệu), rồi S�
 * Tên, mô tả, danh mục, chế độ.
 * **Thời gian** (phút) và **Số lượt** (để trống là không giới hạn).
 * **Điểm đạt** (phần trăm). Để trống thì đề không xét Đạt / Chưa đạt.
-* **Hiện kết quả** (nút ⓘ cạnh nhãn giải thích cả bốn tuỳ chọn):
+* **Hiện kết quả** (nút ⓘ cạnh nhãn giải thích cả bốn tùy chọn):
   * Ngay khi nộp: điểm và đáp án: học viên thấy đáp án ngay; câu nào đã chấm
     thì có điểm ngay, câu chờ giáo viên chấm có điểm khi giáo viên chấm xong câu
     đó.
@@ -535,7 +535,7 @@ mở đầu giống vậy (Tên đề và Danh mục; Giới thiệu), rồi S�
   * Không cho học viên xem: học viên không thấy điểm, đáp án và nhận xét, kể cả
     câu máy chấm; bài vẫn được chấm, giáo viên xem được.
 
-  Câu tự chấm được chấm ngay khi nộp, nên đề chỉ có câu tự chấm thì hai tuỳ chọn
+  Câu tự chấm được chấm ngay khi nộp, nên đề chỉ có câu tự chấm thì hai tùy chọn
   "Khi chấm xong cả bài" vẫn cho thấy kết quả ngay. Đề thi giao có giờ đóng giữ
   đáp án và nhận xét đến khi lượt giao đóng. Chọn "Ngay khi nộp: điểm và đáp án" mà cho làm nhiều lượt thì học
   viên thấy đáp án từ lượt đầu và lượt sau dễ đạt điểm tối đa (lượt cao nhất là
@@ -562,7 +562,7 @@ mở đầu giống vậy (Tên đề và Danh mục; Giới thiệu), rồi S�
   ảnh, tải lên hoặc chọn từ Thư viện Media, nằm dưới Giới thiệu. Thẻ đề ở trang
   Bài thi, tab Bài thi của tôi và trang Lịch sử làm bài của học viên hiện ảnh này thay cho biểu tượng chung.
   Ảnh không thuộc phiên bản: đổi hay bỏ thì học viên thấy ngay, không cần xuất bản
-  lại. Xoá đề gỡ ảnh (tệp vẫn ở Thư viện); nhân bản đề mang ảnh theo nếu người
+  lại. Xóa đề gỡ ảnh (tệp vẫn ở Thư viện); nhân bản đề mang ảnh theo nếu người
   nhân bản dùng được tệp đó.
 
 ## 7.3 Tạo đề
@@ -570,7 +570,7 @@ mở đầu giống vậy (Tên đề và Danh mục; Giới thiệu), rồi S�
 * **Tạo đề** mở thẳng form đề; đề mới có một phần. Không có mẫu đề.
 * Mỗi phần đặt được **chỉ tiêu** trong form phần: số câu, dạng câu, điểm mỗi
   câu. Câu thêm vào phần có chỉ tiêu điểm lấy điểm của chỉ tiêu. Phải nhập Số
-  câu trước: đến lúc đó Dạng câu, Điểm mỗi câu, Cách tính điểm mờ đi; xoá Số câu
+  câu trước: đến lúc đó Dạng câu, Điểm mỗi câu, Cách tính điểm mờ đi; xóa Số câu
   là bỏ chỉ tiêu.
 * Chỉ tiêu là gợi ý: trang đề hiện "Chỉ tiêu: n / m câu" và đánh dấu câu lệch
   dạng; xuất bản lệch chỉ tiêu chỉ cảnh báo.
@@ -594,7 +594,7 @@ làm, không áp số lần nghe và chỉ ghi âm một lần. Nút **Hiện đ
 Tab Câu hỏi của Luyện tập và Bài tập có ô **Cách lấy câu**: **Câu cố định** (mọi
 học viên làm cùng danh sách câu, như dưới đây) hoặc **Bốc câu mỗi lượt**. Đề thi
 luôn là câu cố định. Muốn đổi cách khi đề đã có câu hoặc có dòng luật thì phải bỏ
-hết câu / dòng trước; ô bị khoá ghi rõ lý do.
+hết câu / dòng trước; ô bị khóa ghi rõ lý do.
 
 **Bốc câu mỗi lượt** ([ADR-0039](../adr/ADR-0039-Assessment-Draw-Rules.md)):
 
@@ -623,7 +623,7 @@ dành cho đề câu cố định muốn học viên làm nhiều lần, mỗi l
 câu khác.
 
 * Ở Ngân hàng, cột thao tác của câu lẻ có nút **Câu tương đương** (biểu tượng
-  lớp): mở nhóm của câu đó. **Tạo câu tương đương** chép câu gốc thành câu Nháp
+  lớp): mở nhóm của câu đó. **Tạo câu tương đương** chép câu gốc thành câu Bản nháp
   trong nhóm để sửa con số, ngữ cảnh, lời văn; **Gắn câu có sẵn** đưa câu lẻ cùng
   dạng của bạn (chưa có nhóm, chưa nằm trong bản nháp đề nào) vào nhóm; **Tách
   khỏi nhóm** trả câu về câu lẻ thường. Một nhóm tối đa 20 câu, cùng một dạng câu.
@@ -649,12 +649,12 @@ câu khác.
   thì lấy câu gặp lâu nhất. Tải lại vẫn là bộ cũ. Mọi lượt cùng số câu, cùng điểm
   tối đa. Thẻ đề của học viên ghi "Mỗi lần làm, câu hỏi đổi nhưng cùng dạng và
   cùng cấu trúc đề". Xem thử có nút **Đổi bộ câu**.
-* Xoá câu gốc là xoá cả nhóm; nếu một câu trong nhóm đã dùng trong đề thì không
-  xoá được, hãy chuyển Lưu trữ.
+* Xóa câu gốc là xóa cả nhóm; nếu một câu trong nhóm đã dùng trong đề thì không
+  xóa được, hãy chuyển Lưu trữ.
 
 Câu cố định:
 
-* **Thêm phần**, sửa, xoá, đổi thứ tự phần.
+* **Thêm phần**, sửa, xóa, đổi thứ tự phần.
 * **Thêm câu hỏi**: chọn câu lẻ hoặc cả ngữ liệu từ ngân hàng (chỉ nội dung Sẵn
   sàng, trong phạm vi người soạn, chưa có trong đề). Có ô lọc tìm thêm khi danh
   sách dài. Câu, ngữ liệu được chia sẻ có nhãn chia sẻ; lọc **Của ai**
@@ -671,7 +671,7 @@ Câu cố định:
   đó. Phần có chỉ tiêu dạng câu chỉ bốc câu dạng đó. Hệ thống
   bốc ngẫu nhiên, cho xem trước, báo ô nào thiếu câu; bấm thêm thì mới lưu. Tối
   đa 200 câu một lần. Sau khi thêm, đề là đề cố định như ghép tay. Sửa bảng,
-  danh mục hay "Tính cả danh mục con" sau khi bốc thì danh sách đã bốc bị xoá,
+  danh mục hay "Tính cả danh mục con" sau khi bốc thì danh sách đã bốc bị xóa,
   phải bốc lại.
 * Trong hộp Thêm câu hỏi và Ghép tự động, phần đang chọn có chỉ tiêu điểm thì
   mỗi câu ghi điểm đó, ví dụ "0,25 điểm (chỉ tiêu)", vì câu vào phần lấy điểm
@@ -687,8 +687,8 @@ Câu cố định:
   dung câu, ngữ liệu, tệp, đáp án, tiêu chí chấm.
 * Nút Xuất bản / Xuất bản lại (đề thường và bài thi tổ hợp) hỏi lại trước khi
   làm: số phiên bản sẽ tạo, số câu và tổng điểm (bài thi tổ hợp: số chặng),
-  phiên bản không sửa, không xoá được. Khi xuất bản lại, hộp còn nói học viên tự
-  đăng ký bắt đầu làm từ lúc đó dùng bản mới; bài đang làm, lượt giao và khoá
+  phiên bản không sửa, không xóa được. Khi xuất bản lại, hộp còn nói học viên tự
+  đăng ký bắt đầu làm từ lúc đó dùng bản mới; bài đang làm, lượt giao và khóa
   học đã có giữ bản của chúng.
 * Xuất bản bị chặn khi: đề chưa có câu; có câu hay ngữ liệu chưa Sẵn sàng; câu
   của một ngữ liệu không liền nhau trong một phần; câu chọn đáp án thiếu đáp án
@@ -698,8 +698,8 @@ Câu cố định:
   Đóng đăng ký hoặc dừng giao lặp lại trước rồi mới đổi.
 * Trang đề báo "Bản nháp có thay đổi chưa xuất bản" khi bản nháp, hoặc một câu,
   ngữ liệu, tiêu chí chấm đã có trong đề, được sửa sau lần xuất bản gần nhất.
-* Trạng thái đề: Nháp → Đã xuất bản → Đã lưu trữ (khôi phục được). Đề đã có
-  phiên bản không xoá được.
+* Trạng thái đề: Bản nháp → Đã xuất bản → Đã lưu trữ (khôi phục được). Đề đã có
+  phiên bản không xóa được.
 * **Mở / Đóng đăng ký**: đề đã xuất bản và đang mở đăng ký hiện ở trang Bài thi
   của website để học viên tự đăng ký.
 
@@ -739,7 +739,7 @@ Dùng cho kỳ thi nhiều phần làm liên tiếp, có thể có phần tự c
   ở chặng, số lượt đặt ở bài thi.
 * Xuất bản chốt các chặng và phiên bản hiện hành của từng đề thành phần. Xuất
   bản lại một đề thành phần không đổi bài thi đã xuất bản.
-* Bài thi tổ hợp dùng chung ghi danh, mở đăng ký, Lượt giao và gắn vào khoá học
+* Bài thi tổ hợp dùng chung ghi danh, mở đăng ký, Lượt giao và gắn vào khóa học
   như một đề đơn.
 
 ## 8.1 Làm bài thi tổ hợp
@@ -752,7 +752,7 @@ Dùng cho kỳ thi nhiều phần làm liên tiếp, có thể có phần tự c
   chặng sau tự chạy.
 * Điểm chặng tính theo cách tính điểm của chặng; điểm bài thi theo cách tính
   tổng. Chặng bị liệt hiện nhãn "Liệt" ở trang kết quả, bài thi ghi "Chưa đạt ·
-  liệt chặng n"; trong khoá học, bài bị liệt không làm hoạt động đạt và không tính vào điểm danh. Thống kê
+  liệt chặng n"; trong khóa học, bài bị liệt không làm hoạt động đạt và không tính vào điểm danh. Thống kê
   Từng chặng có cột "Số bài liệt". Bài thi chấm xong khi mọi
   lượt làm con đã chấm xong; chấm lại một lượt làm con thì bài thi tính lại.
 
@@ -769,15 +769,15 @@ Dành cho phần thi Nói có giám khảo hỏi trực tiếp.
   giám khảo không có hai ca trùng giờ.
 * Ca đã có người đặt hoặc đã hỏi xong (Hoàn tất, Vắng) không đổi giờ được. Ca
   đang hỏi một thí sinh không đổi giám khảo được.
-* Ca đã có người đặt chỉ đổi được giám khảo, nơi thi, link, ghi chú; huỷ ca thì
-  huỷ các lịch đã đặt. Thí sinh được báo ở cả hai trường hợp. Ca đang có thí
-  sinh được hỏi (đã Bắt đầu hỏi, chưa Hoàn tất) không huỷ được: giám khảo bấm
+* Ca đã có người đặt chỉ đổi được giám khảo, nơi thi, link, ghi chú; hủy ca thì
+  hủy các lịch đã đặt. Thí sinh được báo ở cả hai trường hợp. Ca đang có thí
+  sinh được hỏi (đã Bắt đầu hỏi, chưa Hoàn tất) không hủy được: giám khảo bấm
   Hoàn tất trước.
 * Thí sinh đặt lịch từ lúc bắt đầu bài thi: chọn ca còn chỗ, bắt đầu sau hiện
-  tại ít nhất 2 giờ và trước hạn thi Nói. Đặt, đổi, huỷ được đến trước giờ ca 2
+  tại ít nhất 2 giờ và trước hạn thi Nói. Đặt, đổi, hủy được đến trước giờ ca 2
   giờ. Link phòng trực tuyến hiện từ 15 phút trước giờ ca.
 * Làm xong các chặng làm liền thì bài thi ở trạng thái "Chờ thi Nói".
-* Quản trị và giáo viên tạo bài thi đặt hộ, đổi, huỷ lịch ở trang kết quả của
+* Quản trị và giáo viên tạo bài thi đặt hộ, đổi, hủy lịch ở trang kết quả của
   bài thi, kể cả sau mốc 2 giờ.
 * Đến giờ ca, giám khảo vào **Lịch hỏi thi**, mở thí sinh, bấm **Bắt đầu hỏi**,
   nhập điểm từng câu hoặc theo tiêu chí chấm, ghi nhận xét rồi **Hoàn tất**.
@@ -787,7 +787,7 @@ Dành cho phần thi Nói có giám khảo hỏi trực tiếp.
   không có Soạn và giao đề hay Chấm bài; chấm lại thì cần quyền Chấm bài.
 * Quá hạn thi Nói mà không có lịch đang đặt thì chặng đóng với 0 điểm; còn lịch
   thì chờ giám khảo ghi. Quản trị **Hẹn lại** được chặng đã đóng vì vắng hoặc
-  quá hạn, trừ khi ghi danh, lượt giao hoặc ghi danh khoá học đã huỷ.
+  quá hạn, trừ khi ghi danh, lượt giao hoặc ghi danh khóa học đã hủy.
 * Xuất bản lại bài thi mà bỏ chặng Nói thì tab Ca hỏi thi vẫn còn, mở ca được
   cho đến khi không còn thí sinh nào của phiên bản cũ chờ thi Nói.
 
@@ -796,13 +796,13 @@ Dành cho phần thi Nói có giám khảo hỏi trực tiếp.
 # 9. Đưa đề tới học viên
 
 Mỗi lượt làm có đúng một nguồn quyền: ghi danh (tự đăng ký hoặc Lượt giao), ghi
-danh khoá học, hoặc chặng của một Bài thi tổ hợp.
+danh khóa học, hoặc chặng của một Bài thi tổ hợp.
 
 ## 9.1 Tự đăng ký
 
 * Học viên vào **Bài thi** → Tất cả đề, bấm **Đăng ký miễn phí** ở đề đang mở.
   Đề vào tab Bài thi của tôi với đủ số lượt của đề.
-* Mỗi học viên tự đăng ký một đề **một lần**. Hết lượt hoặc bị huỷ thì không
+* Mỗi học viên tự đăng ký một đề **một lần**. Hết lượt hoặc bị hủy thì không
   đăng ký lại được; muốn làm lại thì giáo viên giao bằng một Lượt giao.
 
 ## 9.2 Lượt giao
@@ -829,42 +829,42 @@ Quy tắc theo chế độ:
 |---|---|---|
 | Bắt đầu làm | Từ giờ mở; sau hạn vẫn làm được | Chỉ trong khoảng giờ mở – giờ đóng |
 | Sau hạn | Bài nộp sau hạn có nhãn **Nộp muộn** | Không bắt đầu được; đã bắt đầu thì làm đủ thời gian |
-| Khoá khi hết hạn | Tuỳ chọn: sau hạn không bắt đầu được, bài đang làm tự nộp ở hạn | Không áp dụng |
+| Khóa khi hết hạn | Tùy chọn: sau hạn không bắt đầu được, bài đang làm tự nộp ở hạn | Không áp dụng |
 | Xem đáp án | Theo cài đặt Hiện kết quả | Sau giờ đóng cộng thời gian làm bài |
 
 Giao cho lớp:
 
 * Học viên đang học trong lớp nhận bài ngay. Người vào lớp sau nhận bài khi mở
   tab Bài thi của tôi, nếu lượt giao còn hiệu lực và chưa đóng: chưa qua
-  hạn, hoặc đã qua hạn nhưng là Bài tập không khoá (nộp muộn như cả lớp, được
-  tính và được nhắc như cả lớp). Đề thi đã qua giờ đóng và Bài tập khoá khi hết
+  hạn, hoặc đã qua hạn nhưng là Bài tập không khóa (nộp muộn như cả lớp, được
+  tính và được nhắc như cả lớp). Đề thi đã qua giờ đóng và Bài tập khóa khi hết
   hạn thì không nhận; người giao dùng **Cho làm lại** nếu muốn cho làm.
 * Người rời lớp giữ bài đã làm nhưng không bắt đầu lượt mới.
 
 Quản lý lượt giao:
 
 * Đầu trang lượt giao: tên đề, trạng thái và các nút (Xem thử, Thêm học viên,
-  Nhắc học viên, Sửa, Huỷ đứng cuối); bên dưới là thông tin của lượt giao
+  Nhắc học viên, Sửa, Hủy đứng cuối); bên dưới là thông tin của lượt giao
   (Giao cho, Giờ mở, Hạn hoặc Giờ đóng, Số lượt làm, Người giao, Nhắc học viên,
   Ghi chú).
 * Trang lượt giao liệt kê từng học viên: đã làm, chưa làm, "Chưa mở trang",
   "Đang làm từ …", nộp muộn, **điểm chính thức** kèm số lượt đã nộp, và số lượt
   đã làm đề đó ngoài lượt giao này.
-* **Sửa** giờ mở, hạn, khoá, ghi chú, thêm học viên (lượt giao cho học viên được chọn) và
-  **Huỷ**: người tạo lượt giao và quản trị. **Xem** và **Nhắc học viên**: thêm
+* **Sửa** giờ mở, hạn, khóa, ghi chú, thêm học viên (lượt giao cho học viên được chọn) và
+  **Hủy**: người tạo lượt giao và quản trị. **Xem** và **Nhắc học viên**: thêm
   người tạo đề và giáo viên của lớp được giao.
-* **Huỷ lượt giao** huỷ mọi ghi danh đang hiệu lực của nó; huỷ riêng một ghi
+* **Hủy lượt giao** hủy mọi ghi danh đang hiệu lực của nó; hủy riêng một ghi
   danh ở tab Ghi danh cũng vậy. Ghi danh thuộc lượt giao chỉ người giao và quản
-  trị huỷ được; người tạo đề thấy nhưng ô chọn bị khoá. Giáo viên giao đề chung
-  thấy ở tab Ghi danh các học viên của lượt giao mình và huỷ được từng người. Người tạo đề vẫn huỷ
+  trị hủy được; người tạo đề thấy nhưng ô chọn bị khóa. Giáo viên giao đề chung
+  thấy ở tab Ghi danh các học viên của lượt giao mình và hủy được từng người. Người tạo đề vẫn hủy
   được ghi danh học viên tự đăng ký vào đề của mình. Bài **đang làm dừng ngay**, chấm từ câu đã lưu
-  như một lần nộp (câu Tự luận, Nói có bài thì vào Chờ chấm), ghi "Dừng vì huỷ
+  như một lần nộp (câu Tự luận, Nói có bài thì vào Chờ chấm), ghi "Dừng vì hủy
   ghi danh / lượt giao". Bài thi tổ hợp đang làm kết thúc, chặng chưa làm 0
-  điểm, lịch thi Nói chưa diễn ra bị huỷ. Học viên đã làm xong các chặng làm
+  điểm, lịch thi Nói chưa diễn ra bị hủy. Học viên đã làm xong các chặng làm
   liền (kể cả đã hết lượt) mà còn chờ hoặc đang thi Nói cũng bị đóng chặng Nói
-  và huỷ lịch. Hộp xác nhận báo trước số bài sẽ bị dừng và số bài thi chờ thi
+  và hủy lịch. Hộp xác nhận báo trước số bài sẽ bị dừng và số bài thi chờ thi
   Nói sẽ đóng. Bài đã nộp giữ và tính như thường; trang kết quả và trang bài làm có
-  nhãn **Lượt giao đã huỷ**.
+  nhãn **Lượt giao đã hủy**.
 * Một **Đề thi** không vừa Mở đăng ký vừa được giao: đang mở đăng ký thì không
   giao được, đang có lượt giao hiệu lực thì không mở đăng ký được. Cần cả hai
   thì nhân bản đề. Bài tập và Luyện tập không bị ràng buộc này. Đề thi đang mở
@@ -875,13 +875,13 @@ Quản lý lượt giao:
   không chặn dù đề đã xuất bản lại thành Đề thi.
 
 Thao tác cho từng học viên (trên trang lượt giao; người tạo lượt giao và quản
-trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên chưa bị huỷ):
+trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên chưa bị hủy):
 
 * **Cộng giờ**: khi học viên đang làm một bài có giới hạn giờ (không phải bài
   thi tổ hợp). Chọn 5–120 phút; hạn của lượt đang làm được cộng thêm từ lúc
   muộn hơn giữa hạn cũ và hiện tại. Trang làm bài nhận giờ mới ở lần lưu câu kế
   tiếp; đồng hồ về 0 mà giờ đã được cộng thì không nộp, trang mở lại với giờ
-  mới. **Sửa** lượt giao (hạn, khoá, ghi chú) tính lại hạn của bài đang làm và
+  mới. **Sửa** lượt giao (hạn, khóa, ghi chú) tính lại hạn của bài đang làm và
   giữ phần đã cộng. Với Đề thi, đáp án chờ tới khi bài được cộng giờ hết giờ.
 * **Cho làm lại**: khi học viên không còn bắt đầu được lượt mới và không có bài
   đang làm (hết lượt, hoặc lượt giao đã đóng với họ). Học viên của lớp chưa mở
@@ -906,21 +906,21 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
   được, lớp ngừng hoạt động, người tạo hết quyền) thì chuỗi tự dừng kèm lý do.
 * Mục **Giao lặp lại** dưới bảng Lượt giao hiện lịch, lần mở tới, trạng thái và
   nút **Dừng** (người tạo chuỗi và quản trị). Chuỗi không sửa được; từng lượt
-  giao sửa, huỷ riêng. Chuỗi dùng được đề chung; mỗi lượt giao của chuỗi có
+  giao sửa, hủy riêng. Chuỗi dùng được đề chung; mỗi lượt giao của chuỗi có
   người giao là người tạo chuỗi.
 
-## 9.4 Trong khoá học
+## 9.4 Trong khóa học
 
-* Hoạt động Quiz của khoá chọn một đề hoặc Bài thi tổ hợp đã xuất bản (không
+* Hoạt động Quiz của khóa chọn một đề hoặc Bài thi tổ hợp đã xuất bản (không
   chọn được Luyện tập). Giáo viên chỉ thấy đề mình tạo.
-* Xuất bản khoá chốt phiên bản của đề. Đề xuất bản lại không đổi khoá đã xuất
+* Xuất bản khóa chốt phiên bản của đề. Đề xuất bản lại không đổi khóa đã xuất
   bản.
-* Quyền làm bài đến từ ghi danh khoá học; bài này không hiện ở Bài thi của tôi.
-* Khoá học tự quyết hoạt động đã hoàn thành hay chưa từ lượt đã chấm có điểm
+* Quyền làm bài đến từ ghi danh khóa học; bài này không hiện ở Bài thi của tôi.
+* Khóa học tự quyết hoạt động đã hoàn thành hay chưa từ lượt đã chấm có điểm
   phần trăm cao nhất, so với ngưỡng đặt ở hoạt động.
 * Bài đang làm dở luôn làm tiếp được, kể cả khi bài học hay hoạt động vừa bị
-  khoá lại hoặc hết thời hạn truy cập; chỉ lượt mới bị chặn.
-* Huỷ ghi danh khoá học thì bài đang làm kết thúc ngay, chấm từ câu đã lưu.
+  khóa lại hoặc hết thời hạn truy cập; chỉ lượt mới bị chặn.
+* Hủy ghi danh khóa học thì bài đang làm kết thúc ngay, chấm từ câu đã lưu.
 
 ---
 
@@ -928,13 +928,13 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
 
 * **Bài thi của tôi** hiện đề đã đăng ký hoặc được giao, số lượt còn lại, hạn /
   giờ đóng, điểm chính thức và lý do chưa làm được (chưa mở, đã đóng, lượt giao
-  bị huỷ, đã rời lớp). Đề còn làm được đứng trước, hạn gần nhất trước. Kết quả
+  bị hủy, đã rời lớp). Đề còn làm được đứng trước, hạn gần nhất trước. Kết quả
   từng lần nằm ở trang **Lịch sử làm bài** của đề, mở từ trang kết quả.
 * Đề còn làm được đứng đầu, đề có hạn gần nhất trước, đề không có hạn sau cùng;
-  đề đã hết lượt hoặc bị huỷ ở dưới. Mỗi trang 10 đề. Bấm thông báo lượt giao
+  đề đã hết lượt hoặc bị hủy ở dưới. Mỗi trang 10 đề. Bấm thông báo lượt giao
   thì mở đúng trang có đề đó.
-* Lượt chờ chấm ghi "Chờ chấm · — / tổng điểm". Đề của lượt giao đã huỷ mang
-  nhãn **Lượt giao đã huỷ**.
+* Lượt chờ chấm ghi "Chờ chấm · — / tổng điểm". Đề của lượt giao đã hủy mang
+  nhãn **Lượt giao đã hủy**.
 * **Trang làm bài** (rà giao diện 2026-12-15):
   * Khung bên phải có thanh tiến độ và ô số câu để nhảy tới từng câu. Ô của câu
     đã trả lời màu xanh dương. Ở Luyện tập, câu đã Kiểm tra đổi màu theo kết
@@ -962,7 +962,7 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
     đầu, Nộp lúc, Thời gian làm bài gộp thành một khung nhỏ, mỗi mục một dòng. Đề
     chưa cho xem đáp án thì không có khung phải; hai nút nằm trong khung kết
     quả.
-  * Link quay lại trên cùng về Bài thi của tôi; bài trong khoá học về bài học
+  * Link quay lại trên cùng về Bài thi của tôi; bài trong khóa học về bài học
     hoặc lớp.
   * Câu Đúng/Sai: mỗi ý một dòng, bên phải ghi "Bạn chọn: Đúng · Đáp án: Sai"
     (hoặc "Chưa trả lời · …") như câu Trắc nghiệm. Chỗ trống nhận nhiều cách
@@ -1017,8 +1017,8 @@ trị; chỉ khi lượt giao còn hiệu lực và ghi danh của học viên c
 * **Tự luận**: đếm số từ hoặc ký tự khi gõ, cảnh báo khi lệch giới hạn nhưng
   không chặn nộp. Câu bật Cho nộp tệp nhận tối đa 3 tệp (JPG, PNG, WEBP, HEIC,
   PDF, DOCX); tệp hiện link sau khi kiểm an toàn xong.
-* **Luyện tập**: mỗi câu tự chấm có nút **Kiểm tra**, chấm ngay và khoá câu đó.
-  Câu Tự luận cũng có nút Kiểm tra: bài viết được lưu và khoá, câu ghi Chờ chấm
+* **Luyện tập**: mỗi câu tự chấm có nút **Kiểm tra**, chấm ngay và khóa câu đó.
+  Câu Tự luận cũng có nút Kiểm tra: bài viết được lưu và khóa, câu ghi Chờ chấm
   (giáo viên vẫn chấm sau), rồi hiện **Đáp án mẫu** để học viên tự so. Trang kết
   quả Luyện tập cũng hiện Đáp án mẫu. Câu Nói không có nút này.
   Câu Điền chỗ trống vẫn hiện câu văn, ô trống thành (n) ____. Kiểm tra luôn
@@ -1094,7 +1094,7 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
     vẫn giữ; muốn thôi Cho điểm tất cả thì chọn Đổi đáp án đúng và để trống ô
     thêm đáp án.
 * Mọi bài đã nộp của phiên bản đó được chấm lại: điểm câu, tổng điểm, Đạt /
-  Chưa đạt, điểm chặng và tiến độ khoá học tính lại. Điểm giáo viên đã sửa tay
+  Chưa đạt, điểm chặng và tiến độ khóa học tính lại. Điểm giáo viên đã sửa tay
   được giữ. Bài nộp sau đó chấm theo đáp án mới; câu đã bấm Kiểm tra trong lượt
   Luyện tập còn đang làm cũng được chấm lại ngay, không gửi thông báo.
 * Học viên thấy điểm mới, dòng "Đáp án câu này đã được sửa ngày …" và nhận
@@ -1121,21 +1121,21 @@ Dùng khi phát hiện đáp án của đề sai sau khi học viên đã làm.
   Giờ đóng cộng thời gian làm bài. Trước đó học viên chỉ thấy tổng điểm và Đạt /
   Chưa đạt; trang ghi "Đáp án và nhận xét hiện từ …". Còn bài đang làm được
   Cộng giờ quá mốc đó thì đáp án chờ tới hạn của bài ấy. Không áp dụng cho Bài
-  tập, Luyện tập, Đề thi tự đăng ký và Quiz trong khoá học.
+  tập, Luyện tập, Đề thi tự đăng ký và Quiz trong khóa học.
 * Bài thi tổ hợp hiện điểm từng chặng và tổng, kể cả khi đáp án còn bị giữ.
 * Đề có thang **Xếp loại** thì dưới điểm có dòng "Xếp loại: …"; thẻ đề ở Bài
   kiểm tra của tôi và Kết quả học tập ghi nhãn sau điểm. Nhãn chỉ hiện khi điểm
   được hiện.
 * **Điểm chính thức** khi làm nhiều lượt: lượt cao nhất (theo %) trong các lượt
   đã chấm xong; bằng điểm thì lượt nộp trước; chưa có lượt chấm xong thì "Chờ
-  chấm". Dùng thống nhất ở Bài thi của tôi, Lịch sử làm bài, trang lượt giao, tiến độ khoá
+  chấm". Dùng thống nhất ở Bài thi của tôi, Lịch sử làm bài, trang lượt giao, tiến độ khóa
   học, Thống kê và điểm trung bình của Kết quả học tập. Học viên chỉ thấy điểm
   theo cài đặt Hiện kết quả của đề. Luyện tập không có điểm chính thức.
 
 ## 12.2 Quản trị và giáo viên
 
-* **Tất cả bài làm**: tìm theo từ khoá, lọc theo đề, trạng thái, người chấm; nhãn
-  Nộp muộn, Lượt giao đã huỷ; vẫn liệt kê mọi lượt. Cột **Điểm** có Đạt / Chưa
+* **Tất cả bài làm**: tìm theo từ khóa, lọc theo đề, trạng thái, người chấm; nhãn
+  Nộp muộn, Lượt giao đã hủy; vẫn liệt kê mọi lượt. Cột **Điểm** có Đạt / Chưa
   đạt hoặc Tạm tính dưới điểm; cột **Tỉ lệ điểm** (kèm ⓘ) đứng riêng cạnh nó (rà
   giao diện 2026-12-17). **Xuất Excel** theo bộ lọc,
   có cột **Tính điểm** đánh dấu lượt chính thức (Luyện tập để trống) và cột **Xếp loại**. Có bài mang
@@ -1187,14 +1187,14 @@ Hiện ở chuông trên đầu website học viên:
 | Bài đã mở | Lúc lượt giao tới giờ mở |
 | Sắp hết hạn | 24 giờ trước hạn, gửi người chưa nộp |
 | Nhắc từ giáo viên | Giáo viên bấm **Nhắc học viên** ở trang lượt giao (tối đa một lần mỗi 12 giờ) |
-| Lịch thi Nói | 24 giờ trước ca; khi trung tâm đặt hộ, khi ca bị huỷ hoặc thay đổi |
+| Lịch thi Nói | 24 giờ trước ca; khi trung tâm đặt hộ, khi ca bị hủy hoặc thay đổi |
 | Đáp án đã sửa | Sau khi đáp án một câu được sửa và bài được chấm lại |
 
 Mốc thời gian trong thông báo và trên các trang ghi ngày trước giờ, ví dụ
 "Đóng lúc 03/12/2026 16:00". Khoảng giờ của ca thi Nói ghi giờ trước, ví dụ
 "09:00–09:15 · 03/12/2026".
 
-Nhắc học viên khi chưa đủ 12 giờ từ lần nhắc trước thì nút bị khoá, dưới nút
+Nhắc học viên khi chưa đủ 12 giờ từ lần nhắc trước thì nút bị khóa, dưới nút
 ghi "Nhắc lại được sau …" kèm giờ được nhắc lại; trang mở từ trước nên nút còn
 bấm được thì hộp báo lỗi ghi đúng câu đó.
 
@@ -1206,7 +1206,7 @@ Chưa có thông báo qua email.
 
 Các việc chạy tự động mỗi phút (cần bộ lập lịch của máy chủ đang chạy):
 
-* Đóng bài quá giờ, đóng bài của ghi danh vừa bị huỷ còn sót, chuyển chặng của Bài thi tổ hợp, đóng chặng Nói quá hạn.
+* Đóng bài quá giờ, đóng bài của ghi danh vừa bị hủy còn sót, chuyển chặng của Bài thi tổ hợp, đóng chặng Nói quá hạn.
 * Tạo lượt giao của chuỗi giao lặp lại.
 * Gửi thông báo bài mở, sắp hết hạn, nhắc lịch thi Nói.
 * Chấm lại phần còn lại sau khi sửa đáp án.
@@ -1263,7 +1263,7 @@ Các giới hạn chính:
 * [ADR-0027](../adr/ADR-0027-Assessment-Grader-Assignment-And-Essay-Files.md):
   phân công chấm, nộp tệp tự luận.
 * [ADR-0031](../adr/ADR-0031-Learner-Learning-Results.md): Kết quả học tập.
-* [ADR-0032](../adr/ADR-0032-Course-Quiz-Activity.md): Quiz trong khoá học.
+* [ADR-0032](../adr/ADR-0032-Course-Quiz-Activity.md): Quiz trong khóa học.
 * [ADR-0036](../adr/ADR-0036-Assessment-Universal-Platform.md): ba chế độ,
   dạng câu, Lượt giao, Bài thi tổ hợp, sửa đáp án; Amendment 1.11–1.16 cho các
   thay đổi của bản 1.1.

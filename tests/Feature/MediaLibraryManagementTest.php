@@ -142,7 +142,7 @@ class MediaLibraryManagementTest extends TestCase
             ->assertSee('media-library-preview-overlay', false)
             ->assertSee('openMediaPreview(', false)
             ->assertSee('<audio', false)
-            ->assertSeeText('Hoạt động khóa học')
+            ->assertSeeText('Hoạt động trong chương trình')
             ->assertDontSeeText('#401')
             ->assertDontSee('media-library-used-by', false)
             ->assertSee('openUsage(', false)

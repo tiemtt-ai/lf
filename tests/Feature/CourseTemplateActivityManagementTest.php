@@ -152,7 +152,7 @@ class CourseTemplateActivityManagementTest extends TestCase
                 ."{$templateId}/edit?tab=structure"
             )
             ->assertOk()
-            ->assertSeeText('Cấu trúc khóa học')
+            ->assertSeeText('Cấu trúc chương trình')
             ->assertSeeText('Bài học độc lập')
             ->assertSeeText('Direct Outline Lesson')
             ->assertSeeText('Direct Outline Activity')
@@ -227,7 +227,7 @@ class CourseTemplateActivityManagementTest extends TestCase
         $this->assertSame(
             0,
             $xpath->query(
-                './/span[normalize-space()="Bản nháp" or normalize-space()="Hoạt động" or normalize-space()="Không hoạt động" or normalize-space()="Ngừng sử dụng"]',
+                './/span[normalize-space()="Bản nháp" or normalize-space()="Hoạt động" or normalize-space()="Ngừng hoạt động" or normalize-space()="Đã lưu trữ"]',
                 $directLesson
             )->length
         );

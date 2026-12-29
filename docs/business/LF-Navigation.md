@@ -1,12 +1,12 @@
 # LF-Navigation.md
 
-Version: 1.12
+Version: 1.13
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-12-24
+Last Updated: 2026-12-29
 
 Document Path: business/LF-Navigation.md
 
@@ -53,7 +53,7 @@ Document Path: business/LF-Navigation.md
 > Ngữ liệu, Tiêu chí chấm, Đề and Ghi danh are hidden; `Kết quả` stays for
 > `assessment.authoring` or `assessment.grading`; with neither, the whole group
 > is hidden. Without `content.template.create` the Template list has no create
-> button. With `content.category.manage` the teacher's `Danh mục khoá học` page
+> button. With `content.category.manage` the teacher's `Danh mục` page
 > carries the same add, edit, switch and delete controls as the admin's.
 > Teacher sidebar (Owner 2026-11-17): `Lớp của tôi` and `Buổi học trực tiếp` are
 > the two children of one group `Lớp học` / `Classes`, whether attendance is on
@@ -76,6 +76,15 @@ Document Path: business/LF-Navigation.md
 > pages under the teacher prefix, activation and completion included, without the
 > admin-only controls (Ghi danh, giáo viên của lớp, quy tắc điểm danh, lưu trữ, bản ghi). With `class.delete` a draft card also
 > carries `Xoá lớp`. Their back link and the highlighted menu entry are `Lớp của tôi`.
+
+> Naming and Admin menu amendment (2026-12-29, Owner): the content group is
+> `Nội dung đào tạo` / `Learning Content` with `Chương trình học` / `Programs`
+> (Course Template), `Thư viện Media`, `Đầu ra & năng lực` and `Danh mục` /
+> `Categories`. After it come three first-level entries, in this order: `Khóa học` /
+> `Courses` (Course Product), `Lớp học`, `Ghi danh` / `Enrollments`. The teacher's
+> group carries the same names without `Đầu ra & năng lực`. Display text and order
+> only: routes, permissions and code names are unchanged. Term table:
+> [Course](../core/LF-Core-Course.md), "Tên gọi trên giao diện và menu quản trị".
 
 > Teacher Judgment amendment (2026-10-11, Owner): the Teacher sidebar adds
 > `Lớp của tôi` / `My classes` (`teacher.cohorts.index`), listing only cohorts
@@ -889,7 +898,7 @@ Quy tắc:
   Enrollment.
 * Chi tiết khóa theo bố cục "learning course" của MK (2026-11-19): thẻ tổng quan (thời lượng,
   bài hoàn thành kèm tỷ lệ, bài đã mở khi còn bài khóa, hạn truy cập và số ngày còn lại, nút
-  Học tiếp), rồi ba tab Danh sách bài học / Giới thiệu / Giảng viên. Mỗi bài là một thẻ: ô
+  Học tiếp), rồi ba tab Danh sách bài học / Giới thiệu / Giáo viên. Mỗi bài là một thẻ: ô
   "BÀI 01", tên bài, nhãn Chưa xem / Đang xem / Hoàn thành (hoặc lý do khóa), thời lượng và thanh
   "Đã xem video" (bài chỉ có audio: "Đã nghe audio"; bài không có video/audio: "Đã học" theo tiến
   độ của bài). Thẻ hoàn thành viền trái xanh lá, đang xem viền trái xanh dương. Bài có Quiz có

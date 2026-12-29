@@ -76,10 +76,10 @@ class AssessmentAuthoringShortcutsTest extends TestCase
             $this->actingAs($user)->get($base.'/quizzes')->assertOk()
                 ->assertSeeInOrder(['ui-page-head__text', 'Dùng cho việc gì?', 'id="assessment-quiz-uses"'], false)
                 ->assertSeeInOrder(['Hình thức', 'Đối tượng', 'Kỳ thi'])
-                ->assertSeeText('Quiz trong khoá học')
+                ->assertSeeText('Quiz trong khóa học')
                 ->assertSeeText('Thi thử tốt nghiệp THPT (từ 2025)')
                 ->assertSeeText('Người soạn tự dán bảng quy đổi. Chưa xếp bậc (A1–C2).')
-                ->assertSeeText('không có camera, không khoá trình duyệt');
+                ->assertSeeText('không có camera, không khóa trình duyệt');
         }
         $this->actingAs($this->admin)->get(self::ADMIN.'/quizzes/create', self::AJAX)->assertOk()
             ->assertSee('Dùng cho bài về nhà, bài sau buổi học.', false);

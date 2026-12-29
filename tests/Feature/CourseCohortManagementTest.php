@@ -303,11 +303,11 @@ class CourseCohortManagementTest extends TestCase
             ->get('https://tenant-a.localhost/admin/course-cohorts')
             ->assertOk()
             ->assertSee('data-label="Tên lớp học"', false)
-            ->assertSee('data-label="Sản phẩm"', false)
+            ->assertSee('data-label="Khóa học"', false)
             ->assertSee('data-label="Trạng thái"', false)
             ->assertSee('data-label="Thao tác"', false)
-            ->assertSeeText('Sản phẩm')
-            ->assertSeeText('Phiên bản nội dung');
+            ->assertSeeText('Khóa học')
+            ->assertSeeText('Phiên bản chương trình');
 
         $this->actingAs($admin)
             ->get('https://tenant-a.localhost/admin/course-cohorts?keyword=missing')
@@ -535,8 +535,8 @@ class CourseCohortManagementTest extends TestCase
             ->get("https://tenant-a.localhost/admin/course-cohorts/{$cohortId}?edit=1")
             ->assertOk()
             ->assertSeeText('Sửa lớp học')
-            ->assertSeeText('Sản phẩm')
-            ->assertSeeText('Phiên bản nội dung')
+            ->assertSeeText('Khóa học')
+            ->assertSeeText('Phiên bản chương trình')
             ->assertSeeText(__('lf.LF_course_cohort_product_registration_window'))
             ->assertSeeText('01/08/2026 09:00')
             ->assertSeeText('15/08/2026 18:00')
@@ -1250,8 +1250,8 @@ class CourseCohortManagementTest extends TestCase
             ->assertSeeText('Lớp học')
             ->assertSee('value="'.$productId.'"', false)
             ->assertDontSee('value="'.$ineligibleProductId.'"', false)
-            ->assertSeeText('Chọn sản phẩm')
-            ->assertSeeText('Phiên bản nội dung')
+            ->assertSeeText('Chọn khóa học')
+            ->assertSeeText('Phiên bản chương trình')
             ->assertDontSeeText('Mã lớp học')
             ->assertDontSeeText('Tự động tạo sau khi lưu')
             ->assertSee('aria-live="polite"', false)
@@ -1264,7 +1264,7 @@ class CourseCohortManagementTest extends TestCase
             ->assertDontSee('name="teacher_id"', false)
             ->assertDontSee('name="cohort_document_file"', false)
             ->assertDontSee('name="cohort_attachment_file"', false)
-            ->assertDontSeeText('Ngữ cảnh vận hành');
+            ->assertDontSeeText('Thông tin tổ chức lớp');
 
         $html = $response->getContent();
         $orderedIds = ['product_id', 'cohort-create-content-version', 'name', 'capacity', 'start_date', 'end_date', 'notes'];

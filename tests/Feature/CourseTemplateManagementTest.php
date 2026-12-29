@@ -55,7 +55,7 @@ class CourseTemplateManagementTest extends TestCase
                 ->get("https://tenant-a.localhost/{$area}/course-templates")
                 ->assertOk()
                 ->assertSeeText('TOPIK Beginner')
-                ->assertSeeText('Template khóa học')
+                ->assertSeeText('Chương trình học')
                 ->assertSee('lf-admin-ui', false)
                 ->assertSee('data-ui-live-filter', false)
                 ->assertSee('data-ui-kit-select', false)
@@ -243,15 +243,15 @@ class CourseTemplateManagementTest extends TestCase
                 ."{$templateId}/edit?tab=structure"
             )
             ->assertOk()
-            ->assertSeeText('Cấu trúc khóa học')
-            ->assertSeeText('Chọn cách sắp xếp bài học trong Template khóa học.')
+            ->assertSeeText('Cấu trúc chương trình')
+            ->assertSeeText('Chọn cách sắp xếp bài học trong chương trình học.')
             ->assertSeeText('Bài học độc lập')
             ->assertSeeText('Chia theo phần')
-            ->assertSeeText('Bài học nằm trực tiếp trong khóa học.')
+            ->assertSeeText('Bài học nằm trực tiếp trong chương trình.')
             ->assertSeeText('Nhóm bài học theo chương hoặc chủ đề.')
             ->assertSeeText('Thêm bài học')
             ->assertSeeText('Thêm phần học')
-            ->assertSeeText('Thêm bài học để bắt đầu xây dựng nội dung khóa học.')
+            ->assertSeeText('Thêm bài học để bắt đầu xây dựng nội dung chương trình.')
             ->assertSeeText('Thêm phần học để tổ chức bài học theo từng nhóm nội dung.')
             ->assertDontSeeText(__('lf.LF_course_template_mode_mixed_note'))
             ->assertSee('role="tablist"', false)
@@ -578,11 +578,11 @@ class CourseTemplateManagementTest extends TestCase
             ->assertRedirect("https://tenant-a.localhost/admin/course-templates/{$template->id}/edit")
             ->assertSessionHas(
                 'course_template_created_title',
-                'Đã tạo Template khóa học thành công.'
+                'Đã tạo chương trình học thành công.'
             )
             ->assertSessionHas(
                 'course_template_created_guidance',
-                'Bạn có thể tiếp tục cập nhật thông tin, xây dựng nội dung khóa học, phân công giáo viên và xuất bản phiên bản khi sẵn sàng.'
+                'Bạn có thể tiếp tục cập nhật thông tin, xây dựng nội dung chương trình, phân công giáo viên và xuất bản phiên bản khi sẵn sàng.'
             );
 
         $this->assertDatabaseHas('core_course_templates', [
@@ -605,8 +605,8 @@ class CourseTemplateManagementTest extends TestCase
 
         $firstEdit = $this->followRedirects($response)
             ->assertOk()
-            ->assertSeeText('Đã tạo Template khóa học thành công.')
-            ->assertSeeText('Bạn có thể tiếp tục cập nhật thông tin, xây dựng nội dung khóa học, phân công giáo viên và xuất bản phiên bản khi sẵn sàng.')
+            ->assertSeeText('Đã tạo chương trình học thành công.')
+            ->assertSeeText('Bạn có thể tiếp tục cập nhật thông tin, xây dựng nội dung chương trình, phân công giáo viên và xuất bản phiên bản khi sẵn sàng.')
             ->assertSee('Minimal Template');
         $this->assertStringContainsString('role="status"', $firstEdit->getContent());
         $this->assertStringContainsString('class="admin-alert-title"', $firstEdit->getContent());
@@ -615,8 +615,8 @@ class CourseTemplateManagementTest extends TestCase
         $this->actingAs($admin)
             ->get("https://tenant-a.localhost/admin/course-templates/{$template->id}/edit")
             ->assertOk()
-            ->assertDontSeeText('Đã tạo Template khóa học thành công.')
-            ->assertDontSeeText('Bạn có thể tiếp tục cập nhật thông tin, xây dựng nội dung khóa học, phân công giáo viên và xuất bản phiên bản khi sẵn sàng.');
+            ->assertDontSeeText('Đã tạo chương trình học thành công.')
+            ->assertDontSeeText('Bạn có thể tiếp tục cập nhật thông tin, xây dựng nội dung chương trình, phân công giáo viên và xuất bản phiên bản khi sẵn sàng.');
 
         $this->withSession(['locale' => 'en'])->actingAs($admin)
             ->post('https://tenant-a.localhost/admin/course-templates', [
@@ -628,11 +628,11 @@ class CourseTemplateManagementTest extends TestCase
             ])
             ->assertSessionHas(
                 'course_template_created_title',
-                'Course Template created successfully.'
+                'Program created successfully.'
             )
             ->assertSessionHas(
                 'course_template_created_guidance',
-                'You can continue updating its information, building the course content, assigning teachers, and publishing a version when ready.'
+                'You can continue updating its information, building the program content, assigning teachers, and publishing a version when ready.'
             );
     }
 

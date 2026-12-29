@@ -1,6 +1,6 @@
 # LF Admin UI Kit Shared CSS
 
-Version: 1.15
+Version: 1.16
 
 Document Status: Approved
 
@@ -977,7 +977,7 @@ check of the layout, the hints (500 MB / 1 GB / 500 MB) and the confirmation. No
 
 Change confirmation (2026-12-22): a field whose change clears other data carries `data-ui-confirm-change` (the message),
 `data-ui-confirm-initial` (the saved value), `data-ui-confirm-title` and `data-ui-confirm-label`. On save, a value other than
-the initial one asks through `window.LFConfirm` first; Cancel keeps the form open and sends nothing. Used by Loại khóa học.
+the initial one asks through `window.LFConfirm` first; Cancel keeps the form open and sends nothing. Used by Hình thức học (`course_type`).
 
 ### Template popup: embedded video as a tile — 2026-10-20
 
@@ -1214,6 +1214,8 @@ Toast on phones (2026-10-22): at ≤680px the toast region sits at `top: 74px`, 
 Dashboard edit action (2026-10-22, Owner decision): the card header's edit control is the kit's icon-only `ux-row-edit` (square-pen icon, `aria-label` + `data-tooltip` "Sửa") instead of an outline text button, the same as the edit icon in the list tables. `square-pen` was added to `backend-icon`.
 
 Dashboard edit forms as UI Kit popups (2026-10-22, Owner decision): the edit icons on the admin dashboard (organization, current user) and the teacher dashboard (current user) open the standard form popup (`data-ui-dialog-form-open`, shared host `x-ui-form-dialog-host`, fragment shell `x-ui-form-dialog`: title, Cancel + Confirm, discard confirmation, field errors, toast). The same GET routes (`admin.organization.edit`, `admin.my-account.edit`, `teacher.profile.edit`) answer an XHR with the popup fragment (`admin/organization/dialog`, `partials/dashboard/profile-dialog` for admin and teacher) and a normal visit with the full page, which stays for the password change and the full account form. The PATCH routes answer JSON `{message, redirect}` (dashboard) after flashing the toast, or 422 field errors; non-JSON requests keep the old redirect. The popup asks only for the editable fields: organization name, email, phone; profile name, phone, birth date, gender, plus the email for teachers (admins see it read-only: it is their sign-in name). The generic dialog messages are `LF_common_dialog_*`. Tests: `DashboardEditPopupTest`.
+
+Menu names and order (Owner, 2026-12-29; replaces the names and the item list of the paragraph below): the group is "Nội dung đào tạo" and holds Chương trình học, Thư viện Media, Đầu ra & năng lực, Danh mục; Khóa học (`package` icon), Lớp học (`users`) and Ghi danh (`user-plus`) are first-level items after it. Term table: `docs/core/LF-Core-Course.md`.
 
 Menu group "Khóa học" (2026-10-22, Owner decision; resumes the paused menu grouping): the sidebar now has one collapsible group `LF_navigation_group_course_content` (book-open icon) holding the course content pages. Admin: Danh mục sản phẩm, Template khóa học, Sản phẩm khóa học, Thư viện Media. Teacher: Danh mục sản phẩm, Template khóa học, Thư viện Media. Enrolment, classes ("Lớp học" / "Lớp của tôi") and "Đầu ra & năng lực" stay first-level after it. Children carry no icons (the group has one). A page inside the group opens it and marks the parent (`data-active-parent`); on the icon rail (tablet default, collapsed desktop) a click on the group icon expands the sidebar with the group open. Breadcrumbs are unchanged (Dashboard / page).
 

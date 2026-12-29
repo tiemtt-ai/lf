@@ -1,12 +1,12 @@
 # LF-Core-Course.md
 
-Version: 3.29
+Version: 3.30
 
 Document Status: Approved
 
 Implementation Status: Unknown
 
-Last Updated: 2026-12-23
+Last Updated: 2026-12-29
 
 Document Path: core/LF-Core-Course.md
 
@@ -318,13 +318,36 @@ Database:
 core_course_categories
 ```
 
-## Menu quản trị (Owner 2026-12-09)
+## Tên gọi trên giao diện và menu quản trị (Owner 2026-12-29)
 
-Nhóm **Khóa học** trên left menu xếp việc làm trước, thiết lập sau: Template khóa
-học, Sản phẩm khóa học, Thư viện Media, Danh mục khóa học, **Đầu ra & năng lực**
-(`/admin/learning-frameworks`; trước là mục cấp một, chỉ Template dùng nên vào
-nhóm này). Giáo viên: Template khóa học, Thư viện Media, Danh mục khóa học. Ghi
-danh khóa học và Lớp học là mục cấp một sau nhóm. Route và quyền không đổi.
+Template là nội dung gốc, xuất bản thành phiên bản để dùng cho khóa tự học hoặc lớp
+học; thứ mở cho học viên là Product và Cohort. Tên trên giao diện theo đúng vai trò đó:
+
+| Khái niệm (code, database, tài liệu kỹ thuật) | Tiếng Việt | English |
+|---|---|---|
+| Course Template | Chương trình học | Program |
+| Template Version | Phiên bản chương trình | Program version |
+| Course Product | Khóa học | Course |
+| Cohort | Lớp học | Class |
+| Enrollment | Ghi danh | Enrollment |
+| Course Category | Danh mục | Category |
+| `course_type` (Tự học / Theo lớp) | Hình thức học | Learning format |
+| Product `title` | Tên khóa học | Course name |
+| `slug` | Đường dẫn | Slug |
+| `access_duration_days`, `review_duration_days` | Số ngày được học, Số ngày ôn tập | Learning days, Review days |
+| `access_starts_at` → `access_ends_at` | Thời hạn học (Bắt đầu học, Hết hạn học) | Learning window |
+| Cohort `start_date`, `end_date` | Ngày khai giảng, Ngày kết thúc (Thời gian học của lớp) | Class start date, Class end date (Class period) |
+
+Trạng thái dùng chung một cách gọi ở mọi menu: Bản nháp, Hoạt động, Ngừng hoạt động, Đã xuất
+bản, Đã hoàn thành, Đã lưu trữ. Chữ trên giao diện không dùng Cohort, Enrollment, Version,
+tenant, và viết "khóa, xóa, hủy". Hình thức của buổi (Tại lớp / Trực tuyến) là "Hình thức
+buổi học" để không lẫn với Hình thức học.
+
+Chỉ chữ hiển thị đổi; tên bảng, model, route, quyền và khóa ngôn ngữ giữ nguyên.
+
+Left menu của admin: nhóm **Nội dung đào tạo** (Chương trình học, Thư viện Media, Đầu ra
+& năng lực, Danh mục), rồi các mục cấp một **Khóa học**, **Lớp học**, **Ghi danh**. Giáo
+viên: nhóm Nội dung đào tạo gồm Chương trình học, Thư viện Media, Danh mục.
 
 ## Course Template Lifecycle And Product Eligibility
 
@@ -613,7 +636,7 @@ silent-migrate Enrollments, or reset Progress.
 | `scheduled` | Theo lịch | Học theo lịch buổi học của lớp. Thay cho "Khóa học trực tuyến" cũ vì buổi học có thể online hoặc offline. |
 | `blended` | Kết hợp | Có cả hoạt động học tự do và hoạt động theo buổi học; học theo lớp. |
 
-Loại khóa học thuộc **Course Template** (`course_type`) và được đóng băng vào
+Hình thức học (trên giao diện; trước 2026-12-29 là "Loại khóa học") thuộc **Course Template** (`course_type`) và được đóng băng vào
 Version khi publish (`course_type_snapshot`). Mọi nơi dùng nội dung đã xuất
 bản (Product, Cohort, Enrollment, runtime quyền học) đọc loại của **Version
 được gắn**, không đọc giá trị đang sửa trên Template.
@@ -668,7 +691,7 @@ Riêng Activity `live_class`: ở mọi loại khóa học cho phép nó, lựa 
 
 Danh mục phân loại theo nội dung khóa học (Owner xác nhận 2026-11-02) nên thuộc
 Template; Product kế thừa và hiển thị chỉ đọc, giống loại khóa học. Trên giao diện
-gọi là "Danh mục khóa học". Nếu sau này cần phân nhóm theo cách bán thì làm riêng ở
+gọi là "Danh mục" (nhóm Nội dung đào tạo). Nếu sau này cần phân nhóm theo cách bán thì làm riêng ở
 Product dưới tên khác (ví dụ Nhóm bán hàng), không dùng chung bảng này.
 
 * **Tạo mới:** chọn Template trong popup, phiên bản mặc định là phiên bản đã
