@@ -6,10 +6,14 @@
         <section id="course-version-content"
                  @class(['admin-card admin-form-card course-template-section-card' => ! isset($sessionTree), 'lf-admin-ui lf-admin-ui--list ui-structure ui-version-content', 'ui-structure--one-kind' => ! $showStructureSwitch, 'ui-structure--cohort' => isset($sessionTree)])
                  aria-labelledby="course-version-content-title"
-                 x-data="courseTemplateStructure(
-                     @js($sections->isNotEmpty() && $directLessons->isEmpty() ? 'sections' : 'direct'),
-                     @js($showStructureSwitch ? ($contentKey ?? 'lf-course-template-version-'.$version->id).'-content-tab' : null)
-                 )">
+                 x-on:course-template-order-reload="keepOrdering()"
+                 x-data="{
+                     ...courseTemplateStructure(
+                         @js($sections->isNotEmpty() && $directLessons->isEmpty() ? 'sections' : 'direct'),
+                         @js($showStructureSwitch ? ($contentKey ?? 'lf-course-template-version-'.$version->id).'-content-tab' : null)
+                     ),
+                     ...courseTemplateOrderMode(),
+                 }">
             @php
                 $sectionsByParent = $sections->groupBy(
                     fn (object $section): string => (string) ($section->parent_version_section_id ?? 'root')
@@ -57,6 +61,13 @@
                     'sections' => $contentOverview($sections->flatMap(fn (object $node) => $lessonsBySection->get($node->id, collect()))),
                 ];
                 $foldScope = $foldScope ?? 'version-'.$version->id;
+                // Only a class's programme can be reordered, and its Sections keep their places.
+                $groupCanMove = static fn ($groupLessons): bool => isset($sessionTree) && $sessionTree['canReorder']
+                    && \App\Support\CourseContentOrdering::lessonsCanMove($groupLessons, $activitiesByLesson, $sessionTree['lockReasonsByLesson'], $sessionTree['lockReasonsByActivity']);
+                $canArrangeLessons = $groupCanMove($directLessons);
+                $canArrangeSections = $sections->where('allows_lessons', true)->contains(
+                    fn (object $node): bool => $groupCanMove($lessonsBySection->get($node->id, collect()))
+                );
             @endphp
 
             <header class="course-template-section-header course-version-structure-header">
@@ -130,6 +141,7 @@
                         @if ($directLessons->isNotEmpty())
                             @include('course-template-sections.partials.content-search', [
                                 'placeholder' => __('lf.LF_course_template_content_search_lessons_placeholder'),
+                                'canArrange' => $canArrangeLessons,
                             ])
                         @endif
                     </div>
@@ -170,6 +182,7 @@
                     @if ($sections->isNotEmpty())
                         @include('course-template-sections.partials.content-search', [
                             'placeholder' => __('lf.LF_course_template_content_search_sections_placeholder'),
+                            'canArrange' => $canArrangeSections,
                         ])
                     @endif
                 </div>
@@ -241,5 +254,9 @@
                     @endif
                 </section>
             @endforeach
+
+            @if ($canArrangeLessons || $canArrangeSections)
+                @include('course-template-sections.partials.order-guide', ['scope' => 'cohort'])
+            @endif
         </section>
 

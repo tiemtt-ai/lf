@@ -6,10 +6,13 @@
          data-msg-delete-error="{{ __('lf.LF_course_template_lesson_delete_error') }}"
          data-msg-session-expired="{{ __('lf.LF_course_template_lesson_dialog_session_expired') }}"
          x-on:course-template-order-changed="$event.target.getAttribute('data-reorder-field') === 'section_ids' && courseTemplateRefreshOutline($el.querySelector('.course-template-outline-sections'), $el.querySelector('.course-template-content-toc'))"
-         x-data="courseTemplateStructure(
-             @js($sections->isNotEmpty() && $directLessons->isEmpty() ? 'sections' : 'direct'),
-             @js('lf-course-template-'.$template->id.'-structure-tab')
-         )">
+         x-data="{
+             ...courseTemplateStructure(
+                 @js($sections->isNotEmpty() && $directLessons->isEmpty() ? 'sections' : 'direct'),
+                 @js('lf-course-template-'.$template->id.'-structure-tab')
+             ),
+             ...courseTemplateOrderMode(),
+         }">
     @php
         $hasDirectLessons = $directLessons->isNotEmpty();
         // An archived Template is read-only (CourseTemplateEditable): the content stays readable, without any write action.
@@ -65,6 +68,14 @@
             'direct' => $contentOverview($directLessons),
             'sections' => $contentOverview($lessonsInSections),
         ];
+        $canArrangeLessons = ! $contentReadOnly
+            && \App\Support\CourseContentOrdering::lessonsCanMove($directLessons, $activitiesByLesson);
+        $canArrangeSections = ! $contentReadOnly && (
+            $sectionsByParent->contains(fn ($siblings): bool => $siblings->count() > 1)
+            || $sections->where('allows_lessons', true)->contains(
+                fn (object $node): bool => \App\Support\CourseContentOrdering::lessonsCanMove($lessonsBySection->get($node->id, collect()), $activitiesByLesson)
+            )
+        );
     @endphp
 
     <x-ui-list-toasts />
@@ -164,6 +175,7 @@
             @if ($hasSections)
                 @include('course-template-sections.partials.content-search', [
                     'placeholder' => __('lf.LF_course_template_content_search_sections_placeholder'),
+                    'canArrange' => $canArrangeSections,
                 ])
                 @unless ($contentReadOnly)
                     <button type="button" class="btn admin-primary-outline-action ui-button ui-button--outline"
@@ -276,6 +288,10 @@
             @endif
         </section>
     @endforeach
+
+    @if ($canArrangeLessons || $canArrangeSections)
+        @include('course-template-sections.partials.order-guide', ['scope' => 'template'])
+    @endif
 
     <dialog class="ui-modal" data-columns="2" aria-labelledby="structure-dialog-title" data-ui-dialog-form data-field-id-prefix="lesson-form-"
             data-msg-load-error="{{ __('lf.LF_course_template_lesson_dialog_load_error') }}"

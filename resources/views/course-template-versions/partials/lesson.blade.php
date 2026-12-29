@@ -58,7 +58,7 @@
             @if ($lessonMovable)
                 @include('course-cohorts.partials.tabs.session-tree-order-handle', [
                     'handleLabel' => __('lf.LF_course_template_lesson_reorder_handle', ['title' => $lesson->title_snapshot]),
-                    'handleShow' => "query.trim() === ''",
+                    'handleShow' => "ordering && query.trim() === ''",
                 ])
             @elseif ($lessonLockReason)
                 @include('course-cohorts.partials.tabs.session-tree-order-lock', ['lockReason' => $lessonLockReason])
@@ -195,7 +195,7 @@
                         {{-- A phase tab with one activity has nothing to swap with. --}}
                         @include('course-cohorts.partials.tabs.session-tree-order-handle', [
                             'handleLabel' => __('lf.LF_course_template_activity_reorder_handle', ['title' => $activity->title_snapshot]),
-                            'handleShow' => "query.trim() === ''".($activityTabs !== [] ? ' && '.\Illuminate\Support\Js::from($activityPhaseCounts).'[phase] > 1' : ''),
+                            'handleShow' => "ordering && query.trim() === ''".($activityTabs !== [] ? ' && '.\Illuminate\Support\Js::from($activityPhaseCounts).'[phase] > 1' : ''),
                         ])
                     @elseif ($activityLockReason)
                         @include('course-cohorts.partials.tabs.session-tree-order-lock', ['lockReason' => $activityLockReason])

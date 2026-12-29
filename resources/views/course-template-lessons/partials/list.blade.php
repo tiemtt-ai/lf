@@ -61,6 +61,7 @@
             @if ($lessons->isNotEmpty())
                 @include('course-template-sections.partials.content-search', [
                     'placeholder' => __('lf.LF_course_template_content_search_lessons_placeholder'),
+                    'canArrange' => $canArrangeLessons ?? false,
                 ])
             @endif
         @endif
@@ -152,11 +153,12 @@
                     <div class="course-template-lesson-rail">
                         <span class="course-template-lesson-number" aria-hidden="true">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
                         @if ($canReorderLessons)
-                            {{-- Hidden while searching: the visible rows are then only part of the list. --}}
+                            {{-- Shown by the "Sắp xếp" button; hidden while searching: the visible rows are then only part of the list. --}}
                             <button type="button"
                                     class="admin-link-button admin-text-action ui-row-action course-template-order-handle"
                                     x-sort:handle
-                                    x-show="query.trim() === ''"
+                                    x-show="ordering && query.trim() === ''"
+                                    x-cloak
                                     aria-label="{{ __('lf.LF_course_template_lesson_reorder_handle', ['title' => $lesson->title]) }}"
                                     aria-keyshortcuts="ArrowUp ArrowDown"
                                     data-tooltip="{{ __('lf.LF_course_template_lesson_reorder_hint') }}"
@@ -305,8 +307,9 @@
                                     <button type="button"
                                             class="admin-link-button admin-text-action ui-row-action course-template-order-handle"
                                             x-sort:handle
+                                            x-cloak
                                             {{-- A phase tab with one activity has nothing to swap with. --}}
-                                            x-show="query.trim() === ''@if ($activityTabs !== []) && @js($activityPhaseCounts)[phase] > 1 @endif"
+                                            x-show="ordering && query.trim() === ''@if ($activityTabs !== []) && @js($activityPhaseCounts)[phase] > 1 @endif"
                                             aria-label="{{ __('lf.LF_course_template_activity_reorder_handle', ['title' => $activity->title]) }}"
                                             aria-keyshortcuts="ArrowUp ArrowDown"
                                             data-tooltip="{{ __('lf.LF_course_template_lesson_reorder_hint') }}"

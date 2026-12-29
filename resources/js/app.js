@@ -2,7 +2,7 @@ import './bootstrap';
 
 import Alpine from 'alpinejs';
 import sort from '@alpinejs/sort';
-import { courseTemplateOrder, courseTemplateRefreshOutline } from './course-template-order';
+import { courseTemplateOrder, courseTemplateOrderMode, courseTemplateRefreshOutline } from './course-template-order';
 import './ai-authoring';
 import { installDialogInitialFocus } from './dialog-initial-focus';
 import { clearAllBoards } from './liveclass-whiteboard/board-storage';
@@ -660,6 +660,7 @@ if (document.readyState === 'loading') {
 }
 
 window.courseTemplateOrder = courseTemplateOrder;
+window.courseTemplateOrderMode = courseTemplateOrderMode;
 window.courseTemplateRefreshOutline = courseTemplateRefreshOutline;
 Alpine.plugin(sort);
 Alpine.start();

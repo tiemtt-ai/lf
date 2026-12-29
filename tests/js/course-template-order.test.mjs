@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { courseTemplateOrder, courseTemplateRefreshOutline } from '../../resources/js/course-template-order.js';
+import { courseTemplateOrder, courseTemplateOrderMode, courseTemplateRefreshOutline } from '../../resources/js/course-template-order.js';
 
 // Invariants are listed at the top of resources/js/course-template-order.js.
 
@@ -553,11 +553,66 @@ test('the views wire the handles, the pager and the plugin', () => {
         assert.equal(view.match(/x-sort:config="courseTemplateOrder\(\$el\)\.sortable"/g).length, count);
         assert.equal(view.match(/data-msg-outside="/g).length, count);
     }
-    assert.equal(lessons.match(/x-show="query\.trim\(\) === ''/g).length, 2, 'no handle while searching');
+    assert.equal(lessons.match(/x-show="ordering && query\.trim\(\) === ''/g).length, 2, 'no handle before it is asked for, nor while searching');
     assert.match(lessons, /@js\(\$activityPhaseCounts\)\[phase\] > 1/, 'no handle on a phase tab with one activity');
-    assert.match(node, /x-show="query\.trim\(\) === ''"/);
+    assert.match(node, /x-show="ordering && query\.trim\(\) === ''"/);
     assert.match(node, /data-reorder-field="section_ids"/);
     assert.match(sections, /data-reorder-field="section_ids"/);
     assert.match(sections, /x-on:course-template-order-changed="/);
     assert.match(app, /Alpine\.plugin\(sort\);\s*Alpine\.start\(\);/);
+});
+
+function orderModeWindow(search = '?tab=sessions') {
+    const store = new Map();
+    return {
+        location: { pathname: '/admin/course-cohorts/27', search },
+        sessionStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) },
+    };
+}
+const guide = () => ({ open: false, showModal() { this.open = true; }, close() { this.open = false; } });
+
+test('the handles appear only after the popup is confirmed, and go without it', () => {
+    const mode = courseTemplateOrderMode(orderModeWindow());
+    const popup = guide();
+    assert.equal(mode.ordering, false);
+    mode.toggleOrdering(popup);
+    assert.equal(popup.open, true);
+    assert.equal(mode.ordering, false, 'opening the popup shows nothing yet');
+    mode.startOrdering(popup);
+    assert.equal(popup.open, false);
+    assert.equal(mode.ordering, true);
+    mode.toggleOrdering(popup);
+    assert.equal(mode.ordering, false);
+    assert.equal(popup.open, false);
+});
+
+test('the handles stay on across the reload of a saved move, once and on that page only', () => {
+    const win = orderModeWindow();
+    const mode = courseTemplateOrderMode(win);
+    mode.keepOrdering();
+    assert.equal(courseTemplateOrderMode(win).ordering, false, 'nothing to keep while they are hidden');
+    mode.startOrdering(guide());
+    mode.keepOrdering();
+    assert.equal(courseTemplateOrderMode(win).ordering, true);
+    assert.equal(courseTemplateOrderMode(win).ordering, false, 'the next visit starts hidden');
+    mode.keepOrdering();
+    win.location.search = '?tab=students';
+    assert.equal(courseTemplateOrderMode(win).ordering, false);
+});
+
+test('a blocked session storage only leaves the handles hidden', () => {
+    const mode = courseTemplateOrderMode({ location: { pathname: '/', search: '' }, get sessionStorage() { throw new Error('blocked'); } });
+    assert.equal(mode.ordering, false);
+    mode.startOrdering(guide());
+    mode.keepOrdering();
+    assert.equal(mode.ordering, true);
+});
+
+test('a list that reloads says so first', async () => {
+    const t = setup([1, 2], { reloads: true });
+    t.drag(2, 1);
+    t.win.pending[0].resolve(t.reply(200, {}));
+    await t.tick();
+    assert.equal(t.win.reloads, 1);
+    assert.equal(t.list.events.at(-1).type, 'course-template-order-reload');
 });

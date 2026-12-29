@@ -1,8 +1,9 @@
-{{-- Drag handle of a row in a class's programme; hidden while searching, when the visible rows are only part of the list. --}}
+{{-- Drag handle of a row in a class's programme, shown by the "Sắp xếp" button; hidden while searching, when the visible rows are only part of the list. --}}
 <button type="button"
         class="admin-link-button admin-text-action ui-row-action course-template-order-handle"
         x-sort:handle
         x-show="{{ $handleShow }}"
+        x-cloak
         aria-label="{{ $handleLabel }}"
         aria-keyshortcuts="ArrowUp ArrowDown"
         data-tooltip="{{ __('lf.LF_course_template_lesson_reorder_hint') }}"

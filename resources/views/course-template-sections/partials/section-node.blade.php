@@ -18,11 +18,12 @@
     <header class="course-template-outline-section-header"
             x-on:click="if (! $event.target.closest('button, a, form, input')) toggle()">
         @if ($canReorderSection ?? false)
-            {{-- Hidden while searching: the visible rows are then only part of the list. --}}
+            {{-- Shown by the "Sắp xếp" button; hidden while searching: the visible rows are then only part of the list. --}}
             <button type="button"
                     class="admin-link-button admin-text-action ui-row-action course-template-order-handle"
                     x-sort:handle
-                    x-show="query.trim() === ''"
+                    x-show="ordering && query.trim() === ''"
+                    x-cloak
                     aria-label="{{ __('lf.LF_course_template_section_reorder_handle', ['title' => $currentSection->title]) }}"
                     aria-keyshortcuts="ArrowUp ArrowDown"
                     data-tooltip="{{ __('lf.LF_course_template_lesson_reorder_hint') }}"

@@ -2075,11 +2075,16 @@ class CourseTemplateLessonManagementTest extends TestCase
         $this->createOrderedLessons($customerId, $templateId, $sectionId, ['Only one']);
         $edit = "https://tenant-a.localhost/admin/course-templates/{$templateId}/edit?tab=structure";
 
-        $this->actingAs($admin)->get($edit)->assertOk()->assertDontSee('course-template-order-handle');
+        $this->actingAs($admin)->get($edit)->assertOk()->assertDontSee('course-template-order-handle')
+            ->assertDontSee('toggleOrdering($refs.orderGuide)', false);
 
         $this->createOrderedLessons($customerId, $templateId, null, ['First', 'Second']);
         $this->actingAs($admin)->get($edit)->assertOk()
             ->assertSee('course-template-order-handle')
+            // The handles wait for the button, whose popup explains them first.
+            ->assertSee('x-show="ordering && query.trim() === \'\'"', false)
+            ->assertSee('toggleOrdering($refs.orderGuide)', false)
+            ->assertSee(__('lf.LF_course_content_order_guide_note_template'))
             ->assertSee($this->reorderUrl('admin', $templateId))
             ->assertDontSee($this->reorderUrl('admin', $templateId, $sectionId))
             ->assertSee(__('lf.LF_course_template_lesson_reorder_handle', ['title' => 'Second']));

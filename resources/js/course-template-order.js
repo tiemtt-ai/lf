@@ -17,7 +17,9 @@
  *  8. A drag called off over the list (Esc, or a touch the system took back) goes back the same way, saves nothing
  *     and says nothing: the user asked for exactly that.
  *  9. A list marked `data-reorder-reload` shows what the server derives from the order (the class's dates): the page
- *     reloads once the last move is saved.
+ *     reloads once the last move is saved, after `course-template-order-reload` lets the page keep its handles on.
+ * 10. The handles are hidden until the user turns them on from the popup that explains them (courseTemplateOrderMode()),
+ *     and hidden again on every visit; only the reload of rule 9 keeps them.
  */
 import { showUiToast, hideUiToast } from './admin-ui-kit-controls.js';
 
@@ -128,6 +130,7 @@ export function courseTemplateOrder(list, deps = {}) {
             return;
         }
         if (list.hasAttribute('data-reorder-reload')) {
+            list.dispatchEvent(createEvent('course-template-order-reload', {}));
             win.location.reload();
             return;
         }
@@ -173,6 +176,40 @@ export function courseTemplateOrder(list, deps = {}) {
     orders.set(list, instance);
 
     return instance;
+}
+
+const KEEP_ORDERING = 'lf-course-content-ordering';
+
+/** Whether the drag handles of one structure are shown; spread into its x-data. */
+export function courseTemplateOrderMode(win = window) {
+    const page = win.location.pathname + win.location.search;
+    let kept = false;
+    try {
+        kept = win.sessionStorage.getItem(KEEP_ORDERING) === page;
+        win.sessionStorage.removeItem(KEEP_ORDERING);
+    } catch (error) {
+        // Without storage the handles are turned on again by hand.
+    }
+
+    return {
+        ordering: kept,
+        toggleOrdering(guide) {
+            if (this.ordering) this.ordering = false;
+            else guide.showModal();
+        },
+        startOrdering(guide) {
+            guide.close();
+            this.ordering = true;
+        },
+        keepOrdering() {
+            if (!this.ordering) return;
+            try {
+                win.sessionStorage.setItem(KEEP_ORDERING, page);
+            } catch (error) {
+                // As above.
+            }
+        },
+    };
 }
 
 /**
