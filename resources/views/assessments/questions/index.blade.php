@@ -59,6 +59,7 @@
                                 data-url="{{ route($routePrefix.'.variants.attach.create', $group->id) }}" aria-haspopup="dialog" @disabled($group->variant_count >= $groupMax - 1)>
                             <x-backend-icon name="link" class="ui-icon" />{{ __('lf.LF_assessment_variant_attach') }}
                         </button>
+                        @include('assessments.captures.partials.similar-button', ['from' => 'questions', 'sourceId' => $group->id, 'scope' => 'assessment-question-list', 'disabled' => $group->variant_count >= $groupMax - 1])
                         <button type="button" class="ui-button ui-button--primary cursor-interaction" data-ui-confirm-post data-confirm-tone="primary"
                                 data-url="{{ route($routePrefix.'.variants.store', $group->id) }}"
                                 data-confirm-title="{{ __('lf.LF_assessment_variant_create') }}"
@@ -191,6 +192,7 @@
                         <x-backend-icon name="plus" class="ui-icon" />
                         {{ __('lf.LF_assessment_question_create') }}
                     </button>
+                    @include('assessments.captures.partials.entry')
                 </x-slot:create>
                 {{-- Dùng chung hàng loạt (ADR-0040 D2.3): the rows checked, or every row of the filters; the popup counts them.
                      A group follows its original (ADR-0042 D4.1): its page has neither sharing nor Excel. --}}

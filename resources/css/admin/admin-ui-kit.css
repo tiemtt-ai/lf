@@ -4893,3 +4893,110 @@
 .lf-admin-ui .ui-framework-setup__choice .ui-caption--warning { display: block; margin-top: 4px; }
 /* Thêm câu hỏi: the search or Của ai hides every row. */
 .lf-admin-ui .ui-pick-list:not(:has(.ui-pick-empty)):not(:has(.ui-pick-row:not([style*="display: none"])))::after { content: attr(data-no-match); display: block; padding: 14px; color: var(--ui-muted); font-size: 12px; }
+
+/* Tạo đề từ ảnh, tệp (ADR-0046): the form with its photo strip, the reading steps, and the review with the page beside the questions. */
+.lf-admin-ui .ui-capture-form { display: grid; gap: 16px; padding: 18px 20px; }
+.lf-admin-ui .ui-capture-form > p { margin: 0; }
+.lf-admin-ui .ui-capture-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lf-admin-ui .ui-capture-pick__button { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 116px; padding: 14px; border: 1px dashed var(--ui-color-aeb7e8); border-radius: 8px; background: var(--ui-color-fafbfe); color: var(--ui-text); font: inherit; text-align: center; position: relative; }
+.lf-admin-ui .ui-capture-pick__button:hover, .lf-admin-ui .ui-capture-pick__button:focus-within, .lf-admin-ui .ui-capture-pick__button:focus-visible { border-color: var(--ui-primary); background: var(--ui-color-f3f4fc); }
+.lf-admin-ui .ui-capture-pick__button .ui-icon { width: 24px; height: 24px; color: var(--ui-primary); }
+.lf-admin-ui .ui-capture-pick__button strong { font-weight: 600; }
+.lf-admin-ui .ui-capture-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.lf-admin-ui .ui-capture-strip li { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-white); }
+.lf-admin-ui .ui-capture-thumb { display: grid; place-items: center; height: 150px; border-radius: 5px; background: var(--ui-color-f3f4f7); overflow: hidden; }
+.lf-admin-ui .ui-capture-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.lf-admin-ui .ui-capture-thumb__text { display: grid; font-size: 13px; }
+.lf-admin-ui .ui-capture-thumb__actions { display: flex; justify-content: space-between; }
+.lf-admin-ui .ui-capture-file { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--ui-border); border-radius: 8px; }
+.lf-admin-ui .ui-capture-file > p { margin: 0; }
+.lf-admin-ui .ui-capture-file__name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lf-admin-ui .ui-capture-file__name b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.lf-admin-ui .ui-capture-range { display: grid; grid-template-columns: repeat(2, minmax(0, 140px)); gap: 12px; }
+.lf-admin-ui .ui-capture-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lf-admin-ui .ui-capture-task .ui-framework-setup__choices { margin: 0; }
+.lf-admin-ui .ui-capture-task .ui-caption { display: block; }
+.lf-admin-ui .ui-capture-make:not([hidden]) { display: grid; gap: 16px; padding: 16px; border: 1px solid var(--ui-border); border-radius: 8px; }
+.lf-admin-ui .ui-capture-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.lf-admin-ui .ui-capture-levels label { display: grid; gap: 4px; font-size: 13px; }
+.lf-admin-ui .ui-capture-send { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+.lf-admin-ui .ui-capture-send .ui-field__error { flex: 1 1 240px; }
+.lf-admin-ui .ui-capture-recent td p { margin: 2px 0 0; }
+.lf-admin-ui .ui-capture-camera[open] { max-height: none; }
+.lf-admin-ui .ui-capture-camera video { display: block; width: 100%; max-height: 62vh; border-radius: 6px; background: var(--ui-text); object-fit: contain; }
+.lf-admin-ui .ui-capture-camera .ui-modal__footer .ui-caption { flex: 1; }
+
+.lf-admin-ui .ui-capture-steps, .lf-admin-ui .ui-capture-failed { display: grid; gap: 14px; padding: 20px; }
+.lf-admin-ui .ui-capture-steps p { margin: 0; }
+.lf-admin-ui .ui-capture-steps ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lf-admin-ui .ui-capture-steps li { padding-top: 10px; border-top: 4px solid var(--ui-color-e6e8ee); color: var(--ui-muted); font-size: 14px; }
+.lf-admin-ui .ui-capture-steps li.is-done { border-color: var(--ui-success); color: var(--ui-text); }
+.lf-admin-ui .ui-capture-steps li.is-now { border-color: var(--ui-primary); color: var(--ui-text); font-weight: 600; }
+.lf-admin-ui .ui-capture-failed form { display: grid; gap: 14px; }
+
+/* Under the 66px page header, then the page image under this bar. */
+.lf-admin-ui [data-capture-bar] { position: sticky; top: 74px; z-index: 5; }
+.lf-admin-ui .ui-capture-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; }
+.lf-admin-ui .ui-capture-bar__text { margin: 0; font-size: 14px; }
+.lf-admin-ui .ui-capture-tabs { display: none; gap: 8px; margin-top: 12px; }
+.lf-admin-ui .ui-capture-tabs .ui-button { flex: 1; justify-content: center; }
+.lf-admin-ui .ui-capture-tabs .ui-button[aria-pressed="true"] { border-color: var(--ui-primary); background: var(--ui-color-eef0fb); color: var(--ui-color-354494); }
+.lf-admin-ui .ui-capture-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; margin-top: 16px; }
+.lf-admin-ui .ui-capture-review .mk-section { margin-top: 0; }
+.lf-admin-ui .ui-capture-pages { position: sticky; top: 148px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); max-height: calc(100vh - 164px); overflow: hidden; }
+.lf-admin-ui .ui-capture-pages__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; font-size: 14px; }
+.lf-admin-ui .ui-capture-pages__bar [data-capture-zoom] { margin-left: auto; }
+.lf-admin-ui .ui-capture-crop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; background: var(--ui-notice-soft); color: var(--ui-notice-text); font-size: 13px; }
+.lf-admin-ui .ui-capture-crop span { flex: 1 1 220px; }
+.lf-admin-ui .ui-capture-pages__view { grid-row: 3; min-height: 0; overflow: auto; background: var(--ui-color-f3f4f7); }
+.lf-admin-ui .ui-capture-pages__view.is-zoomed .ui-capture-sheet { width: 200%; }
+.lf-admin-ui .ui-capture-sheet { position: relative; }
+.lf-admin-ui .ui-capture-sheet img { display: block; width: 100%; height: auto; }
+.lf-admin-ui .ui-capture-sheet p { margin: 0; padding: 40px 16px; text-align: center; }
+.lf-admin-ui .ui-capture-sheet.is-cropping { cursor: crosshair; touch-action: none; user-select: none; }
+.lf-admin-ui .ui-capture-frame { position: absolute; border: 2px solid var(--ui-primary); background: color-mix(in srgb, var(--ui-primary) 14%, transparent); }
+.lf-admin-ui .ui-capture-items { display: grid; gap: 12px; min-width: 0; }
+.lf-admin-ui .ui-capture-dropped { margin: 12px 0 0; }
+/* Câu tương tự (D9): the original stays in view beside its candidates. */
+.lf-admin-ui .ui-capture-items--similar { gap: 24px; margin-top: 16px; }
+.lf-admin-ui .ui-capture-similar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.lf-admin-ui .ui-capture-items--similar .mk-section { margin-top: 0; }
+.lf-admin-ui .ui-capture-original { position: sticky; top: 148px; background: var(--ui-color-fafbfe); }
+.lf-admin-ui .ui-capture-section { margin: 6px 0 0; font-size: 16px; font-weight: 600; }
+.lf-admin-ui .ui-capture-item { display: grid; gap: 10px; min-width: 0; padding: 14px 16px; }
+.lf-admin-ui .ui-capture-item--passage { background: var(--ui-color-fafbfe); }
+.lf-admin-ui .ui-capture-item--child { margin-left: 18px; }
+.lf-admin-ui .ui-capture-item.is-flagged { border-left: 4px solid var(--ui-warning); }
+.lf-admin-ui .ui-capture-item.is-accepted { border-left: 4px solid var(--ui-success); }
+.lf-admin-ui .ui-capture-item.is-dismissed { opacity: .72; }
+.lf-admin-ui .ui-capture-item__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; }
+.lf-admin-ui .ui-capture-item__head .ui-status { margin-left: auto; }
+.lf-admin-ui .ui-capture-flags { display: grid; gap: 4px; margin: 0; padding: 8px 12px; border-radius: 6px; background: var(--ui-warning-soft); font-size: 13px; list-style: none; }
+.lf-admin-ui .ui-capture-item__body { min-width: 0; overflow-x: auto; font-size: 14px; line-height: 1.6; }
+.lf-admin-ui .ui-capture-item__body > :first-child { margin-top: 0; }
+.lf-admin-ui .ui-capture-options { display: grid; gap: 4px; margin: 10px 0 0; padding-left: 24px; list-style: upper-alpha; }
+.lf-admin-ui .ui-capture-options--statements { list-style: lower-alpha; }
+.lf-admin-ui .ui-capture-options .is-correct, .lf-admin-ui .ui-capture-choice.is-correct { color: var(--ui-success); font-weight: 600; }
+.lf-admin-ui .ui-capture-choice { margin-right: 12px; }
+.lf-admin-ui .ui-capture-answer { margin: 8px 0 0; }
+.lf-admin-ui .ui-capture-pairs { display: grid; gap: 4px; margin: 10px 0 0; padding-left: 20px; }
+.lf-admin-ui .ui-capture-more { margin-top: 10px; }
+.lf-admin-ui .ui-capture-more summary { color: var(--ui-primary); font-size: 13px; }
+.lf-admin-ui .ui-capture-item__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.lf-admin-ui .ui-capture-item__foot:not(:has(button)) { display: none; }
+@media (max-width: 960px) {
+    .lf-admin-ui .ui-capture-tabs { display: flex; }
+    .lf-admin-ui .ui-capture-review, .lf-admin-ui .ui-capture-similar { grid-template-columns: minmax(0, 1fr); }
+    .lf-admin-ui .ui-capture-original { position: static; }
+    .lf-admin-ui .ui-capture-review[data-tab="items"] > .ui-capture-pages, .lf-admin-ui .ui-capture-review[data-tab="pages"] > .ui-capture-items { display: none; }
+    .lf-admin-ui .ui-capture-pages { position: static; max-height: none; }
+    .lf-admin-ui [data-capture-bar] { position: static; }
+}
+@media (max-width: 640px) {
+    .lf-admin-ui .ui-capture-crop span { flex-basis: 100%; }
+    .lf-admin-ui .ui-capture-pick, .lf-admin-ui .ui-capture-fields { grid-template-columns: 1fr; }
+    .lf-admin-ui .ui-capture-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lf-admin-ui .ui-capture-pick__button { min-height: 84px; }
+    .lf-admin-ui .ui-capture-steps ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lf-admin-ui .ui-capture-item--child { margin-left: 0; }
+}

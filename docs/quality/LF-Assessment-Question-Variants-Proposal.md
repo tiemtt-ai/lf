@@ -26,7 +26,8 @@ Trần Chí Thành (đề 49–59: Khoa học, Lịch sử, Địa lý, Công ng
 Tiếng Anh 7).
 
 Owner duyệt cả sáu điểm ngày 2026-12-16 ("Duyệt cả 6 điểm"). Nhà cung cấp AI cụ
-thể cho Phần B (điểm 6) chưa chọn.
+thể cho Phần B (điểm 6) chưa chọn tại ngày đó; Phần B đã làm ngày 2026-12-30 theo
+[ADR-0046](../adr/ADR-0046-Assessment-Question-Capture.md) D9, D10, với OpenAI.
 
 ---
 

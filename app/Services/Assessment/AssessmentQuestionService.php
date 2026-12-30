@@ -220,6 +220,36 @@ final class AssessmentQuestionService
     }
 
     /**
+     * A câu tương tự the author accepted (ADR-0046 D9.4): a new question in the original's group, with the settings the
+     * original has now. `$data` is its content and status, as for save().
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function saveVariant(int $customerId, User $user, int $originalId, array $data): int
+    {
+        return DB::transaction(function () use ($customerId, $user, $originalId, $data): int {
+            $original = $this->lockOriginal($customerId, $user, $originalId);
+            if ($this->variantCount($customerId, $originalId) + 1 >= self::VARIANT_GROUP_MAX) {
+                throw ValidationException::withMessages(['variant' => __('lf.LF_assessment_variant_error_full', ['max' => self::VARIANT_GROUP_MAX])]);
+            }
+            $label = DB::table('core_assessment_question_options')->where('customer_id', $customerId)->where('question_id', $originalId)->orderBy('sort_order')->value('option_label');
+            $id = $this->save($customerId, $user, null, [
+                'question_type' => $original->question_type, 'default_points' => $original->default_points, 'scoring_method' => $original->scoring_method,
+                'numeric_tolerance' => $original->numeric_tolerance, 'skill_type' => $original->skill_type, 'difficulty_level' => $original->difficulty_level,
+                'cognitive_level' => $original->cognitive_level, 'keep_option_order' => $original->keep_option_order, 'allow_file_answer' => $original->allow_file_answer,
+                'answer_length' => AnswerLength::fromQuestion($original), 'option_numbering' => $label === '1' ? 'number' : 'letter',
+                'category_id' => null, 'rubric_id' => null, 'passage_id' => null,
+            ] + $data);
+            // As a copy of the original (duplicate()): its category may be archived, its rubric only comes along when usable.
+            DB::table(self::TABLE)->where('customer_id', $customerId)->where('id', $id)->update([
+                'variant_of_id' => $originalId, 'category_id' => $original->category_id, 'rubric_id' => $this->usableRubric($customerId, $user, $original),
+            ]);
+
+            return $id;
+        });
+    }
+
+    /**
      * Gắn câu có sẵn (ADR-0042 D3.2): lone questions of the same type the user may change, with no group of their own and in
      * no quiz draft, join the original's group; their own sharing goes, the group follows the original (D4.1).
      *
@@ -307,8 +337,7 @@ final class AssessmentQuestionService
                 'is_shared' => false, 'shared_by' => null, 'shared_at' => null, 'variant_of_id' => null,
                 'created_by' => $user->id, 'updated_by' => $user->id,
                 // The rubric comes along only when the copier may choose it (ADR-0041 D9.3), as the form would allow.
-                'rubric_id' => $source->rubric_id !== null && $this->rubrics->usable($customerId, $user)
-                    ->where('r.id', $source->rubric_id)->where('r.status', 'active')->exists() ? $source->rubric_id : null,
+                'rubric_id' => $this->usableRubric($customerId, $user, $source),
             ], $overrides));
 
             foreach (['core_assessment_question_contents', 'core_assessment_question_options', AssessmentPromptMediaService::TABLE] as $table) {
@@ -326,6 +355,12 @@ final class AssessmentQuestionService
             }
 
             return $copyId;
+    }
+
+    private function usableRubric(int $customerId, User $user, object $source): ?int
+    {
+        return $source->rubric_id !== null && $this->rubrics->usable($customerId, $user)
+            ->where('r.id', $source->rubric_id)->where('r.status', 'active')->exists() ? (int) $source->rubric_id : null;
     }
 
     /**

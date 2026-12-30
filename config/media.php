@@ -282,6 +282,8 @@ return [
         'assessment_quiz',
         'assessment_quiz_version',
         'assessment_answer',
+        // Tệp gốc (source_material) và ảnh trang (image) của một lần tạo đề từ ảnh, tự dọn sau 7 ngày (ADR-0046 D7).
+        'assessment_capture',
         'liveclass_recording',
         'certificate',
         'avatar',

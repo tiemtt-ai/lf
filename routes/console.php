@@ -37,6 +37,9 @@ Schedule::command('assessment:notify-assignments')->everyMinute()->withoutOverla
 // Unpacked question-import .zip folders a fatal error left behind (ADR-0036 Amendment 1.23); local disk only.
 Schedule::command('assessment:prune-import-temp')->hourly()->withoutOverlapping(30);
 
+// ADR-0046 D7: uploads and drafts of Tạo đề từ ảnh go after 7 days; a capture a dropped worker left is stopped.
+Schedule::command('assessment:capture-prune')->everyTenMinutes()->withoutOverlapping(30);
+
 // Thông báo trong web giữ 90 ngày (ADR-0037 D6).
 Schedule::command('notifications:prune')->dailyAt('03:30')->withoutOverlapping(60);
 

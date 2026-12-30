@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    // Read only by OpenAiQuestionCaptureProvider, after the AI gate allowed the call (ADR-0046 D5.4).
+    'openai' => [
+        'key' => env('OPENAI_API_KEY'),
+    ],
+
 ];

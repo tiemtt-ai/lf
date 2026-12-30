@@ -2,18 +2,19 @@
 
 namespace App\Support;
 
+use App\Services\Assessment\Capture\CaptureFiles;
 use App\Services\TenantLogoService;
 use App\Services\UserAvatarService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Media managed on a page of its own: a profile photo (ADR-0044 D4.2) and a tenant logo (ADR-0045 D2.4). Such a file is
- * never in the Media library, its counts or pickers, is not shared, and may not be attached anywhere else.
+ * Media managed on a page of its own: a profile photo (ADR-0044 D4.2), a tenant logo (ADR-0045 D2.4), the pages of a
+ * question capture (ADR-0046 D2.3). Such a file is never in the Media library, its counts or pickers, is not shared, and may not be attached anywhere else.
  */
 final class ManagedMedia
 {
-    public const OWNER_TYPES = [UserAvatarService::OWNER_TYPE, TenantLogoService::OWNER_TYPE];
+    public const OWNER_TYPES = [UserAvatarService::OWNER_TYPE, TenantLogoService::OWNER_TYPE, CaptureFiles::OWNER_TYPE];
 
     /** Keeps these files out of a media_files query. `$column` is the media_files id column of that query. */
     public static function excludeFrom(Builder $query, int $customerId, string $column = 'media_files.id'): Builder

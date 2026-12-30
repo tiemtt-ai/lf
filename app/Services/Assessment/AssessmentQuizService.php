@@ -206,6 +206,12 @@ final class AssessmentQuizService
         return $quiz;
     }
 
+    /** Whether attempts of the quiz can draw from equivalents (ADR-0042 D5.8, D6.3). */
+    public static function takesVariants(object $quiz): bool
+    {
+        return $quiz->quiz_kind === 'single' && $quiz->assessment_type !== 'exam' && ($quiz->draw_rules ?? null) === null;
+    }
+
     public function find(int $customerId, User $user, int $quizId, bool $lock = false): object
     {
         $quiz = $this->scoped($customerId, $user)->where('id', $quizId)

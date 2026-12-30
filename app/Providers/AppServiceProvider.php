@@ -6,19 +6,24 @@ use App\Contracts\Ai\AuthoringProposalProvider;
 use App\Contracts\Ai\CommercialEntitlements;
 use App\Contracts\Ai\EmbeddingProvider;
 use App\Contracts\Ai\ExternalProcessingApprovals;
+use App\Contracts\Ai\QuestionCaptureProvider;
 use App\Contracts\Ai\TenantSettingSource;
 use App\Contracts\Ai\UsageQuotaReserver;
+use App\Contracts\Ai\UsageReconciliationEvidenceReader;
 use App\Contracts\Ai\VectorStore;
 use App\Contracts\Ai\VisionInterpretationProvider;
 use App\Services\Ai\DatabaseCommercialEntitlements;
 use App\Services\Ai\DatabaseTenantSettings;
 use App\Services\Ai\DatabaseUsageQuotaReserver;
+use App\Services\Ai\OpenAiQuestionCaptureProvider;
 use App\Services\Ai\QdrantVectorStore;
 use App\Services\Ai\SettingBackedExternalProcessingApprovals;
 use App\Services\Ai\UnavailableAuthoringProposalProvider;
 use App\Services\Ai\UnavailableEmbeddingProvider;
+use App\Services\Ai\UnavailableQuestionCaptureProvider;
 use App\Services\Ai\UnavailableVectorStore;
 use App\Services\Ai\UnavailableVisionInterpretationProvider;
+use App\Services\Assessment\Capture\CaptureUsageEvidence;
 use App\Services\TeacherPermissions;
 use App\Services\TenantLogoService;
 use App\Services\UserAvatarService;
@@ -75,6 +80,15 @@ class AppServiceProvider extends ServiceProvider
         // gate refuses it before any call and no interpretation can be produced
         // by a deployment that merely published the config.
         $this->app->bind(VisionInterpretationProvider::class, UnavailableVisionInterpretationProvider::class);
+
+        // The receipts Commercial reconciles held pages with (ADR-0046 D5.5); the reader answers for capture calls only.
+        $this->app->bind(UsageReconciliationEvidenceReader::class, CaptureUsageEvidence::class);
+
+        // Question capture — ADR-0046. OpenAI is approved for the purposes in config/ai.php only; without a configured provider
+        // the bound one supports no model, so the gate refuses it.
+        $this->app->bind(QuestionCaptureProvider::class, fn ($app) => config('ai.question_capture.provider') === 'openai'
+            ? $app->make(OpenAiQuestionCaptureProvider::class)
+            : $app->make(UnavailableQuestionCaptureProvider::class));
 
         // Authoring Proposal — Step 7. Same rule: no authoring provider is
         // approved, so the bound provider supports no model and the gate refuses

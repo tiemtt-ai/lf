@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Assessment\AssessmentAssignmentController;
+use App\Http\Controllers\Assessment\AssessmentCaptureController;
 use App\Http\Controllers\Assessment\AssessmentCategoryController;
 use App\Http\Controllers\Assessment\AssessmentCompositeController;
 use App\Http\Controllers\Assessment\AssessmentInterviewController;
@@ -117,6 +118,25 @@ Route::prefix('assessments')->name('assessments.')->group(function () use ($asse
         Route::put('/quizzes/graders', [AssessmentQuizController::class, 'saveGraders'])->name('quizzes.graders.store');
         Route::get('/quizzes/share', [AssessmentQuizController::class, 'shareDialog'])->name('quizzes.share.create');
         Route::put('/quizzes/share', [AssessmentQuizController::class, 'share'])->name('quizzes.share.store');
+        // Tạo đề từ ảnh, PDF, DOCX (ADR-0046): only for a centre that turned it on, and each person sees only their own.
+        Route::prefix('/quizzes/captures')->name('quizzes.captures.')->group(function (): void {
+            Route::get('/', [AssessmentCaptureController::class, 'index'])->name('index');
+            Route::post('/', [AssessmentCaptureController::class, 'store'])->name('store');
+            // AI tạo câu tương tự (D9), from a bank question or a quiz.
+            Route::get('/similar/{from}/{sourceId}', [AssessmentCaptureController::class, 'similarDialog'])->whereIn('from', ['questions', 'quizzes'])->whereNumber('sourceId')->name('similar');
+            Route::post('/similar/{from}/{sourceId}', [AssessmentCaptureController::class, 'storeSimilar'])->whereIn('from', ['questions', 'quizzes'])->whereNumber('sourceId')->name('similar.store');
+            Route::get('/{id}', [AssessmentCaptureController::class, 'show'])->whereNumber('id')->name('show');
+            Route::delete('/{id}', [AssessmentCaptureController::class, 'destroy'])->whereNumber('id')->name('destroy');
+            Route::get('/{id}/status', [AssessmentCaptureController::class, 'status'])->whereNumber('id')->name('status');
+            Route::get('/{id}/review', [AssessmentCaptureController::class, 'review'])->whereNumber('id')->name('review');
+            Route::post('/{id}/retry', [AssessmentCaptureController::class, 'retry'])->whereNumber('id')->name('retry');
+            Route::post('/{id}/accept', [AssessmentCaptureController::class, 'acceptClean'])->whereNumber('id')->name('accept-clean');
+            Route::post('/{id}/quiz', [AssessmentCaptureController::class, 'storeQuiz'])->whereNumber('id')->name('quiz');
+            Route::post('/{id}/items/{itemId}/accept', [AssessmentCaptureController::class, 'accept'])->whereNumber(['id', 'itemId'])->name('items.accept');
+            Route::post('/{id}/items/{itemId}/dismiss', [AssessmentCaptureController::class, 'dismiss'])->whereNumber(['id', 'itemId'])->name('items.dismiss');
+            Route::get('/{id}/items/{itemId}/figures/{index}', [AssessmentCaptureController::class, 'figure'])->whereNumber(['id', 'itemId', 'index'])->name('figures.show');
+            Route::put('/{id}/items/{itemId}/figures/{index}', [AssessmentCaptureController::class, 'moveFigure'])->whereNumber(['id', 'itemId', 'index'])->name('figures.update');
+        });
         Route::get('/quizzes/{id}/edit', [AssessmentQuizController::class, 'edit'])->whereNumber('id')->name('quizzes.edit');
         Route::put('/quizzes/{id}', [AssessmentQuizController::class, 'update'])->whereNumber('id')->name('quizzes.update');
         // Nhân bản đề (ADR-0036 D11.4): Kèm câu hỏi or Chỉ khung, from the list or the quiz page.

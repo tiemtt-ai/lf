@@ -16,6 +16,7 @@ export default defineConfig({
                 'resources/js/course-template-activity-status.js',
                 'resources/js/assessment-markup.js',
                 'resources/js/assessment-grading.js',
+                'resources/js/assessment-capture.js',
                 'resources/css/auth.css',
                 'resources/css/tenant-site.css',
                 'resources/js/app.js',

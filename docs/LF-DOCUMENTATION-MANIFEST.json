@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0",
-  "generated_or_updated_at": "2026-12-16",
+  "generated_or_updated_at": "2026-12-30",
   "root": "docs",
   "default_locale": "vi",
   "fallback_locale": "en",
   "source_of_truth": "docs/LF-INDEX.md",
-  "document_count": 392,
+  "document_count": 397,
   "documents": [
     {
       "path": "LF-Core-Overview.md",
@@ -2309,6 +2309,64 @@
       "routing_source": "LF-INDEX.md"
     },
     {
+      "path": "adr/ADR-0046-Assessment-Question-Capture.md",
+      "title": "ADR-0046 — Tạo đề từ ảnh, PDF, DOCX",
+      "area": "adr",
+      "document_type": "adr",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "architecture_decision",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question-bank",
+        "ai",
+        "media"
+      ],
+      "keywords": {
+        "vi": [
+          "tạo đề từ ảnh",
+          "chụp ảnh đề thi",
+          "tải PDF DOCX tạo đề",
+          "câu chờ duyệt",
+          "sách giáo khoa",
+          "soạn câu mới từ sách",
+          "AI tạo câu tương tự"
+        ],
+        "en": [
+          "question capture",
+          "exam from photo",
+          "PDF DOCX import",
+          "AI question extraction",
+          "OpenAI",
+          "similar questions",
+          "new questions from pages"
+        ]
+      },
+      "identifiers": [
+        "ADR-0046",
+        "assessment_question_capture",
+        "assessment_question_variant",
+        "core_assessment_captures",
+        "core_assessment_capture_items",
+        "AiProviderExecutionGate"
+      ],
+      "related_documents": [
+        "quality/LF-Assessment-Question-Capture-Proposal.md",
+        "adr/ADR-0006-AI-Foundation.md",
+        "adr/ADR-0018-Media-PII-And-External-Processing-Boundary.md",
+        "adr/ADR-0020-AI-Vision-Interpretation-Boundary.md",
+        "adr/ADR-0025-Assessment-Simple-Administration.md",
+        "adr/ADR-0036-Assessment-Universal-Platform.md",
+        "adr/ADR-0041-Resource-Sharing-Levels.md",
+        "adr/ADR-0042-Assessment-Question-Variants.md",
+        "platform/LF-AI.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
       "path": "adr/README.md",
       "title": "LearnForge Architecture Decision Records",
       "area": "adr",
@@ -3872,6 +3930,98 @@
       "related_documents": [
         "adr/ADR-0025-Assessment-Simple-Administration.md",
         "database/assessment/README.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_capture_items.md",
+      "title": "Table: core_assessment_capture_items",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question-bank",
+        "ai",
+        "media"
+      ],
+      "keywords": {
+        "vi": [
+          "tạo đề từ ảnh",
+          "chụp ảnh đề thi",
+          "tải PDF DOCX tạo đề",
+          "câu chờ duyệt",
+          "sách giáo khoa"
+        ],
+        "en": [
+          "question capture",
+          "exam from photo",
+          "PDF DOCX import",
+          "AI question extraction",
+          "OpenAI"
+        ]
+      },
+      "identifiers": [
+        "ADR-0046",
+        "assessment_question_capture",
+        "core_assessment_captures",
+        "core_assessment_capture_items",
+        "AiProviderExecutionGate"
+      ],
+      "related_documents": [
+        "adr/ADR-0046-Assessment-Question-Capture.md",
+        "quality/LF-Assessment-Question-Capture-Proposal.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "database/assessment/core_assessment_captures.md",
+      "title": "Table: core_assessment_captures",
+      "area": "database",
+      "document_type": "table_schema",
+      "document_status": "Approved",
+      "implementation_status": "Implemented",
+      "metadata_complete": true,
+      "authority": "database",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question-bank",
+        "ai",
+        "media"
+      ],
+      "keywords": {
+        "vi": [
+          "tạo đề từ ảnh",
+          "chụp ảnh đề thi",
+          "tải PDF DOCX tạo đề",
+          "câu chờ duyệt",
+          "sách giáo khoa"
+        ],
+        "en": [
+          "question capture",
+          "exam from photo",
+          "PDF DOCX import",
+          "AI question extraction",
+          "OpenAI"
+        ]
+      },
+      "identifiers": [
+        "ADR-0046",
+        "assessment_question_capture",
+        "core_assessment_captures",
+        "core_assessment_capture_items",
+        "AiProviderExecutionGate"
+      ],
+      "related_documents": [
+        "adr/ADR-0046-Assessment-Question-Capture.md",
+        "quality/LF-Assessment-Question-Capture-Proposal.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"
@@ -12737,6 +12887,101 @@
         "core/LF-Core-Assessment.md",
         "quality/LF-Regression-Audit.md",
         "platform/LF-Media.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "quality/LF-Assessment-Question-Capture-Architecture-Review.md",
+      "title": "LF Assessment Question Capture Architecture Review",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Review",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question-bank",
+        "ai",
+        "media"
+      ],
+      "keywords": {
+        "vi": [
+          "tạo đề từ ảnh",
+          "chụp ảnh đề thi",
+          "tải PDF DOCX tạo đề",
+          "câu chờ duyệt",
+          "sách giáo khoa"
+        ],
+        "en": [
+          "question capture",
+          "exam from photo",
+          "PDF DOCX import",
+          "AI question extraction",
+          "OpenAI"
+        ]
+      },
+      "identifiers": [
+        "ADR-0046",
+        "assessment_question_capture",
+        "core_assessment_captures",
+        "core_assessment_capture_items",
+        "AiProviderExecutionGate"
+      ],
+      "related_documents": [
+        "adr/ADR-0046-Assessment-Question-Capture.md",
+        "quality/LF-Assessment-Question-Capture-Proposal.md"
+      ],
+      "superseded_by": null,
+      "routing_source": "LF-INDEX.md"
+    },
+    {
+      "path": "quality/LF-Assessment-Question-Capture-Proposal.md",
+      "title": "LF Assessment Question Capture Proposal",
+      "area": "quality",
+      "document_type": "architecture_review",
+      "document_status": "Review",
+      "implementation_status": "Not Applicable",
+      "metadata_complete": true,
+      "authority": "quality",
+      "canonical_for": [],
+      "topics": [
+        "assessment",
+        "question-bank",
+        "ai",
+        "media"
+      ],
+      "keywords": {
+        "vi": [
+          "tạo đề từ ảnh",
+          "chụp ảnh đề thi",
+          "tải PDF DOCX tạo đề",
+          "câu chờ duyệt",
+          "sách giáo khoa"
+        ],
+        "en": [
+          "question capture",
+          "exam from photo",
+          "PDF DOCX import",
+          "AI question extraction",
+          "OpenAI"
+        ]
+      },
+      "identifiers": [
+        "ADR-0046",
+        "assessment_question_capture",
+        "core_assessment_captures",
+        "core_assessment_capture_items",
+        "AiProviderExecutionGate"
+      ],
+      "related_documents": [
+        "adr/ADR-0046-Assessment-Question-Capture.md",
+        "quality/LF-Assessment-Question-Variants-Proposal.md",
+        "platform/LF-AI.md",
+        "core/LF-Core-Assessment.md",
+        "database/saas/saas_customer_settings.md"
       ],
       "superseded_by": null,
       "routing_source": "LF-INDEX.md"

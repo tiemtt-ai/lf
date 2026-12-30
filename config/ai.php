@@ -32,7 +32,17 @@ return [
      * provider inside the LF-managed boundary must NOT be read as external
      * approval, so this flag never shortcuts step 2.
      */
-    'providers' => [],
+    'providers' => [
+        // ADR-0046 D3, D10: the first approved provider, for making questions their author reviews.
+        'openai' => [
+            'managed' => false,
+            'models' => ['gpt-6.2-sol'],
+            'purposes' => ['assessment_question_capture', 'assessment_question_variant'],
+            'regions' => ['global'],
+            'retention_classes' => ['provider_default'],
+            'data_classes' => ['media_image', 'derived_text', 'assessment_content'],
+        ],
+    ],
 
     /*
      * Closed vocabularies. The gate refuses any request whose values fall
@@ -45,12 +55,15 @@ return [
         'authoring_proposal',
         'tutor_answer',
         'insight_generation',
+        'assessment_question_capture',
+        'assessment_question_variant',
     ],
 
     'data_classes' => [
         'derived_text',        // OCR/transcript text already owned by Media
         'derived_structure',   // regions, tables, formulas
         'media_image',         // crops and frames
+        'assessment_content',  // bank questions with their answers, nothing of learners (ADR-0046 D10)
         'learner_identifier',  // pseudonymous learner references
         'personal_data',       // PII per ADR-0018
     ],
@@ -66,6 +79,7 @@ return [
         'ap_southeast',
         'eu',
         'us',
+        'global',          // not pinned to a region (ADR-0046 D3)
     ],
 
     /*
@@ -86,7 +100,17 @@ return [
             'forbidden_data_classes' => ['personal_data'],
             'max_retention_class' => 'transient',
         ],
-        'purposes' => [],
+        'purposes' => [
+            // ADR-0046 D3.1: OpenAI keeps abuse-monitoring logs for up to 30 days; accepted for these purposes only.
+            'assessment_question_capture' => [
+                'forbidden_data_classes' => ['personal_data', 'learner_identifier'],
+                'max_retention_class' => 'provider_default',
+            ],
+            'assessment_question_variant' => [
+                'forbidden_data_classes' => ['personal_data', 'learner_identifier', 'media_image'],
+                'max_retention_class' => 'provider_default',
+            ],
+        ],
     ],
 
     /*
@@ -217,6 +241,28 @@ return [
     ],
 
     /*
+     * Tạo đề từ ảnh, PDF, DOCX — ADR-0046. `provider` ships empty: nothing is sent until an operator sets it AND turns
+     * the feature on for the tenant (`assessment:capture-enable`). The API key is read by the adapter from
+     * `services.openai.key`, never from here. `prices` (USD per 1M tokens) only estimates a run's cost.
+     */
+    'question_capture' => [
+        'provider' => env('AI_CAPTURE_PROVIDER'),
+        'model' => env('AI_CAPTURE_MODEL', 'gpt-6.2-sol'),
+        'effort' => env('AI_CAPTURE_EFFORT', 'medium'),
+        'max_output_tokens' => (int) env('AI_CAPTURE_MAX_OUTPUT_TOKENS', 64000),
+        'timeout_seconds' => (int) env('AI_CAPTURE_TIMEOUT', 900),
+        'queue' => env('AI_CAPTURE_QUEUE', 'default'),
+        // What each purpose sends; the tenant consents to each on its own.
+        'data_classes' => [
+            'assessment_question_capture' => ['media_image', 'derived_text'],
+            'assessment_question_variant' => ['assessment_content'],
+        ],
+        'execution_region' => 'global',
+        'retention_class' => 'provider_default',
+        'prices' => ['gpt-6.2-sol' => ['input' => 2.0, 'output' => 10.0]],
+    ],
+
+    /*
      * Usage feature key each purpose consumes. Step 4 reserves against this
      * key through the Commercial reservation ledger (Owner decision
      * 2026-09-09: Commercial owns reservations; `DatabaseUsageQuotaReserver`
@@ -228,5 +274,8 @@ return [
         'authoring_proposal' => 'ai_authoring_proposal',
         'tutor_answer' => 'ai_tutor',
         'insight_generation' => 'ai_insight',
+        'assessment_question_capture' => 'ai_question_capture',
+        // The same monthly pages (ADR-0046 D10).
+        'assessment_question_variant' => 'ai_question_capture',
     ],
 ];

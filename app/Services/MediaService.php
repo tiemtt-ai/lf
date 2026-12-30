@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Events\MediaFileDeleted;
+use App\Services\Assessment\Capture\CaptureFiles;
 use App\Support\LiveClassBoardContext;
 use App\Support\TenantContext;
 use App\Support\UploadLimit;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Throwable;
 
 class MediaService
@@ -72,7 +74,8 @@ class MediaService
                     $validated['file_type']
                 );
 
-        $duplicate = $this->findDuplicateMediaFile(
+        // The files of a question capture are deleted after 7 days (ADR-0046 D7.4): never shared with another use.
+        $duplicate = $validated['entity_type'] === CaptureFiles::ENTITY ? null : $this->findDuplicateMediaFile(
             $customerId,
             $checksum,
             $fileSizeBytes,
@@ -223,6 +226,35 @@ class MediaService
         }
 
         return Storage::disk($mediaFile->storage_disk)->temporaryUrl($storageKey, $expiresAt);
+    }
+
+    /**
+     * Copies a ready file to a local path, for work that needs the file itself (ADR-0046 D2). Only for an owner that
+     * holds it: the file must have an active usage of that owner in the current tenant.
+     */
+    public function copyToLocal(int $mediaFileId, string $ownerType, int $ownerId, string $path): void
+    {
+        $customerId = $this->customerId();
+        $mediaFile = DB::table('media_files')->where('customer_id', $customerId)->where('id', $mediaFileId)->where('status', 'ready')
+            ->whereExists(fn ($usage) => $usage->selectRaw('1')->from('media_file_usages')->whereColumn('media_file_usages.media_file_id', 'media_files.id')
+                ->where('media_file_usages.customer_id', $customerId)->where('media_file_usages.owner_type', $ownerType)
+                ->where('media_file_usages.owner_id', $ownerId)->where('media_file_usages.status', 'active'))
+            ->first();
+        abort_if($mediaFile === null, 404);
+
+        $source = Storage::disk($mediaFile->storage_disk)->readStream($mediaFile->storage_key);
+        $target = is_resource($source) ? fopen($path, 'wb') : false;
+        try {
+            if ($target === false || stream_copy_to_stream($source, $target) !== (int) $mediaFile->file_size_bytes) {
+                throw new RuntimeException('LF_MEDIA_COPY_FAILED');
+            }
+        } finally {
+            foreach ([$source, $target] as $stream) {
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+            }
+        }
     }
 
     public function storageObjectExists(object $mediaFile): bool
@@ -1281,6 +1313,9 @@ class MediaService
             ->where('file_size_bytes', $fileSizeBytes)
             ->where('mime_type', $mimeType)
             ->whereNotIn('status', ['deleted', 'failed'])
+            ->whereNotExists(fn ($capture) => $capture->selectRaw('1')->from('media_file_usages as capture_usage')
+                ->whereColumn('capture_usage.media_file_id', 'media_files.id')->where('capture_usage.customer_id', $customerId)
+                ->where('capture_usage.owner_type', CaptureFiles::OWNER_TYPE))
             ->orderBy('id')
             ->first();
     }

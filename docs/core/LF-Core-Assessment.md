@@ -1,12 +1,12 @@
 # LF-Core-Assessment.md
 
-Version: 1.28
+Version: 1.30
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-12-22
+Last Updated: 2026-12-30
 
 Document Path: core/LF-Core-Assessment.md
 
@@ -1454,11 +1454,43 @@ học; Assessment không có cổng thanh toán riêng.
 
 ---
 
-# AI Integration (ngoài phạm vi hiện tại)
+# AI Integration
 
-Không có tính năng AI trong module Kiểm tra ở đợt này. Khi làm, AI chỉ tạo đề
-xuất (câu hỏi, gợi ý chấm, nhận xét), giáo viên duyệt và quyết định cuối; lưu
-provider / model / prompt version (ADR-0003, ADR-0017).
+## Tạo đề từ ảnh, tệp ([ADR-0046](../adr/ADR-0046-Assessment-Question-Capture.md))
+
+* Nút **Tạo đề từ ảnh, tệp** ở Đề / Bài tập và Ngân hàng câu hỏi, chỉ hiện khi trung tâm
+  đã được bật (`assessment:capture-enable`) và người dùng có quyền `assessment.authoring`.
+  Route `{admin|teacher}.assessments.quizzes.captures.*`, URL `…/assessments/quizzes/captures`.
+* Người soạn chụp hoặc chọn tối đa 20 ảnh (đổi thứ tự, xoay, bỏ được), hoặc tải một PDF,
+  DOCX và chọn khoảng trang; đọc trong hàng đợi (`RunAssessmentCapture`).
+* AI đọc thành câu chờ duyệt ở `core_assessment_capture_items`, chưa phải câu hỏi. Lượt gọi
+  thứ hai giải lại mà không thấy đáp án lượt đầu; lệch thì câu mang nhãn **Kiểm lại đáp án**.
+* Màn duyệt đặt trang gốc cạnh câu: **Nhận**, **Nhận và sửa**, **Bỏ** (khôi phục được), chỉnh
+  khung hình cắt từ trang, **Nhận các câu không có nhãn**. Nhận thì câu vào ngân hàng của người
+  soạn: đủ đáp án là Sẵn sàng, thiếu là Nháp.
+* **Tạo đề nháp** ghép các câu đã nhận ở trạng thái Sẵn sàng theo thứ tự trang và đóng lần nạp.
+  Đề ở dạng Nháp, xuất bản như mọi đề khác.
+* Chỉ người tạo lần nạp thấy và thao tác được. Tệp, ảnh trang và câu chưa nhận xoá sau 7 ngày
+  không sửa (`assessment:capture-prune`).
+* **Soạn câu mới** (D8) dùng cùng màn: người soạn chọn số câu theo mức độ nhận thức (tổng tối
+  đa 40), dạng câu và ghi chú; AI chỉ dùng kiến thức trên trang. Mỗi câu có **Căn cứ trên
+  trang** ở màn duyệt.
+
+## AI tạo câu tương tự ([ADR-0046](../adr/ADR-0046-Assessment-Question-Capture.md) D9, D10)
+
+* Nút **AI tạo câu tương tự** ở trang nhóm câu (`questions?variant_of=<id>`) và tab Câu hỏi của
+  đề Luyện tập, Bài tập có câu cố định. Trung tâm đồng ý riêng cho mục đích
+  `assessment_question_variant`. Route `…quizzes.captures.similar`, `…similar.store`.
+* Chọn số câu mỗi câu gốc (1–5), cách đổi và ghi chú; trên đề mặc định chỉ vị trí chưa có câu
+  tương đương. Mỗi lần tối đa 60 câu; mỗi 5 câu tính 1 trang của hạn mức.
+* Bỏ qua câu Nói, câu có ảnh hay âm thanh, câu của ngữ liệu và câu người soạn không được sửa.
+* Màn duyệt đặt câu gốc cạnh câu mới. **Nhận** đưa câu vào nhóm câu tương đương với điểm, danh
+  mục, độ khó của câu gốc; **Nhận, để Nháp** giữ ở Nháp. Đề đã xuất bản chỉ dùng câu mới từ
+  lần xuất bản sau.
+* Mã: `CaptureOriginals`, `CaptureNormalizer::variants`, `AssessmentQuestionService::saveVariant`.
+
+Các việc khác của AI (gợi ý chấm, nhận xét) chưa có. Khi làm, AI chỉ đề xuất, giáo viên
+quyết định cuối; lưu provider / model / prompt version (ADR-0003, ADR-0017).
 
 ---
 
@@ -1562,6 +1594,7 @@ Cập nhật 2026-11-30.
 | Chia sẻ ba mức (ADR-0041 Đợt 1): Chỉ mình tôi / Người được chọn / Cả trung tâm cho câu hỏi lẻ, ngữ liệu và Media; thu hồi Media luôn được (thay ADR-0021 D7) | Đã làm 2026-12-11 (`core_assessment_shares`, migration `2026_12_11_000100_create_assessment_shares`, kiểm trên MariaDB 11.4; test `AssessmentSharedBankTest`, `MediaSharingTest`). Đợt 2 (ADR-0041 D9: đề, tiêu chí chấm) đã làm 2026-12-11, migration `2026_12_11_000200_add_quiz_rubric_sharing` (đề đơn đã xuất bản và tiêu chí của quản trị nhận Cả trung tâm); Bài thi tổ hợp theo Amendment 1.2, migration `2026_12_11_000300_share_composite_quizzes`; kiểm trên MariaDB 11.4 |
 | Bốc câu mỗi lượt (ADR-0039): Luyện tập, Bài tập lấy câu theo luật Danh mục · Độ khó · Kỹ năng · Số câu · Điểm/câu; kho chụp khi xuất bản, mỗi lượt một bộ ưu tiên câu chưa gặp; Thống kê theo dòng luật | Đã làm 2026-12-10 (`draw_rules` ở `core_assessment_quizzes`, `core_assessment_quiz_versions`; `draw_line` ở `core_assessment_quiz_version_questions`; migration `2026_12_10_000200_add_assessment_draw_rules`, kiểm trên MariaDB 11.4; test `AssessmentDrawRulesTest`) |
 | Câu tương đương (ADR-0042): nhóm câu, ngữ liệu cùng dạng ở ngân hàng; phiên bản Luyện tập, Bài tập chụp nhóm, mỗi lượt một câu mỗi vị trí ưu tiên câu chưa gặp; Đề thi dùng câu gốc; Thống kê theo vị trí | Đã làm 2026-12-16 (`variant_of_id` ở `core_assessment_questions`, `core_assessment_passages`; `variant_slot` ở `core_assessment_quiz_version_questions`; migration `2026_12_16_000100_add_assessment_question_variants`, kiểm trên MariaDB 11.4; test `AssessmentQuestionVariantsTest`; xoá nhóm có câu đã dùng bị chặn, Owner chốt D9.1) |
+| Tạo đề từ ảnh, PDF, DOCX (ADR-0046): AI đọc thành câu chờ duyệt, người soạn nhận rồi tạo đề nháp | Chép đề đã làm 2026-12-29; Soạn câu mới, AI tạo câu tương tự đã làm 2026-12-30 (`core_assessment_captures`, `core_assessment_capture_items`; migration `2026_12_29_000200_create_assessment_captures`, `2026_12_30_000100_extend_assessment_captures`, kiểm trên MariaDB 11.4; test `AssessmentCaptureTest`, `QuestionCaptureTest`, `assessment-capture.test.mjs`). Cả ba việc đã chạy với OpenAI thật 2026-12-30 |
 | Mọi mục "Không có" ở Phạm vi giai đoạn 1 | Chưa làm |
 
 Kiểm chứng: [LF-Assessment-Learner-Regression-Audit](../quality/LF-Assessment-Learner-Regression-Audit.md).

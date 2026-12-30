@@ -159,6 +159,7 @@
                         <x-backend-icon name="plus" class="ui-icon" />
                         {{ __('lf.LF_assessment_composite_create') }}
                     </button>
+                    @include('assessments.captures.partials.entry')
                 </x-slot:create>
                 {{-- Chia sẻ (ADR-0041 D9): the single quizzes checked, or every one of the filters; the popup counts them. --}}
                 <button type="button" class="ui-button ui-button--outline cursor-interaction"

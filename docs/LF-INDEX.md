@@ -1,12 +1,12 @@
 # LF-INDEX.md
 
-Version: 2.42
+Version: 2.43
 
 Document Status: Approved
 
 Implementation Status: Not Applicable
 
-Last Updated: 2026-12-24
+Last Updated: 2026-12-29
 
 Document Path: LF-INDEX.md
 
@@ -420,6 +420,7 @@ docs/adr/
 | [ADR-0043](adr/ADR-0043-Two-Login-Doors.md) | Approved (Owner 2026-12-16), Implemented 2026-12-16: hai cửa đăng nhập `/login` (học viên, giao diện website) và `/admin/login` (quản trị, giáo viên); một cơ chế xác thực, cửa nào cũng nhận mọi vai; bỏ `?experience=student` (link cũ chuyển 301 về `/login`); Guardrails Authentication Rule 1, Rule 2 đã sửa |
 | [ADR-0044](adr/ADR-0044-User-Avatar.md) | Approved (Owner 2026-12-16), Implemented 2026-12-16: ảnh đại diện người dùng; một ảnh mỗi tài khoản, lưu bằng Media (`owner_type = avatar`, `usage_type = avatar_image`), không đổi schema; chỉ tải lên, riêng tư, ẩn khỏi Thư viện; đợt đầu hiện ở trang hồ sơ ba vai và nút tài khoản; bấm xem ảnh lớn |
 | [ADR-0045](adr/ADR-0045-Tenant-Logo.md) | Approved (Owner 2026-12-24), Implemented 2026-12-24: logo của trung tâm; lưu bằng Media (`owner_type = customer`, `usage_type = image`), không đổi schema; quản trị tải lên ở trang Tổ chức; hiện ở website học viên, trang đăng nhập, khu quản trị và giáo viên; chưa có logo thì hiện tên trung tâm |
+| [ADR-0046](adr/ADR-0046-Assessment-Question-Capture.md) | Approved (Owner 2026-12-29): Tạo đề từ ảnh chụp trên LF, PDF, DOCX: AI đọc thành câu chờ duyệt, người soạn nhận rồi mới vào ngân hàng và đề nháp; OpenAI là nhà cung cấp đầu tiên, đổi được sang Claude; Amendment 1.1 (2026-12-30): soạn câu mới từ trang sách, AI tạo câu tương tự |
 
 ---
 
@@ -459,6 +460,8 @@ docs/quality/
 | [quality/LF-Assessment-Draw-Rules-Proposal.md](quality/LF-Assessment-Draw-Rules-Proposal.md) | Đề xuất Bốc câu mỗi lượt cho Luyện tập và Bài tập (mỗi lượt một bộ câu theo luật); Owner duyệt 2026-12-10, nguồn của ADR-0039 |
 | [quality/LF-Assessment-Question-Variants-Proposal.md](quality/LF-Assessment-Question-Variants-Proposal.md) | Đề xuất Câu tương đương (giữ khung đề, mỗi lượt đổi câu cùng dạng ở từng vị trí) và AI tạo câu tương tự; Owner duyệt cả 6 điểm 2026-12-16; nhà cung cấp AI chưa chọn |
 | [quality/LF-Assessment-Question-Variants-Architecture-Review.md](quality/LF-Assessment-Question-Variants-Architecture-Review.md) | Rà ADR-0042 (Câu tương đương) và database docs trước migration; thử DDL trên MariaDB 11.4; PASS sau khi sửa 4 điểm, 11 điểm bắt buộc khi triển khai; Owner duyệt 2026-12-16 |
+| [quality/LF-Assessment-Question-Capture-Proposal.md](quality/LF-Assessment-Question-Capture-Proposal.md) | Đề xuất tạo đề từ ảnh chụp trên LF, PDF, DOCX: AI đọc thành câu chờ duyệt, người soạn nhận rồi mới vào ngân hàng và đề nháp; OpenAI là nhà cung cấp đầu tiên, đổi được sang Claude; nguồn của ADR-0046 |
+| [quality/LF-Assessment-Question-Capture-Architecture-Review.md](quality/LF-Assessment-Question-Capture-Architecture-Review.md) | Tự rà kiến trúc ADR-0046 trước khi tạo migration (2026-12-29, Amendment 1.1 2026-12-30), không phải review độc lập |
 | [quality/LF-Assessment-Shared-Bank-Proposal.md](quality/LF-Assessment-Shared-Bank-Proposal.md) | Đề xuất Ngân hàng chung của trung tâm: giáo viên dùng câu hỏi, ngữ liệu được đánh dấu Dùng chung; Owner duyệt 2026-12-10, nguồn của ADR-0040 |
 | [quality/LF-Resource-Sharing-Proposal.md](quality/LF-Resource-Sharing-Proposal.md) | Đề xuất chia sẻ tài nguyên ba mức (Chỉ mình tôi / Người được chọn / Cả trung tâm) cho câu hỏi, ngữ liệu, tiêu chí chấm, đề, Media; Owner duyệt cả 6 điểm 2026-12-11, nguồn của ADR-0041 |
 | [quality/LF-Assessment-Full-Excel-Import-Proposal.md](quality/LF-Assessment-Full-Excel-Import-Proposal.md) | Đề xuất Nhập Excel đủ dạng câu: Nối cặp, Sắp xếp, ngữ liệu, ảnh và âm thanh qua .zip; Owner duyệt 2026-12-10, nguồn của ADR-0036 Amendment 1.23 |
@@ -768,6 +771,9 @@ Read:
 * quality/LF-Assessment-Question-Variants-Proposal.md (Approved 2026-12-16; Câu tương đương và AI tạo câu tương tự)
 * adr/ADR-0042-Assessment-Question-Variants.md (Approved 2026-12-16, Implemented; Câu tương đương)
 * quality/LF-Assessment-Question-Variants-Architecture-Review.md (Approved 2026-12-16; rà ADR-0042 trước migration)
+* quality/LF-Assessment-Question-Capture-Proposal.md (nguồn của ADR-0046; tạo đề từ ảnh, PDF, DOCX)
+* adr/ADR-0046-Assessment-Question-Capture.md (Approved 2026-12-29)
+* quality/LF-Assessment-Question-Capture-Architecture-Review.md (tự rà trước migration)
 * quality/LF-Assessment-Shared-Bank-Proposal.md (Approved 2026-12-10; nguồn của ADR-0040)
 * adr/ADR-0041-Resource-Sharing-Levels.md (Approved 2026-12-11; chia sẻ tài nguyên ba mức)
 * quality/LF-Resource-Sharing-Proposal.md (Approved 2026-12-11; nguồn của ADR-0041)

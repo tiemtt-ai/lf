@@ -1,12 +1,12 @@
 # MIỀN NGHIỆP VỤ ASSESSMENT
 
-Version: 2.2
+Version: 2.3
 
 Document Status: Approved
 
 Implementation Status: Partial
 
-Last Updated: 2026-12-11
+Last Updated: 2026-12-29
 
 Document Path: database/assessment/README.md
 
@@ -138,6 +138,8 @@ Miền này tạo bằng chứng đánh giá; không tự đổi trạng thái c
 | [core_assessment_question_options](core_assessment_question_options.md) | Lựa chọn và đáp án chấp nhận |
 | [core_assessment_question_media](core_assessment_question_media.md) | Media của câu hỏi hoặc ngữ liệu |
 | [core_assessment_shares](core_assessment_shares.md) | Giáo viên được chọn của câu hỏi lẻ hoặc ngữ liệu (mức Người được chọn, ADR-0041) |
+| [core_assessment_captures](core_assessment_captures.md) | Một lần nhờ AI tạo câu hỏi từ ảnh, PDF, DOCX hoặc từ câu đã có (ADR-0046) |
+| [core_assessment_capture_items](core_assessment_capture_items.md) | Câu hỏi, ngữ liệu AI đọc hoặc soạn được, chờ người soạn duyệt (ADR-0046) |
 | [core_assessment_rubrics](core_assessment_rubrics.md) | Tiêu chí chấm dùng lại (ADR-0026) |
 | [core_assessment_rubric_items](core_assessment_rubric_items.md) | Từng tiêu chí của rubric (ADR-0026) |
 

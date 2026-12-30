@@ -93,6 +93,7 @@ Số ADR không được tái sử dụng hoặc đổi để lấp khoảng tr�
 | [ADR-0043](ADR-0043-Two-Login-Doors.md) | Hai cửa đăng nhập trên tên miền trung tâm: `/login` cho học viên, `/admin/login` cho quản trị và giáo viên; một cơ chế xác thực, cửa nào cũng nhận mọi vai và chuyển theo vai; sửa Guardrails Authentication Rule 1, Rule 2 | Approved; đã triển khai 2026-12-16 |
 | [ADR-0044](ADR-0044-User-Avatar.md) | Ảnh đại diện người dùng: một ảnh mỗi tài khoản, lưu bằng Media không đổi schema, chỉ tải lên, riêng tư; trang hồ sơ ba vai có Đổi ảnh / Gỡ ảnh, bấm xem ảnh lớn; nút tài khoản trên thanh đầu trang hiện ảnh | Approved 2026-12-16; Implemented 2026-12-16 |
 | [ADR-0045](ADR-0045-Tenant-Logo.md) | Logo của trung tâm: một logo mỗi trung tâm, lưu bằng Media không đổi schema (`owner_type = customer`); hiện ở website, trang đăng nhập, khu quản trị; chưa có thì hiện tên; chân trang website dùng thông tin trung tâm | Approved 2026-12-24; Implemented 2026-12-24 |
+| [ADR-0046](ADR-0046-Assessment-Question-Capture.md) | Tạo đề từ ảnh chụp trên LF, PDF, DOCX: AI đọc thành câu chờ duyệt, người soạn nhận rồi mới vào ngân hàng và đề nháp; OpenAI là nhà cung cấp đầu tiên, đổi được sang Claude; Amendment 1.1: soạn câu mới từ trang sách, AI tạo câu tương tự | Approved 2026-12-29 |
 
 ---
 
